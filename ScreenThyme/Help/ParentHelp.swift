@@ -58,8 +58,9 @@ extension ScreenHelp {
                     + "left out, as in the **Day timeline**; its **Hide short use** option shows it here too. Tap a "
                     + "block for its times.",
                 "Switch the timeline between **Active hours** and **Whole day**.",
-                "**When** shows the average use in each hour of the week over the last 4 weeks. Darker squares "
-                    + "mean 5, 15 and 30 minutes or more in the hour. Tap a square for its numbers.",
+                "**When** shows the average use in each hour of the week over the last **Week**, **Month** (4 weeks), "
+                    + "**Year**, or **All time**: pick one above it, and every screen's heat map uses it. Darker "
+                    + "squares mean 5, 15 and 30 minutes or more in the hour. Tap a square for its numbers.",
                 "**Where** splits the day's use by place, when your kid's phone shares its location. Name places in "
                     + "the **Places** tab."
             ),
