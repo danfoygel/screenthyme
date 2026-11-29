@@ -17,10 +17,15 @@ extension CloudRecordable {
     func record(in zoneID: CKRecordZone.ID) throws -> CKRecord {
         let id = CKRecord.ID(recordName: "\(Self.recordType).\(recordUUID.uuidString)", zoneID: zoneID)
         let record = CKRecord(recordType: Self.recordType, recordID: id)
+        try write(to: record)
+        return record
+    }
+
+    /// Puts this value in `record`, one fetched from the server too, which keeps its change tag.
+    func write(to record: CKRecord) throws {
         record["kidID"] = ownerKidID.uuidString
         record["payload"] = try JSONEncoder.thyme.encode(self)
         addFields(to: record)
-        return record
     }
 
     static func decode(_ record: CKRecord) -> Self? {

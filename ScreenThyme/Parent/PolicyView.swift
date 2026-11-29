@@ -9,6 +9,8 @@ struct PolicyView: View {
     @Environment(AppModel.self) private var model
     let kid: Kid
     @State private var draft: Policy?
+    /// The kid's stored policy when the draft began, so a save fetched from another parent meanwhile isn't undone.
+    @State private var draftBase: Policy?
     @State private var editingGroup: ItemGroup?
     @State private var choosingRuleSet = false
     @State private var addingRuleSet = false
@@ -29,7 +31,7 @@ struct PolicyView: View {
             RuleSetInEffectSection(policy: stored, dirty: dirty, choosing: $choosingRuleSet)
             Section {
                 ForEach(policy.ruleSets) { set in
-                    NavigationLink { RuleSetView(kid: kid, ruleSetID: set.id, draft: $draft) } label: {
+                    NavigationLink { RuleSetView(kid: kid, ruleSetID: set.id, draft: $draft, draftBase: $draftBase) } label: {
                         LabeledContent {
                             Text(set.days())
                         } label: {
@@ -134,7 +136,7 @@ struct PolicyView: View {
         .disabled(model.editsBlocked)
         .navigationTitle("Screen Time")
         .bugButton(help: .policy)
-        .modifier(PolicyDraftToolbar(kid: kid, stored: stored, draft: $draft))
+        .modifier(PolicyDraftToolbar(kid: kid, stored: stored, draft: $draft, draftBase: draftBase))
         .sheet(isPresented: $addingRuleSet) {
             RuleSetEditor(ruleSet: PolicyRuleSet(name: ""), isNew: true, policy: policy) { saved in
                 update(draft ?? policy) { $0.save(saved) }
@@ -181,6 +183,7 @@ struct PolicyView: View {
     }
 
     private func update(_ policy: Policy, _ change: (inout Policy) -> Void) {
+        if draft == nil { draftBase = model.data.storedPolicy(for: kid.id) }
         var policy = policy
         change(&policy)
         draft = policy
@@ -197,6 +200,7 @@ struct PolicyDraftToolbar: ViewModifier {
     let kid: Kid
     let stored: Policy
     @Binding var draft: Policy?
+    let draftBase: Policy?
     @State private var saving = false
 
     func body(content: Content) -> some View {
@@ -216,7 +220,7 @@ struct PolicyDraftToolbar: ViewModifier {
                                     changes: PolicyEdit.between(stored, draft).map { $0.describe(name: name) }) { until in
                         Task {
                             // Kept when not saved (no Face ID match), to save again.
-                            if await model.save(draft, until: until) { self.draft = nil }
+                            if await model.save(draft, until: until, startedFrom: draftBase) { self.draft = nil }
                         }
                     }
                 }

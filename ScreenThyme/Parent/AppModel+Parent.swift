@@ -55,19 +55,23 @@ extension AppModel {
 
     /// Sends a kid's Screen Time policy; the kid's phone fetches it by name (`KidSync`) or gets it nearby. Notes the
     /// change, with who made it, in the kid's change history. With `until`, the change is temporary: the kid's phone
-    /// changes it back then by itself (`TemporaryChange`, PLAN.md §15.10). Asks for Face ID first, once while the app
-    /// stays in the foreground (`unlockPolicyEdits`). False when nothing was saved: still syncing, or no match.
+    /// changes it back then by itself (`TemporaryChange`, PLAN.md §15.10). `startedFrom` is the stored policy a draft
+    /// began from, when it was open a while (nil: the stored one now): what the edit changed is what differs from it.
+    /// Asks for Face ID first, once while the app stays in the foreground (`unlockPolicyEdits`). False when nothing was
+    /// saved: still syncing, or no match.
     @discardableResult
-    func save(_ policy: Policy, until: Date? = nil) async -> Bool {
+    func save(_ policy: Policy, until: Date? = nil, startedFrom: Policy? = nil) async -> Bool {
         guard !refuseWhileRebuilding(),
               await unlockPolicyEdits(kidName: data.kids[policy.kidID]?.displayName) else { return false }
-        await send(policy, until: until)
+        await send(policy, until: until, startedFrom: startedFrom)
         return true
     }
 
     /// Saves without asking for Face ID: for setting up what a newer build adds to a policy, which changes no rule.
-    private func send(_ policy: Policy, until: Date? = nil) async {
+    private func send(_ policy: Policy, until: Date? = nil, startedFrom: Policy? = nil) async {
         let now = Date()
+        // The copy this edit started from, as it saves: another parent's save fetched since then is kept.
+        let base = (startedFrom ?? data.storedPolicy(for: policy.kidID))?.saving(at: now)
         var policy = policy.saving(at: now)
         policy.updatedAt = now
         let before = data.storedPolicy(for: policy.kidID)?.current(at: now)
@@ -85,8 +89,14 @@ extension AppModel {
         scheduleDeliveryCheck(.changeNotReceived(since: policy.updatedAt, grant: nil), kidID: policy.kidID)
         guard let store else { return }
         do {
-            try await PendingSaves.save([policy.record(in: store.zoneID)] + changes.map { try $0.record(in: store.zoneID) },
-                                        to: store)
+            // Merged with another parent's save made since, if there was one (`PolicySaves`); the history keeps
+            // this phone's own edit.
+            let saved = try await PolicySaves.save(policy, base: base, store: store)
+            if saved != policy {
+                data.ingest(IngestBatch(policies: [saved]))
+                nearby.sendUpdates()
+            }
+            try await PendingSaves.save(changes.map { try $0.record(in: store.zoneID) }, to: store)
         } catch {
             show(error)
         }
