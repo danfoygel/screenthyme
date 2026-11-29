@@ -13,20 +13,15 @@ enum Presence {
         /// "<process>: <assertion name>" for each assertion keeping the display awake.
         var displayAssertions: [String]
 
-        /// Why the Mac counts as in use or not, for the log.
-        func verdict(idleAfter: TimeInterval, displayAsleep: Bool) -> (present: Bool, reason: String) {
+        /// Why the Mac counts as in use or not, for the log. `heldAwake`: the display has been held awake long enough to
+        /// count (`MacTracker.heldAwakePolls`), not a wake lock that flickers.
+        func verdict(idleAfter: TimeInterval, displayAsleep: Bool, heldAwake: Bool) -> (present: Bool, reason: String) {
             if displayAsleep { return (false, "display asleep") }
             if locked { return (false, "locked") }
             if !onConsole { return (false, "another user's session") }
             if secondsSinceInput < idleAfter { return (true, "input") }
-            if !displayAssertions.isEmpty { return (true, "held awake: " + displayAssertions.joined(separator: ", ")) }
+            if heldAwake { return (true, "held awake: " + displayAssertions.joined(separator: ", ")) }
             return (false, "idle \(Int(secondsSinceInput)) s")
-        }
-
-        /// Where the use seen so far ends (`MacUsage.useEnd`).
-        func useEnd(at now: Date, grace: TimeInterval, heldAwake: Date?) -> Date {
-            MacUsage.useEnd(now: now, secondsSinceInput: secondsSinceInput, grace: grace,
-                            heldAwakeNow: !displayAssertions.isEmpty, heldAwake: heldAwake)
         }
     }
 

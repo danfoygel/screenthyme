@@ -1073,16 +1073,15 @@ them either. The spike asks whether an ordinary Mac app can capture a kid's Mac 
 - Websites: Chrome's front tab gives each site its own spans and items, as Apple's data does a phone's. Parents' phones
   name a browser's blocks by their website only for `BuiltInApps.browsers`, which held only iOS bundle IDs; the Mac's
   browsers are in it now.
-- A video playing in Chrome holds the display awake through Chrome's own process (`NoDisplaySleepAssertion` "Video
-  Wake Lock", which `Presence` counts), even with Chrome in the background: a video playing behind another app keeps
-  that app's use going while nobody types.
-
 - Idle: with nobody at the Mac, it went away 2 minutes after the last input and the use ended 30 s after it (within a
   poll), with nothing uploaded past that. On battery this Mac's display sleeps and the screen locks at the same 2
   minutes, so the lock was seen too (locked: away, even once the display is woken).
-- Chrome holds its "Video Wake Lock" only while the video's tab is visible: a video in a background tab, or behind a
-  sleeping display, holds it on and off for seconds at a time. A video in a background tab doesn't count as use.
+- A video playing in Chrome holds the display awake through Chrome's own process (`NoDisplaySleepAssertion` "Video
+  Wake Lock") while its tab is visible, even with Chrome behind another app, which then keeps that app's use going while
+  nobody types. A video in a background tab, or behind a sleeping display, holds it on and off for seconds at a time,
+  so the tracker counts it only once two polls in a row (10 s) see it. One such hold lasted 20 s, so a background
+  tab's video may still add short stretches: untested.
 
 **To verify:** websites on a parent's phone with a build that has the Mac's browsers; a whole video in a visible tab with
-nobody at the Mac (the display stays on, use continues, and ends with the video); Safari (the Automation prompt, and
+nobody at the Mac (the display stays on, use continues, and ends with the video), and one in a background tab; Safari (the Automation prompt, and
 which process holds its video's assertion); sleep and fast user switching.

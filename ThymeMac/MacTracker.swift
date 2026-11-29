@@ -23,8 +23,12 @@ final class MacTracker {
     private var timers: [Timer] = []
     private var lastPresent: Bool?
     private var browserFailures: [String: Int] = [:]
-    /// The last reading with the display held awake: use up to then was counted (and maybe uploaded), so an idle close
-    /// after a video never ends before it.
+    /// Polls in a row that saw the display held awake. It counts from the second (10 s): Chrome's wake lock for a video
+    /// in a background tab, or behind a sleeping display, comes and goes for seconds at a time and isn't watching.
+    private var heldAwakePolls = 0
+    private var holdsAwake: Bool { heldAwakePolls >= 2 }
+    /// The last poll with the display held awake (as it counts): use up to then was counted (and maybe uploaded), so an
+    /// idle close after a video never ends before it.
     private var heldAwake: Date?
 
     func start() {
@@ -83,7 +87,8 @@ final class MacTracker {
     func poll() {
         let now = Date.now
         let reading = Presence.read()
-        let (present, reason) = reading.verdict(idleAfter: Self.idleAfter, displayAsleep: displayAsleep)
+        heldAwakePolls = reading.displayAssertions.isEmpty ? 0 : heldAwakePolls + 1
+        let (present, reason) = reading.verdict(idleAfter: Self.idleAfter, displayAsleep: displayAsleep, heldAwake: holdsAwake)
         let app = NSWorkspace.shared.frontmostApplication.flatMap { app in
             app.bundleIdentifier.map { ForegroundState.Front(identifier: $0, name: app.localizedName) }
         }
@@ -133,9 +138,11 @@ final class MacTracker {
         refreshToday()
     }
 
+    /// Where the use seen so far ends (`MacUsage.useEnd`), with the display held awake as the last poll counted it.
     private func useEnd(_ reading: Presence.Reading, at now: Date) -> Date {
-        if !reading.displayAssertions.isEmpty { heldAwake = now }
-        return reading.useEnd(at: now, grace: Self.idleGrace, heldAwake: heldAwake)
+        if holdsAwake { heldAwake = now }
+        return MacUsage.useEnd(now: now, secondsSinceInput: reading.secondsSinceInput, grace: Self.idleGrace,
+                               heldAwakeNow: holdsAwake, heldAwake: heldAwake)
     }
 
     private func refreshToday() {
