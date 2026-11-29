@@ -5,7 +5,7 @@ import ThymeCore
 /// day, from Apple's samples. A block's opacity is the share of its stretch the app was in use. Like the Day timeline
 /// (`UsageCalendar`), it joins an app's blocks across short pauses and leaves out use under 2 min, by the same setting.
 /// It spans the active hours (`TimelineSpan`); pinching zooms in around the fingers, and the axis and every lane scroll
-/// sideways together.
+/// sideways together. A dotted line runs down every lane under each label.
 /// With where the phone was (a parent's view of a kid who shares location), the strip and blocks take the colour of
 /// the place they were used at (`PlaceColors`, the day's top places), changing colour where the phone moved, with a
 /// legend naming them (outside the scrolling lanes).
@@ -84,9 +84,11 @@ struct TimelineLanes: View {
 
     private func lanesView(_ axis: TimelineSpan, top: [Whereabouts]) -> some View {
         let blocks = Dictionary(grouping: shown, by: \.itemID)
+        // Once per body: the labels and the gridlines share them.
+        let ticks = axis.labels(dayStart: dayStart)
         return ScrollView(.horizontal) {
-            VStack(alignment: .leading, spacing: 10) {
-                labels(axis)
+            VStack(alignment: .leading, spacing: labelsGap) {
+                labels(ticks, axis: axis)
                 lane(title: inUseTitle, axis: axis) {
                     ForEach(Array(timeline.inUse.enumerated()), id: \.offset) { _, minute in
                         // An inferred minute (spread out from a burst of fires) is fainter than any app block.
@@ -125,6 +127,8 @@ struct TimelineLanes: View {
                 }
             }
             .frame(width: axis.contentWidth, alignment: .leading)
+            // In the scrolling content, so the lines move and zoom with the bars.
+            .background(alignment: .topLeading) { gridlines(ticks, axis: axis) }
         }
         .scrollIndicators(axis.scale > 1 ? .automatic : .hidden)
         .scrollBounceBehavior(.basedOnSize, axes: .horizontal)
@@ -267,10 +271,14 @@ struct TimelineLanes: View {
         }
     }
 
+    /// The labels' row: its height, and the space under it.
+    private let labelsHeight: CGFloat = 12
+    private let labelsGap: CGFloat = 10
+
     /// Hours, or quarter and half hours when zoomed in, as far apart as there's room for.
-    private func labels(_ axis: TimelineSpan) -> some View {
+    private func labels(_ ticks: [Date], axis: TimelineSpan) -> some View {
         ZStack(alignment: .topLeading) {
-            ForEach(axis.labels(dayStart: dayStart), id: \.self) { date in
+            ForEach(ticks, id: \.self) { date in
                 Group {
                     if Calendar.current.component(.minute, from: date) == 0 {
                         Text(date.formatted(.dateTime.hour()))
@@ -284,7 +292,22 @@ struct TimelineLanes: View {
                 .position(x: axis.x(date), y: 6)
             }
         }
-        .frame(width: axis.contentWidth, height: 12, alignment: .topLeading)
+        .frame(width: axis.contentWidth, height: labelsHeight, alignment: .topLeading)
+    }
+
+    /// A dotted line down every lane under each label, behind the bars, on the bars' own scale.
+    private func gridlines(_ ticks: [Date], axis: TimelineSpan) -> some View {
+        GeometryReader { geometry in
+            Path { path in
+                for date in ticks {
+                    let x = axis.x(date)
+                    path.move(to: CGPoint(x: x, y: labelsHeight + labelsGap))
+                    path.addLine(to: CGPoint(x: x, y: geometry.size.height))
+                }
+            }
+            .stroke(Color.secondary.opacity(0.35), style: StrokeStyle(lineWidth: 0.5, dash: [2, 3]))
+        }
+        .allowsHitTesting(false)
     }
 
     private func bar(start: Date, end: Date, axis: TimelineSpan) -> some Shape {

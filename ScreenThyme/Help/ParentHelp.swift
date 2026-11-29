@@ -60,8 +60,8 @@ extension ScreenHelp {
                     + "minutes are estimated), then a row for each app. A fainter block means the app was in use for "
                     + "only part of that time. An app's use under 2 minutes is left out, as in the **Day timeline**; "
                     + "its **Hide short use** option shows it here too. Tap a block for its times.",
-                "The timeline spans the hours with use. Pinch it to zoom in, swipe sideways to move along the "
-                    + "day, and tap **Zoom out** to see it all again.",
+                "The timeline spans the hours with use. Dotted lines run down from each time along the top. Pinch "
+                    + "it to zoom in, swipe sideways to move along the day, and tap **Zoom out** to see it all again.",
                 "When your kid's phone shares its location, the timeline is coloured by where the phone was: the "
                     + "five places with the most use that day (other locations and while moving count too) get "
                     + "colours, named under the timeline, and the rest are grey. A block changes colour where the "
