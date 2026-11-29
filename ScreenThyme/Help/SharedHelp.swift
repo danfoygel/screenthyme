@@ -86,8 +86,8 @@ extension ScreenHelp {
                     + "pickups where no app was opened.",
                 "**Apps**: each app's pickups and notifications, in that order.",
                 "**Pickups by hour** and **Notifications by hour**: heat maps with the days of the week down and "
-                    + "the hours across. Darker squares mean more on average over the chosen period; hollow ones "
-                    + "are hours the phone hasn't reported yet."
+                    + "the hours across, averaged over the chosen period; hollow squares "
+                    + "are hours the phone hasn't reported yet. Tap the legend to see what each shade means."
             ),
             topic(
                 "What you can do",

@@ -58,7 +58,7 @@ struct PickupsView: View {
             } header: {
                 Text("Pickups by hour")
             } footer: {
-                Text(Self.footer("pickups", levels: PickupHeatmap.pickupLevels))
+                Text(Self.footer("pickups"))
             }
             Section {
                 heatmap(\.notifications, amount: UsageHeatmapView.countAmount("notification", "notifications"),
@@ -66,7 +66,7 @@ struct PickupsView: View {
             } header: {
                 Text("Notifications by hour")
             } footer: {
-                Text(Self.footer("notifications", levels: PickupHeatmap.notificationLevels))
+                Text(Self.footer("notifications"))
             }
         }
         .navigationTitle("Pickups")
@@ -84,10 +84,9 @@ struct PickupsView: View {
         }
     }
 
-    private static func footer(_ what: String, levels: [Double]) -> String {
-        let bands = levels.map { Int($0) }
-        return "Average \(what) in each hour of the week over the chosen period, on the days the phone reported. "
-            + "Darker squares mean \(bands[0]), \(bands[1]) and \(bands[2]) or more. Tap a square for its numbers."
+    private static func footer(_ what: String) -> String {
+        "Average \(what) in each hour of the week over the chosen period, on the days the phone reported. "
+            + "Tap a square for its numbers, or the legend for what each shade means."
     }
 }
 
