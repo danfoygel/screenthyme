@@ -35,7 +35,9 @@ extension ScreenHelp {
                     + "time you were looking at in place.",
                 "Use the arrows by the date to go back a day, or forward again up to today.",
                 "**Options** (•••): **Show websites**, **Hide short use (under 2 min)** and **Show events**. Your "
-                    + "zoom and options are remembered."
+                    + "zoom and options are remembered.",
+                "A browser's block is named after the site it showed. **Show websites** adds the sites' use "
+                    + "that no browser's block already shows."
             ),
             topic(
                 "Good to know",
