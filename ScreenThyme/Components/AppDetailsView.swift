@@ -9,6 +9,8 @@ struct AppDetailsView: View {
     let item: TrackedItem
     /// The kid's phone reads its App Group once per visit (its samples file holds every day).
     @State private var kidData: AppDetailsData?
+    /// Counts the kid's phone's loads, so the heat map is built again after each.
+    @State private var kidLoads = 0
 
     var body: some View {
         let data = model.isParent ? AppDetailsData.parent(model.data, kid: item.kidID) : kidData ?? .empty
@@ -34,7 +36,7 @@ struct AppDetailsView: View {
             }
             if usage.last30Days > 0 {
                 Section {
-                    UsageHeatmapView(refresh: model.isParent ? model.data.revision : kidData == nil ? 0 : 1) { range in
+                    UsageHeatmapView(refresh: model.isParent ? model.data.revision : kidLoads) { range in
                         UsageHeatmap.build(today: today, now: Date(), days: range.days(today: today, first: data.firstSampleDay()),
                                            samples: data.samples, counts: { details.ids.contains($0.itemID) })
                     }
@@ -59,10 +61,15 @@ struct AppDetailsView: View {
         .navigationTitle(AppCatalog.shared.name(of: shown, in: data.items) ?? item.displayName)
         .navigationBarTitleDisplayMode(.inline)
         .bugButton(help: .appDetails(forParent: model.isParent))
-        .task { if model.isKid { kidData = .kid() } }
+        .task { if model.isKid { loadKid() } }
         .refreshable {
-            if model.isKid { kidData = .kid() } else { await model.refresh() }
+            if model.isKid { loadKid() } else { await model.refresh() }
         }
+    }
+
+    private func loadKid() {
+        kidData = .kid()
+        kidLoads += 1
     }
 
     // MARK: - Use
