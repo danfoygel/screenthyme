@@ -286,7 +286,7 @@ struct KidDayView: View {
             } footer: {
                 Text("Apple counts each app's use between two of the phone's check-ins (every minute of use); each block puts that count on the minutes just before an on-time check-in. Fainter means the app was in use for only part of that time."
                      + (location == nil ? "" : " Colours show where the phone was: the day's five places with the most use, grey for the rest.")
-                     + " An app's use under 2 min is left out; turn off Hide short use in the Day timeline to show it. Tap a block for times.")
+                     + " An app's use under 2 min is left out; turn off Hide short use in the Day timeline to show it. Tap a block for times. Pinch to zoom.")
             }
             Section {
                 UsageHeatmapView(tint: kid.color, refresh: model.data.revision) { range in
