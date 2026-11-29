@@ -2,7 +2,7 @@ import Foundation
 import Testing
 @testable import ThymeCore
 
-/// What a kid's phone says it has taken in, and how parents' phones tell what hasn't arrived (PLAN.md §15.16).
+/// What a kid's phone says it has taken in, and how parents' phones tell what hasn't arrived (PLAN.md §15.17).
 struct PolicyReceiptTests {
     let request = TimeRequest(kidID: testKid.id, itemID: UUID(), reason: .limit(UUID()), minutes: 30, at: at(14, 0))
 

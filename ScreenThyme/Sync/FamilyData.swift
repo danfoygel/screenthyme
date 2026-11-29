@@ -399,6 +399,12 @@ final class FamilyData {
         return sampleStore.values(KidDay(kid: kid, day: day))
     }
 
+    /// The first day this phone holds samples for, for a heat map of all time.
+    func firstSampleDay(kid: UUID) -> DayKey? {
+        _ = revision
+        return sampleStore.days(kid: kid).min()
+    }
+
     /// Apple's pickups and notifications on the kid's phone that day, as last uploaded.
     func pickups(kid: UUID, day: DayKey) -> PickupReport? {
         _ = revision
@@ -521,6 +527,13 @@ private final class KidDayStore<Value: Codable & Identifiable> where Value.ID ==
         let url = self.url(key)
         try? FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
         try? JSONEncoder.thyme.encode(Array(stored.values)).write(to: url, options: .atomic)
+    }
+
+    /// The days stored for a kid, from the files on disk and any not yet written.
+    func days(kid: UUID) -> Set<DayKey> {
+        let files = (try? FileManager.default.contentsOfDirectory(atPath: directory.appending(path: kid.uuidString).path)) ?? []
+        let stored = files.compactMap { $0.hasSuffix(".json") ? DayKey(string: String($0.dropLast(5))) : nil }
+        return Set(stored).union(cache.keys.filter { $0.kid == kid && !(cache[$0]?.isEmpty ?? true) }.map(\.day))
     }
 
     func forget(kid: UUID) {

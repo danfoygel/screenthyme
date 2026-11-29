@@ -1,6 +1,6 @@
 import Foundation
 
-/// What a kid's phone has taken in (PLAN.md §15.16): the policy it stores, by the `updatedAt` a parent saved it with,
+/// What a kid's phone has taken in (PLAN.md §15.17): the policy it stores, by the `updatedAt` a parent saved it with,
 /// and the answers to requests for more time it applied. One per kid, under a fixed name, overwritten on each change;
 /// parents' phones compare it with what they saved (`PolicyDelivery`).
 public struct PolicyReceipt: Codable, Sendable, Hashable, Identifiable {
@@ -67,7 +67,7 @@ public enum DeliveryStatus: Sendable, Hashable {
     case unknown
 }
 
-/// Compares what parents sent a kid's phone with its `PolicyReceipt` (PLAN.md §15.16).
+/// Compares what parents sent a kid's phone with its `PolicyReceipt` (PLAN.md §15.17).
 public enum PolicyDelivery {
     /// A change or an approval that hasn't reached the phone.
     public struct Waiting: Sendable, Hashable {

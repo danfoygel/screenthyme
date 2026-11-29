@@ -61,8 +61,9 @@ extension ScreenHelp {
                     + "left out, as in the **Day timeline**; its **Hide short use** option shows it here too. Tap a "
                     + "block for its times.",
                 "Switch the timeline between **Active hours** and **Whole day**.",
-                "**When** shows the average use in each hour of the week over the last 4 weeks. Darker squares "
-                    + "mean 5, 15 and 30 minutes or more in the hour. Tap a square for its numbers.",
+                "**When** shows the average use in each hour of the week over the last **Week**, **Month** (4 weeks), "
+                    + "**Year**, or **All time**: pick one above it, and every screen's heat map uses it. Darker "
+                    + "squares mean 5, 15 and 30 minutes or more in the hour. Tap a square for its numbers.",
                 "**Where** splits the day's use by place, when your kid's phone shares its location. Name places in "
                     + "the **Places** tab."
             ),
@@ -93,6 +94,8 @@ extension ScreenHelp {
                 "Requests for more time",
                 "**Approve** gives the time asked for, **Change** lets you give more or less, and **Decline** says "
                     + "no. A request to always allow an app has **Always allow** and **Decline**.",
+                "Approving asks for Face ID, unless it matched since you opened ScreenThyme, so no one else can "
+                    + "give time on your phone. Declining doesn't ask.",
                 "Your answer reaches your kid's phone through iCloud within a minute or two, or at once when the "
                     + "phones are near each other with ScreenThyme open."
             ),
@@ -181,7 +184,7 @@ extension ScreenHelp {
             topic(
                 "Parent controls on your kid's phone",
                 "Setup controls on your kid's phone are locked. With ScreenThyme open on it near this phone, "
-                    + "**Unlock for 15 minutes** opens them, and **Lock now** locks them again.",
+                    + "**Unlock for 15 minutes** opens them, after Face ID, and **Lock now** locks them again.",
                 "They also lock when ScreenThyme leaves the screen on your kid's phone."
             ),
             topic(

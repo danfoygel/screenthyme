@@ -159,7 +159,7 @@ Apple's Screen Time.
 | `Heartbeat` | `kidID`, `at`, `source` (fire/backgroundRefresh/ping/launch/manual/nearby), `authStatus`, `activeActivities`, `expectedActivities`, `appVersion`, `backlogCount`, `lastFireAt`, `batteryLevel`, the Settings switches (§4.7), `lastTokenPairing` |
 | `EnergyReport` | `kidID`, `day`, `deviceModel`, `monitor` and `app` usage (energy, CPU time, wake-ups, callbacks, launches), `batteryLevel`; one per kid per day, overwritten |
 | `PickupReport` | `kidID`, `day`, `updatedAt`, per hour: pickups without an app, first pickup, and each app's pickups and notifications; one per kid per day, overwritten (§13) |
-| `PolicyReceipt` | `kidID`, the stored policy's `updatedAt` and when it arrived, the answers applied (request, when); one per kid, overwritten (§15.16) |
+| `PolicyReceipt` | `kidID`, the stored policy's `updatedAt` and when it arrived, the answers applied (request, when); one per kid, overwritten (§15.17) |
 | `Alert` | `kidID`, `ruleID?`, `itemID?`, `at`, `title`, `body` |
 | `Rule`, `RuleSet` | a rule's `condition` (§4.6) and `enabled`; `RuleSet.<kid>` holds all of a kid's rules |
 | `Policy` | one per kid: rulesets (Downtime, limits, limit warnings, breaks, Blocked) and the one chosen, Always Allowed, Uncounted, restrictions, groups, temporary changes (§15.1, §15.15) |
@@ -789,7 +789,22 @@ policy's, the same in every ruleset.
 - Grants and limit fires go by window and limit id, so a ruleset change mid-day starts the new ruleset's limits from
   its own budgets (the use still counts) and a grant for the old ruleset's window doesn't carry over.
 
-### 15.16 Has it arrived? (`PolicyReceipt`)
+### 15.16 Face ID for policy changes
+
+A kid's policy changes on a parent's phone only with the parent's face (`PolicyEditLock`, `AppModel.unlockPolicyEdits`):
+Save on the policy screen, choosing a ruleset, moving an app to a category, approving a request (more time, or always
+allowing an app) and unlocking a kid phone's parent controls (§17) ask for Face ID (Touch ID on a phone with a home
+button) first. Declining a request, ending more time early and locking parent controls don't. Once it matches, more changes need nothing more
+until ScreenThyme leaves the foreground, which locking the phone does too; it's kept in memory only.
+- **Not the passcode:** a kid may know a parent's passcode, so the prompt has no "Enter Password". When Face ID is
+  locked out after too many tries the save is refused until the phone is unlocked with its passcode, which turns
+  Face ID back on. Turning Face ID off for ScreenThyme in Settings asks nothing, so then it's refused too, until it's
+  turned back on. Only a phone with no Face ID or Touch ID set up asks for its passcode, and one with no passcode asks
+  nothing.
+- A refused or cancelled Save keeps the draft. Setting up what a newer build adds to a policy (custom categories,
+  rulesets, §15.14, §15.15) changes no rule and saves without asking. Alert rules and places don't ask.
+
+### 15.17 Has it arrived? (`PolicyReceipt`)
 
 Kids' phones say what they've taken in, so parents can tell a change that's on its way from one that's in force.
 - **Kid phone:** one `PolicyReceipt.<kid id>`, overwritten: the stored policy's `updatedAt` (as the parent saved it)
