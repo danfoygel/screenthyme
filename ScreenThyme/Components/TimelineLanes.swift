@@ -69,8 +69,9 @@ struct TimelineLanes: View {
 
     private func lane<Title: View, Bars: View>(title: Title, height: CGFloat,
                                                @ViewBuilder bars: @escaping (CGFloat) -> Bars) -> some View {
-        VStack(alignment: .leading, spacing: 2) {
-            title.font(.caption)
+        // The title gets a slot taller than a 22 pt app icon, which overflows a caption line, so no icon sits on its bar.
+        VStack(alignment: .leading, spacing: 4) {
+            title.font(.caption).frame(minHeight: 24, alignment: .leading)
             GeometryReader { geometry in
                 ZStack(alignment: .leading) {
                     Capsule().fill(.quaternary).frame(height: height)
