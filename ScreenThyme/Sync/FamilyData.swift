@@ -25,6 +25,7 @@ struct IngestBatch: Sendable {
     var linkKeys: [LinkKey] = []
     var placeEvents: [PlaceEvent] = []
     var familyPlaces: [FamilyPlaces] = []
+    var parentPhones: [ParentPhone] = []
     var phoneBuilds: [PhoneBuild] = []
     var deletedRecordNames: [String] = []
     /// The fetched records as CloudKit sent them, for the mirror's `RawRecordLog`.
@@ -65,6 +66,7 @@ struct IngestBatch: Sendable {
         case LinkKey.recordType: LinkKey.decode(payload: payload).map { linkKeys.append($0) }
         case PlaceEvent.recordType: PlaceEvent.decode(payload: payload).map { placeEvents.append($0) }
         case FamilyPlaces.recordType: FamilyPlaces.decode(payload: payload).map { familyPlaces.append($0) }
+        case ParentPhone.recordType: ParentPhone.decode(payload: payload).map { parentPhones.append($0) }
         case PhoneBuild.recordType: PhoneBuild.decode(payload: payload).map { phoneBuilds.append($0) }
         default: break
         }
@@ -101,6 +103,7 @@ struct IngestBatch: Sendable {
         linkKeys += other.linkKeys
         placeEvents += other.placeEvents
         familyPlaces += other.familyPlaces
+        parentPhones += other.parentPhones
         phoneBuilds += other.phoneBuilds
         deletedRecordNames += other.deletedRecordNames
         raw += other.raw
@@ -111,6 +114,7 @@ struct IngestBatch: Sendable {
             && alerts.isEmpty
             && rules.isEmpty && pings.isEmpty && energy.isEmpty && pickups.isEmpty && policies.isEmpty && policyChanges.isEmpty && requests.isEmpty && grants.isEmpty
             && extraMinutes.isEmpty && limitsReached.isEmpty && linkKeys.isEmpty && placeEvents.isEmpty && familyPlaces.isEmpty
+            && parentPhones.isEmpty
             && phoneBuilds.isEmpty
             && deletedRecordNames.isEmpty && raw.isEmpty
     }
@@ -124,7 +128,7 @@ final class FamilyData {
     private struct Snapshot: Codable {
         /// Bump when stored types change: a snapshot of another version (or an unreadable one) is rebuilt from the
         /// raw records (`rebuildLocally`), or when those aren't whole, fetched again from scratch, shown meanwhile.
-        static let currentVersion = 17
+        static let currentVersion = 18
         var version = currentVersion
         var kids: [UUID: Kid] = [:]
         var items: [UUID: TrackedItem] = [:]
@@ -142,6 +146,8 @@ final class FamilyData {
         var extraMinutes: [UUID: ExtraMinuteUse] = [:]
         var limitsReached: [UUID: LimitReached] = [:]
         var familyPlaces: FamilyPlaces?
+        /// Each parent's phone, by its id (`ParentPhone`); optional so that a snapshot from before them still loads.
+        var parentPhones: [UUID: ParentPhone]?
         /// Each family phone's build, by phone id (`BuildCheck`). Optional, so an older snapshot still opens.
         var phoneBuilds: [UUID: PhoneBuild]?
         /// Where builds before link-key.json kept the nearby link's secret; read once, to move it.
@@ -186,6 +192,8 @@ final class FamilyData {
     /// The family's named places (PLAN.md §19).
     var places: [Place] { snapshot.familyPlaces?.places ?? [] }
     var familyPlaces: FamilyPlaces? { snapshot.familyPlaces }
+    /// Each parent's phone as it last said, this one's included once it has saved.
+    var parentPhones: [UUID: ParentPhone] { snapshot.parentPhones ?? [:] }
     /// Each family phone's build, by phone id, this phone's own included.
     var phoneBuilds: [UUID: PhoneBuild] { snapshot.phoneBuilds ?? [:] }
     /// "One more minute" taken on kids' block pages.
@@ -336,6 +344,9 @@ final class FamilyData {
         for places in batch.familyPlaces where places.updatedAt >= (snapshot.familyPlaces?.updatedAt ?? .distantPast) {
             snapshot.familyPlaces = places
         }
+        for phone in batch.parentPhones where phone.at >= (parentPhones[phone.id]?.at ?? .distantPast) {
+            snapshot.parentPhones = parentPhones.merging([phone.id: phone]) { _, new in new }
+        }
         for build in batch.phoneBuilds where build.seenAt >= (snapshot.phoneBuilds?[build.id]?.seenAt ?? .distantPast) {
             snapshot.phoneBuilds = (snapshot.phoneBuilds ?? [:]).merging([build.id: build]) { _, new in new }
         }
@@ -387,6 +398,12 @@ final class FamilyData {
     func samples(kid: UUID, day: DayKey) -> [UsageSample] {
         _ = revision
         return sampleStore.values(KidDay(kid: kid, day: day))
+    }
+
+    /// The first day this phone holds samples for, for a heat map of all time.
+    func firstSampleDay(kid: UUID) -> DayKey? {
+        _ = revision
+        return sampleStore.days(kid: kid).min()
     }
 
     /// Apple's pickups and notifications on the kid's phone that day, as last uploaded.
@@ -510,6 +527,13 @@ private final class KidDayStore<Value: Codable & Identifiable> where Value.ID ==
         let url = self.url(key)
         try? FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
         try? JSONEncoder.thyme.encode(Array(stored.values)).write(to: url, options: .atomic)
+    }
+
+    /// The days stored for a kid, from the files on disk and any not yet written.
+    func days(kid: UUID) -> Set<DayKey> {
+        let files = (try? FileManager.default.contentsOfDirectory(atPath: directory.appending(path: kid.uuidString).path)) ?? []
+        let stored = files.compactMap { $0.hasSuffix(".json") ? DayKey(string: String($0.dropLast(5))) : nil }
+        return Set(stored).union(cache.keys.filter { $0.kid == kid && !(cache[$0]?.isEmpty ?? true) }.map(\.day))
     }
 
     func forget(kid: UUID) {

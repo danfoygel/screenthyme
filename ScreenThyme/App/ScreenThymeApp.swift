@@ -21,6 +21,8 @@ struct ScreenThymeApp: App {
             } else if phase == .background {
                 // Before the link closes, so a parent's phone hears of it.
                 AppModel.shared.lockParentControls()
+                // Locking the phone sends the app here too: the next policy change asks for Face ID again.
+                AppModel.shared.lockPolicyEdits()
                 // iOS suspends the sockets anyway; closing them lets the other phone notice at once.
                 AppModel.shared.stopNearby()
                 if AppModel.shared.isKid {
