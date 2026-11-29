@@ -91,6 +91,8 @@ extension ScreenHelp {
                 "Requests for more time",
                 "**Approve** gives the time asked for, **Change** lets you give more or less, and **Decline** says "
                     + "no. A request to always allow an app has **Always allow** and **Decline**.",
+                "Approving asks for Face ID, unless it matched since you opened ScreenThyme, so no one else can "
+                    + "give time on your phone. Declining doesn't ask.",
                 "Your answer reaches your kid's phone through iCloud within a minute or two, or at once when the "
                     + "phones are near each other with ScreenThyme open."
             ),
@@ -179,7 +181,7 @@ extension ScreenHelp {
             topic(
                 "Parent controls on your kid's phone",
                 "Setup controls on your kid's phone are locked. With ScreenThyme open on it near this phone, "
-                    + "**Unlock for 15 minutes** opens them, and **Lock now** locks them again.",
+                    + "**Unlock for 15 minutes** opens them, after Face ID, and **Lock now** locks them again.",
                 "They also lock when ScreenThyme leaves the screen on your kid's phone."
             ),
             topic(
