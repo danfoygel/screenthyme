@@ -120,13 +120,20 @@ struct TimelineLanes: View {
         }
         .frame(height: 12)
         .background(alignment: .leading) {
-            // The widest label the axis can show, measured in this locale and text size.
-            Text(Date(timeIntervalSince1970: 22 * 3600).formatted(.dateTime.hour()))
-                .font(.caption2)
-                .fixedSize()
-                .hidden()
-                .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { labelWidth = max($0, 1) }
+            // The widest label the axis can show (10 PM, 12 PM…), measured in this locale and text size.
+            ZStack(alignment: .leading) {
+                ForEach(sampleHours, id: \.self) { hour in
+                    Text(hour.formatted(.dateTime.hour())).font(.caption2).fixedSize()
+                }
+            }
+            .hidden()
+            .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { labelWidth = max($0, 1) }
         }
+    }
+
+    /// Two-digit hours on this day in the local calendar, to measure the widest label.
+    private var sampleHours: [Date] {
+        [22, 12, 10].compactMap { Calendar.current.date(bySettingHour: $0, minute: 0, second: 0, of: dayStart) }
     }
 
     /// A dotted line down every lane at each tick's hour, behind the bars, on the bars' own scale.
