@@ -1,0 +1,14 @@
+#!/bin/zsh
+# Scrolls the iPhone Mirroring window: mirror-swipe <dy> [x y]
+# dy in points (negative scrolls the page down); x, y from the window's top-left (default: its middle).
+# The swipe goes through the HID tap, which reaches only the front window, so the mirror comes forward for it and
+# the app that was in front goes back after. MirrorSwipe itself can't bring another app forward from the background.
+[[ -x "$HOME/Applications/MirrorSwipe.app/Contents/MacOS/MirrorSwipe" ]] ||
+  { echo "MirrorSwipe isn't built: run Tools/MirrorSwipe/build.sh" >&2; exit 1; }
+front=$(lsappinfo info -only bundleid "$(lsappinfo front)" | sed -E 's/.*="(.*)"/\1/')
+open -a "iPhone Mirroring"
+sleep 0.6
+out=$(mktemp)
+open -W -g --stdout "$out" -a "$HOME/Applications/MirrorSwipe.app" --args "$@" hid 2>/dev/null
+cat "$out"; rm -f "$out"
+[[ -n "$front" && "$front" != "com.apple.ScreenContinuity" ]] && open -b "$front"
