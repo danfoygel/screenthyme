@@ -194,9 +194,11 @@ final class ScreenTour: XCTestCase {
         if !on() { print("TOUR test mode stayed off") }
     }
 
-    /// Opens Test mode from parent Settings, turning test mode on if it's off.
+    /// Opens Test mode from parent Settings › You, turning test mode on if it's off. Settings may still be on Your
+    /// phone from the last time.
     func openTestMode() {
         tab("Settings")
+        if !app.navigationBars["Your phone"].exists { tap("You") }
         if !tap("Test mode") {
             enableTestMode()
             tap("Test mode")
@@ -247,9 +249,9 @@ final class ScreenTour: XCTestCase {
         snap("p-settings")
         replay(onto: nil)
 
-        // A rule for Leo, then the same day again, so Alerts has alerts.
+        // An alert for Leo, then the same day again, so Alerts has alerts.
         openLeo("Rules and health")
-        if choose("New app used", from: "Add rule") { tap("Save") }
+        if choose("New app used", from: "Add alert") { tap("Save") }
         back(); back()
         replay(onto: "Leo")
 
@@ -368,13 +370,13 @@ final class ScreenTour: XCTestCase {
 
     func test4Rules() {
         openLeo("Rules and health")
-        tap("Apps seen")
+        tap("Seen (")
         snap("p-apps")
         back()
         tap("Raw usage")
         snap("p-raw")
         back()
-        if choose("Daily app limit", from: "Add rule") {
+        if choose("Daily app use", from: "Add alert") {
             snap("p-rule")
             if tap("What") { snap("p-what"); back() }
             tap("Cancel")
@@ -386,8 +388,11 @@ final class ScreenTour: XCTestCase {
         tap("Bug reports")
         snap("p-issues")
         back()
+        tap("You")
+        snap("p-myPhone")
         tap("Permissions")
         snap("p-perms")
+        back()
         back()
         tap("Report a problem")
         if appear(app.navigationBars["Report a problem"]) { snap("p-report") }
