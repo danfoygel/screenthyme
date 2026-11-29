@@ -153,6 +153,39 @@ public enum PlaceStays {
         if placed < 0.999 { result[.unknown, default: 0] += 1 - placed }
         return result
     }
+
+    /// The time from `start` to `end` cut where the phone moved between stays (sorted, as `build` makes them), each
+    /// part with where it was: time no stay covers is while moving, as in `usage`. An instant is one part.
+    public static func segments(start: Date, end: Date, stays: [PlaceStay]) -> [PlaceSegment] {
+        guard end > start else {
+            let stay = stays.first { $0.start <= start && start < $0.end }
+            return [PlaceSegment(whereabouts: stay?.whereabouts ?? .unknown, start: start, end: end)]
+        }
+        var segments: [PlaceSegment] = []
+        func add(_ whereabouts: Whereabouts, _ from: Date, _ to: Date) {
+            guard to > from else { return }
+            if let last = segments.last, last.whereabouts == whereabouts, last.end == from {
+                segments[segments.count - 1].end = to
+            } else {
+                segments.append(PlaceSegment(whereabouts: whereabouts, start: from, end: to))
+            }
+        }
+        var cursor = start
+        for stay in stays where stay.end > start && stay.start < end {
+            add(.unknown, cursor, stay.start)
+            add(stay.whereabouts, max(cursor, stay.start), min(end, stay.end))
+            cursor = max(cursor, min(end, stay.end))
+        }
+        add(.unknown, cursor, end)
+        return segments
+    }
+}
+
+/// Part of a stretch of time spent in one place (`PlaceStays.segments`).
+public struct PlaceSegment: Sendable, Hashable {
+    public var whereabouts: Whereabouts
+    public var start: Date
+    public var end: Date
 }
 
 extension PlaceEvent {
@@ -199,6 +232,19 @@ public struct LocationDay: Sendable {
         return seconds.map { ($0.key, $0.value) }
             .filter { $0.1 >= 1 }
             .sorted { a, b in (rank(a.0), -a.1) < (rank(b.0), -b.1) }
+    }
+
+    /// Up to `count` locations with the most use, most first (ties: the family's places, other locations, while
+    /// moving): the ones the day timeline colours.
+    public func topPlaces(_ count: Int = 5) -> [Whereabouts] {
+        Array(locations().sorted { a, b in
+            a.seconds != b.seconds ? a.seconds > b.seconds : Self.tieOrder(a.whereabouts) < Self.tieOrder(b.whereabouts)
+        }.prefix(count).map(\.whereabouts))
+    }
+
+    private static func tieOrder(_ whereabouts: Whereabouts) -> String {
+        if case let .place(id) = whereabouts { return "\(rank(whereabouts))\(id.uuidString)" }
+        return "\(rank(whereabouts))"
     }
 
     private static func rank(_ whereabouts: Whereabouts) -> Int {

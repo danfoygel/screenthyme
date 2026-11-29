@@ -97,13 +97,10 @@ struct UsageHeatmapView: View {
 
     private var hasPlaces: Bool { placeName != nil && !heatmap.places.isEmpty }
 
-    /// Distinct from each other and from the grey of other places; not the kid's colour, which could match one.
-    static let placeColors: [Color] = [.blue, .orange, .purple, .teal, .pink]
-
-    /// A top place's colour; grey for any other.
+    /// A top place's colour (`PlaceColors`, shared with the timeline); grey for any other.
     private func placeColor(_ whereabouts: Whereabouts?) -> Color {
-        guard let whereabouts, let index = heatmap.places.firstIndex(of: whereabouts) else { return .gray }
-        return Self.placeColors[index % Self.placeColors.count]
+        guard let whereabouts else { return PlaceColors.other }
+        return PlaceColors.color(whereabouts, in: heatmap.places)
     }
 
     private var placesLegend: some View {
@@ -112,7 +109,7 @@ struct UsageHeatmapView: View {
                 legendItem(placeName?(whereabouts) ?? "", color: placeColor(whereabouts))
             }
             if heatmap.cells.joined().contains(where: { $0.whereabouts == nil && ($0.seconds ?? 0) > 0 }) {
-                legendItem("Other places", color: .gray)
+                legendItem(PlaceColors.otherName, color: PlaceColors.other)
             }
         }
         .font(.caption2)
