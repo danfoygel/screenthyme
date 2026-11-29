@@ -34,6 +34,11 @@ final class BluetoothRadio: NSObject {
     private var misses: [UUID: Date] = [:]
     private static let lookalikeTime: TimeInterval = 600
     private static let missWindow: TimeInterval = 60
+    /// Kid phones whose last connection closed, and when: dialed again after `restTime`. Each dial wakes a kid app
+    /// in the background, and its usage changes once a minute at most; on the phones this halved the time a kid's
+    /// phone was awake. (It didn't stop the stalled channels, PLAN.md §17.)
+    private var lastClosed: [UUID: Date] = [:]
+    private static let restTime: TimeInterval = 25
 
     init(link: NearbyLink, configuration: NearbyLink.Configuration) {
         self.link = link
@@ -171,6 +176,7 @@ extension BluetoothRadio: @preconcurrency CBCentralManagerDelegate {
                         advertisementData: [String: Any], rssi RSSI: NSNumber) {
         guard peripherals[peripheral.identifier] == nil, link?.isDialing(peripheral.identifier) != true else { return }
         if let at = lookalikes[peripheral.identifier], Date().timeIntervalSince(at) < Self.lookalikeTime { return }
+        if let at = lastClosed[peripheral.identifier], Date().timeIntervalSince(at) < Self.restTime { return }
         link?.log("Bluetooth found \(peripheral.identifier.uuidString.prefix(8)), signal \(RSSI) dBm")
         peripherals[peripheral.identifier] = peripheral
         peripheral.delegate = self
@@ -231,7 +237,10 @@ extension BluetoothRadio: @preconcurrency CBPeripheralDelegate {
         }
         let transport = BluetoothTransport(channel: channel, label: String(peripheral.identifier.uuidString.prefix(8)))
         // When the link closes the connection, drop the Bluetooth connection too, so the next scan finds it again.
-        transport.whenDone = { [weak self] in self?.disconnect(peripheral, "connection closed") }
+        transport.whenDone = { [weak self] in
+            self?.lastClosed[peripheral.identifier] = Date()
+            self?.disconnect(peripheral, "connection closed, next dial in \(Int(Self.restTime)) s or later")
+        }
         link?.accept(transport, dialKey: peripheral.identifier, side: .dialer)
     }
 }

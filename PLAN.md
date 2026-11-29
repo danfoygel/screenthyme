@@ -861,7 +861,14 @@ the background, as does a kid's Wi-Fi side. A kid phone's Bluetooth side stays u
   ended (the ledger is in memory).
 - Tested with the kid's phone locked, its app in the background (and once ended by iOS) and Wi-Fi off. With a fixed
   20 s wake and the whole bundle each time, the parent got fresh data every ~30 s, and the kid's phone was awake
-  ~20 s of each.
+  ~20 s of each. With the short wake, only what changed (2 records, under 1 KB) and a parent waiting 25 s after a
+  close before dialing that phone again, a quick wake takes 3–6 s: over 7 minutes the kid's phone was awake 23% of
+  the time, and the parent got fresh data every ~40 s.
+- **Open: stalled channels.** About 1 wake in 3 opens a channel that carries nothing for 20–40 s. The parent's hello
+  never reaches the kid, and what the kid sent reaches the parent only 8–22 s after the kid closed the channel. The
+  20 s limit and the parent's 45 s one end it, and nothing is lost (an unconfirmed wake resends). The delay before
+  re-dialing doesn't cause it (stalls came 33–38 s after a close, and a dial 13 s after one was fast). Next: iOS's
+  Bluetooth logs from the kid's phone during a stall.
 - A scan for a backgrounded iPhone's service also reports other iPhones' backgrounded apps whose ids collide in iOS's
   compressed form; a device without our service twice within a minute is skipped for 10 minutes (once isn't enough: a kid
   phone has none for a moment while it publishes a new channel, as after a relaunch for Bluetooth).
