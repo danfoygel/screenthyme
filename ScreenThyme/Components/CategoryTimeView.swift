@@ -79,7 +79,7 @@ struct CategoryTimeView: View {
             let total = DayTotal(timeline, items: items, policy: policy, mirrored: mirrored)
             return (Self.categories(timeline, items: items, policy: policy, mirrored: mirrored), items, total)
         case .thisPhone:
-            let items = Dictionary(AppGroup.loadItems().map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
+            let items = Dictionary(AppGroup.loadNamedItems().map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
             let timeline = Reconstructor.build(model.config.dayInput(day))
             let mirrored = Enforcer.webMirrored(items)
             let policy = AppGroup.loadPolicy() ?? Policy(kidID: model.config.kid?.id ?? UUID())

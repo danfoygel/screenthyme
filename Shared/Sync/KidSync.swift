@@ -7,7 +7,8 @@ import ThymeCore
 /// wake (every minute of use; `interval` only skips back-to-back wakes), and `TimeGrant.<request>` for open requests
 /// and for running approvals, which a parent may end early.
 /// A parent's change reaches a phone in use within about a minute. The family's places (`FamilyPlaces`) come the same
-/// way, for the app to fence (`PlaceWatcher`).
+/// way, for the app to fence (`PlaceWatcher`), and so do the names parents gave apps (`AppNames`), for the kid's
+/// screens, alerts and the block page.
 enum KidSync {
     static let interval: TimeInterval = 45
 
@@ -25,9 +26,10 @@ enum KidSync {
         let ruleSetID = id(RuleSet.recordType, kid.id)
         let policyID = id(Policy.recordType, kid.id)
         let placesID = id(FamilyPlaces.recordType, FamilyPlaces.fixedID)
+        let namesID = id(AppNames.recordType, AppNames.fixedID)
         var ids = open.map { id(TimeGrant.recordType, $0.id) }
         // A parent may end a running approval early: the same record, with its end.
-        if due { ids += [ruleSetID, policyID, placesID] + runningGrants(now: now).map { id(TimeGrant.recordType, $0) } }
+        if due { ids += [ruleSetID, policyID, placesID, namesID] + runningGrants(now: now).map { id(TimeGrant.recordType, $0) } }
         do {
             let results = try await store.database.records(for: ids)
             for (recordID, result) in results {
@@ -41,6 +43,8 @@ enum KidSync {
                         Enforcer.apply(grant, now: now)
                     } else if let places = FamilyPlaces.decode(record) {
                         saveFamilyPlaces(places)
+                    } else if let names = AppNames.decode(record) {
+                        saveAppNames(names)
                     }
                 case let .failure(error as CKError) where error.code == .unknownItem:
                     // No RuleSet yet: keep what we have. No Policy: nothing to enforce. No grant: still waiting.
@@ -104,6 +108,14 @@ enum KidSync {
             try? FileManager.default.createDirectory(at: AppGroup.familyPlacesURL.deletingLastPathComponent(),
                                                      withIntermediateDirectories: true)
             AppGroup.save(places, to: AppGroup.familyPlacesURL)
+        }
+    }
+
+    /// Stores the names parents gave apps if newer.
+    static func saveAppNames(_ names: AppNames) {
+        AppGroup.withLock("app-names") {
+            guard names.updatedAt > (AppGroup.appNames()?.updatedAt ?? .distantPast) else { return }
+            AppGroup.save(names, to: AppGroup.appNamesURL)
         }
     }
 

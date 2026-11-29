@@ -63,7 +63,8 @@ public enum HealthEvaluator {
         case "approved": issues.append(.dataAccessLost)
         default: issues.append(.notAuthorized(status: latest.authStatus))
         }
-        let missing = latest.expectedActivities.filter { !latest.activeActivities.contains($0) }
+        // The wake alarm's: the Enforcer re-registers its own at every wake.
+        let missing = latest.expectedActivities.filter { !EnforcementActivity.owns($0) && !latest.activeActivities.contains($0) }
         if !missing.isEmpty {
             issues.append(.activitiesMissing(missing))
         }
