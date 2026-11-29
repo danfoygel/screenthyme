@@ -53,10 +53,10 @@ extension ScreenHelp {
             ),
             topic(
                 "Timeline and charts",
-                "The **Timeline** has a strip for when the phone was in use, then a row for each app. A fainter "
-                    + "block means the app was in use for only part of that time. An app's use under 2 minutes is "
-                    + "left out, as in the **Day timeline**; its **Hide short use** option shows it here too. Tap a "
-                    + "block for its times.",
+                "The **Timeline**'s first row, **In use**, shows when the phone was in use (faint where its exact "
+                    + "minutes are estimated), then a row for each app. A fainter block means the app was in use for "
+                    + "only part of that time. An app's use under 2 minutes is left out, as in the **Day timeline**; "
+                    + "its **Hide short use** option shows it here too. Tap a block for its times.",
                 "When your kid's phone shares its location, the timeline is coloured by where the phone was: the "
                     + "five places with the most use that day (other locations and while moving count too) get "
                     + "colours, named under the timeline, and the rest are grey. A block changes colour where the "
