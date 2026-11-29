@@ -3,14 +3,48 @@ import SwiftUI
 import ThymeCore
 import UIKit
 
+/// Each kid's rules and phone health, then each parent's phone, then the family (PLAN.md §4.8). This phone's own
+/// settings are under its row (`MyPhoneSettingsView`).
 struct ParentSettingsView: View {
     @Environment(AppModel.self) private var model
     @State private var share: CKShare?
     @State private var preparingShare = false
+    @State private var notifications: PermissionState?
 
     var body: some View {
         NavigationStack {
             Form {
+                RebuildingNotice()
+                Section {
+                    ForEach(model.data.sortedKids) { kid in
+                        NavigationLink { KidSettingsView(kid: kid) } label: { KidSummaryRow(kid: kid) }
+                    }
+                    if model.data.kids.isEmpty {
+                        Text("Kids appear once their phone joins the family.").foregroundStyle(.secondary)
+                    }
+                } header: {
+                    Text("Kids")
+                }
+                Section {
+                    let now = Date()
+                    let mine = model.thisParentPhone(notifications: notifications, now: now)
+                    NavigationLink { MyPhoneSettingsView() } label: {
+                        HealthSummaryRow(title: "You", tag: mine.isTest ? "TEST" : nil,
+                                         detail: mine.name.isEmpty ? "Add your name" : mine.name,
+                                         badge: HealthBadge.parent(mine, isThisPhone: true, now: now, relative: Format.relative))
+                    }
+                    ForEach(otherParentPhones) { phone in
+                        NavigationLink { ParentPhoneView(phone: phone) } label: {
+                            HealthSummaryRow(title: phone.displayName, tag: phone.isTest ? "TEST" : nil,
+                                             detail: "Version \(phone.appVersion)",
+                                             badge: HealthBadge.parent(phone, now: now, relative: Format.relative))
+                        }
+                    }
+                } header: {
+                    Text("Parents")
+                } footer: {
+                    Text("Tap yours for this phone's settings. The other parent's phone shows up once it runs this version and has synced.")
+                }
                 Section {
                     if let family = model.config.family {
                         LabeledContent("Family", value: family.isOwner ? "You own it" : "Joined")
@@ -27,57 +61,26 @@ struct ParentSettingsView: View {
                         Button("Create family") { Task { await model.createFamily() } }
                         Text("Or open the invite link from the parent who created it.").foregroundStyle(.secondary)
                     }
+                    NavigationLink("Bug reports") { IssueTrackerView() }
+                    NavigationLink("CloudKit records") { CloudRecordsView() }
                 } header: {
                     Text("Family")
                 } footer: {
-                    Text("Invite the other parent and each kid's Apple Account with read/write permission. Kids open the link on their own phone.")
-                }
-                Section {
-                    TextField("Your name", text: Binding(get: { model.config.parentName ?? "" },
-                                                         set: { name in model.update { $0.parentName = name } }))
-                        .textContentType(.givenName)
-                        .submitLabel(.done)
-                } header: {
-                    Text("You")
-                } footer: {
-                    Text("What your kids call you, like “Mom” or “Dad”. Their phone shows it when you answer a request for more time.")
-                }
-                Section("Kids") {
-                    ForEach(model.data.sortedKids) { kid in
-                        NavigationLink(kid.displayName) { KidSettingsView(kid: kid) }
-                    }
-                }
-                Section {
-                    LabeledContent("Kids' phones", value: model.nearby.summary)
-                    if PendingSaves.count > 0 {
-                        LabeledContent("Waiting for the internet", value: "\(PendingSaves.count) changes")
-                    }
-                } header: {
-                    Text("Nearby")
-                } footer: {
-                    Text("With ScreenThyme open on both phones and Wi-Fi on, a kid's phone nearby sends its usage and requests for more time straight to this one, and gets your answers back, with no internet needed.")
+                    Text("Invite the other parent and each kid's Apple Account with read/write permission. Kids open the link on their own phone. The bug at the top right of every screen reports a problem; Bug reports sets where it goes.")
                 }
                 PhoneBuildsSection()
-                Section {
-                    NavigationLink("Bug reports") { IssueTrackerView() }
-                } footer: {
-                    Text("The bug at the top right of every screen reports a problem, on kids' phones and here. It becomes an issue on GitHub.")
-                }
-                Section {
-                    NavigationLink("Permissions") { PermissionsView() }
-                    NavigationLink("CloudKit records") { CloudRecordsView() }
-                    Button("Allow notifications") { Task { await Notifier.requestPermission() } }
-                    Button("Re-install push subscriptions") { Task { await model.reinstallSubscriptions() } }
-                }
-                TestModeSection()
             }
-            .scrollDismissesKeyboard(.interactively)
             .navigationTitle("Settings")
             .bugButton(help: .parentSettings)
+            .task { notifications = await DevicePermissions.notifications }
             .sheet(item: Binding(get: { share.map(IdentifiedShare.init) }, set: { share = $0?.share })) { item in
                 CloudSharingView(share: item.share)
             }
         }
+    }
+
+    private var otherParentPhones: [ParentPhone] {
+        ParentPhone.others(model.data.parentPhones.values, thisPhone: BugReportQueue.phoneID, now: Date())
     }
 }
 
@@ -194,7 +197,7 @@ struct KidSettingsView: View {
                     }
                 }
                 Button("Ping now") { Task { await model.ping(kid) } }
-                NavigationLink("Apps seen (\(model.data.items(for: kid.id).count))") { TrackedItemsView(kid: kid) }
+                NavigationLink("Seen (\(TrackedItem.seenSummary(model.data.items(for: kid.id).values)))") { TrackedItemsView(kid: kid) }
                 NavigationLink("Raw usage") {
                     RawUsageView(items: model.data.items(for: kid.id), samples: { model.data.samples(kid: kid.id, day: $0) },
                                  day: DayKey(Date()))
@@ -247,7 +250,7 @@ struct KidSettingsView: View {
             } footer: {
                 Text("Measured by iOS for ScreenThyme's own code on \(kid.displayName)'s phone. Work iOS does for us in its own processes (Screen Time tracking, iCloud transfers) isn't included.")
             }
-            Section("Rules") {
+            Section {
                 ForEach(model.data.rules(for: kid.id)) { rule in
                     Button {
                         editing = rule
@@ -260,20 +263,20 @@ struct KidSettingsView: View {
                     }
                     .swipeActions { Button("Delete", role: .destructive) { Task { await model.delete(rule) } } }
                 }
-                Menu("Add rule") {
-                    Button("Bedtime") {
+                Menu("Add alert") {
+                    Button("Used at bedtime") {
                         editing = Rule(kidID: kid.id, condition: .quietHours(name: "Bedtime", startMinute: 21 * 60 + 30,
                                                                              endMinute: 7 * 60, weekdays: [], repeatEvery: 30))
                     }
-                    Button("School hours") {
+                    Button("Used during school") {
                         editing = Rule(kidID: kid.id, condition: .quietHours(name: "School", startMinute: 8 * 60,
                                                                              endMinute: 15 * 60, weekdays: [2, 3, 4, 5, 6],
                                                                              repeatEvery: 30))
                     }
-                    Button("Daily phone total") {
+                    Button("Daily phone use") {
                         editing = Rule(kidID: kid.id, condition: .dailyThreshold(itemID: nil, minutes: 180))
                     }
-                    Button("Daily app limit") {
+                    Button("Daily app use") {
                         editing = Rule(kidID: kid.id, condition: .dailyThreshold(itemID: model.data.items(for: kid.id).values
                             .first { $0.kind == .app }?.id, minutes: 60))
                     }
@@ -284,6 +287,10 @@ struct KidSettingsView: View {
                                                                             wakingEndMinute: 22 * 60))
                     }
                 }
+            } header: {
+                Text("Alerts")
+            } footer: {
+                Text(RuleEditor.alertsOnly)
             }
         }
         .navigationTitle(kid.displayName)
@@ -302,6 +309,9 @@ struct RuleEditor: View {
     let items: [UUID: TrackedItem]
     let onSave: (Rule) -> Void
 
+    /// Rules share names with Screen Time's blocking features, so both screens say which is which.
+    static let alertsOnly = "Alerts notify you; they don't block anything. To block, use Screen Time › Downtime and App Limits."
+
     var body: some View {
         NavigationStack {
             Form {
@@ -317,7 +327,7 @@ struct RuleEditor: View {
                     minutePicker("Ends", end) {
                         rule.condition = .quietHours(name: name, startMinute: start, endMinute: $0, weekdays: weekdays, repeatEvery: repeatEvery)
                     }
-                    Stepper("Remind every \(repeatEvery) min", value: Binding(get: { repeatEvery }, set: {
+                    Stepper("Alert again every \(repeatEvery) min", value: Binding(get: { repeatEvery }, set: {
                         rule.condition = .quietHours(name: name, startMinute: start, endMinute: end, weekdays: weekdays, repeatEvery: $0)
                     }), in: 5...120, step: 5)
                     Section("Days (empty = every day)") {
@@ -362,6 +372,7 @@ struct RuleEditor: View {
                         rule.condition = .staleness(hours: hours, wakingStartMinute: start, wakingEndMinute: $0)
                     }
                 }
+                Section {} footer: { Text(Self.alertsOnly) }
             }
             .navigationTitle(rule.condition.summary)
             .bugButton(help: .ruleEditor)
@@ -388,32 +399,47 @@ struct RuleEditor: View {
     }
 }
 
-/// Every app and website seen on the kid's phone, as this device renders it (Apple's label if it can, S2).
+/// Every app, website and category in Apple's data from the kid's phone, as this device renders it (Apple's label if
+/// it can, S2), then the scan's items that still have a token. The per-kind counts match the "Seen" row.
 struct TrackedItemsView: View {
     @Environment(AppModel.self) private var model
     let kid: Kid
 
     var body: some View {
         let items = model.data.items(for: kid.id).values
+        let scanned = items.filter { $0.isScanned && $0.tokenData != nil }
+            .sorted { ($0.kind.rawValue, $0.firstSeen, $0.identifier) < ($1.kind.rawValue, $1.firstSeen, $1.identifier) }
         List {
             ForEach(ItemKind.allCases, id: \.self) { kind in
-                let group = items.filter { $0.kind == kind }.sorted { $0.displayName.lowercased() < $1.displayName.lowercased() }
+                let group = items.filter { $0.kind == kind && !$0.isScanned }
+                    .sorted { $0.displayName.lowercased() < $1.displayName.lowercased() }
                 if !group.isEmpty {
                     Section("\(kind.pluralTitle) · \(group.count)") {
-                        ForEach(group) { item in
-                            ItemDetailsLink(item: item) {
-                                VStack(alignment: .leading) {
-                                    ItemName(item: item)
-                                    Text(item.identifier).font(.caption).foregroundStyle(.secondary)
-                                }
-                            }
-                        }
+                        ForEach(group) { row($0) }
                     }
+                }
+            }
+            if !scanned.isEmpty {
+                Section {
+                    ForEach(scanned) { row($0) }
+                } header: {
+                    Text("From the app scan · \(scanned.count)")
+                } footer: {
+                    Text("Each has the token Downtime and limits need. Most are the same app, website or category as one above; ones not matched yet are in the matches rows.")
                 }
             }
         }
         .navigationTitle("\(kid.displayName)'s apps")
         .bugButton(help: .appsSeen)
+    }
+
+    private func row(_ item: TrackedItem) -> some View {
+        ItemDetailsLink(item: item) {
+            VStack(alignment: .leading) {
+                ItemName(item: item)
+                Text(item.identifier).font(.caption).foregroundStyle(.secondary)
+            }
+        }
     }
 }
 

@@ -61,6 +61,14 @@ public struct PolicyRuleSet: Codable, Sendable, Hashable, Identifiable {
         Self.days(weekdays, calendar: calendar)
     }
 
+    /// "1 Downtime · 2 limits · 3 blocked · 2 warnings · breaks", or "No rules".
+    public var summary: String {
+        let parts = [(downtime.count, "Downtime", "Downtime"), (limits.count, "limit", "limits"),
+                     (blocked.count, "blocked", "blocked"), (limitWarningPercents.count, "warning", "warnings")]
+            .filter { $0.0 > 0 }.map { "\($0.0) \($0.0 == 1 ? $0.1 : $0.2)" } + (breaks.enabled ? ["breaks"] : [])
+        return parts.isEmpty ? "No rules" : parts.joined(separator: " · ")
+    }
+
     public static func days(_ weekdays: Set<Int>, calendar: Calendar = .current) -> String {
         if weekdays.isEmpty { return "Only when chosen" }
         if weekdays.count == 7 { return "Every day" }
@@ -140,6 +148,15 @@ extension Policy {
 
     /// The ruleset with `id`.
     public func ruleSet(_ id: UUID) -> PolicyRuleSet? { ruleSets.first { $0.id == id } }
+
+    /// The rules in effect on the day of `date` in one line, for a kid's row on a parent's Settings: "Weekday: 1 Downtime
+    /// · 2 limits", "Not enforced" when the policy is off. A policy from before rulesets has its own rules every day.
+    public func ruleSetSummary(on date: Date, calendar: Calendar = .current) -> String {
+        guard enabled else { return "Not enforced" }
+        if let set = ruleSet(on: date, calendar: calendar) { return "\(set.name): \(set.summary)" }
+        return PolicyRuleSet(name: "", downtime: downtime, limits: limits, blocked: blocked,
+                             limitWarningPercents: limitWarningPercents, breaks: breaks ?? BreakRule(enabled: false)).summary
+    }
 
     /// The ruleset in effect on the day of `date`: the one chosen for it, else the one for its weekday, else the first.
     /// Nil for a policy without rulesets.
