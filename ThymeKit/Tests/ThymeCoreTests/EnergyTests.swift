@@ -105,6 +105,21 @@ struct EnergyTests {
         var unknown = report
         unknown.deviceModel = "iPhone99,1"
         #expect(unknown.batteryFraction == nil)
+        unknown.deviceModel = "arm64"  // the Simulator
+        #expect(unknown.batteryFraction == nil)
+
+        var current = report
+        current.deviceModel = "iPhone18,3"  // iPhone 17: 14.35 Wh = 51,660 J, so 516.6 J is 1%
+        current.monitor.energyNanojoules = 516_600_000_000
+        #expect(abs((current.batteryFraction ?? 0) - 0.01) < 1e-9)
+    }
+
+    @Test func batteryCapacitiesArePlausible() {
+        // An iPhone battery holds 5–25 Wh: a value outside it is mAh taken for Wh, or a dropped decimal.
+        for (model, wattHours) in BatteryCapacity.wattHours {
+            #expect((5...25).contains(wattHours), "\(model): \(wattHours) Wh")
+        }
+        #expect(BatteryCapacity.wattHours.count >= 30)
     }
 
     @Test func batteryComesFromTheNewerOfHeartbeatAndReports() {
