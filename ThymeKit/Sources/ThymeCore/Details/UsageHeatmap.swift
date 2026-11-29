@@ -4,7 +4,8 @@ import Foundation
 /// (`Range`: the last week, 4 weeks, year, or since the first reported day). Apple's samples fall within one hour each (`Sampler`), so a sample counts in its start's hour, and one day's
 /// hour counts at most an hour: samples counted twice can't raise it past that. An hour is averaged over the days the
 /// phone reported any use, up to now: a day without reports is unknown, not unused, and today's later hours haven't
-/// happened yet.
+/// happened yet. Given where the phone was (`PlaceStay`s), each hour also names the place with the most use in it, when
+/// where the phone was is known for at least half of that use.
 public struct UsageHeatmap: Sendable, Hashable {
     public struct Cell: Sendable, Hashable {
         /// `Calendar`'s weekday: 1 is Sunday.
@@ -14,12 +15,21 @@ public struct UsageHeatmap: Sendable, Hashable {
         public var seconds: Double?
         /// The reported days the average is over.
         public var days: Int
+        /// Whether where the phone was is known for at least half of the hour's use, over the span. False with no
+        /// use, or in a heat map without places.
+        public var isPlaced: Bool
+        /// Where most of the hour's use was, when it `isPlaced` and that's one of the heat map's `places`; nil for
+        /// another place, a location not known, no use, or a heat map without places.
+        public var whereabouts: Whereabouts?
 
-        public init(weekday: Int, hour: Int, seconds: Double?, days: Int) {
+        public init(weekday: Int, hour: Int, seconds: Double?, days: Int, isPlaced: Bool = false,
+                    whereabouts: Whereabouts? = nil) {
             self.weekday = weekday
             self.hour = hour
             self.seconds = seconds
             self.days = days
+            self.isPlaced = isPlaced || whereabouts != nil
+            self.whereabouts = whereabouts
         }
     }
 
@@ -73,11 +83,17 @@ public struct UsageHeatmap: Sendable, Hashable {
     public var reportedDays: Int
     /// The busiest hour's average.
     public var max: Double
+    /// The places with the most use over the whole span, most first, at most `topPlaces`: they get colours. Empty
+    /// without stays.
+    public var places: [Whereabouts]
 
-    public init(cells: [[Cell]], reportedDays: Int, spanDays: Int = Self.days) {
+    public static let topPlaces = 5
+
+    public init(cells: [[Cell]], reportedDays: Int, spanDays: Int = Self.days, places: [Whereabouts] = []) {
         self.cells = cells
         self.reportedDays = reportedDays
         self.spanDays = spanDays
+        self.places = places
         max = cells.joined().compactMap(\.seconds).max() ?? 0
     }
 
@@ -91,12 +107,22 @@ public struct UsageHeatmap: Sendable, Hashable {
     }
 
     /// From each day's samples (all the kid's, any app) over the last `days` days, today too, counting the ones
-    /// `counts` picks.
+    /// `counts` picks. With `stays` (where the phone was over those days), each sample's seconds are shared out by how
+    /// much of it each stay covers, from the first stay on and only on days with one: before then, or on a day the
+    /// phone said nothing (location off), where it was isn't known, which isn't while moving. An hour names a place
+    /// only when that share-out covers at least half of its use, so a few placed minutes can't colour a square that's
+    /// mostly use from before location sharing.
     public static func build(today: DayKey, now: Date, days: Int = Self.days, calendar: Calendar = .current,
+                             stays: [PlaceStay]? = nil,
                              samples: (DayKey) -> [UsageSample], counts: (UsageSample) -> Bool) -> UsageHeatmap {
         var seconds = Array(repeating: Array(repeating: 0.0, count: 24), count: 7)
+        var byPlace = Array(repeating: Array(repeating: [Whereabouts: Double](), count: 24), count: 7)
+        // Each hour's use before the one-hour cap, to compare its placed share with.
+        var used = Array(repeating: Array(repeating: 0.0, count: 24), count: 7)
+        var placeTotals: [Whereabouts: Double] = [:]
         var covered = Array(repeating: Array(repeating: 0, count: 24), count: 7)
         var reportedDays = 0
+        let placesFrom = stays?.map(\.start).min()
         for back in 0..<Swift.max(days, 1) {
             let day = today.adding(days: -back, calendar: calendar)
             let all = samples(day)
@@ -108,23 +134,42 @@ public struct UsageHeatmap: Sendable, Hashable {
                 guard let hourStart = calendar.date(byAdding: .hour, value: hour, to: start), hourStart < now else { break }
                 covered[weekday][hour] += 1
             }
+            let dayStays = stays.map { PlaceStays.clip($0, to: DateInterval(start: start, end: day.end(in: calendar))) }
+                .flatMap { $0.isEmpty ? nil : $0 }
             var byHour = [Int: [Int: Double]]()
             for sample in all where counts(sample) && sample.seconds > 0 {
                 let parts = calendar.dateComponents([.weekday, .hour], from: sample.start)
                 byHour[parts.weekday! - 1, default: [:]][parts.hour!, default: 0] += sample.seconds
+                used[parts.weekday! - 1][parts.hour!] += sample.seconds
+                if let dayStays, let placesFrom, sample.start >= placesFrom {
+                    for (whereabouts, share) in PlaceStays.shares(start: sample.start, end: sample.end, stays: dayStays) {
+                        byPlace[parts.weekday! - 1][parts.hour!][whereabouts, default: 0] += sample.seconds * share
+                        placeTotals[whereabouts, default: 0] += sample.seconds * share
+                    }
+                }
             }
             for (weekday, hours) in byHour {
                 for (hour, used) in hours { seconds[weekday][hour] += Swift.min(used, 3600) }
             }
         }
+        // Most use first; ties by kind (the family's places, other locations, while moving), then id, so it's stable.
+        let ranked = placeTotals.filter { $0.value > 0 }.sorted { a, b in
+            a.value != b.value ? a.value > b.value : a.key.order < b.key.order
+        }.map(\.key)
+        let order = Dictionary(uniqueKeysWithValues: ranked.enumerated().map { ($1, $0) })
+        let places = Array(ranked.prefix(topPlaces))
         let cells = (0..<7).map { weekday in
             (0..<24).map { hour in
                 let days = covered[weekday][hour]
+                let placed = byPlace[weekday][hour].values.reduce(0, +)
+                let isPlaced = placed > 0 && placed * 2 >= used[weekday][hour]
+                let top = !isPlaced ? nil : byPlace[weekday][hour].filter { $0.value > 0 }
+                    .max { a, b in a.value != b.value ? a.value < b.value : order[a.key]! > order[b.key]! }?.key
                 return Cell(weekday: weekday + 1, hour: hour, seconds: days == 0 ? nil : seconds[weekday][hour] / Double(days),
-                            days: days)
+                            days: days, isPlaced: isPlaced, whereabouts: top.flatMap { places.contains($0) ? $0 : nil })
             }
         }
-        return UsageHeatmap(cells: cells, reportedDays: reportedDays, spanDays: Swift.max(days, 1))
+        return UsageHeatmap(cells: cells, reportedDays: reportedDays, spanDays: Swift.max(days, 1), places: places)
     }
 
     /// The minutes in an hour where each level from 2 to 4 starts.
@@ -135,5 +180,16 @@ public struct UsageHeatmap: Sendable, Hashable {
     public func level(_ cell: Cell) -> Int {
         guard let seconds = cell.seconds, seconds > 0 else { return 0 }
         return 1 + Self.levelMinutes.filter { seconds >= $0 * 60 }.count
+    }
+}
+
+extension Whereabouts {
+    /// For ordering ties: the family's places by id, then other locations, then while moving.
+    var order: String {
+        switch self {
+        case let .place(id): "0\(id.uuidString)"
+        case .elsewhere: "1"
+        case .unknown: "2"
+        }
     }
 }

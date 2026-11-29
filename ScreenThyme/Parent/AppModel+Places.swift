@@ -36,6 +36,16 @@ extension AppModel {
                            day: DateInterval(start: day.start(), end: day.end()), now: now)
     }
 
+    /// Where the kid's phone was over the heat map's days, to colour it by place; nil when the phone said nothing
+    /// about where it was (location is off).
+    func heatmapStays(kid: UUID, days: Int = UsageHeatmap.days, now: Date = Date()) -> [PlaceStay]? {
+        let today = DayKey(now)
+        let events = data.placeEvents(kid: kid, from: today.adding(days: -(days + LocationDay.lookbackDays)),
+                                      through: today)
+        guard !events.isEmpty else { return nil }
+        return PlaceStays.build(events, places: data.places, now: now)
+    }
+
     /// Whether the kid's phone watches where it is: its heartbeat reports location access only then.
     func tracksLocation(_ kid: UUID) -> Bool {
         data.heartbeats[kid]?.location != nil

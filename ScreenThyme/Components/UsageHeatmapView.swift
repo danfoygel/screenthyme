@@ -3,9 +3,14 @@ import ThymeCore
 
 /// When in the week use happens (`UsageHeatmap`), GitHub's way: weekdays down, hours across, darker for more use on
 /// average (fixed bands of minutes, `UsageHeatmap.level`). Hollow squares are hours no reported day covers yet. Tap a square for its numbers.
+/// With places (a parent's view of a kid who shares location), each square takes the colour of the place with the most
+/// use in that hour, from a fixed palette for the top places and grey for the rest (or where the phone was isn't
+/// known), with a legend naming them and a line saying what the colours mean.
 /// A picker above chooses the span (`UsageHeatmap.Range`), the same on every screen and kept on the phone.
 struct UsageHeatmapView: View {
     var tint: Color = .accentColor
+    /// Names a place; given with a heat map that has places.
+    var placeName: ((Whereabouts) -> String)?
     /// Changes when the data does, so the heat map is built again; redraws don't rebuild it.
     var refresh: Int = 0
     let build: (UsageHeatmap.Range) -> UsageHeatmap
@@ -63,6 +68,10 @@ struct UsageHeatmapView: View {
                 Spacer(minLength: 8)
                 legend
             }
+            if hasPlaces {
+                placesLegend
+                Text(Self.placesFooter).font(.caption2).foregroundStyle(.secondary)
+            }
         }
         .padding(.vertical, 4)
         .task(id: "\(range.rawValue).\(refresh)") { heatmap = build(range) }
@@ -87,7 +96,44 @@ struct UsageHeatmapView: View {
 
     private func fill(_ cell: UsageHeatmap.Cell) -> Color {
         guard cell.seconds != nil else { return .clear }
-        return Self.fill(level: heatmap.level(cell), tint: tint)
+        return Self.fill(level: heatmap.level(cell), tint: hasPlaces ? placeColor(cell.whereabouts) : tint)
+    }
+
+    private var hasPlaces: Bool { placeName != nil && !heatmap.places.isEmpty }
+
+    /// A top place's colour (`PlaceColors`, shared with the timeline); grey for any other.
+    private func placeColor(_ whereabouts: Whereabouts?) -> Color {
+        guard let whereabouts else { return PlaceColors.other }
+        return PlaceColors.color(whereabouts, in: heatmap.places)
+    }
+
+    private var placesLegend: some View {
+        LazyVGrid(columns: [GridItem(.adaptive(minimum: 110), alignment: .leading)], alignment: .leading, spacing: 4) {
+            ForEach(heatmap.places, id: \.self) { whereabouts in
+                legendItem(placeName?(whereabouts) ?? "", color: placeColor(whereabouts))
+            }
+            if let greyName { legendItem(greyName, color: PlaceColors.other) }
+        }
+        .font(.caption2)
+        .foregroundStyle(.secondary)
+        .accessibilityElement(children: .combine)
+    }
+
+    /// What the grey squares are: other places, hours where the location isn't known, or both; nil when none are.
+    private var greyName: String? {
+        let grey = heatmap.cells.joined().filter { $0.whereabouts == nil && ($0.seconds ?? 0) > 0 }
+        let other = grey.contains(where: \.isPlaced), unknown = grey.contains { !$0.isPlaced }
+        return other && unknown ? "\(PlaceColors.otherName) or not known" : other ? PlaceColors.otherName
+            : unknown ? Self.notKnownName : nil
+    }
+
+    private static let notKnownName = "Location not known"
+
+    private func legendItem(_ name: String, color: Color) -> some View {
+        HStack(spacing: 4) {
+            Circle().fill(color).frame(width: 8, height: 8)
+            Text(name).lineLimit(1)
+        }
     }
 
     static func fill(level: Int, tint: Color) -> Color {
@@ -98,7 +144,8 @@ struct UsageHeatmapView: View {
         HStack(spacing: spacing) {
             Text("Less").padding(.trailing, 2)
             ForEach(0..<5, id: \.self) { level in
-                RoundedRectangle(cornerRadius: 2).fill(Self.fill(level: level, tint: tint)).frame(width: 10, height: 10)
+                RoundedRectangle(cornerRadius: 2).fill(Self.fill(level: level, tint: hasPlaces ? .gray : tint))
+                    .frame(width: 10, height: 10)
             }
             Text("More").padding(.leading, 2)
         }
@@ -111,6 +158,8 @@ struct UsageHeatmapView: View {
 
     static let footer = "Average use in each hour of the week over the chosen period, on the days the phone reported use. Darker squares mean 5, 15 and 30 min or more. Tap a square for its numbers."
 
+    static let placesFooter = "Each square's colour is where most of that hour's use was; grey when that's another place or isn't known."
+
     private var summary: String {
         guard let busiest = heatmap.busiest else { return "No use \(range.period)." }
         return "Busiest: \(describe(busiest))"
@@ -122,7 +171,9 @@ struct UsageHeatmapView: View {
         let hours = "\(Self.hourStart(cell.hour).formatted(.dateTime.hour()))–\(Self.hourStart(cell.hour + 1).formatted(.dateTime.hour()))"
         guard let seconds = cell.seconds else { return "\(day) \(hours): not reported yet" }
         let use = seconds == 0 ? "no use" : seconds < 30 ? "under 1 min" : Format.minutes(Int((seconds / 60).rounded()))
-        return "\(day) \(hours): \(use) on average, over \(cell.days) \(cell.days == 1 ? "day" : "days")"
+        let place = !hasPlaces || seconds == 0 ? "" : !cell.isPlaced ? ", location not known"
+            : ", mostly at \(cell.whereabouts.map { placeName?($0) ?? "" } ?? "other places")"
+        return "\(day) \(hours): \(use) on average, over \(cell.days) \(cell.days == 1 ? "day" : "days")\(place)"
     }
 
     /// `hour` o'clock on a day without a clock change, for its label (24 is the next midnight).
