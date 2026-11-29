@@ -169,6 +169,7 @@ Apple's Screen Time.
 | `LinkKey` | the nearby link's family secret (§17) |
 | `IssueTracker` | the bug repository and token (§18) |
 | `PlaceEvent`, `FamilyPlaces` | where the kid's phone was, and the family's named places (§19) |
+| `ParentPhone` | one per parent phone (`ParentPhone.<phone id>`): name, model, app version, battery, Low Power Mode, last sync, offline, changes waiting, kids nearby, notifications; saved after a refresh when something shown changes, else every 10 min (§4.8) |
 
 ### 4.5 App names
 
@@ -227,9 +228,13 @@ test rule of each kind with the `-addTestRules <kid name>` launch argument (CLAU
 - **An app's details** (§15.9).
 - **Alerts:** every alert, with requests for more time answered in place.
 - **Places:** §19.
-- **Settings:** kids (Screen Time policy, Health with permissions, energy and battery, Ping now, Apps seen, Raw usage,
-  Raw location, token matches, Rules), Bug reports, Permissions, CloudKit records (the zone's records by kid, type and
-  age), and test mode.
+- **Settings:** a row per kid (the ruleset in effect and its rules, a health check or warning with when the phone was
+  last seen and its battery, `HealthBadge`), opening the kid's settings (Screen Time policy, Health with permissions,
+  energy and battery, Ping now, Apps seen, Raw usage, Raw location, token matches, Rules); a row per parent phone
+  (`ParentPhone`: sync, changes waiting, battery, notifications), this phone's first as **You**, opening its own
+  settings (name, nearby, notifications, Permissions, push subscriptions, test mode), the other's a read-only view;
+  then the family (invite, Bug reports, CloudKit records: the zone's records by kid, type and age), and Phones: each
+  family phone's build (`PhoneBuild`, `BuildCheck`), marking those behind the newest.
 
 ### 4.9 Kid UI
 

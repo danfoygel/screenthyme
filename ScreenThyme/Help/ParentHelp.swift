@@ -113,27 +113,40 @@ extension ScreenHelp {
             topic(
                 "Good to know",
                 "Use the **Kid** picker to see one kid only. Pull down to refresh.",
-                "To get alerts as banners, tap **Allow notifications** in Settings."
+                "To get alerts as banners, tap **Allow notifications** in Settings › You."
             ),
         ]
     )
 
     static let parentSettings = ScreenHelp(
         "Settings",
-        summary: "Set up your family and your name, open each kid's rules and health, and find a few tools for "
-            + "when something isn't working.",
+        summary: "How each kid's phone and each parent's phone is doing, then the family and each phone's build. "
+            + "This phone's own settings are under **You**.",
         [
+            topic(
+                "Kids",
+                "Each kid's row shows the ruleset in effect today and its rules (Downtime, limits, Blocked, warnings, "
+                    + "breaks), then their phone's health.",
+                "A green check means all is well. An orange triangle names the problem, like Screen Time access "
+                    + "turned off, the phone not reporting, or a low battery. The line also says when the phone was "
+                    + "last seen and its battery.",
+                "Tap a kid for their Screen Time, phone health, parent controls and alert rules."
+            ),
+            topic(
+                "Parents",
+                "**You** is this phone: when it last synced with iCloud, changes waiting for the internet, and its "
+                    + "battery. Tap it for your name, the nearby link, notifications, permissions and test mode.",
+                "The other parent's phone shows the same, as it last told the family, once it runs this version. "
+                    + "It's orange when it hasn't been seen for a day, is behind on syncing, has notifications off or "
+                    + "a low battery. Tap it for the details; its settings are on that phone."
+            ),
             topic(
                 "Family",
                 "**Create family** starts a family on this phone. The other parent opens your invite instead.",
                 "**Invite parent or kid** opens Apple's sharing sheet. Invite the other parent and each kid's Apple "
                     + "Account with read/write permission; kids open the link on their own phone.",
-                "**Your name** is what your kids call you, like Mom or Dad. Their phone shows it when you answer a "
-                    + "request for more time, and the change history names you by it."
-            ),
-            topic(
-                "Kids",
-                "Tap a kid for their Screen Time, phone health, parent controls and alert rules."
+                "**Bug reports** sets where reports from the bug button go. **CloudKit records** shows what the "
+                    + "family has stored in iCloud."
             ),
             topic(
                 "Phones",
@@ -142,21 +155,55 @@ extension ScreenHelp {
                     + "behind the newest; **Build unknown** a kid's phone on a build from before builds were reported.",
                 "A phone not seen in two weeks is left out of the comparison."
             ),
+        ]
+    )
+
+    static let myPhone = ScreenHelp(
+        "Your phone",
+        summary: "This phone's own settings.",
+        [
+            topic(
+                "Your name",
+                "What your kids call you, like Mom or Dad. Their phone shows it when you answer a request for more "
+                    + "time, the change history names you by it, and the other parent's Settings names this phone by it."
+            ),
             topic(
                 "Nearby",
+                "**Last synced** is when this phone last fetched the family's changes from iCloud.",
                 "**Kids' phones** says which kids' phones are talking to this one directly. With ScreenThyme open "
                     + "on both phones, they swap usage, requests and your answers with no internet needed.",
                 "**Waiting for the internet** counts changes made on this phone that reach iCloud once it's back "
                     + "online."
             ),
             topic(
-                "Tools",
-                "**Bug reports** sets where reports from the bug button go.",
-                "**Permissions** lists what this phone has allowed, and what each kid's phone last reported. "
-                    + "**CloudKit records** shows what the family has stored in iCloud.",
-                "**Allow notifications** lets ScreenThyme show alert banners. **Re-install push subscriptions** "
-                    + "sets up iCloud's notifications again, if alerts or updates stop arriving.",
+                "Notifications and permissions",
+                "**Allow notifications** lets ScreenThyme show alert banners. **Permissions** lists what this phone "
+                    + "has allowed, and what each kid's phone last reported.",
+                "**Re-install push subscriptions** sets up iCloud's notifications again, if alerts or updates stop "
+                    + "arriving."
+            ),
+            topic(
+                "Development",
                 "**Single-phone test mode** is for development: one phone can then act as a kid or a parent."
+            ),
+        ]
+    )
+
+    static let parentPhone = ScreenHelp(
+        "A parent's phone",
+        summary: "The other parent's phone, as it last told the family. It sends this when something changes, and "
+            + "every 10 minutes while ScreenThyme is open on it.",
+        [
+            topic(
+                "Health",
+                "When it was last seen and last synced with iCloud, changes on it waiting for the internet, its "
+                    + "battery and Low Power Mode, whether it shows notifications, and which kids' phones were nearby.",
+                "Orange when it hasn't been seen for a day, it hasn't synced with iCloud for half a day (an hour, "
+                    + "for this phone), notifications are off, or its battery is low."
+            ),
+            topic(
+                "Phone",
+                "Its app version and model. Its settings can only be changed on that phone."
             ),
         ]
     )
@@ -416,7 +463,7 @@ extension ScreenHelp {
             ),
             topic(
                 "Good to know",
-                "Each parent is named as they set **Your name** in Settings.",
+                "Each parent is named as they set **Your name** in Settings › You.",
                 "Pull down to refresh."
             ),
         ]
