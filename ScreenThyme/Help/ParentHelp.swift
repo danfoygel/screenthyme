@@ -104,7 +104,7 @@ extension ScreenHelp {
             ),
             topic(
                 "The alerts",
-                "Alerts come from the rules you set (Settings, then the kid, then **Rules**), from each request for "
+                "Alerts come from the ones you set (Settings, then the kid, then **Alerts**), from each request for "
                     + "more time, and from your kid's phone when it loses Screen Time access.",
                 "Under a request's alert you see how it was answered.",
                 "Orange with **Self-approved, no parent answered**: your kid gave themselves more time because no "
@@ -194,44 +194,45 @@ extension ScreenHelp {
                     + "past days."
             ),
             topic(
-                "Rules",
-                "Rules alert you when something happens on your kid's phone; they don't block anything. Blocking "
+                "Alerts",
+                "Alerts notify you when something happens on your kid's phone; they don't block anything. Blocking "
                     + "is under **Screen Time: Downtime, limits, content**.",
-                "**Add rule** offers Bedtime, School hours, Daily phone total, Daily app limit, Long session, New "
-                    + "app used and Phone offline.",
-                "Tap a rule to change it, or swipe it left to delete it. **Off** marks a rule that's turned off."
+                "**Add alert** offers Used at bedtime, Used during school, Daily phone use, Daily app use, Long "
+                    + "session, New app used and Phone offline.",
+                "Tap an alert to change it, or swipe it left to delete it. **Off** marks an alert that's turned off."
             ),
         ]
     )
 
     static let ruleEditor = ScreenHelp(
-        "Edit a rule",
-        summary: "Choose when this rule alerts you. Tap **Save** to keep it, or **Cancel** to leave it as it was.",
+        "Edit an alert",
+        summary: "An alert never blocks anything: to block, use Downtime and App Limits in Screen Time. Choose when "
+            + "this alert notifies you. Tap **Save** to keep it, or **Cancel** to leave it as it was.",
         [
             topic(
-                "Bedtime and School hours",
+                "Used at bedtime and Used during school",
                 "An alert when the phone is used between **Starts** and **Ends**, then again every few minutes "
-                    + "while it stays in use (**Remind every**).",
+                    + "while it stays in use (**Alert again every**).",
                 "Pick the **Days** it applies to, or none for every day."
             ),
             topic(
                 "Use limits",
-                "**Daily phone total** and **Daily app limit**: an alert once the day's use passes the time you "
+                "**Daily phone use** and **Daily app use**: an alert once the day's use passes the time you "
                     + "set, for the **Whole phone** or the app you pick under **What**.",
                 "**Long session**: an alert when one stretch of use lasts longer than the time you set."
             ),
             topic(
-                "Other rules",
+                "Other alerts",
                 "**New app used**: an alert the first time an app or website is used on this phone.",
                 "**Phone offline**: an alert when the phone sends no report for the hours you set, counted only "
                     + "during waking hours (**Waking from** to **Waking until**)."
             ),
             topic(
                 "Good to know",
-                "**Enabled** turns the rule off or on without deleting it.",
-                "Rules are checked on your kid's phone at each minute of use, so alerts arrive within a minute or "
+                "**Enabled** turns the alert off or on without deleting it.",
+                "Alerts are checked on your kid's phone at each minute of use, so alerts arrive within a minute or "
                     + "two. **Phone offline** is checked on parents' phones.",
-                "Rules only alert you. To block apps, use Downtime and limits in Screen Time."
+                "Alerts never block. To block apps, use Downtime and App Limits in Screen Time."
             ),
         ]
     )

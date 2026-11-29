@@ -247,7 +247,7 @@ struct KidSettingsView: View {
             } footer: {
                 Text("Measured by iOS for ScreenThyme's own code on \(kid.displayName)'s phone. Work iOS does for us in its own processes (Screen Time tracking, iCloud transfers) isn't included.")
             }
-            Section("Rules") {
+            Section {
                 ForEach(model.data.rules(for: kid.id)) { rule in
                     Button {
                         editing = rule
@@ -260,20 +260,20 @@ struct KidSettingsView: View {
                     }
                     .swipeActions { Button("Delete", role: .destructive) { Task { await model.delete(rule) } } }
                 }
-                Menu("Add rule") {
-                    Button("Bedtime") {
+                Menu("Add alert") {
+                    Button("Used at bedtime") {
                         editing = Rule(kidID: kid.id, condition: .quietHours(name: "Bedtime", startMinute: 21 * 60 + 30,
                                                                              endMinute: 7 * 60, weekdays: [], repeatEvery: 30))
                     }
-                    Button("School hours") {
+                    Button("Used during school") {
                         editing = Rule(kidID: kid.id, condition: .quietHours(name: "School", startMinute: 8 * 60,
                                                                              endMinute: 15 * 60, weekdays: [2, 3, 4, 5, 6],
                                                                              repeatEvery: 30))
                     }
-                    Button("Daily phone total") {
+                    Button("Daily phone use") {
                         editing = Rule(kidID: kid.id, condition: .dailyThreshold(itemID: nil, minutes: 180))
                     }
-                    Button("Daily app limit") {
+                    Button("Daily app use") {
                         editing = Rule(kidID: kid.id, condition: .dailyThreshold(itemID: model.data.items(for: kid.id).values
                             .first { $0.kind == .app }?.id, minutes: 60))
                     }
@@ -284,6 +284,10 @@ struct KidSettingsView: View {
                                                                             wakingEndMinute: 22 * 60))
                     }
                 }
+            } header: {
+                Text("Alerts")
+            } footer: {
+                Text(RuleEditor.alertsOnly)
             }
         }
         .navigationTitle(kid.displayName)
@@ -302,6 +306,9 @@ struct RuleEditor: View {
     let items: [UUID: TrackedItem]
     let onSave: (Rule) -> Void
 
+    /// Rules share names with Screen Time's blocking features, so both screens say which is which.
+    static let alertsOnly = "Alerts notify you; they don't block anything. To block, use Screen Time › Downtime and App Limits."
+
     var body: some View {
         NavigationStack {
             Form {
@@ -317,7 +324,7 @@ struct RuleEditor: View {
                     minutePicker("Ends", end) {
                         rule.condition = .quietHours(name: name, startMinute: start, endMinute: $0, weekdays: weekdays, repeatEvery: repeatEvery)
                     }
-                    Stepper("Remind every \(repeatEvery) min", value: Binding(get: { repeatEvery }, set: {
+                    Stepper("Alert again every \(repeatEvery) min", value: Binding(get: { repeatEvery }, set: {
                         rule.condition = .quietHours(name: name, startMinute: start, endMinute: end, weekdays: weekdays, repeatEvery: $0)
                     }), in: 5...120, step: 5)
                     Section("Days (empty = every day)") {
@@ -362,6 +369,7 @@ struct RuleEditor: View {
                         rule.condition = .staleness(hours: hours, wakingStartMinute: start, wakingEndMinute: $0)
                     }
                 }
+                Section {} footer: { Text(Self.alertsOnly) }
             }
             .navigationTitle(rule.condition.summary)
             .bugButton(help: .ruleEditor)
