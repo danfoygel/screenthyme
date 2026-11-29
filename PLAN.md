@@ -840,6 +840,21 @@ Kids' phones say what they've taken in, so parents can tell a change that's on i
   only when it refreshes, so the parent who saves or approves also schedules a local notification for 15 minutes
   later, called off at a refresh that finds it arrived; the other parent's phone notifies at its next refresh.
 
+### 15.18 The Alerts screen's four parts
+
+A parent's Alerts tab is in four parts, chosen with chips at the top (`AlertsView`, `ThymeCore/Alerts/AlertFeed`):
+- **Edits:** every kid's saved changes and temporary changes changing back, newest first (`FamilyData.familyHistory`).
+  Answers are under Requests; each kid's Change history still has both.
+- **Requests:** open requests to answer, time running now, then answered requests with their outcome. Alerts sent with
+  a request, or with a kid's own approval, show only here (`AlertFeed.alerts`).
+- **Alerts:** every other `AlertRecord`.
+- **Bugs:** the family's bug reports (§18).
+- **What's new:** each part counts items newer than when this phone last showed that part (`AlertSeen`, in
+  UserDefaults: each parent's own, nothing syncs; a first start counts everything before it as seen), leaving out
+  this parent's own (by `senderName`, or a report filed on this phone) and what's still to come. Opening a part,
+  leaving it or data arriving while it's on screen marks it seen; its new rows keep a dot until then. The tab's
+  badge is the sum. Issues are listed at most every 5 minutes while the app is open (`AlertFeedState`).
+
 ## 16. Losing data access, and iOS's count restarting
 
 **Apple's Screen Time settings take data access back silently.** When a parent's device sends the kid's Screen Time
@@ -984,6 +999,10 @@ published.
   the issue ends with a hidden marker naming the phone, and each phone keeps its device token in `phones/<id>.json`
   there. The phone also looks its issues up (at most every 30 minutes, or on pull to refresh) to show "Fixed" or
   "Closed".
+- **The family's list:** a parent's Alerts › Bugs (§15.18) lists every family phone's issues (`GitHubIssues.issues()`,
+  `FiledIssue`, pull requests left out), with the triage labels as a status ("Triaged: fix planned", "Being fixed",
+  "Fix ready for review"), and this phone's reports still waiting. A kid's phone lists only its own, under Report a
+  problem.
 - **Not covered:** a lost answer to a filed issue files it again (a duplicate); the picture can't show Apple's own
   views (the report extension's, the pickers).
 

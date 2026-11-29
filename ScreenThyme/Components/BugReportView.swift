@@ -95,7 +95,10 @@ struct BugReportView: View {
                     Text("Optional, up to \(Self.maxScreenshots). To take one, press the side button and volume up together.")
                 }
             }
-            if !queue.reports.isEmpty {
+            // A parent's phone lists every family report, this phone's too, under Alerts › Bugs.
+            if model.isParent {
+                Section {} footer: { Text("Your reports and the rest of the family's are under Alerts › Bugs.") }
+            } else if !queue.reports.isEmpty {
                 Section("Your reports") {
                     ForEach(queue.reports) { report in
                         VStack(alignment: .leading, spacing: 2) {
