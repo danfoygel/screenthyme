@@ -23,10 +23,10 @@ final class MacTracker {
     private var timers: [Timer] = []
     private var lastPresent: Bool?
     private var browserFailures: [String: Int] = [:]
-    /// Polls in a row that saw the display held awake. It counts from the second (10 s): Chrome's wake lock for a video
-    /// in a background tab, or behind a sleeping display, comes and goes for seconds at a time and isn't watching.
-    private var heldAwakePolls = 0
-    private var holdsAwake: Bool { heldAwakePolls >= 2 }
+    /// Since when every poll has seen the display held awake. It counts after 10 s: Chrome's wake lock for a video in a
+    /// background tab, or behind a sleeping display, comes and goes for seconds at a time and isn't watching.
+    private var heldAwakeSince: Date?
+    private var holdsAwake = false
     /// The last poll with the display held awake (as it counts): use up to then was counted (and maybe uploaded), so an
     /// idle close after a video never ends before it.
     private var heldAwake: Date?
@@ -87,7 +87,8 @@ final class MacTracker {
     func poll() {
         let now = Date.now
         let reading = Presence.read()
-        heldAwakePolls = reading.displayAssertions.isEmpty ? 0 : heldAwakePolls + 1
+        heldAwakeSince = reading.displayAssertions.isEmpty ? nil : heldAwakeSince ?? now
+        holdsAwake = heldAwakeSince.map { now.timeIntervalSince($0) >= 10 } ?? false
         let (present, reason) = reading.verdict(idleAfter: Self.idleAfter, displayAsleep: displayAsleep, heldAwake: holdsAwake)
         let app = NSWorkspace.shared.frontmostApplication.flatMap { app in
             app.bundleIdentifier.map { ForegroundState.Front(identifier: $0, name: app.localizedName) }

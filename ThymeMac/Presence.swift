@@ -14,7 +14,7 @@ enum Presence {
         var displayAssertions: [String]
 
         /// Why the Mac counts as in use or not, for the log. `heldAwake`: the display has been held awake long enough to
-        /// count (`MacTracker.heldAwakePolls`), not a wake lock that flickers.
+        /// count (`MacTracker.holdsAwake`), not a wake lock that flickers.
         func verdict(idleAfter: TimeInterval, displayAsleep: Bool, heldAwake: Bool) -> (present: Bool, reason: String) {
             if displayAsleep { return (false, "display asleep") }
             if locked { return (false, "locked") }

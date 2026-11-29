@@ -1079,7 +1079,7 @@ them either. The spike asks whether an ordinary Mac app can capture a kid's Mac 
 - A video playing in Chrome holds the display awake through Chrome's own process (`NoDisplaySleepAssertion` "Video
   Wake Lock") while its tab is visible, even with Chrome behind another app, which then keeps that app's use going while
   nobody types. A video in a background tab, or behind a sleeping display, holds it on and off for seconds at a time,
-  so the tracker counts it only once two polls in a row (10 s) see it. One such hold lasted 20 s, so a background
+  so the tracker counts it only once every poll for 10 s has seen it. One such hold lasted 20 s, so a background
   tab's video may still add short stretches: untested.
 
 **To verify:** websites on a parent's phone with a build that has the Mac's browsers; a whole video in a visible tab with
