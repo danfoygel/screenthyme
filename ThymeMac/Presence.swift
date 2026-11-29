@@ -1,6 +1,7 @@
 import AppKit
 import CoreGraphics
 import IOKit.pwr_mgt
+import ThymeCore
 
 /// Whether someone's at the Mac (PLAN.md §20): unlocked, on the console, and recent input, or a process holding the
 /// display awake (a video playing).
@@ -22,14 +23,10 @@ enum Presence {
             return (false, "idle \(Int(secondsSinceInput)) s")
         }
 
-        /// Where the use seen so far ends: `now` while something holds the display awake; otherwise `grace` after the
-        /// last input once that's longer ago, as a phone's screen would lock, but never before `heldAwake`, the last
-        /// time the display was held awake (a video that has just ended). Idle use is closed there, and uploads stop
-        /// there, so nothing uploaded is later cut back.
+        /// Where the use seen so far ends (`MacUsage.useEnd`).
         func useEnd(at now: Date, grace: TimeInterval, heldAwake: Date?) -> Date {
-            guard displayAssertions.isEmpty else { return now }
-            let afterInput = now.addingTimeInterval(-max(0, secondsSinceInput - grace))
-            return min(now, max(afterInput, heldAwake ?? .distantPast))
+            MacUsage.useEnd(now: now, secondsSinceInput: secondsSinceInput, grace: grace,
+                            heldAwakeNow: !displayAssertions.isEmpty, heldAwake: heldAwake)
         }
     }
 

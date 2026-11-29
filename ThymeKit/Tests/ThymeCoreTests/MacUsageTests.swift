@@ -105,6 +105,21 @@ struct MacUsageTests {
         #expect(next.map(\.minute) == [1, 2])
     }
 
+    @Test func useEndsAfterTheLastInputOrTheLastVideo() {
+        let now = at(10, 0)
+        func end(idle: TimeInterval, heldAwakeNow: Bool = false, heldAwake: Date? = nil) -> Date {
+            MacUsage.useEnd(now: now, secondsSinceInput: idle, grace: 30, heldAwakeNow: heldAwakeNow, heldAwake: heldAwake)
+        }
+        #expect(end(idle: 10) == now)
+        // Away for 5 minutes: the use ended 30 s after the last input.
+        #expect(end(idle: 300) == at(9, 55, 30))
+        // A video still playing, and one that ended at 9:58 after the last input: not cut back before it.
+        #expect(end(idle: 300, heldAwakeNow: true) == now)
+        #expect(end(idle: 300, heldAwake: at(9, 58)) == at(9, 58))
+        // A video before the last input changes nothing.
+        #expect(end(idle: 300, heldAwake: at(9, 50)) == at(9, 55, 30))
+    }
+
     @Test func categoriesAndDomains() {
         #expect(MacUsage.category(forApplicationCategory: "public.app-category.games") == "Games")
         #expect(MacUsage.category(forApplicationCategory: "public.app-category.puzzle-games") == "Games")

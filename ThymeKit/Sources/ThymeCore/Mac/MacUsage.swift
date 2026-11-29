@@ -86,6 +86,17 @@ public struct ForegroundTracker: Sendable {
 }
 
 public enum MacUsage {
+    /// Where the use seen so far ends: `now` while something holds the display awake; otherwise `grace` after the last
+    /// input once that's longer ago, as a phone's screen would lock, but never before `heldAwake`, the last time the
+    /// display was held awake (a video that has just ended). Idle use is closed there and uploads stop there, so
+    /// nothing uploaded is later cut back.
+    public static func useEnd(now: Date, secondsSinceInput: TimeInterval, grace: TimeInterval, heldAwakeNow: Bool,
+                              heldAwake: Date?) -> Date {
+        guard !heldAwakeNow else { return now }
+        let afterInput = now.addingTimeInterval(-max(0, secondsSinceInput - grace))
+        return min(now, max(afterInput, heldAwake ?? .distantPast))
+    }
+
     /// Each span cut at hour boundaries and at every fire, as samples reported at their own ends: as a phone fetches at
     /// each wake, so the reconstruction places every minute of use, even when it's uploaded late. A piece's id comes from
     /// its item and start, so the open span's last piece is the same record each upload, growing until it closes.
