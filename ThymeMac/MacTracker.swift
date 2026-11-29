@@ -23,6 +23,9 @@ final class MacTracker {
     private var timers: [Timer] = []
     private var lastPresent: Bool?
     private var browserFailures: [String: Int] = [:]
+    /// The last reading with the display held awake: use up to then was counted (and maybe uploaded), so an idle close
+    /// after a video never ends before it.
+    private var heldAwake: Date?
 
     func start() {
         MacStore.log("started")
@@ -87,7 +90,8 @@ final class MacTracker {
         let site = present ? app.flatMap { website(in: $0.identifier) } : nil
         let state = ForegroundState(app: app, site: site, present: present)
         // Idle: the use ended a little after the last input, not when it was noticed.
-        let at = !present && reason.hasPrefix("idle") ? reading.useEnd(at: now, grace: Self.idleGrace) : now
+        let end = useEnd(reading, at: now)
+        let at = !present && reason.hasPrefix("idle") ? end : now
         record(tracker.update(state, at: at), at: at)
         if present != lastPresent {
             MacStore.log("\(present ? "present" : "away"): \(reason)")
@@ -101,7 +105,7 @@ final class MacTracker {
     }
 
     func upload() {
-        let open = tracker.open(at: Presence.read().useEnd(at: .now, grace: Self.idleGrace))
+        let open = tracker.open(at: useEnd(Presence.read(), at: .now))
         MacStore.saveOpen(open)
         Task {
             do {
@@ -127,6 +131,11 @@ final class MacTracker {
         MacStore.append(closed)
         MacStore.saveOpen(tracker.open(at: at))
         refreshToday()
+    }
+
+    private func useEnd(_ reading: Presence.Reading, at now: Date) -> Date {
+        if !reading.displayAssertions.isEmpty { heldAwake = now }
+        return reading.useEnd(at: now, grace: Self.idleGrace, heldAwake: heldAwake)
     }
 
     private func refreshToday() {

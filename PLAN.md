@@ -1043,7 +1043,8 @@ them either. The spike asks whether an ordinary Mac app can capture a kid's Mac 
   tracker checks whether someone's there (`Presence`): no input for 2 minutes (`CGEventSource`), the screen locked or
   asleep, or another user's session is away, unless a process holds the display awake (a video, by IOKit power
   assertions). Idle use ends 30 s after the last input, as a phone's screen would lock, and the open span is
-  uploaded only up to that point, so nothing uploaded is later cut back. It's also saved with each upload (open.json)
+  uploaded only up to that point (or the last time the display was held awake, once a video ends), so nothing
+  uploaded is later cut back. It's also saved with each upload (open.json)
   and kept at the next launch if the app stopped without closing it. A browser's front tab comes
   from Apple Events (Safari's and Chrome's dictionaries; Edge, Brave, Arc and Vivaldi share Chrome's; Firefox has
   none), behind macOS's Automation prompt per browser, with a 2 s timeout so a hung browser can't stall polling.

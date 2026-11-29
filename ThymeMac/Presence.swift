@@ -22,11 +22,14 @@ enum Presence {
             return (false, "idle \(Int(secondsSinceInput)) s")
         }
 
-        /// Where the use seen so far ends: `now`, or `grace` after the last input once that's longer ago, as a phone's
-        /// screen would lock, unless something holds the display awake. Idle use is closed there, and uploads stop
+        /// Where the use seen so far ends: `now` while something holds the display awake; otherwise `grace` after the
+        /// last input once that's longer ago, as a phone's screen would lock, but never before `heldAwake`, the last
+        /// time the display was held awake (a video that has just ended). Idle use is closed there, and uploads stop
         /// there, so nothing uploaded is later cut back.
-        func useEnd(at now: Date, grace: TimeInterval) -> Date {
-            displayAssertions.isEmpty ? now.addingTimeInterval(-max(0, secondsSinceInput - grace)) : now
+        func useEnd(at now: Date, grace: TimeInterval, heldAwake: Date?) -> Date {
+            guard displayAssertions.isEmpty else { return now }
+            let afterInput = now.addingTimeInterval(-max(0, secondsSinceInput - grace))
+            return min(now, max(afterInput, heldAwake ?? .distantPast))
         }
     }
 
