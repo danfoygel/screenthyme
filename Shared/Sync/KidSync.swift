@@ -56,6 +56,46 @@ enum KidSync {
         } catch {
             try? AppGroup.journal.append(.note("kid sync failed: \(error)"))
         }
+        // Parents learn at once what arrived; nothing goes up when nothing changed.
+        if let receipt = pendingReceipt(kid: kid.id, now: now) {
+            do {
+                try await store.save([receipt])
+                markReceiptUploaded(receipt)
+            } catch {
+                try? AppGroup.journal.append(.note("receipt upload failed: \(error)"))
+            }
+        }
+    }
+
+    /// Brings the phone's `PolicyReceipt` up to the stored policy and today's applied answers, and returns it while
+    /// parents haven't been sent it.
+    static func pendingReceipt(kid: UUID, now: Date = Date()) -> PolicyReceipt? {
+        AppGroup.withLock("receipt") {
+            var file = AppGroup.load(PolicyReceiptFile.self, from: AppGroup.policyReceiptURL)
+            let policyUpdatedAt = AppGroup.load(Policy.self, from: AppGroup.policyURL)?.updatedAt
+            if let receipt = PolicyReceipt.noting(file?.receipt, kidID: kid, policyUpdatedAt: policyUpdatedAt,
+                                                  applied: Enforcer.loadState(now: now).grants, now: now) {
+                file = PolicyReceiptFile(receipt: receipt, uploadedAt: nil)
+                AppGroup.save(file, to: AppGroup.policyReceiptURL)
+            }
+            guard let file, file.uploadedAt != file.receipt.at else { return nil }
+            return file.receipt
+        }
+    }
+
+    /// The receipt as last noted, sent or not: for a parent's phone nearby.
+    static func currentReceipt() -> PolicyReceipt? {
+        AppGroup.load(PolicyReceiptFile.self, from: AppGroup.policyReceiptURL)?.receipt
+    }
+
+    static func markReceiptUploaded(_ receipt: PolicyReceipt) {
+        AppGroup.withLock("receipt") {
+            guard var file = AppGroup.load(PolicyReceiptFile.self, from: AppGroup.policyReceiptURL) else { return }
+            // An older receipt's save can land after the current one's and replace it in CloudKit: send the current
+            // one again.
+            file.uploadedAt = file.receipt.at == receipt.at ? receipt.at : nil
+            AppGroup.save(file, to: AppGroup.policyReceiptURL)
+        }
     }
 
     /// Today's requests without an answer yet.
@@ -130,4 +170,10 @@ enum KidSync {
         try? AppGroup.journal.append(.note("policy updated: \(policy.enabled ? "on" : "off"), \(policy.downtime.count) downtime, \(policy.limits.count) limits, \(policy.groups.count) groups, \(policy.temporary.count) temporary\(policy.ruleSet(on: Date()).map { ", ruleset \($0.name)" } ?? "")"))
         Enforcer.reconcile()
     }
+}
+
+/// The kid phone's `PolicyReceipt`, and whether parents were sent it (`uploadedAt` is the receipt's `at` once they were).
+struct PolicyReceiptFile: Codable {
+    var receipt: PolicyReceipt
+    var uploadedAt: Date?
 }

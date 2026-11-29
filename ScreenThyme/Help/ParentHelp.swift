@@ -22,6 +22,9 @@ extension ScreenHelp {
                     + "them instead of the usual schedule.",
                 "A moon with **Not used**: how long the phone rested overnight.",
                 "**Self-approved more time** (orange): your kid gave themselves more time when no parent answered.",
+                "**Waiting for** the kid's **phone** (orange): a change to Screen Time, or more time a parent "
+                    + "approved, hasn't reached the phone after 5 minutes. After 15, both parents get a notification. "
+                    + "**Change history** says what's still on its way.",
                 "**On an older build of ScreenThyme** (orange, at the top): a family phone, a kid's or a parent's, "
                     + "this one included, runs an older build than the newest one on any of them. Install the latest "
                     + "build on the phones it names. A kid whose phone is behind gets the orange triangle too.",
@@ -57,11 +60,12 @@ extension ScreenHelp {
                     + "minutes are estimated), then a row for each app. A fainter block means the app was in use for "
                     + "only part of that time. An app's use under 2 minutes is left out, as in the **Day timeline**; "
                     + "its **Hide short use** option shows it here too. Tap a block for its times.",
+                "The timeline spans the hours with use. Pinch it to zoom in, swipe sideways to move along the "
+                    + "day, and tap **Zoom out** to see it all again.",
                 "When your kid's phone shares its location, the timeline is coloured by where the phone was: the "
                     + "five places with the most use that day (other locations and while moving count too) get "
                     + "colours, named under the timeline, and the rest are grey. A block changes colour where the "
                     + "phone moved, and tapping it says where it was used.",
-                "Switch the timeline between **Active hours** and **Whole day**.",
                 "**When** shows the average use in each hour of the week over the last **Week**, **Month** (4 weeks), "
                     + "**Year**, or **All time**: pick one above it, and every screen's heat map uses it. Darker "
                     + "squares mean 5, 15 and 30 minutes or more in the hour. Tap a square for its numbers.",
@@ -219,8 +223,8 @@ extension ScreenHelp {
         [
             topic(
                 "Health",
-                "**All good** in green, or each problem in orange, like Screen Time access turned off or the phone "
-                    + "not reporting.",
+                "**All good** in green, or each problem in orange, like Screen Time access turned off, the phone "
+                    + "not reporting, or a change that hasn't reached it after 15 minutes.",
                 "**Last heartbeat** is when the phone last checked in; **Last usage event** the last use it "
                     + "reported. **Ping now** asks it to check in at once, though the request may not get through.",
                 "Below that: the phone's battery, with when it was read, then Screen Time access, the settings "
@@ -466,7 +470,10 @@ extension ScreenHelp {
                 "Temporary changes are marked in orange with how long they last, then show again when they change "
                     + "back. Changes still to come are under days marked **Coming up**.",
                 "Each answer to a request for more time, and time ended early.",
-                "Marked **self-approved** (orange): time your kid took when no parent answered, with their reason."
+                "Marked **self-approved** (orange): time your kid took when no parent answered, with their reason.",
+                "Under the latest change and each answer: **On** the kid's **phone at** the time it arrived, or "
+                    + "**Not on** the kid's **phone yet** (orange). If it still hasn't arrived after 15 minutes, both "
+                    + "parents get a notification. A phone with an older ScreenThyme doesn't say, so nothing shows."
             ),
             topic(
                 "Good to know",
