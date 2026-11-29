@@ -1,4 +1,5 @@
 import Charts
+import PhotosUI
 import SwiftUI
 import ThymeCore
 
@@ -27,6 +28,9 @@ struct AppDetailsView: View {
                 } else if details.tokenItem == nil {
                     Text("Not matched to the app scan yet, so ScreenThyme can block it only through its category or Downtime for the whole phone.")
                 }
+            }
+            if model.isParent {
+                AppIconSection(item: shown, items: data.items)
             }
             usageSection(usage, details: details, data: data, name: AppCatalog.shared.name(of: shown, in: data.items))
             if model.isParent {
@@ -326,6 +330,60 @@ struct AppDetailsView: View {
     }
 }
 
+/// The icon parents chose for the app or website, for every kid and on every phone (`AppIcon`); parents' phones only.
+private struct AppIconSection: View {
+    @Environment(AppModel.self) private var model
+    let item: TrackedItem
+    let items: [UUID: TrackedItem]
+    @State private var picked: PhotosPickerItem?
+    @State private var failed = false
+
+    var body: some View {
+        if AppIcons.target(for: item, items: items) != nil {
+            Section {
+                PhotosPicker(selection: $picked, matching: .images) {
+                    Label("Choose from Photos", systemImage: "photo")
+                }
+                if AppCatalog.shared.customIcon(for: item) != nil {
+                    Button("Use Apple's icon") { Task { await model.save(iconPNG: nil, for: item) } }
+                }
+            } header: {
+                Text("Icon")
+            } footer: {
+                Text(failed ? "That picture couldn't be read. Try another."
+                     : "A picture to show instead of Apple's icon, on every phone and for every kid. It's cropped to a square.")
+            }
+            .onChange(of: picked) { _, chosen in
+                guard let chosen else { return }
+                Task { await use(chosen) }
+            }
+        }
+    }
+
+    private func use(_ chosen: PhotosPickerItem) async {
+        defer { picked = nil }
+        guard let data = try? await chosen.loadTransferable(type: Data.self), let image = UIImage(data: data),
+              let png = Self.iconPNG(image) else {
+            failed = true
+            return
+        }
+        failed = false
+        await model.save(iconPNG: png, for: item)
+    }
+
+    /// The image's centered square, `AppIcon.side` pixels, as PNG. Drawing a `UIImage` turns it upright.
+    static func iconPNG(_ image: UIImage) -> Data? {
+        guard image.size.width > 0, image.size.height > 0 else { return nil }
+        let crop = AppIcons.squareCrop(width: image.size.width, height: image.size.height)
+        let side = CGFloat(AppIcon.side), scale = side / crop.side
+        let format = UIGraphicsImageRendererFormat(for: UITraitCollection(displayScale: 1))
+        format.opaque = false
+        return UIGraphicsImageRenderer(size: CGSize(width: side, height: side), format: format).pngData { _ in
+            image.draw(in: CGRect(x: -crop.x * scale, y: -crop.y * scale,
+                                  width: image.size.width * scale, height: image.size.height * scale))
+        }
+    }
+}
 
 /// A row that opens an app's or website's details; categories have none.
 struct ItemDetailsLink<Content: View>: View {

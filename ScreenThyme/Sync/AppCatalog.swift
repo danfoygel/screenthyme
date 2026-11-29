@@ -8,7 +8,8 @@ import UIKit
 /// Apps come from the App Store's public lookup, which knows most of Apple's own apps too (`BuiltInApps` keeps their
 /// short names); websites from the sites themselves. Apps take the store's icon first and then the matched scanned
 /// item's, as the kid's phone draws it; Music, whose store icon isn't the phone's, takes the item's first (App Store
-/// isn't in the store). Settings, which the scan never offers, gets a drawn gear.
+/// isn't in the store). Settings, which the scan never offers, gets a drawn gear. An icon a parent chose (`AppIcon`)
+/// comes before all of them.
 @MainActor @Observable
 final class AppCatalog {
     static let shared = AppCatalog()
@@ -36,6 +37,10 @@ final class AppCatalog {
     private(set) var siteIcons: [String: URL] = [:]
     /// Item ID → the token of the scanned item matched to it.
     private var matchedTokens: [UUID: Data] = [:]
+    /// `AppIcons.key` → the icon a parent chose, decoded once.
+    private var customIcons: [String: UIImage] = [:]
+    /// Scanned item ID → the key of its match, whose icon it shows.
+    private var scannedKeys: [UUID: String] = [:]
     /// Looked up this launch and not found.
     private var unknown: Set<String> = []
     private let url = URL.applicationSupportDirectory.appending(path: "app-catalog.json")
@@ -58,6 +63,7 @@ final class AppCatalog {
     }
 
     func icon(for item: TrackedItem) -> Icon? {
+        if let custom = customIcon(for: item) { return .image(custom) }
         switch item.kind {
         case .app:
             // The store's icon is an ordinary image. A token's label is drawn outside the app, so the bug button's
@@ -75,8 +81,24 @@ final class AppCatalog {
         }
     }
 
+    /// The icon a parent chose for the item's app or website (a scanned item's match's), if any.
+    func customIcon(for item: TrackedItem) -> UIImage? {
+        guard !customIcons.isEmpty else { return nil }
+        let key = item.isScanned ? scannedKeys[item.id] : AppIcons.key(for: item, items: [:])
+        return key.flatMap { customIcons[$0] }
+    }
+
+    /// The icons parents chose, from the family's records (`FamilyData`).
+    func useCustomIcons(_ icons: some Sequence<AppIcon>) {
+        customIcons = AppIcons.images(icons).compactMapValues { UIImage(data: $0) }
+    }
+
     func lookUp(_ items: some Sequence<TrackedItem>) async {
         let items = Array(items)
+        let byID = Dictionary(items.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
+        scannedKeys = Dictionary(items.filter(\.isScanned).compactMap { item in
+            AppIcons.key(for: item, items: byID).map { (item.id, $0) }
+        }, uniquingKeysWith: { a, _ in a })
         matchedTokens = Dictionary(items.compactMap { item in item.match.flatMap { id in item.tokenData.map { (id, $0) } } },
                                    uniquingKeysWith: { a, _ in a })
         await lookUpApps(Set(items.filter { $0.kind == .app && !$0.isScanned }.map(\.identifier)))
