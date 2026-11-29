@@ -129,13 +129,14 @@ struct LinkTests {
         _ = filter.unsent(grantBundle)
         var bye = grantBundle
         bye.bye = true
+        bye.answersBye = true
         let unsent = filter.unsent(bye)
-        #expect(unsent.bye == true && unsent.isEmpty)
+        #expect(unsent.bye == true && unsent.answersBye == true && unsent.isEmpty)
         #expect(filter.unsent(bye).bye == true)
 
         // An older build's bundle has no `bye`.
         let decoded = try JSONDecoder.thyme.decode(LinkBundle.self, from: JSONEncoder.thyme.encode(grantBundle))
-        #expect(decoded.bye == nil)
+        #expect(decoded.bye == nil && decoded.answersBye == nil)
     }
 
     @Test func ledgerSendsOnlyChangesOnceConfirmed() {

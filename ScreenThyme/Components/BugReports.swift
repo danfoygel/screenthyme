@@ -228,10 +228,13 @@ extension AppModel {
         ]
         if let screen { details.append(.init("Screen", screen)) }
         details.append(.init("App version", version))
-        // The version never changes between development builds; the executable's date tells them apart.
-        if let url = Bundle.main.executableURL,
-           let built = (try? url.resourceValues(forKeys: [.contentModificationDateKey]))?.contentModificationDate {
-            details.append(.init("Built", built.formatted(format)))
+        // The version never changes between development builds; the build stamp tells them apart.
+        let build = AppBuild.current
+        if build.builtAt > .distantPast { details.append(.init("Built", build.builtAt.formatted(format))) }
+        if let commit = build.commit {
+            // A branch's build names the newest commit of main it has too.
+            let main = build.mainCommit.flatMap { $0 == commit ? nil : " (main \($0))" } ?? ""
+            details.append(.init("Commit", commit + main))
         }
         details += [
             .init("iOS", UIDevice.current.systemVersion),

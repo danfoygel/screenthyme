@@ -106,6 +106,7 @@ final class AppModel {
         case .unset:
             break
         }
+        await publishBuild()
         await bugReports.sync(store: store)
     }
 
@@ -121,6 +122,8 @@ final class AppModel {
             await flush()
             await sendHeartbeat(.backgroundRefresh)
             PlaceWatcher.shared.reloadFamilyPlaces()
+            // A kid may not open the app for days.
+            await publishBuild()
         }
         await refresh()
         await bugReports.sync(store: store)

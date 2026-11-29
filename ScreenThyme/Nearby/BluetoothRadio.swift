@@ -10,7 +10,7 @@ import ThymeCore
 ///
 /// A kid phone keeps this in the background too (`bluetooth-peripheral`). The channel number has no stored value, so
 /// iOS asks the app for it: a parent's read wakes a suspended kid app (or relaunches one iOS ended, by the restore
-/// identifier), which then answers on the channel (`NearbyLink.woken`).
+/// identifier), which then answers on the channel (`NearbyLink.channelRequested`).
 @MainActor
 final class BluetoothRadio: NSObject {
     static let restoreIdentifier = "nearby.kid"
@@ -138,7 +138,7 @@ extension BluetoothRadio: @preconcurrency CBPeripheralManagerDelegate {
         guard request.offset <= value.count else { return peripheral.respond(to: request, withResult: .invalidOffset) }
         request.value = value.subdata(in: request.offset..<value.count)
         peripheral.respond(to: request, withResult: .success)
-        link?.woken()
+        link?.channelRequested()
     }
 
     func peripheralManagerDidStartAdvertising(_ peripheral: CBPeripheralManager, error: (any Error)?) {

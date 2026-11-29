@@ -58,8 +58,11 @@ final class NearbyLink {
     @ObservationIgnored var received: (LinkBundle, LinkHello) -> Void = { _, _ in }
     /// Kid phones: a parent's phone asked for the Bluetooth channel, which may have woken this app in the background.
     @ObservationIgnored var woken: () -> Void = {}
-    /// Kid phones in the background: the last connection closed, so the wake can end.
+    /// Kid phones in the background: the last connection closed and no channel is on its way, so the wake can end.
     @ObservationIgnored var idle: () -> Void = {}
+    /// A parent's phone read the channel number and will open it: until then, or `channelWait`, the link isn't idle.
+    @ObservationIgnored private var channelExpectedUntil: Date?
+    private static let channelWait: TimeInterval = 5
     @ObservationIgnored private var ledger = LinkSentLedger()
     /// Kid phones in the background: Bluetooth only, as iOS suspends Wi-Fi.
     private(set) var isBackground = false
@@ -130,11 +133,12 @@ final class NearbyLink {
     }
 
     /// Says goodbye (`LinkBundle.bye`), since the other phone doesn't notice a Bluetooth channel closed from this
-    /// side, then closes a second later, so it can leave. The other phone answers with its own and closes too; a
-    /// parent's phone then dials again at its next scan.
-    private func sayBye(_ id: ObjectIdentifier, _ connection: Connection, _ reason: String) {
+    /// side, then closes a second later, so it can leave. The other phone answers with its own (`answering`) and
+    /// closes too; a parent's phone then dials again at its next scan.
+    private func sayBye(_ id: ObjectIdentifier, _ connection: Connection, _ reason: String, answering: Bool = false) {
         var bye = LinkBundle()
         bye.bye = true
+        bye.answersBye = answering ? true : nil
         connection.saidBye = true
         send(bye, on: connection, evenIfEmpty: true)
         Task { [weak self] in
@@ -324,6 +328,8 @@ final class NearbyLink {
                                     session: LinkSession(key: configuration.key, side: side, hello: hello))
         let id = ObjectIdentifier(connection)
         connections[id] = connection
+        // The channel a parent's read announced has come.
+        if transport.route == .bluetooth { channelExpectedUntil = nil }
         log("\(transport.route.rawValue) \(transport.label) opening")
         transport.onReady = { [weak self] in
             guard let self else { return }
@@ -341,6 +347,22 @@ final class NearbyLink {
 
     func isDialing(_ key: AnyHashable) -> Bool {
         connections.values.contains { $0.dialKey == key }
+    }
+
+    /// Kid phones: a parent's phone read the channel number (`BluetoothRadio`), which may have woken this app; its
+    /// channel opens next.
+    func channelRequested() {
+        channelExpectedUntil = Date().addingTimeInterval(Self.channelWait)
+        woken()
+        Task { [weak self] in
+            try? await Task.sleep(for: .seconds(Self.channelWait))
+            self?.checkIdle()
+        }
+    }
+
+    private func checkIdle() {
+        guard isBackground, connections.isEmpty, (channelExpectedUntil ?? .distantPast) <= Date() else { return }
+        idle()
     }
 
     func bluetoothChanged(_ problem: String?) {
@@ -391,13 +413,17 @@ final class NearbyLink {
             }
             if !bundle.isEmpty { received(bundle, peer) }
             guard bundle.bye == true else { return }
-            if connection.saidBye {
+            switch (connection.saidBye, bundle.answersBye == true) {
+            case (true, true):
                 // The answer to ours: the other phone has everything this connection carried.
                 ledger.confirm(connection.filter, for: Self.phone(peer))
                 close(id, "goodbye confirmed")
-            } else {
+            case (true, false):
+                // Ours and theirs crossed: theirs says nothing about what reached them.
+                close(id, "goodbyes crossed")
+            case (false, _):
                 // Closing drops a Bluetooth connection too (`BluetoothRadio.disconnect`), so the next scan dials again.
-                sayBye(id, connection, "the other phone said bye")
+                sayBye(id, connection, "the other phone said bye", answering: true)
             }
         }
     }
@@ -434,7 +460,7 @@ final class NearbyLink {
         log("\(connection.transport.route.rawValue) \(connection.transport.label) closed: \(reason)")
         connection.transport.cancel()
         peers.removeAll { $0.id == id }
-        if isBackground, connections.isEmpty { idle() }
+        checkIdle()
     }
 
     // MARK: - Diagnostics
