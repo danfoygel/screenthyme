@@ -1,7 +1,7 @@
 import Foundation
 
-/// When in the week the phone, or one app, is used: the average use in each hour of each weekday over the last four
-/// weeks. Apple's samples fall within one hour each (`Sampler`), so a sample counts in its start's hour, and one day's
+/// When in the week the phone, or one app, is used: the average use in each hour of each weekday over a chosen span
+/// (`Range`: the last week, 4 weeks, year, or since the first reported day). Apple's samples fall within one hour each (`Sampler`), so a sample counts in its start's hour, and one day's
 /// hour counts at most an hour: samples counted twice can't raise it past that. An hour is averaged over the days the
 /// phone reported any use, up to now: a day without reports is unknown, not unused, and today's later hours haven't
 /// happened yet.
@@ -23,18 +23,61 @@ public struct UsageHeatmap: Sendable, Hashable {
         }
     }
 
+    /// The span a heat map covers. Whole weeks, so every weekday gets the same number of days.
+    public enum Range: String, CaseIterable, Sendable {
+        case week, month, year, allTime
+
+        public var title: String {
+            switch self {
+            case .week: "Week"
+            case .month: "Month"
+            case .year: "Year"
+            case .allTime: "All time"
+            }
+        }
+
+        /// "in the last 4 weeks", for "No use …".
+        public var period: String {
+            switch self {
+            case .week: "in the last week"
+            case .month: "in the last 4 weeks"
+            case .year: "in the last year"
+            case .allTime: "yet"
+            }
+        }
+
+        /// The days it covers, today too. All time reaches back to `first`, the first day with samples (nil: none,
+        /// so just today), at most `maxDays`.
+        public func days(today: DayKey, first: DayKey?, calendar: Calendar = .current) -> Int {
+            switch self {
+            case .week: return 7
+            case .month: return UsageHeatmap.days
+            case .year: return 364
+            case .allTime:
+                guard let first, first < today else { return 1 }
+                let back = calendar.dateComponents([.day], from: first.start(in: calendar), to: today.start(in: calendar)).day ?? 0
+                return Swift.min(back + 1, UsageHeatmap.maxDays)
+            }
+        }
+    }
+
     public static let days = 28
+    /// All time's limit, three years, so a long history can't make building it slow.
+    public static let maxDays = 3 * 364
 
     /// By weekday (index 0 is Sunday), then hour.
     public var cells: [[Cell]]
-    /// The days out of the last 28, today too, the phone reported on.
+    /// The days it covers, today too.
+    public var spanDays: Int
+    /// The days out of `spanDays` the phone reported on.
     public var reportedDays: Int
     /// The busiest hour's average.
     public var max: Double
 
-    public init(cells: [[Cell]], reportedDays: Int) {
+    public init(cells: [[Cell]], reportedDays: Int, spanDays: Int = Self.days) {
         self.cells = cells
         self.reportedDays = reportedDays
+        self.spanDays = spanDays
         max = cells.joined().compactMap(\.seconds).max() ?? 0
     }
 
@@ -47,13 +90,14 @@ public struct UsageHeatmap: Sendable, Hashable {
         cells.joined().filter { ($0.seconds ?? 0) > 0 }.max { ($0.seconds ?? 0) < ($1.seconds ?? 0) }
     }
 
-    /// From each day's samples (all the kid's, any app), counting the ones `counts` picks.
-    public static func build(today: DayKey, now: Date, calendar: Calendar = .current,
+    /// From each day's samples (all the kid's, any app) over the last `days` days, today too, counting the ones
+    /// `counts` picks.
+    public static func build(today: DayKey, now: Date, days: Int = Self.days, calendar: Calendar = .current,
                              samples: (DayKey) -> [UsageSample], counts: (UsageSample) -> Bool) -> UsageHeatmap {
         var seconds = Array(repeating: Array(repeating: 0.0, count: 24), count: 7)
         var covered = Array(repeating: Array(repeating: 0, count: 24), count: 7)
         var reportedDays = 0
-        for back in 0..<Self.days {
+        for back in 0..<Swift.max(days, 1) {
             let day = today.adding(days: -back, calendar: calendar)
             let all = samples(day)
             guard !all.isEmpty else { continue }
@@ -80,7 +124,7 @@ public struct UsageHeatmap: Sendable, Hashable {
                             days: days)
             }
         }
-        return UsageHeatmap(cells: cells, reportedDays: reportedDays)
+        return UsageHeatmap(cells: cells, reportedDays: reportedDays, spanDays: Swift.max(days, 1))
     }
 
     /// The minutes in an hour where each level from 2 to 4 starts.
