@@ -1,6 +1,6 @@
 # Claude reviews each pull request when it's opened (or marked ready for review), again after each push to it,
-# and when Dan comments `/review` on it. A push waits two minutes first, so a burst of pushes gets one review
-# (each new run cancels the one before). It reads the diff against this repo's CLAUDE.md and PLAN.md, posts inline comments on the
+# and when Dan comments `/review` on it. A push waits two minutes first (the `wait` job), so a burst of pushes gets one
+# review: a run that sees a newer push or `/review` while it waits skips its review. It reads the diff against this repo's CLAUDE.md and PLAN.md, posts inline comments on the
 # lines it has concerns about and one summary comment. It never approves, pushes or edits the branch.
 #
 # This repo is public: only Dan's PRs from branches here are reviewed (forks get no secrets anyway), and
@@ -17,21 +17,65 @@ on:
     types: [created]
 
 jobs:
-  review:
+  # Sessions often push a few commits in a row, and the bug-fix task follows its push with `/review`. If either comes
+  # while this waits, the newer run reviews and this one's review is skipped. Outside the review's concurrency group,
+  # so a run that steps aside never queues there, where a third run would cancel it into a failing check.
+  wait:
     if: >-
-      (github.event_name == 'pull_request' &&
+      github.event_name == 'pull_request' && github.event.action == 'synchronize' &&
+      !github.event.pull_request.draft &&
+      github.event.pull_request.user.login == github.repository_owner &&
+      github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      pull-requests: read
+      issues: read
+    outputs:
+      superseded: ${{ steps.wait.outputs.superseded }}
+    steps:
+      - name: Wait for more pushes
+        id: wait
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+          SHA: ${{ github.event.pull_request.head.sha }}
+          SINCE: ${{ github.event.pull_request.updated_at }}
+        run: |
+          # A failed call (a rate limit, a 502) counts as nothing new: the next round asks again.
+          for _ in $(seq 12); do
+            sleep 10
+            head=$(gh pr view "$PR" --repo "$GITHUB_REPOSITORY" --json headRefOid -q .headRefOid) || head=$SHA
+            asked=$(gh api "repos/$GITHUB_REPOSITORY/issues/$PR/comments?since=$SINCE" --jq "[.[] |
+              select(.user.login == \"$GITHUB_REPOSITORY_OWNER\" and (.body | startswith(\"/review\")))] | length") || asked=0
+            if [ "${head:-$SHA}" != "$SHA" ] || [ "${asked:-0}" -gt 0 ]; then
+              echo "A newer push or /review takes over this review."
+              echo "superseded=true" >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+          done
+
+  review:
+    needs: wait
+    # The wait job is skipped for anything but a push; a superseded run skips this too (skipped isn't failing).
+    if: >-
+      !cancelled() &&
+      (needs.wait.result == 'skipped' || (needs.wait.result == 'success' && needs.wait.outputs.superseded != 'true')) &&
+      ((github.event_name == 'pull_request' &&
        !github.event.pull_request.draft &&
        github.event.pull_request.user.login == github.repository_owner &&
        github.event.pull_request.head.repo.full_name == github.repository) ||
       (github.event_name == 'issue_comment' &&
        github.event.issue.pull_request &&
        github.event.comment.user.login == github.repository_owner &&
-       startsWith(github.event.comment.body, '/review'))
+       startsWith(github.event.comment.body, '/review')))
     # On the job, not the workflow: workflow-level concurrency applies before `if`, so any comment on the PR
-    # would cancel a review that's running.
+    # would hold up a review. One run per PR at a time, without cancelling: a cancelled run stays on the PR as a
+    # failing check. A third run joining while one reviews and one waits here still cancels the waiting one: GitHub
+    # keeps one pending job per group. The wait job makes that rare: a superseded run never gets this far.
     concurrency:
       group: review-${{ github.event.pull_request.number || github.event.issue.number }}
-      cancel-in-progress: true
+      cancel-in-progress: false
     runs-on: ubuntu-latest
     timeout-minutes: 30
     permissions:
@@ -55,11 +99,6 @@ jobs:
             echo "::error::Not reviewing #$PR: only the owner's PRs from branches in this repo are reviewed."
             exit 1
           fi
-
-      # Sessions often push a few commits in a row: a later push (or `/review`) cancels this run while it waits.
-      - name: Wait for more pushes
-        if: github.event.action == 'synchronize'
-        run: sleep 120
 
       - name: Check out the PR
         uses: actions/checkout@v6
@@ -201,5 +240,7 @@ jobs:
             "") state=error; verdict="The review didn't finish: comment /review" ;;
             *) state=failure ;;
           esac
-          gh api "repos/$GITHUB_REPOSITORY/statuses/$(git rev-parse HEAD)" -f state="$state" \
+          # Without a checkout (an earlier step failed), the PR's head from GitHub.
+          sha=$(git rev-parse HEAD 2>/dev/null) || sha=$(gh pr view "$PR" --repo "$GITHUB_REPOSITORY" --json headRefOid -q .headRefOid)
+          gh api "repos/$GITHUB_REPOSITORY/statuses/$sha" -f state="$state" \
             -f context="Claude review" -f description="$verdict" >/dev/null
