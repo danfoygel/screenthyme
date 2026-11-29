@@ -78,7 +78,7 @@ jobs:
           OUT: ${{ runner.temp }}/earlier-review.md
         run: |
           last=$(gh pr view "$PR" --repo "$GITHUB_REPOSITORY" --json comments \
-            --jq '[.comments[] | select(.body | contains("### 🤖 Review (Claude)"))] | last | .body // ""' \
+            --jq '[.comments[] | select(.author.login == "github-actions" and (.body | contains("### 🤖 Review (Claude)")))] | last | .body // ""' \
             | grep -oE '\*\*Reviewed:\*\* `?[0-9a-f]{7,40}' | grep -oE '[0-9a-f]{7,40}$' | tail -1 || true)
           # Summaries from before the Reviewed line: the commit of the reviewer's latest inline comment.
           [ -n "$last" ] || last=$(gh api --paginate "repos/$GITHUB_REPOSITORY/pulls/$PR/comments" \
