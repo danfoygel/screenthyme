@@ -261,7 +261,6 @@ final class FamilyData {
         return (changes + reverts + grants).sorted { ($0.at, $0.id.uuidString) < ($1.at, $1.id.uuidString) }
     }
 
-    /// Requests no parent has answered yet, newest first.
     /// Every kid's saved policies and temporary changes changing back (those still to come too), newest first: the
     /// Alerts screen's Edits. Answers to requests are under its Requests.
     func familyHistory() -> [PolicyHistoryEntry] {
@@ -275,6 +274,7 @@ final class FamilyData {
         snapshot.requests.values.filter { snapshot.grants[$0.id] != nil }.sorted { $0.at > $1.at }
     }
 
+    /// Requests no parent has answered yet, newest first.
     var openRequests: [TimeRequest] {
         snapshot.requests.values.filter { snapshot.grants[$0.id] == nil }.sorted { $0.at > $1.at }
     }

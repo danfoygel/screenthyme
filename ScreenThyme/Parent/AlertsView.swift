@@ -12,6 +12,8 @@ struct AlertsView: View {
     @State private var part: AlertFeedKind = .alerts
     /// When each part was last seen before this visit, to mark its new rows.
     @State private var seenBefore: [AlertFeedKind: Date] = [:]
+    /// Whether the Alerts tab is on screen: `TabView` keeps a hidden tab alive, and its `onChange`s still fire.
+    @State private var isShown = false
 
     var body: some View {
         NavigationStack {
@@ -39,6 +41,7 @@ struct AlertsView: View {
             .overlay { if isEmpty { empty } }
         }
         .onAppear {
+            isShown = true
             seenBefore = [:]
             if model.unseen(part) == 0, let first = AlertFeedKind.allCases.first(where: { model.unseen($0) > 0 }) {
                 part = first
@@ -49,14 +52,19 @@ struct AlertsView: View {
             model.alertFeed.markSeen(old)
             open(new)
         }
-        .onDisappear { model.alertFeed.markSeen(part) }
+        .onDisappear {
+            isShown = false
+            model.alertFeed.markSeen(part)
+        }
         // What arrives while the part is on screen has been seen.
-        .onChange(of: model.data.revision) { if scenePhase == .active { model.alertFeed.markSeen(part) } }
-        .onChange(of: model.alertFeed.issues) { if scenePhase == .active && part == .bugs { model.alertFeed.markSeen(.bugs) } }
+        .onChange(of: model.data.revision) { if isOnScreen { model.alertFeed.markSeen(part) } }
+        .onChange(of: model.alertFeed.issues) { if isOnScreen && part == .bugs { model.alertFeed.markSeen(.bugs) } }
         .task(id: part) {
             if part == .bugs { await model.alertFeed.listIssues(store: model.store) }
         }
     }
+
+    private var isOnScreen: Bool { isShown && scenePhase == .active }
 
     private func open(_ kind: AlertFeedKind) {
         if seenBefore[kind] == nil { seenBefore[kind] = model.alertFeed.seen.seen(kind) }
@@ -153,8 +161,7 @@ struct AlertsView: View {
         if !answered.isEmpty {
             Section("Answered") {
                 ForEach(answered) { request in
-                    AnsweredRequestRow(request: request, isNew: isNew(AlertFeedItem(at: request.at))
-                                       || model.data.grants[request.id].map { isNew(AlertFeedItem(at: $0.at, by: $0.by)) } == true)
+                    AnsweredRequestRow(request: request, isNew: isNew(model.feedItem(for: request)))
                 }
             }
         }
@@ -218,8 +225,7 @@ extension AppModel {
         case .edits:
             data.familyHistory().map { AlertFeedItem(at: $0.at, by: $0.by) }
         case .requests:
-            data.requests.values.map { AlertFeedItem(at: $0.at) }
-                + data.grants.values.map { AlertFeedItem(at: $0.at, by: $0.by) }
+            data.requests.values.map(feedItem(for:))
         case .alerts:
             AlertFeed.alerts(data.alerts.values, requests: Array(data.requests.values), grants: Array(data.grants.values))
                 .map { AlertFeedItem(at: $0.at) }
@@ -229,6 +235,13 @@ extension AppModel {
             }
         }
         return AlertFeed.unseen(items, seen: alertFeed.seen.seen(kind), me: senderName, now: now)
+    }
+
+    /// A request and its answer, one row under Requests: new when the later of the two is, and this parent's own
+    /// answer isn't.
+    func feedItem(for request: TimeRequest) -> AlertFeedItem {
+        guard let grant = data.grants[request.id] else { return AlertFeedItem(at: request.at) }
+        return AlertFeedItem(at: max(request.at, grant.at), by: grant.by)
     }
 
     /// The Alerts tab's badge.
