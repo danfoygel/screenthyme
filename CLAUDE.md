@@ -136,6 +136,9 @@ xcrun devicectl device process launch --device <udid> --terminate-existing com.d
   push the fixes for a review together; there's no need to ask for another.
 - Each review sets the "Claude review" status on the PR's head commit: success only for "looks good to merge". main's
   ruleset requires it, so auto-merge (`gh pr merge --auto --merge`, only when Dan asks) waits for a clean review.
+- The bug fixer's PRs carry the `fixer` label. After each review the workflow rates their risk (`risk-high` for
+  anything that touches security, stored or synced data, or privacy, by path or Claude's reading; else `risk-low`)
+  and merges a low-risk one whose review looks good. The `hold` label stops that. Other PRs never merge by themselves.
 - The git hooks (`core.hooksPath` is `Tools/githooks`) refuse family names, UDIDs and conflict markers in commits,
   and a push to a merged PR. Fix the text; don't `--no-verify` past them.
 - Parallel sessions collide on counters. Bump `FamilyData.Snapshot.currentVersion` only after merging the latest
