@@ -47,6 +47,9 @@ struct TimelineLanes: View {
     var body: some View {
         let span = span
         let axis = self.axis(scale: drawnScale(span: span), span: span)
+        // Once per body, not per bar or legend entry: a pinch re-runs body every frame.
+        let top = topPlaces
+        let legend = legendPlaces(top: top)
         return VStack(alignment: .leading, spacing: 10) {
             HStack {
                 Text("Timeline").font(.headline)
@@ -60,12 +63,12 @@ struct TimelineLanes: View {
             if timeline.inUse.isEmpty && shown.isEmpty {
                 Text("No use recorded.").foregroundStyle(.secondary)
             } else {
-                lanesView(axis)
+                lanesView(axis, top: top)
                 if shown.isEmpty && !timeline.blocks.isEmpty {
                     Text("Only short use (under 2 min).").font(.footnote).foregroundStyle(.secondary)
                 }
-                if location != nil, !legendPlaces.isEmpty {
-                    placesLegend
+                if !legend.isEmpty {
+                    placesLegend(legend)
                 }
                 if let selected {
                     detail(selected)
@@ -79,10 +82,8 @@ struct TimelineLanes: View {
         }
     }
 
-    private func lanesView(_ axis: TimelineSpan) -> some View {
+    private func lanesView(_ axis: TimelineSpan, top: [Whereabouts]) -> some View {
         let blocks = Dictionary(grouping: shown, by: \.itemID)
-        // Once per body, not per bar: a pinch re-runs body every frame.
-        let top = topPlaces
         return ScrollView(.horizontal) {
             VStack(alignment: .leading, spacing: 10) {
                 labels(axis)
@@ -150,19 +151,18 @@ struct TimelineLanes: View {
     }
 
     /// The top places, and grey for the rest when the timeline draws any of it.
-    private var legendPlaces: [(name: String, color: Color)] {
+    private func legendPlaces(top: [Whereabouts]) -> [(name: String, color: Color)] {
         guard let location else { return [] }
-        let top = topPlaces
         let stretches = timeline.inUse.map { ($0.start, $0.end) } + shown.map { ($0.start, $0.end) }
         let others = stretches.contains { start, end in
             PlaceStays.segments(start: start, end: end, stays: location.stays).contains { !top.contains($0.whereabouts) }
         }
-        return top.map { (placeName($0), placeColor($0)) } + (others ? [(PlaceColors.otherName, PlaceColors.other)] : [])
+        return top.map { (placeName($0), PlaceColors.color($0, in: top)) } + (others ? [(PlaceColors.otherName, PlaceColors.other)] : [])
     }
 
-    private var placesLegend: some View {
+    private func placesLegend(_ places: [(name: String, color: Color)]) -> some View {
         LazyVGrid(columns: [GridItem(.adaptive(minimum: 110), alignment: .leading)], alignment: .leading, spacing: 4) {
-            ForEach(Array(legendPlaces.enumerated()), id: \.offset) { _, place in
+            ForEach(Array(places.enumerated()), id: \.offset) { _, place in
                 HStack(spacing: 4) {
                     Circle().fill(place.color).frame(width: 8, height: 8)
                     Text(place.name).lineLimit(1)
