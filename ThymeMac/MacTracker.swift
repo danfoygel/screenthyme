@@ -75,10 +75,11 @@ final class MacTracker {
         upload()
     }
 
-    /// Closes the open spans (sleep, quit).
+    /// Closes the open spans (sleep, quit) where the use ended: a Mac left idle before it sleeps or quits stopped being
+    /// used 30 s after the last input.
     func close(reason: String) {
-        let now = Date.now
-        record(tracker.update(ForegroundState(app: nil, present: false), at: now), at: now)
+        let end = useEnd(Presence.read(), at: .now)
+        record(tracker.update(ForegroundState(app: nil, present: false), at: end), at: end)
         lastPresent = false
         self.reason = reason
         MacStore.log("away: \(reason)")
@@ -99,7 +100,8 @@ final class MacTracker {
         let end = useEnd(reading, at: now)
         let at = !present && reason.hasPrefix("idle") ? end : now
         record(tracker.update(state, at: at), at: at)
-        if present != lastPresent {
+        // Each change, and which processes start holding the display awake.
+        if present != lastPresent || (reason.hasPrefix("held awake") && reason != self.reason) {
             MacStore.log("\(present ? "present" : "away"): \(reason)")
             lastPresent = present
         }

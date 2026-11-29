@@ -34,6 +34,9 @@ enum Presence {
                        displayAssertions: displayAssertions())
     }
 
+    /// Processes whose display-awake assertions aren't someone watching. powerd's are a type that isn't counted anyway.
+    private static let systemHolders: Set<String> = ["com.apple.dock", "com.apple.loginwindow", "com.apple.WindowManager"]
+
     private static func displayAssertions() -> [String] {
         var unmanaged: Unmanaged<CFDictionary>?
         guard IOPMCopyAssertionsByProcess(&unmanaged) == kIOReturnSuccess,
@@ -41,7 +44,10 @@ enum Presence {
         let ownPID = ProcessInfo.processInfo.processIdentifier
         return byProcess.flatMap { pid, assertions -> [String] in
             guard pid.int32Value != ownPID else { return [] }
-            let process = NSRunningApplication(processIdentifier: pid.int32Value)?.localizedName ?? "pid \(pid)"
+            let app = NSRunningApplication(processIdentifier: pid.int32Value)
+            // macOS's own: the Dock holds one while the pointer rests in a hot corner, for as long as it stays there.
+            guard !systemHolders.contains(app?.bundleIdentifier ?? "") else { return [] }
+            let process = app?.localizedName ?? "pid \(pid)"
             return assertions.compactMap { assertion in
                 let type = assertion[kIOPMAssertionTypeKey] as? String ?? ""
                 guard type == kIOPMAssertionTypePreventUserIdleDisplaySleep || type == "NoDisplaySleepAssertion" else { return nil }

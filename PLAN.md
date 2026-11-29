@@ -1081,7 +1081,13 @@ them either. The spike asks whether an ordinary Mac app can capture a kid's Mac 
   nobody types. A video in a background tab, or behind a sleeping display, holds it on and off for seconds at a time,
   so the tracker counts it only once every poll for 10 s has seen it. One such hold lasted 20 s, so a background
   tab's video may still add short stretches: untested.
+- A video in a visible tab with nobody at the Mac: the display stayed on and each minute counted for 8 minutes (YouTube
+  autoplayed the next video). Started from idle, it counts from about 15 s in (the 10 s above, then a poll); paused,
+  the Mac was away 3 s later and the use ended at the last poll that saw the lock, 2 s before the pause.
+- The Dock holds its own display-awake assertion ("Turn off display sleep due to Exposé hot corner") while the pointer
+  rests in a hot corner, for as long as it stays there: it kept a Mac nobody was at in use. macOS's own processes
+  (Dock, loginwindow, WindowManager) don't count now. Quitting or sleeping while idle closed the use when it happened,
+  adding the idle minutes; it now ends where idle would end it.
 
-**To verify:** websites on a parent's phone with a build that has the Mac's browsers; a whole video in a visible tab with
-nobody at the Mac (the display stays on, use continues, and ends with the video), and one in a background tab; Safari (the Automation prompt, and
+**To verify:** websites on a parent's phone with a build that has the Mac's browsers; a video in a background tab; Safari (the Automation prompt, and
 which process holds its video's assertion); sleep and fast user switching.
