@@ -1,7 +1,7 @@
 #!/bin/sh
 # Lists the session worktrees under .claude/worktrees that are safe to remove, and with --delete removes them and
 # their local branches. Safe means all of:
-#   - its branch is merged: HEAD is in origin/main, or its PR is merged (checked with gh)
+#   - its branch is merged: HEAD is in origin/main, or its PR merged at exactly HEAD (checked with gh)
 #   - no uncommitted or untracked changes (ignored files, such as build/, don't count)
 #   - untouched for --days days (default 2): no commit, checkout or Claude session message, so no session is in it
 # Each holds a full build (about 1 GB). Remote branches are never touched.
@@ -42,8 +42,13 @@ while IFS="$(printf '\t')" read -r path ref; do
                  echo 0; } | sort -n | tail -1)
     if [ $((now - touched)) -lt $((days * 86400)) ]; then why="used in the last $days days"
     elif ! git -C "$path" merge-base --is-ancestor HEAD origin/main 2>/dev/null; then
-      state=$( [ "$branch" != - ] && gh pr view "$branch" --repo danfoygel/screenthyme --json state -q .state 2>/dev/null)
-      [ "$state" = MERGED ] || why="not merged (${state:-no PR})"
+      # A merged PR counts only if it merged this very commit: commits made after the merge were never pushed.
+      pr=$( [ "$branch" != - ] && gh pr view "$branch" --repo danfoygel/screenthyme --json state,headRefOid \
+        -q '.state + " " + .headRefOid' 2>/dev/null)
+      state=${pr%% *}
+      if [ "$state" != MERGED ]; then why="not merged (${state:-no PR})"
+      elif [ "${pr#* }" != "$(git -C "$path" rev-parse HEAD)" ]; then why="commits after its PR merged"
+      fi
     fi
   fi
   if [ -n "$why" ]; then
