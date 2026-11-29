@@ -116,6 +116,14 @@ xcrun devicectl device process launch --device <udid> --terminate-existing com.d
   something to happen on a phone, poll it yourself (Monitor, an until-loop of `phones.sh pull` and `thyme-inspect`)
   instead of asking Dan to say "check again".
 - **Look at UI with `shot.sh` or a ScreenTour subset** (Tools/ScreenMap/README.md), not by tapping the Simulator by hand.
+- **A real phone through iPhone Mirroring** (the Mac app): computer-use taps work in the background, but its scroll
+  and drags don't (it sends plain mouse-wheel lines, which iPhone Mirroring ignores; a drag reads as a tap). To scroll,
+  run `~/Applications/MirrorSwipe.app/Contents/Resources/mirror-swipe <dy> [x y]` (dy in points, negative scrolls
+  down; x, y from the window's top-left, default its middle). It brings iPhone Mirroring to the front, sends a
+  two-finger trackpad drag (phases, pixel deltas, trackpad fields, ≤ 140 pt/s, after mirroir-mcp), and puts the
+  front app back. MirrorSwipe has its own Accessibility grant: Claude Code's shell has none, so events it posts are
+  dropped. Its source and build line are in `Contents/Resources/main.swift`. A locked Mac ends mirroring ("Try Again"
+  reconnects).
 
 ## Pull requests
 
