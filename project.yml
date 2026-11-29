@@ -35,6 +35,11 @@ targets:
       - target: ThymeReport
       - target: ThymeShield
       - target: ThymeShieldAction
+    # Names and icons of the family's own apps, from their projects on this Mac (not in the App Store; AppCatalog).
+    postCompileScripts:
+      - name: Own apps
+        script: python3 "$SRCROOT/Tools/OwnApps/own_apps.py"
+        basedOnDependencyAnalysis: false
     entitlements:
       path: ScreenThyme/ScreenThyme.entitlements
       properties:

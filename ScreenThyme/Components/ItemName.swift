@@ -4,8 +4,8 @@ import SwiftUI
 import ThymeCore
 
 /// An app's or website's name: Apple's label for its token (icon and name), else a nickname, the App Store's name or a
-/// readable form of the bundle ID or domain, with the icon `AppCatalog` found. An icon a parent chose (`AppIcon`) takes
-/// the place of the token's, beside the token's name.
+/// readable form of the bundle ID or domain, with the icon `AppCatalog` found (a gray tile until it finds one). An icon
+/// a parent chose (`AppIcon`) takes the place of the token's, beside the token's name.
 struct ItemName: View {
     let item: TrackedItem?
     var showIcon = true
@@ -22,7 +22,7 @@ struct ItemName: View {
                 label
             } else {
                 let name = Self.plainName(for: item)
-                if showIcon, let icon = AppCatalog.shared.icon(for: item) {
+                if showIcon, let icon = AppCatalog.shared.icon(for: item) ?? .placeholder(for: item.kind) {
                     Label {
                         Text(name)
                     } icon: {

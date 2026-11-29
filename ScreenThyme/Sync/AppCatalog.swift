@@ -8,8 +8,9 @@ import UIKit
 /// Apps come from the App Store's public lookup, which knows most of Apple's own apps too (`BuiltInApps` keeps their
 /// short names); websites from the sites themselves. Apps take the store's icon first and then the matched scanned
 /// item's, as the kid's phone draws it; Music, whose store icon isn't the phone's, takes the item's first (App Store
-/// isn't in the store). Settings, which the scan never offers, gets a drawn gear. An icon a parent chose (`AppIcon`)
-/// comes before all of them.
+/// isn't in the store). Settings, which the scan never offers, gets a drawn gear. The family's own apps, installed from
+/// Xcode, aren't in the store: the build copies their names and icons in from their projects on the Mac
+/// (`Tools/OwnApps`). An icon a parent chose (`AppIcon`) comes before all of them.
 @MainActor @Observable
 final class AppCatalog {
     static let shared = AppCatalog()
@@ -23,8 +24,17 @@ final class AppCatalog {
         case remote(URL)
         case image(UIImage)
         case token(ApplicationToken)
-        /// An SF Symbol on a gray tile, for an Apple app with no icon anywhere we can reach.
+        /// An SF Symbol on a gray tile, for an Apple app with no icon anywhere we can reach, or any other with none yet.
         case symbol(String)
+
+        /// A gray tile in place of an app's or website's icon, so its name lines up with the others'.
+        static func placeholder(for kind: ItemKind) -> Icon? {
+            switch kind {
+            case .app: .symbol("app.dashed")
+            case .domain: .symbol("globe")
+            case .category: nil
+            }
+        }
     }
 
     private static let symbols = ["com.apple.Preferences": "gearshape.fill", "com.apple.webapp": "globe"]
@@ -50,6 +60,7 @@ final class AppCatalog {
         if let data = try? Data(contentsOf: url), let saved = try? JSONDecoder().decode([String: Entry].self, from: data) {
             entries = saved
         }
+        entries.merge(Self.ownApps.mapValues { Entry(name: $0.name) }) { _, own in own }
         if let data = try? Data(contentsOf: sitesURL), let saved = try? JSONDecoder().decode([String: URL].self, from: data) {
             siteIcons = saved
         }
@@ -70,6 +81,7 @@ final class AppCatalog {
             // screenshot leaves a gap, and it's a blank tile for an app this phone lacks.
             let token = TokenCoding.application(matchedTokens[item.id])
             if Self.tokenFirst.contains(item.identifier), let token { return .token(token) }
+            if let own = Self.ownApps[item.identifier]?.icon { return .image(own) }
             if let url = entries[item.identifier]?.icon { return .remote(url) }
             if let token { return .token(token) }
             if item.identifier == Bundle.main.bundleIdentifier, let own = Self.ownIcon { return .image(own) }
@@ -124,7 +136,7 @@ final class AppCatalog {
             entries[bundle] = Entry(name: BuiltInApps.names[bundle] ?? found.trackName,
                                     icon: found.artworkUrl60.flatMap(URL.init(string:)))
         }
-        try? JSONEncoder().encode(entries).write(to: url, options: .atomic)
+        try? JSONEncoder().encode(entries.filter { Self.ownApps[$0.key] == nil }).write(to: url, options: .atomic)
     }
 
     private func lookUpSites(_ domains: Set<String>) async {
@@ -176,6 +188,21 @@ final class AppCatalog {
         let primary = icons?["CFBundlePrimaryIcon"] as? [String: Any]
         return (primary?["CFBundleIconFiles"] as? [String])?.last.flatMap { UIImage(named: $0) }
             ?? (primary?["CFBundleIconName"] as? String).flatMap { UIImage(named: $0) }
+    }()
+
+    /// The family's own apps by bundle ID, as this build copied them in (`Tools/OwnApps/own_apps.py`); none when the
+    /// Mac that built it didn't have their projects.
+    private static let ownApps: [String: (name: String, icon: UIImage?)] = {
+        struct Listed: Decodable {
+            var name: String
+            var icon: String?
+        }
+        guard let folder = Bundle.main.url(forResource: "OwnApps", withExtension: nil),
+              let data = try? Data(contentsOf: folder.appending(path: "own-apps.json")),
+              let listed = try? JSONDecoder().decode([String: Listed].self, from: data) else { return [:] }
+        return listed.mapValues { app in
+            (app.name, app.icon.flatMap { UIImage(contentsOfFile: folder.appending(path: $0).path) })
+        }
     }()
 
     private struct Lookup: Decodable {
