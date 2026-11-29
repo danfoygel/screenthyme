@@ -175,8 +175,11 @@ extension ScreenHelp {
                 "Below that: the phone's battery, with when it was read, then Screen Time access, the settings "
                     + "your kid could turn off, and the app version, as of the last heartbeat. **Waiting to upload** is how much use the "
                     + "phone still had to send then, with when that was; a fresh heartbeat brings it up to date.",
-                "**Apps seen**, **Raw usage** and **Raw location** show what the phone sent in detail. The matches "
-                    + "lists show which apps limits can count."
+                "**Seen**, **Raw usage** and **Raw location** show what the phone sent in detail. **Seen** counts "
+                    + "each app, website and category in Apple's data once.",
+                "The matches rows count the apps, websites and categories from the app scan, and how many of them "
+                    + "are matched to one in Apple's data, which is what limits need. The matched count is at most "
+                    + "that kind's **Seen** count; ones not matched yet may not be in Apple's data at all."
             ),
             topic(
                 "Parent controls on your kid's phone",
@@ -235,13 +238,21 @@ extension ScreenHelp {
 
     static let appsSeen = ScreenHelp(
         "Apps seen",
-        summary: "Every app, website and category your kid's phone has reported, grouped by kind.",
+        summary: "Every app, website and category in Apple's data from your kid's phone, grouped by kind. The "
+            + "counts match the **Seen** row.",
         [
             topic(
                 "What you see",
                 "Each one's name, with the identifier Apple uses for it underneath (an app's ID or a website's "
                     + "address).",
                 "Tap one for its details: its use, groups, limits and requests for more time."
+            ),
+            topic(
+                "From the app scan",
+                "The apps, websites and categories the app scan on your kid's phone found, with the token Downtime "
+                    + "and limits need. Most are the same as one above, so they aren't counted again; ones not "
+                    + "matched yet are in the matches rows.",
+                "Ones left over from an earlier scan aren't shown."
             ),
         ]
     )
