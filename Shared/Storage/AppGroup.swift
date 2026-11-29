@@ -72,6 +72,8 @@ enum AppGroup {
     static var enforcementURL: URL { container.appending(path: "enforcement.json") }
     /// DeviceActivity registrations made by the `Enforcer`: activity name → signature.
     static var enforcementActivitiesURL: URL { container.appending(path: "enforcement-activities.json") }
+    /// The names of the DeviceActivity activities the `Enforcer` last wanted, whether or not they registered.
+    static var enforcementWantedURL: URL { container.appending(path: "enforcement-wanted.json") }
     /// Encoded ApplicationTokens Downtime and limits never shield: ScreenThyme's own, from the app scan.
     static var exemptTokensURL: URL { container.appending(path: "exempt-tokens.json") }
     /// When the `Enforcer` emptied the overflow stores from before `ShieldBudget`, once per phone.
@@ -90,6 +92,9 @@ enum AppGroup {
     /// The family's places, as parents named them (`FamilyPlaces`): `KidSync` fetches them, `PlaceWatcher` fences them.
     static var familyPlacesURL: URL { container.appending(path: "Places/family-places.json") }
     static func familyPlaces() -> FamilyPlaces? { load(FamilyPlaces.self, from: familyPlacesURL) }
+    /// Names parents gave apps (`AppNames`): `KidSync` fetches them for the kid's screens and the block page.
+    static var appNamesURL: URL { container.appending(path: "app-names.json") }
+    static func appNames() -> AppNames? { load(AppNames.self, from: appNamesURL) }
     /// What the fence monitor said and believed, line by line (`PlaceWatcher.log`): no coordinates.
     static var placeDiagnosticsURL: URL { container.appending(path: "Places/diagnostics.txt") }
 
@@ -140,6 +145,13 @@ enum AppGroup {
     static func loadItems() -> [TrackedItem] {
         guard let data = try? Data(contentsOf: itemsURL) else { return [] }
         return (try? JSONDecoder.thyme.decode([TrackedItem].self, from: data)) ?? []
+    }
+
+    /// The items with the names parents gave them (`AppNames`), for showing and alert text. Never save these: names
+    /// would become the items' nicknames, which parents couldn't take back.
+    static func loadNamedItems() -> [TrackedItem] {
+        let items = loadItems()
+        return appNames()?.applied(to: items) ?? items
     }
 
     static func saveItems(_ items: [TrackedItem]) {

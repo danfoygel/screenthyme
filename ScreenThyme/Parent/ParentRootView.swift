@@ -162,6 +162,8 @@ struct KidCard: View {
                     if let item = live.probableItem {
                         Text("·")
                         ItemName(item: items[item], showIcon: false)
+                            .lineLimit(1)
+                            .truncationMode(.tail)
                         if let since = live.probableSince {
                             Text("for \(Format.minutes(max(1, Int((Date().timeIntervalSince(since) / 60).rounded()))))")
                         }

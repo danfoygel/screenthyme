@@ -183,7 +183,8 @@ struct KidSettingsView: View {
                 }
                 if let heartbeat {
                     LabeledContent("Screen Time access", value: heartbeat.authStatus)
-                    LabeledContent("Schedules", value: "\(heartbeat.activeActivities.count) running / \(heartbeat.expectedActivities.count) expected")
+                    LabeledContent("Schedules", value: ScheduleStatus(active: heartbeat.activeActivities,
+                                                                     expected: heartbeat.expectedActivities).label)
                     // The count is the phone's at its last heartbeat, not a live one, so say how old it is.
                     LabeledContent("Waiting to upload", value: "\(heartbeat.backlogCount) · \(Format.relative(heartbeat.at))")
                     LabeledContent("App version", value: heartbeat.appVersion)
