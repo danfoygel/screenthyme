@@ -20,8 +20,9 @@ ThymeKit/            local Swift package, product ThymeCore: pure logic, no Appl
   Places/            Place, FamilyPlaces, PlaceEvent, PlaceStays, LocationDay, VisitClusters: geofences and visits →
                      stays → use by place; visits → spots to name (PLAN.md §19)
   BugReport/         the family's GitHub repo and token for bug reports (IssueTracker)
-  (ThymeBugs)        second product, app only: ScreenThyme's BugFiler settings (BugReports) and the old queue's migration
   Replay/            Trace, retarget/schedule, synthetic traces and scenarios
+ThymeBugs/           local Swift package, app only: ScreenThyme's BugFiler settings (BugReports), the old queue's migration.
+                     Apart from ThymeKit so ThymeKit never needs the private BugFiler
 Shared/              compiled into the app AND the monitor extension: App Group files, SharedConfig, CloudKit records, Uploader
 ScreenThyme/         app target: App/ (model, delegates), Sync/ (zone, share, fetch, local mirror), Nearby/ (local link), Kid/, Parent/, Components/, Debug/
 ThymeMonitor/        DeviceActivityMonitor extension: journal → sample (≤3 s) → rules → roll → ≤3 s upload. Keep it small (~6 MB limit)
@@ -61,6 +62,7 @@ Tools/claude/        Claude Code's SessionStart hook (.claude/settings.json); `/
 ```bash
 xcodegen generate
 (cd ThymeKit && swift test)                       # unit tests, run on the Mac
+(cd ThymeBugs && swift test)                      # bug reports' settings and migration (fetches the private BugFiler)
 
 # Compile check. Not `name=iPhone 17 Pro`: that Simulator is iOS 26.3, below the target. For a Simulator to run,
 # use "iPhone 18 Pro" (iOS 27.2 only); "iPhone Air" and "iPhone 17" exist on 26.3 too.
@@ -227,7 +229,7 @@ xcrun devicectl device process launch --device <udid> --terminate-existing com.d
   `.bugButton(help:)` beside its `navigationTitle` (`import BugFilerUI`), with its help (a `ScreenHelp` static in
   `ScreenThyme/Help/`) for the question mark beside the bug; a change to a screen's controls changes its help too.
 - **BugFiler** is a private package (github.com/danfoygel/bugfiler, its own repository at `~/Dev/bugfiler`), pinned to
-  one commit in both `project.yml` and `ThymeKit/Package.swift`: change both together. SwiftPM fetches it with this
+  one commit in both `project.yml` and `ThymeBugs/Package.swift`: change both together. SwiftPM fetches it with this
   Mac's git credentials. A change to BugFiler goes on a branch there, pushed, then the pin moves.
 - A parent's mirror (`FamilyData`) carries a snapshot version: bump it when stored types change. Phones then decode
   again the records they kept as fetched (`RawRecordLog`), and fetch the whole zone only when that log isn't whole.

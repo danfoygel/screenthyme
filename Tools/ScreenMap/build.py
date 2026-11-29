@@ -169,6 +169,7 @@ k.node("appDetails", 3, 1, "‹app›", "AppDetailsView", "groups, limits, use, 
 k.node("choose", 3, 3, "Apple's app picker", "FamilyActivityPicker", "Choose the app", kind="apple")
 k.node("selfApprove", 3, 4, "Approve it yourself", "SelfApproveView", "a waiting request, no parent\nto answer; alerts parents", kind="sheet", h=72)
 k.node("photos", 3, 8, "Photos picker", "PhotosPicker", "screenshots", kind="apple")
+k.node("issue", 3, 7, "#‹number›", "IssueView (BugFiler)", "a sent report as GitHub has it,\nwith replies", h=72)
 k.node("perms", 3, 9.25, "Permissions", "PermissionsView", "this phone's answers")
 k.node("day", 3, 10.25, "‹date›", "UsageCalendar", "the day as a calendar")
 k.node("s4", 3, 11.25, "Data access (S4)", "DataAccessView")
@@ -204,6 +205,7 @@ k.edge("home", "test", "Test mode")
 k.edge("ask", "choose", "Choose the app", kind="apple")
 k.edge("ask", "selfApprove", "Approve it myself…", kind="sheet")
 k.edge("report", "photos", "Add screenshots", kind="apple")
+k.edge("report", "issue", "a sent report")
 k.edge("debug", "perms", "Permissions")
 k.edge("debug", "day", "Day timeline")
 k.edge("debug", "s4", "Data access test")
@@ -231,6 +233,7 @@ p.node("settings", 1, 6, "Settings", "ParentSettingsView", "kids, parents, famil
 p.frame(["kids", "alerts", "places", "settings"], "Tab bar")
 p.node("changeTime", 2, 3.25, "Change the time", "ChangeTimeSheet", "Cancel / Approve", kind="sheet")
 p.node("placeEditor", 2, 4.5, "Name this place", "PlaceEditor", "name, fence, visits; Remove", kind="sheet")
+p.node("issue", 2, 5.75, "#‹number›", "IssueView (BugFiler)", "a filed report as GitHub has it,\nwith replies", h=72)
 
 p.node("kidDay", 2, 2, "‹kid›", "KidDayView", "one day: totals, apps, sites")
 p.node("sharing", 2, 7, "Share the family", "UICloudSharingController", "family owner only", kind="apple")
@@ -296,6 +299,7 @@ p.edge("kidDay", "pickups", "Pickups and notifications")
 p.edge("kidDay", "kidSettings", "Rules and health", dp=-12)
 p.edge("kidDay", "locationDay", "Where › a place")
 p.edge("alerts", "changeTime", "Change", kind="sheet")
+p.edge("alerts", "issue", "Bugs › a report")
 p.edge("places", "placeEditor", "a spot or place", kind="sheet")
 p.edge("test", "replay", "Replay tool")
 p.edge("test", "toKid", "Role: Kid", kind="mode")
@@ -360,6 +364,7 @@ WHY.update({
     ("k", "scan"): "The same Apple picker as Choose the app, headed Select All Apps & Categories. Its button appears only after data access, which the Simulator can't grant.",
     ("k", "self"): "The same Apple picker as Choose the app, headed Select ScreenThyme only. Its button appears only after data access, which the Simulator can't grant.",
     ("k", "photos"): "Apple's photo picker, for screenshots to add to a bug report.",
+    ("k", "issue"): "Opens from a report this phone has sent. The parent's #‹number› box shows the same screen.",
     ("k", "popover"): "The kid's Debug timeline is empty in the Simulator (no Screen Time data), so there's no block to tap.",
     ("k", "apple"): "Apple's report extension draws nothing in the Simulator.",
     ("k", "appDetails"): "The kid's Apps list is empty in the Simulator (no Screen Time data), so there's no app to open. The parent's ‹app› box shows the same screen.",

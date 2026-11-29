@@ -979,10 +979,10 @@ This repository is public, so issues go to a **private** repository: a kid's wor
 published.
 
 **BugFiler.** The filing, the screens above and the push workflow are the BugFiler package (private,
-github.com/danfoygel/bugfiler, pinned to a commit in `project.yml` and `ThymeKit/Package.swift`), extracted from
+github.com/danfoygel/bugfiler, pinned to a commit in `project.yml` and `ThymeBugs/Package.swift`), extracted from
 ScreenThyme's own. `AppModel` owns one `BugFiler` (`AppModel+BugReports`), in its `.dedicated` mode: the family's
-repository holds only its reports. ScreenThyme's settings for it are in `ThymeKit/Sources/ThymeBugs` (`BugReports`):
-its marker name, the triage labels and the Feature kind's prompt.
+repository holds only its reports. ScreenThyme's settings for it (`BugReports`: its marker name, the triage labels and the Feature kind's prompt)
+are in the `ThymeBugs` package, apart from ThymeKit, which stays free of BugFiler.
 
 - **Where:** a parent enters the repository (`owner/name`) and a fine-grained token in Settings › Bug reports, saved as
   `IssueTracker.<fixed id>` in the family zone. Each phone fetches it by name whenever it files or lists

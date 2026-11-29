@@ -411,6 +411,9 @@ final class ScreenTour: XCTestCase {
         tap("Cancel")
         tab("Alerts")
         snap("p-alerts")
+        // Bugs: the pretend GitHub's example issue, with a developer's reply.
+        tap("Bugs")
+        if tap("Sam"), appear(app.webViews.staticTexts["Replies"], 10) { snap("p-issue") }
     }
 
     func test6Kid() {

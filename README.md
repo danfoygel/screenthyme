@@ -115,7 +115,8 @@ and alert when something's wrong.
 
 | | |
 |---|---|
-| `ThymeKit/` | Swift package `ThymeCore`: the logic (model, journal, wake alarm, reconstruction, rules, enforcement planning, app details, nearby protocol, places, replay), with no Screen Time or CloudKit imports, so it's tested on the Mac. `ThymeBugs`: ScreenThyme's settings for BugFiler, the app's bug reports. Also `thyme-inspect`, which reconstructs a day from files copied off a phone. |
+| `ThymeKit/` | Swift package `ThymeCore`: the logic (model, journal, wake alarm, reconstruction, rules, enforcement planning, app details, nearby protocol, places, replay), with no Screen Time or CloudKit imports, so it's tested on the Mac. Also `thyme-inspect`, which reconstructs a day from files copied off a phone. |
+| `ThymeBugs/` | Swift package: ScreenThyme's settings for BugFiler (bug reports) and the migration of older builds' queued reports. Apart from ThymeKit, which stays free of the private package. |
 | `Shared/` | Compiled into the app and the monitor extension: App Group files, CloudKit records, the uploader, the wake alarm and the Enforcer. |
 | `ScreenThyme/` | The app: the kid and parent screens, sync, the nearby link, debug tools. |
 | `ThymeMonitor/` | `DeviceActivityMonitor` extension: the capture loop above. |

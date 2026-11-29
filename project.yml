@@ -19,7 +19,9 @@ settings:
 packages:
   ThymeKit:
     path: ThymeKit
-  # Bug reports as GitHub issues (PLAN.md §18): private, at the same commit as ThymeKit/Package.swift's.
+  ThymeBugs:
+    path: ThymeBugs
+  # Bug reports as GitHub issues (PLAN.md §18): private, at the same commit as ThymeBugs/Package.swift's.
   BugFiler:
     url: https://github.com/danfoygel/bugfiler
     revision: 4ac17546f3508461875c6c0cbccf95516557cbbb
@@ -35,7 +37,7 @@ targets:
     dependencies:
       - package: ThymeKit
         product: ThymeCore
-      - package: ThymeKit
+      - package: ThymeBugs
         product: ThymeBugs
       - package: BugFiler
         product: BugFilerUI

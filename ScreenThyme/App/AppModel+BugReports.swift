@@ -86,7 +86,8 @@ extension AppModel {
     }
 
     /// The family's token, fetched each time it's needed: a parent may change it. Points the filer at the family's
-    /// repository first. Nil until a parent has set it up.
+    /// repository first: BugFiler makes its `GitHubFiler` from `configuration` only after this returns (filing,
+    /// listing and issue pages alike), so no request is made to the placeholder. Nil until a parent has set it up.
     private func bugReportToken() async throws -> String? {
         guard let store else { throw BugReportsWaiting.noFamily }
         guard let tracker = try await IssueTrackerService.fetch(store: store),
