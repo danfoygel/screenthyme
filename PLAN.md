@@ -1089,5 +1089,5 @@ them either. The spike asks whether an ordinary Mac app can capture a kid's Mac 
   (Dock, loginwindow, WindowManager) don't count now. Quitting or sleeping while idle closed the use when it happened,
   adding the idle minutes; it now ends where idle would end it.
 
-**To verify:** websites on a parent's phone with a build that has the Mac's browsers; a video in a background tab; Safari (the Automation prompt, and
-which process holds its video's assertion); sleep and fast user switching.
+**To verify:** websites on a parent's phone with a build that has the Mac's browsers; a video in a background tab;
+Safari (the Automation prompt, and which process holds its video's assertion); sleep and fast user switching.
