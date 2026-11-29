@@ -16,11 +16,16 @@ enum PolicySaves {
     }
 
     /// Saves `ours`, which this phone made from `base` (its copy then, nil without one), and returns the policy saved:
-    /// `ours`, or merged with a save from another phone. Offline, keeps it for `retry` and returns `ours`.
+    /// `ours`, or merged with a save from another phone. Offline, keeps it for `retry` and returns `ours`. A save kept
+    /// for the same kid is folded in: `ours` already holds its edit, so it goes from that save's base and replaces it.
     @discardableResult
     static func save(_ ours: Policy, base: Policy?, store: CloudStore) async throws -> Policy {
+        // The kept save's base when there is one, even nil (the kid had no policy then).
+        let base = load()[ours.kidID].map(\.base) ?? base
         do {
-            return try await send(ours, base: base, store: store)
+            let saved = try await send(ours, base: base, store: store)
+            drop(ours.kidID)
+            return saved
         } catch let error as CKError where error.isOffline {
             keep(Pending(ours: ours, base: base))
             return ours
@@ -88,6 +93,16 @@ enum PolicySaves {
         pending[entry.ours.kidID] = Pending(ours: entry.ours, base: pending[entry.ours.kidID]?.base ?? entry.base)
         guard let data = try? JSONEncoder.thyme.encode(pending) else { return }
         try? data.write(to: url, options: .atomic)
+    }
+
+    private static func drop(_ kidID: UUID) {
+        var pending = load()
+        guard pending.removeValue(forKey: kidID) != nil else { return }
+        if pending.isEmpty {
+            try? FileManager.default.removeItem(at: url)
+        } else if let data = try? JSONEncoder.thyme.encode(pending) {
+            try? data.write(to: url, options: .atomic)
+        }
     }
 
     private static func load() -> [UUID: Pending] {

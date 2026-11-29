@@ -45,12 +45,13 @@ extension AppModel {
 
     /// Sends a kid's Screen Time policy; the kid's phone fetches it by name (`KidSync`) or gets it nearby. Notes the
     /// change, with who made it, in the kid's change history. With `until`, the change is temporary: the kid's phone
-    /// changes it back then by itself (`TemporaryChange`, PLAN.md §15.10).
-    func save(_ policy: Policy, until: Date? = nil) async {
+    /// changes it back then by itself (`TemporaryChange`, PLAN.md §15.10). `startedFrom` is the stored policy a draft
+    /// began from, when it was open a while (nil: the stored one now): what the edit changed is what differs from it.
+    func save(_ policy: Policy, until: Date? = nil, startedFrom: Policy? = nil) async {
         guard !refuseWhileRebuilding() else { return }
         let now = Date()
-        // The copy this edit started from, as it saves: what the edit changed is what differs from it.
-        let base = data.storedPolicy(for: policy.kidID)?.saving(at: now)
+        // The copy this edit started from, as it saves: another parent's save fetched since then is kept.
+        let base = (startedFrom ?? data.storedPolicy(for: policy.kidID))?.saving(at: now)
         var policy = policy.saving(at: now)
         policy.updatedAt = now
         let before = data.storedPolicy(for: policy.kidID)?.current(at: now)
