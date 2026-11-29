@@ -47,7 +47,18 @@ enum PendingSaves {
 
     private static func load() -> [CKRecord] {
         guard let data = try? Data(contentsOf: url) else { return [] }
-        return (try? NSKeyedUnarchiver.unarchivedArrayOfObjects(ofClass: CKRecord.self, from: data)) ?? []
+        return unarchive(data)
+    }
+
+    /// The classes inside an archived record, its values' included. `unarchivedArrayOfObjects(ofClass: CKRecord.self)`
+    /// refuses the dictionary a record keeps its values in, so every load came back empty: nothing was retried, the
+    /// count read 0 and each offline save replaced the one before.
+    static let archivedClasses: [AnyClass] = [NSArray.self, NSDictionary.self, NSMutableDictionary.self, CKRecord.self,
+                                              CKRecord.ID.self, CKRecordZone.ID.self, NSString.self, NSData.self,
+                                              NSDate.self, NSNumber.self]
+
+    static func unarchive(_ data: Data) -> [CKRecord] {
+        (try? NSKeyedUnarchiver.unarchivedObject(ofClasses: archivedClasses, from: data)) as? [CKRecord] ?? []
     }
 }
 
