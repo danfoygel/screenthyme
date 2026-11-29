@@ -1,6 +1,6 @@
 # Claude reviews each pull request when it's opened (or marked ready for review), again after each push to it,
 # and when Dan comments `/review` on it. A push waits two minutes first, so a burst of pushes gets one review
-# (each new run cancels the one before). It reads the diff against this repo's CLAUDE.md and PLAN.md, posts inline comments on the
+# (a run that sees a newer push or `/review` while it waits stops there, successfully). It reads the diff against this repo's CLAUDE.md and PLAN.md, posts inline comments on the
 # lines it has concerns about and one summary comment. It never approves, pushes or edits the branch.
 #
 # This repo is public: only Dan's PRs from branches here are reviewed (forks get no secrets anyway), and
@@ -28,10 +28,11 @@ jobs:
        github.event.comment.user.login == github.repository_owner &&
        startsWith(github.event.comment.body, '/review'))
     # On the job, not the workflow: workflow-level concurrency applies before `if`, so any comment on the PR
-    # would cancel a review that's running.
+    # would hold up a review. One run per PR at a time, without cancelling: a cancelled run stays on the PR as a
+    # failing check. A waiting push run makes way for a newer one itself (below).
     concurrency:
       group: review-${{ github.event.pull_request.number || github.event.issue.number }}
-      cancel-in-progress: true
+      cancel-in-progress: false
     runs-on: ubuntu-latest
     timeout-minutes: 30
     permissions:
@@ -56,12 +57,30 @@ jobs:
             exit 1
           fi
 
-      # Sessions often push a few commits in a row: a later push (or `/review`) cancels this run while it waits.
+      # Sessions often push a few commits in a row, and the bug-fix task follows its push with `/review`. If either
+      # comes while this run waits, the newer run reviews and this one ends here, as a success.
       - name: Wait for more pushes
+        id: wait
         if: github.event.action == 'synchronize'
-        run: sleep 120
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SHA: ${{ github.event.pull_request.head.sha }}
+          SINCE: ${{ github.event.pull_request.updated_at }}
+        run: |
+          for _ in $(seq 12); do
+            sleep 10
+            head=$(gh pr view "$PR" --repo "$GITHUB_REPOSITORY" --json headRefOid -q .headRefOid)
+            asked=$(gh api "repos/$GITHUB_REPOSITORY/issues/$PR/comments?since=$SINCE" --jq "[.[] |
+              select(.user.login == \"$GITHUB_REPOSITORY_OWNER\" and (.body | startswith(\"/review\")))] | length")
+            if [ "$head" != "$SHA" ] || [ "${asked:-0}" -gt 0 ]; then
+              echo "A newer push or /review takes over this review."
+              echo "superseded=true" >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+          done
 
       - name: Check out the PR
+        if: steps.wait.outputs.superseded != 'true'
         uses: actions/checkout@v6
         with:
           ref: refs/pull/${{ env.PR }}/head
@@ -69,11 +88,13 @@ jobs:
           persist-credentials: false
 
       - name: Fetch main
+        if: steps.wait.outputs.superseded != 'true'
         run: git fetch origin main
 
       # The "Claude review" status on the PR's head commit: pending now, then the verdict (last step). main's ruleset
       # requires it, so auto-merge waits for a "looks good to merge"; Dan can still merge past it.
       - name: Mark the review pending
+        if: steps.wait.outputs.superseded != 'true'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -83,6 +104,7 @@ jobs:
       # The reviewer can't read inline comments (they're under pulls/<n>/comments, and `gh api` would also allow
       # writes), so a re-review gets them, and the commit the last summary reviewed, in a file.
       - name: Gather the earlier review
+        if: steps.wait.outputs.superseded != 'true'
         env:
           GH_TOKEN: ${{ github.token }}
           OUT: ${{ runner.temp }}/earlier-review.md
@@ -105,6 +127,7 @@ jobs:
             >> "$OUT"
 
       - name: Review with Claude
+        if: steps.wait.outputs.superseded != 'true'
         uses: anthropics/claude-code-action@v1
         env:
           GH_TOKEN: ${{ github.token }}
@@ -190,7 +213,7 @@ jobs:
 
       # Not when cancelled: a newer run (a push or `/review`) has taken over and sets the status itself.
       - name: Set the verdict
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && steps.wait.outputs.superseded != 'true' }}
         env:
           GH_TOKEN: ${{ github.token }}
           SUMMARY: ${{ runner.temp }}/review-summary.md
