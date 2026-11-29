@@ -308,6 +308,22 @@ public enum EnforcementPlanner {
             guard applied.grant.reason == .blocked, let item = applied.grant.itemID else { continue }
             if isLeft(applied, usage: usage, now: now) { plan.blockedItems.remove(item) }
         }
+
+        // Websites an app opens in its own browser go through wherever the app does (`InAppSites`); Blocked still
+        // blocks them.
+        func withSites(_ ids: Set<UUID>) -> Set<UUID> {
+            ids.union(InAppSites.sites(for: ids, entries: policy.inAppSites, items: items))
+        }
+        plan.alwaysAllowed = withSites(plan.alwaysAllowed)
+        plan.downtimeExceptions = withSites(plan.downtimeExceptions)
+        plan.breakExceptions = withSites(plan.breakExceptions)
+        plan.limitExceptions = withSites(plan.limitExceptions)
+        for index in plan.scopedDowntime.indices {
+            plan.scopedDowntime[index].exceptions = withSites(plan.scopedDowntime[index].exceptions)
+            plan.scopedDowntime[index].items.subtract(plan.scopedDowntime[index].exceptions)
+        }
+        plan.scopedDowntime.removeAll { $0.items.isEmpty }
+        plan.limitedItems.subtract(plan.alwaysAllowed)
         return plan
     }
 
