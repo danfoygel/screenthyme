@@ -11,6 +11,7 @@ struct TimelineLanes: View {
 
     @State private var wholeDay = false
     @State private var selected: UsageBlock?
+    @State private var labelWidth: CGFloat = 36
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
@@ -28,21 +29,24 @@ struct TimelineLanes: View {
                 Text("No use recorded.").foregroundStyle(.secondary)
             } else {
                 axis
-                lane(title: Text("In use"), height: 8) { width in
-                    ForEach(Array(timeline.inUse.enumerated()), id: \.offset) { _, minute in
-                        bar(start: minute.start, end: minute.end, width: width, height: 8)
-                            .fill(Color.gray.opacity(minute.inferred ? 0.4 : 1))
+                VStack(alignment: .leading, spacing: 10) {
+                    lane(title: Text("In use"), height: 8) { width in
+                        ForEach(Array(timeline.inUse.enumerated()), id: \.offset) { _, minute in
+                            bar(start: minute.start, end: minute.end, width: width, height: 8)
+                                .fill(Color.gray.opacity(minute.inferred ? 0.4 : 1))
+                        }
                     }
-                }
-                ForEach(lanes, id: \.self) { item in
-                    lane(title: ItemName(item: items[item]), height: 14) { width in
-                        ForEach(timeline.blocks.filter { $0.itemID == item }) { block in
-                            bar(start: block.start, end: block.end, width: width, height: 14)
-                                .fill(tint.opacity(0.25 + 0.75 * block.intensity))
-                                .onTapGesture { selected = block }
+                    ForEach(lanes, id: \.self) { item in
+                        lane(title: ItemName(item: items[item]), height: 14) { width in
+                            ForEach(timeline.blocks.filter { $0.itemID == item }) { block in
+                                bar(start: block.start, end: block.end, width: width, height: 14)
+                                    .fill(tint.opacity(0.25 + 0.75 * block.intensity))
+                                    .onTapGesture { selected = block }
+                            }
                         }
                     }
                 }
+                .background { gridlines }
                 if let selected {
                     detail(selected)
                 }
@@ -81,19 +85,53 @@ struct TimelineLanes: View {
         }
     }
 
+    /// The span's whole hours and the clock hour it starts at.
+    private var hours: (count: Int, startHour: Int) {
+        (Int(span.duration / 3600), Calendar.current.component(.hour, from: span.start))
+    }
+
+    private func ticks(width: CGFloat) -> [TimelineAxis.Tick] {
+        TimelineAxis.ticks(startHour: hours.startHour, hours: hours.count, width: width,
+                           labelWidth: labelWidth, minGap: 8)
+    }
+
     private var axis: some View {
         GeometryReader { geometry in
-            let hours = Int(span.duration / 3600)
-            let step = max(1, hours / 6)
-            ForEach(Array(stride(from: 0, through: hours, by: step)), id: \.self) { hour in
-                let date = span.start.addingTimeInterval(Double(hour) * 3600)
-                Text(date.formatted(.dateTime.hour()))
+            let width = geometry.size.width
+            ForEach(ticks(width: width).filter(\.labeled), id: \.offset) { tick in
+                Text(span.start.addingTimeInterval(Double(tick.offset) * 3600).formatted(.dateTime.hour()))
                     .font(.caption2)
                     .foregroundStyle(.secondary)
-                    .position(x: x(date, width: geometry.size.width), y: 6)
+                    .fixedSize()
+                    .position(x: TimelineAxis.labelX(offset: tick.offset, hours: hours.count, width: width,
+                                                     labelWidth: labelWidth), y: 6)
             }
         }
         .frame(height: 12)
+        .background(alignment: .leading) {
+            // The widest label the axis can show, measured in this locale and text size.
+            Text(Date(timeIntervalSince1970: 22 * 3600).formatted(.dateTime.hour()))
+                .font(.caption2)
+                .fixedSize()
+                .hidden()
+                .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { labelWidth = max($0, 1) }
+        }
+    }
+
+    /// A dotted line down every lane at each tick's hour, behind the bars, on the bars' own scale.
+    private var gridlines: some View {
+        GeometryReader { geometry in
+            let width = geometry.size.width
+            Path { path in
+                for tick in ticks(width: width) {
+                    let x = TimelineAxis.x(offset: tick.offset, hours: hours.count, width: width)
+                    path.move(to: CGPoint(x: x, y: 0))
+                    path.addLine(to: CGPoint(x: x, y: geometry.size.height))
+                }
+            }
+            .stroke(Color.secondary.opacity(0.35), style: StrokeStyle(lineWidth: 0.5, dash: [2, 3]))
+        }
+        .allowsHitTesting(false)
     }
 
     private func bar(start: Date, end: Date, width: CGFloat, height: CGFloat) -> some Shape {
