@@ -167,4 +167,6 @@ xcrun devicectl device process launch --device <udid> --terminate-existing com.d
   the question mark beside the bug; a change to a screen's controls changes its help too.
 - A parent's mirror (`FamilyData`) carries a snapshot version: bump it when stored types change. Phones then decode
   again the records they kept as fetched (`RawRecordLog`), and fetch the whole zone only when that log isn't whole.
-- Record names are `<Type>.<uuid>`, saved with `.allKeys`, so every upload is idempotent.
+- Record names are `<Type>.<uuid>`, saved with `.allKeys`, so every upload is idempotent. Except `Policy`: parents'
+  saves merge onto the server's copy and use `.ifServerRecordUnchanged` (`PolicySaves`, `Policy.merging`), so two
+  parents saving one kid close together keep both edits.

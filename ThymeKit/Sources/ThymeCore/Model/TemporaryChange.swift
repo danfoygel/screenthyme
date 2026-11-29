@@ -68,42 +68,51 @@ extension Policy {
     /// The policy with `change` undone where it still holds: what it added goes, what it removed comes back and what it
     /// changed goes back, field by field. What a later save changed again stays. `temporary` is left as it is.
     public func reverting(_ change: TemporaryChange) -> Policy {
-        let (old, new) = (change.before, change.after)
+        replaying(from: change.after, to: change.before, onlyWhereUnchanged: true)
+    }
+
+    /// The edit from `from` to `to`, made again on this policy field by field: what it added comes, what it removed
+    /// goes and what it changed takes its new value. With `onlyWhereUnchanged`, only where this policy still has
+    /// `from`'s value (a revert: a later save wins); without, wherever the edit changed it (a merge: the edit wins).
+    /// `ruleSetChoice` and `temporary` are left as they are.
+    func replaying(from: Policy, to: Policy, onlyWhereUnchanged: Bool) -> Policy {
+        let (old, new, only) = (from, to, onlyWhereUnchanged)
         var policy = self
-        revertValue(&policy, \.enabled, old, new)
-        policy.downtime = revertElements(downtime, old.downtime, new.downtime, fields: revertWindow)
-        policy.limits = revertElements(limits, old.limits, new.limits, fields: revertLimit)
-        revertSet(&policy.blocked, old.blocked, new.blocked)
-        policy.ruleSets = revertElements(ruleSets, old.ruleSets, new.ruleSets) { set, old, new in
-            revertValue(&set, \.name, old, new)
-            revertValue(&set, \.weekdays, old, new)
-            set.downtime = revertElements(set.downtime, old.downtime, new.downtime, fields: revertWindow)
-            set.limits = revertElements(set.limits, old.limits, new.limits, fields: revertLimit)
-            revertSet(&set.blocked, old.blocked, new.blocked)
-            revertValue(&set, \.limitWarningPercents, old, new)
-            revertValue(&set, \.breaks, old, new)
+        replayValue(&policy, \.enabled, old, new, only)
+        policy.downtime = replayElements(downtime, old.downtime, new.downtime, only, fields: replayWindow)
+        policy.limits = replayElements(limits, old.limits, new.limits, only, fields: replayLimit)
+        replaySet(&policy.blocked, old.blocked, new.blocked)
+        policy.ruleSets = replayElements(ruleSets, old.ruleSets, new.ruleSets, only) { set, old, new, only in
+            replayValue(&set, \.name, old, new, only)
+            replayValue(&set, \.weekdays, old, new, only)
+            set.downtime = replayElements(set.downtime, old.downtime, new.downtime, only, fields: replayWindow)
+            set.limits = replayElements(set.limits, old.limits, new.limits, only, fields: replayLimit)
+            replaySet(&set.blocked, old.blocked, new.blocked)
+            replayValue(&set, \.limitWarningPercents, old, new, only)
+            replayValue(&set, \.breaks, old, new, only)
         }
-        policy.groups = revertElements(groups, old.groups, new.groups) { group, old, new in
-            revertValue(&group, \.name, old, new)
-            revertSet(&group.items, old.items, new.items)
-            revertSet(&group.moved, old.moved, new.moved)
+        policy.groups = replayElements(groups, old.groups, new.groups, only) { group, old, new, only in
+            replayValue(&group, \.name, old, new, only)
+            replaySet(&group.items, old.items, new.items)
+            replaySet(&group.moved, old.moved, new.moved)
         }
-        revertSet(&policy.alwaysAllowed, old.alwaysAllowed, new.alwaysAllowed)
+        replaySet(&policy.alwaysAllowed, old.alwaysAllowed, new.alwaysAllowed)
         // What Always Allowed no longer holds can't come back as Uncounted.
-        revertSet(&policy.uncounted, old.uncounted, new.uncounted)
+        replaySet(&policy.uncounted, old.uncounted, new.uncounted)
         policy.uncounted.formIntersection(policy.alwaysAllowed)
-        revertValue(&policy, \.breaks, old, new)
-        revertValue(&policy, \.limitWarningPercents, old, new)
-        for field in Restrictions.fields { field(&policy.restrictions, old.restrictions, new.restrictions) }
+        replayValue(&policy, \.breaks, old, new, only)
+        replayValue(&policy, \.limitWarningPercents, old, new, only)
+        for field in Restrictions.fields { field(&policy.restrictions, old.restrictions, new.restrictions, only) }
         return policy
     }
 }
 
 extension Restrictions {
-    /// Each setting, changed back from `new` to `old` where it still is `new`.
-    static var fields: [(inout Restrictions, Restrictions, Restrictions) -> Void] {
-        func field<V: Equatable>(_ keyPath: WritableKeyPath<Restrictions, V>) -> (inout Restrictions, Restrictions, Restrictions) -> Void {
-            { value, old, new in revertValue(&value, keyPath, old, new) }
+    /// Each setting, replayed from `old` to `new` (`replayValue`).
+    static var fields: [(inout Restrictions, Restrictions, Restrictions, Bool) -> Void] {
+        func field<V: Equatable>(_ keyPath: WritableKeyPath<Restrictions, V>)
+            -> (inout Restrictions, Restrictions, Restrictions, Bool) -> Void {
+            { value, old, new, only in replayValue(&value, keyPath, old, new, only) }
         }
         return [
             field(\.denyAppInstallation), field(\.denyAppRemoval), field(\.denyInAppPurchases),
@@ -117,48 +126,52 @@ extension Restrictions {
     }
 }
 
-private func revertWindow(_ window: inout DowntimeWindow, _ old: DowntimeWindow, _ new: DowntimeWindow) {
-    revertValue(&window, \.name, old, new)
-    revertValue(&window, \.startMinute, old, new)
-    revertValue(&window, \.endMinute, old, new)
-    revertValue(&window, \.weekdays, old, new)
-    revertSet(&window.items, old.items, new.items)
+private func replayWindow(_ window: inout DowntimeWindow, _ old: DowntimeWindow, _ new: DowntimeWindow, _ only: Bool) {
+    replayValue(&window, \.name, old, new, only)
+    replayValue(&window, \.startMinute, old, new, only)
+    replayValue(&window, \.endMinute, old, new, only)
+    replayValue(&window, \.weekdays, old, new, only)
+    replaySet(&window.items, old.items, new.items)
 }
 
-private func revertLimit(_ limit: inout AppLimit, _ old: AppLimit, _ new: AppLimit) {
-    revertValue(&limit, \.name, old, new)
-    revertValue(&limit, \.allApps, old, new)
-    revertValue(&limit, \.minutes, old, new)
-    revertValue(&limit, \.weekdayMinutes, old, new)
-    revertValue(&limit, \.enabled, old, new)
-    revertSet(&limit.items, old.items, new.items)
+private func replayLimit(_ limit: inout AppLimit, _ old: AppLimit, _ new: AppLimit, _ only: Bool) {
+    replayValue(&limit, \.name, old, new, only)
+    replayValue(&limit, \.allApps, old, new, only)
+    replayValue(&limit, \.minutes, old, new, only)
+    replayValue(&limit, \.weekdayMinutes, old, new, only)
+    replayValue(&limit, \.enabled, old, new, only)
+    replaySet(&limit.items, old.items, new.items)
 }
 
-private func revertValue<T, V: Equatable>(_ value: inout T, _ keyPath: WritableKeyPath<T, V>, _ old: T, _ new: T) {
-    if value[keyPath: keyPath] == new[keyPath: keyPath] { value[keyPath: keyPath] = old[keyPath: keyPath] }
+/// The edit's new value where it changed one; with `onlyWhereUnchanged`, only where `value` still has the old one.
+private func replayValue<T, V: Equatable>(_ value: inout T, _ keyPath: WritableKeyPath<T, V>, _ old: T, _ new: T,
+                                          _ onlyWhereUnchanged: Bool) {
+    guard old[keyPath: keyPath] != new[keyPath: keyPath],
+          !onlyWhereUnchanged || value[keyPath: keyPath] == old[keyPath: keyPath] else { return }
+    value[keyPath: keyPath] = new[keyPath: keyPath]
 }
 
-/// Members the change added go (if still there); members it removed come back.
-private func revertSet<E>(_ set: inout Set<E>, _ old: Set<E>, _ new: Set<E>) {
-    set.subtract(new.subtracting(old))
-    set.formUnion(old.subtracting(new))
+/// Members the edit removed go (if still there); members it added come.
+private func replaySet<E>(_ set: inout Set<E>, _ old: Set<E>, _ new: Set<E>) {
+    set.subtract(old.subtracting(new))
+    set.formUnion(new.subtracting(old))
 }
 
-/// Windows, limits or groups by id: one the change added goes unless changed since, one it removed comes back where it
-/// was unless added again since, and one it changed goes back field by field (`fields`). One deleted since stays
-/// deleted.
-private func revertElements<T: Identifiable & Equatable>(_ current: [T], _ old: [T], _ new: [T],
-                                                       fields: (inout T, T, T) -> Void) -> [T] {
+/// Windows, limits, rulesets or groups by id: one the edit removed goes (with `onlyWhereUnchanged`, unless changed
+/// since), one it added comes where it was unless already there, and one it changed is replayed field by field
+/// (`fields`). One deleted since stays deleted; one added since stays.
+private func replayElements<T: Identifiable & Equatable>(_ current: [T], _ old: [T], _ new: [T], _ onlyWhereUnchanged: Bool,
+                                                       fields: (inout T, T, T, Bool) -> Void) -> [T] {
     let oldByID = Dictionary(old.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
     let newByID = Dictionary(new.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
     var result: [T] = current.compactMap { value in
-        guard let changed = newByID[value.id] else { return value }
-        guard let previous = oldByID[value.id] else { return value == changed ? nil : value }
+        guard let previous = oldByID[value.id] else { return value }
+        guard let changed = newByID[value.id] else { return onlyWhereUnchanged && value != previous ? value : nil }
         var value = value
-        fields(&value, previous, changed)
+        fields(&value, previous, changed, onlyWhereUnchanged)
         return value
     }
-    for (index, value) in old.enumerated() where newByID[value.id] == nil && !result.contains(where: { $0.id == value.id }) {
+    for (index, value) in new.enumerated() where oldByID[value.id] == nil && !result.contains(where: { $0.id == value.id }) {
         result.insert(value, at: min(index, result.count))
     }
     return result

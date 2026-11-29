@@ -49,6 +49,8 @@ extension AppModel {
     func save(_ policy: Policy, until: Date? = nil) async {
         guard !refuseWhileRebuilding() else { return }
         let now = Date()
+        // The copy this edit started from, as it saves: what the edit changed is what differs from it.
+        let base = data.storedPolicy(for: policy.kidID)?.saving(at: now)
         var policy = policy.saving(at: now)
         policy.updatedAt = now
         let before = data.storedPolicy(for: policy.kidID)?.current(at: now)
@@ -65,8 +67,14 @@ extension AppModel {
         nearby.sendUpdates()
         guard let store else { return }
         do {
-            try await PendingSaves.save([policy.record(in: store.zoneID)] + changes.map { try $0.record(in: store.zoneID) },
-                                        to: store)
+            // Merged with another parent's save made since, if there was one (`PolicySaves`); the history keeps
+            // this phone's own edit.
+            let saved = try await PolicySaves.save(policy, base: base, store: store)
+            if saved != policy {
+                data.ingest(IngestBatch(policies: [saved]))
+                nearby.sendUpdates()
+            }
+            try await PendingSaves.save(changes.map { try $0.record(in: store.zoneID) }, to: store)
         } catch {
             show(error)
         }
