@@ -45,9 +45,18 @@ extension AppModel {
 
     /// Sends a kid's Screen Time policy; the kid's phone fetches it by name (`KidSync`) or gets it nearby. Notes the
     /// change, with who made it, in the kid's change history. With `until`, the change is temporary: the kid's phone
-    /// changes it back then by itself (`TemporaryChange`, PLAN.md §15.10).
-    func save(_ policy: Policy, until: Date? = nil) async {
-        guard !refuseWhileRebuilding() else { return }
+    /// changes it back then by itself (`TemporaryChange`, PLAN.md §15.10). Asks for Face ID first, once while the app
+    /// stays in the foreground (`unlockPolicyEdits`). False when nothing was saved: still syncing, or no match.
+    @discardableResult
+    func save(_ policy: Policy, until: Date? = nil) async -> Bool {
+        guard !refuseWhileRebuilding(),
+              await unlockPolicyEdits(kidName: data.kids[policy.kidID]?.displayName) else { return false }
+        await send(policy, until: until)
+        return true
+    }
+
+    /// Saves without asking for Face ID: for setting up what a newer build adds to a policy, which changes no rule.
+    private func send(_ policy: Policy, until: Date? = nil) async {
         let now = Date()
         var policy = policy.saving(at: now)
         policy.updatedAt = now
@@ -81,14 +90,14 @@ extension AppModel {
         let policy = data.policy(for: kid.id)
         let items = data.items(for: kid.id)
         let updated = policy.withCustomCategories(items: items).withFamilyMoves(data.categoryMoves, items: items)
-        if updated != policy { await save(updated) }
+        if updated != policy { await send(updated) }
     }
 
     /// Gives a kid's stored policy the default rulesets, Weekday, Weekend and Travel, each with the rules it had
     /// (`Policy.withDefaultRuleSets`, PLAN.md §15.15). Kids with no policy yet get them with their first save.
     func setUpRuleSets(for kid: Kid) async {
         guard !editsBlocked, data.storedPolicy(for: kid.id)?.ruleSets.isEmpty == true else { return }
-        await save(data.policy(for: kid.id).withDefaultRuleSets())
+        await send(data.policy(for: kid.id).withDefaultRuleSets())
     }
 
     /// Puts ruleset `id` in effect for `days` days counting today (1: today only), over each weekday's own; nil goes
@@ -106,7 +115,8 @@ extension AppModel {
     /// the same bundle ID or domain moves in each kid's policy (`FamilyCategoryMoves`), saved for each it changes. Kids
     /// with no policy yet get it at set-up.
     func move(_ itemID: UUID, to groupID: UUID?, kid: Kid) async {
-        guard !refuseWhileRebuilding(), let item = data.items(for: kid.id)[itemID] else { return }
+        guard !refuseWhileRebuilding(), let item = data.items(for: kid.id)[itemID],
+              await unlockPolicyEdits(kidName: nil) else { return }
         let category = groupID.flatMap { id in data.policy(for: kid.id).groups.first { $0.id == id } }?.category
         var moves = data.categoryMoves
         moves.move(item, to: category)
@@ -118,15 +128,17 @@ extension AppModel {
     }
 
     /// Answers a kid's request for more time; the kid's phone fetches the grant by name or gets it nearby. Offline,
-    /// the grant waits in `PendingSaves`. Approving a request to always allow an app saves the policy with it allowed
-    /// first.
+    /// the grant waits in `PendingSaves`. Approving asks for Face ID first (`unlockPolicyEdits`); declining doesn't.
+    /// Approving a request to always allow an app saves the policy with it allowed first.
     func answer(_ request: TimeRequest, approved: Bool, minutes: Int?) async {
+        if approved {
+            guard await unlockPolicyEdits(kidName: data.kids[request.kidID]?.displayName) else { return }
+        }
         let grant = TimeGrant(request: request, approved: approved, minutes: minutes, at: Date(), by: senderName)
         let policy = data.policy(for: request.kidID)
         let allowing = policy.applying(grant)
         if allowing != policy {
-            guard !refuseWhileRebuilding() else { return }
-            await save(allowing)
+            guard await save(allowing) else { return }
         }
         data.ingest(IngestBatch(grants: [grant]))
         nearby.sendUpdates()
@@ -240,9 +252,26 @@ extension AppModel {
             guard rule.enabled, case let .staleness(hours, start, end) = rule.condition else { return nil }
             return (hours, start, end)
         }.first ?? (3, 7 * 60, 22 * 60)
-        return HealthEvaluator.issues(latest: data.heartbeats[kid.id], lastFireAt: data.lastFireAt[kid.id], now: now,
-                                      staleHours: staleness.0, wakingStartMinute: staleness.1,
-                                      wakingEndMinute: staleness.2)
+        var issues = HealthEvaluator.issues(latest: data.heartbeats[kid.id], lastFireAt: data.lastFireAt[kid.id],
+                                            now: now, staleHours: staleness.0, wakingStartMinute: staleness.1,
+                                            wakingEndMinute: staleness.2)
+        if buildCheck(now: now).isBehind(kid: kid.id) { issues.append(.outdatedBuild) }
+        return issues
+    }
+
+    /// Which family phones run an older build than the newest, this one included. Test kids have no phone.
+    func buildCheck(now: Date = Date()) -> BuildCheck {
+        var heard: [UUID: Date] = [:]
+        for kid in data.kids.values where !kid.isTest {
+            let last = max(data.heartbeats[kid.id]?.at ?? .distantPast, data.lastFireAt[kid.id] ?? .distantPast)
+            if last > .distantPast { heard[kid.id] = last }
+        }
+        return BuildCheck.check(Array(data.phoneBuilds.values), kidsHeard: heard, now: now)
+    }
+
+    /// How the Kids screen and Settings name a phone, mid-sentence.
+    func phoneName(_ phone: PhoneBuild) -> String {
+        phone.id == BugReportQueue.phoneID ? "this phone" : "\(phone.name)'s phone"
     }
 
     /// Notifies each urgent issue once until it clears.
@@ -287,6 +316,7 @@ extension HealthIssue {
         case .backlog: "backlog"
         case let .permissionDenied(permission): "permission.\(permission.rawValue)"
         case .lowPowerMode: "low-power"
+        case .outdatedBuild: "outdated-build"
         }
     }
 }

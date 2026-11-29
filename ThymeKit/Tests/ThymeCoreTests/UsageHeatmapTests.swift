@@ -173,4 +173,31 @@ struct UsageHeatmapTests {
         #expect(plain.cells.joined().map(\.seconds) == placed.cells.joined().map(\.seconds))
         #expect(plain.level(plain.cell(weekday: 7, hour: 9)) == placed.level(placed.cell(weekday: 7, hour: 9)))
     }
+
+    @Test func rangesChooseHowFarBack() {
+        let eightBack = testDay.adding(days: -8, calendar: utc)
+        let longAgo = testDay.adding(days: -300, calendar: utc)
+        let byDay: [DayKey: [UsageSample]] = [
+            eightBack: [sample(app, eightBack, hour: 9, 600)],
+            longAgo: [sample(app, longAgo, hour: 9, 1200)],
+        ]
+        func map(_ range: UsageHeatmap.Range, first: DayKey? = longAgo) -> UsageHeatmap {
+            UsageHeatmap.build(today: testDay, now: at(12, 30), days: range.days(today: testDay, first: first, calendar: utc),
+                               calendar: utc, samples: { byDay[$0] ?? [] }, counts: { _ in true })
+        }
+        #expect(map(.week).isEmpty && map(.week).reportedDays == 0 && map(.week).spanDays == 7)
+        #expect(map(.month).reportedDays == 1 && map(.month).spanDays == 28)
+        let year = map(.year)
+        #expect(year.reportedDays == 2 && year.spanDays == 364)
+        // All time: from 300 days back through today.
+        #expect(UsageHeatmap.Range.allTime.days(today: testDay, first: longAgo, calendar: utc) == 301)
+        #expect(map(.allTime).reportedDays == 2 && map(.allTime).spanDays == 301)
+        #expect(UsageHeatmap.Range.allTime.days(today: testDay, first: nil, calendar: utc) == 1)
+        #expect(UsageHeatmap.Range.allTime.days(today: testDay, first: testDay.adding(days: -5000, calendar: utc),
+                                                calendar: utc) == UsageHeatmap.maxDays)
+        // The default is still 4 weeks.
+        let byDefault = UsageHeatmap.build(today: testDay, now: at(12, 30), calendar: utc, samples: { byDay[$0] ?? [] },
+                                           counts: { _ in true })
+        #expect(byDefault == map(.month))
+    }
 }

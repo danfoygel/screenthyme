@@ -71,6 +71,7 @@ extension AppModel {
         bundle.limitsReached = AppGroup.limitsReached.readAll().filter { recent($0.at) }
         bundle.grants = AppGroup.selfGrants.readAll().filter { recent($0.at) }
         bundle.unlock = [unlockState]
+        bundle.phoneBuilds = phoneBuild.map { [$0] }
         return bundle
     }
 
@@ -101,7 +102,8 @@ extension AppModel {
                                                     // A kid's phone answers only its own requests, when it self-approves.
                                                     grants: usage.grants.filter(\.isSelfApproved),
                                                     extraMinutes: usage.extraMinutes ?? [],
-                                                    limitsReached: usage.limitsReached ?? []))
+                                                    limitsReached: usage.limitsReached ?? [],
+                                                    phoneBuilds: usage.phoneBuilds ?? []))
             // Offline there's no CloudKit push; "asks for more time" is one of these. Once ingested, a later fetch
             // doesn't notify again (the owner's CloudKit push may still come when the kid's phone uploads).
             newAlerts.filter { Date().timeIntervalSince($0.at) < 3600 }.forEach(Notifier.post)
@@ -165,8 +167,14 @@ extension AppModel {
         UserDefaults.standard.data(forKey: "lastParentUnlock").flatMap { try? JSONDecoder.thyme.decode(ParentUnlock.self, from: $0) }
     }
 
-    /// Parent: unlocks a kid phone's parent controls, or locks them again.
-    func setParentControls(unlocked: Bool, on kid: UUID) {
+    /// Parent: unlocks a kid phone's parent controls, after Face ID (`unlockPolicyEdits`), or locks them again.
+    func setParentControls(unlocked: Bool, on kid: UUID) async {
+        if unlocked {
+            let name = data.kids[kid]?.displayName ?? "your kid"
+            guard await unlockPolicyEdits(kidName: name,
+                                          reason: "Confirm it's you to unlock parent controls on \(name)'s phone.")
+            else { return }
+        }
         let message: LinkUnlock = unlocked ? .unlock(minutes: ParentUnlock.minutes, by: senderName) : .lock
         nearby.send([message]) { $0.role == .kid && $0.kidID == kid }
     }

@@ -269,9 +269,10 @@ p.node("content", 5, 6, "Content & Privacy", "RestrictionsView")
 p.node("save", 5, 7, "Save changes", "SavePolicySheet", "Permanent or Temporary", kind="sheet")
 p.node("switchRuleSet", 5, 8, "Switch ruleset", "ChooseRuleSetSheet", "a ruleset, today or some days;\nsaved at once", kind="sheet")
 p.node("what", 5, 9, "What", "navigationLink Picker", "daily-limit rules only")
+p.node("inAppSites", 5, 10, "Websites inside apps", "InAppSitesView", "apps and the sites they open;\nan app › its sites, Edit", h=72)
 
 p.node("select", 6, 0, "‹list name›", "ItemSelectionView",
-       "Search and tick categories,\napps, websites and groups.\n\nTitled after what it edits:\nDowntime, Limit, the group's\nname, Always Allowed,\nUncounted or Blocked.",
+       "Search and tick categories,\napps, websites and groups.\n\nTitled after what it edits:\nDowntime, Limit, the group's\nname, Always Allowed,\nUncounted, Blocked, an app's\nwebsites or Choose an app.",
        rows=(1, 5))
 p.node("domains", 6, 6, "‹website list›", "DomainListView", "Always allow, Never allow\nor Allowed websites", h=72)
 p.node("appDetails", 6, 7.5, "‹app›", "AppDetailsView", "groups, limits, use, requests;\nEdit Screen Time › PolicyView", h=72)
@@ -305,6 +306,7 @@ p.edge("policy", "ruleSet", "Add ruleset", kind="sheet")
 p.edge("policy", "group", "a group, Add group", kind="sheet")
 p.edge("policy", "allowed", "Always Allowed,\nUncounted")
 p.edge("policy", "content", "Content & Privacy")
+p.edge("policy", "inAppSites", "Websites inside apps")
 p.edge("policy", "save", "Save", kind="sheet")
 p.edge("policy", "switchRuleSet", "Switch ruleset…", kind="sheet")
 p.edge("ruleSetView", "ruleSet", "Name and days", kind="sheet")
@@ -314,7 +316,7 @@ p.edge("ruleSetView", "blocked", "Blocked")
 p.edge("ruleSetView", "save", "Save", kind="sheet")
 p.edge("rule", "what", "What")
 for src, lab in (("downtime", "Included · Some apps"), ("limit", "Included · not all apps"), ("group", "Included"),
-                 ("allowed", "Edit"), ("blocked", "Edit")):
+                 ("allowed", "Edit"), ("blocked", "Edit"), ("inAppSites", "Add app; an app › Edit")):
     p.edge(src, "select", lab, dp=p.cy(src) - p.cy("select"))
 p.edge("content", "domains", "a website list", dp=p.cy("content") - p.cy("domains"))
 for src, lab in (("allowed", ""), ("blocked", "an app"), ("apps", "an app or site")):
