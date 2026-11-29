@@ -3,8 +3,9 @@ import ManagedSettings
 import SwiftUI
 import ThymeCore
 
-/// An app's or website's name: Apple's label for its token (icon and name), else a nickname, the App Store's name or a
-/// readable form of the bundle ID or domain, with the icon `AppCatalog` found (a gray tile until it finds one).
+/// An app's or website's name: Apple's label for its token (icon and name), else a nickname (a parent's name for it,
+/// `AppNames`), the App Store's name or a readable form of the bundle ID or domain, with the icon `AppCatalog` found,
+/// else the token's (a gray tile when there's neither).
 struct ItemName: View {
     let item: TrackedItem?
     var showIcon = true
@@ -15,7 +16,8 @@ struct ItemName: View {
                 label
             } else {
                 let name = Self.plainName(for: item)
-                if showIcon, let icon = AppCatalog.shared.icon(for: item) ?? .placeholder(for: item.kind) {
+                if showIcon,
+                   let icon = AppCatalog.shared.icon(for: item) ?? tokenIcon(item) ?? .placeholder(for: item.kind) {
                     Label {
                         Text(name)
                     } icon: {
@@ -56,6 +58,11 @@ struct ItemName: View {
                 .background(LinearGradient(colors: [Color(white: 0.9), Color(white: 0.7)], startPoint: .top, endPoint: .bottom),
                             in: .rect(cornerRadius: 5))
         }
+    }
+
+    /// A named app keeps the icon of its token.
+    private func tokenIcon(_ item: TrackedItem) -> AppCatalog.Icon? {
+        item.kind == .app ? TokenCoding.application(item.tokenData).map(AppCatalog.Icon.token) : nil
     }
 
     private func tokenLabel(_ item: TrackedItem) -> AnyView? {

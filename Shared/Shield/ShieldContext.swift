@@ -13,12 +13,13 @@ struct ShieldContext {
     let state = AppGroup.load(EnforcementDayState.self, from: AppGroup.enforcementStateURL)
 
     init() {
-        let items = AppGroup.loadItems()
+        let items = AppGroup.loadNamedItems()
         self.items = items
         policy = AppGroup.loadPolicy()?.resolved(items: Dictionary(items.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a }))
     }
 
-    /// A blocked app, website or category as the shield names it.
+    /// A blocked app, website or category as the shield names it: a parent's name for it first (`AppNames`, as the
+    /// item's nickname), then Apple's.
     struct Target {
         var item: TrackedItem?
         var category: TrackedItem?
@@ -33,7 +34,7 @@ struct ShieldContext {
             return app.bundleIdentifier.map { candidate.identifier == $0 } ?? false
         }
         return Target(item: item, category: categoryItem(category, name: item?.category),
-                      name: app.localizedDisplayName ?? item?.displayName ?? "This app")
+                      name: item?.nickname ?? app.localizedDisplayName ?? item?.displayName ?? "This app")
     }
 
     func target(domain: WebDomain, category: ActivityCategory? = nil) -> Target {
@@ -43,7 +44,7 @@ struct ShieldContext {
             return domain.domain.map { candidate.identifier == $0 } ?? false
         }
         return Target(item: item, category: categoryItem(category, name: item?.category),
-                      name: domain.domain ?? item?.displayName ?? "This website")
+                      name: item?.nickname ?? domain.domain ?? item?.displayName ?? "This website")
     }
 
     func target(appToken: ApplicationToken) -> Target {

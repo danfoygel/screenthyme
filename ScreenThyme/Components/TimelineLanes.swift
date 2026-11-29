@@ -87,34 +87,35 @@ struct TimelineLanes: View {
         return ScrollView(.horizontal) {
             VStack(alignment: .leading, spacing: 10) {
                 labels(axis)
-                lane(title: Text("In use"), height: 8, axis: axis) {
+                lane(title: inUseTitle, axis: axis) {
                     ForEach(Array(timeline.inUse.enumerated()), id: \.offset) { _, minute in
-                        let opacity = minute.inferred ? 0.4 : 1
+                        // An inferred minute (spread out from a burst of fires) is fainter than any app block.
+                        let opacity = minute.inferred ? 0.15 : 1
                         if let location {
                             ForEach(PlaceStays.segments(start: minute.start, end: minute.end, stays: location.stays),
                                     id: \.self) { segment in
-                                bar(start: segment.start, end: segment.end, height: 8, axis: axis)
+                                bar(start: segment.start, end: segment.end, axis: axis)
                                     .fill(PlaceColors.color(segment.whereabouts, in: top).opacity(opacity))
                             }
                         } else {
-                            bar(start: minute.start, end: minute.end, height: 8, axis: axis)
-                                .fill(Color.gray.opacity(opacity))
+                            bar(start: minute.start, end: minute.end, axis: axis)
+                                .fill(tint.opacity(opacity))
                         }
                     }
                 }
                 ForEach(lanes(blocks), id: \.self) { item in
-                    lane(title: ItemName(item: items[item]), height: 14, axis: axis) {
+                    lane(title: ItemName(item: items[item]), axis: axis) {
                         ForEach(blocks[item] ?? []) { block in
                             let opacity = 0.25 + 0.75 * block.intensity
                             Group {
                                 if let location {
                                     ForEach(PlaceStays.segments(start: block.start, end: block.end,
                                                                 stays: location.stays), id: \.self) { segment in
-                                        bar(start: segment.start, end: segment.end, height: 14, axis: axis)
+                                        bar(start: segment.start, end: segment.end, axis: axis)
                                             .fill(PlaceColors.color(segment.whereabouts, in: top).opacity(opacity))
                                     }
                                 } else {
-                                    bar(start: block.start, end: block.end, height: 14, axis: axis)
+                                    bar(start: block.start, end: block.end, axis: axis)
                                         .fill(tint.opacity(opacity))
                                 }
                             }
@@ -225,9 +226,26 @@ struct TimelineLanes: View {
         }
     }
 
+    /// Every lane's height, the in-use strip's too.
+    private let laneHeight: CGFloat = 14
+
+    /// The in-use strip's title, shaped like an app's (`ItemName`: a 22 pt icon, then the name) so the names line up.
+    private var inUseTitle: some View {
+        Label {
+            Text("In use")
+        } icon: {
+            Image(systemName: "iphone")
+                .font(.system(size: 15))
+                .foregroundStyle(Color(white: 0.35))
+                .frame(width: 22, height: 22)
+                .background(LinearGradient(colors: [Color(white: 0.9), Color(white: 0.7)], startPoint: .top, endPoint: .bottom),
+                            in: .rect(cornerRadius: 5))
+        }
+    }
+
     /// The lane's title stays at the screen's leading edge while the bars scroll under it (a visual effect, so
     /// scrolling doesn't re-run `body`).
-    private func lane<Title: View, Bars: View>(title: Title, height: CGFloat, axis: TimelineSpan,
+    private func lane<Title: View, Bars: View>(title: Title, axis: TimelineSpan,
                                                @ViewBuilder bars: () -> Bars) -> some View {
         // The title gets a slot taller than a 22 pt app icon, which overflows a caption line, so no icon sits on its bar.
         VStack(alignment: .leading, spacing: 4) {
@@ -241,11 +259,11 @@ struct TimelineLanes: View {
                 }
             ZStack(alignment: .topLeading) {
                 Capsule().fill(.quaternary)
-                    .frame(width: axis.trackWidth, height: height)
+                    .frame(width: axis.trackWidth, height: laneHeight)
                     .offset(x: inset)
                 bars()
             }
-            .frame(width: axis.contentWidth, height: height, alignment: .topLeading)
+            .frame(width: axis.contentWidth, height: laneHeight, alignment: .topLeading)
         }
     }
 
@@ -269,10 +287,10 @@ struct TimelineLanes: View {
         .frame(width: axis.contentWidth, height: 12, alignment: .topLeading)
     }
 
-    private func bar(start: Date, end: Date, height: CGFloat, axis: TimelineSpan) -> some Shape {
+    private func bar(start: Date, end: Date, axis: TimelineSpan) -> some Shape {
         let left = axis.x(start)
         let right = max(left + 1.5, axis.x(end))
-        return Rectangle().path(in: CGRect(x: left, y: 0, width: right - left, height: height))
+        return Rectangle().path(in: CGRect(x: left, y: 0, width: right - left, height: laneHeight))
     }
 
     private func detail(_ block: UsageBlock) -> some View {

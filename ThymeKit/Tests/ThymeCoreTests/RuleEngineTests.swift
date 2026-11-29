@@ -108,6 +108,10 @@ struct HealthEvaluatorTests {
         let latest = heartbeat(at: at(10, 0), auth: "denied", active: ["a"])
         #expect(HealthEvaluator.issues(latest: latest, lastFireAt: nil, now: at(10, 5), calendar: utc)
             == [.notAuthorized(status: "denied"), .activitiesMissing(["b"])])
+        // A missing Enforcer schedule isn't an issue: the Enforcer re-registers it at the next wake.
+        var enforcing = heartbeat(at: at(10, 0))
+        enforcing.expectedActivities.append("dt.11111111")
+        #expect(HealthEvaluator.issues(latest: enforcing, lastFireAt: nil, now: at(10, 5), calendar: utc).isEmpty)
         #expect(HealthEvaluator.issues(latest: nil, lastFireAt: nil, now: at(10, 0), calendar: utc) == [.neverReported])
         #expect(HealthEvaluator.issues(latest: heartbeat(at: at(10, 0), auth: "approved"), lastFireAt: nil, now: at(10, 5),
                                        calendar: utc) == [.dataAccessLost])
@@ -179,5 +183,40 @@ struct HealthEvaluatorTests {
         #expect(first?.title == "Emma: ScreenThyme lost usage data" && first?.ruleID == nil)
         #expect(again == nil && timeout == nil && afterTimeout == nil && back == nil)
         #expect(lostAgain != nil)
+    }
+}
+
+struct ScheduleStatusTests {
+    let alarm = "st.0a1b2c3d.tot"
+    let enforcement = ["dt.11111111", "dt.22222222.a", "dt.22222222.b", "lim.33333333"]
+
+    @Test func exactlyTheExpectedOnesAreOn() {
+        let expected = [alarm] + enforcement
+        #expect(ScheduleStatus(active: expected.reversed(), expected: expected) == .on)
+        #expect(ScheduleStatus(active: [alarm], expected: [alarm]).label == "on")
+    }
+
+    @Test func wakeAlarmMissing() {
+        let status = ScheduleStatus(active: enforcement, expected: [alarm] + enforcement)
+        #expect(status == .differs(wakeAlarmStopped: true, missing: 0, extra: 0))
+        #expect(status.label == "wake alarm stopped")
+    }
+
+    @Test func missingAndExtraOnesAreCounted() {
+        // A retired `tm` is neither the wake alarm's nor the Enforcer's.
+        let status = ScheduleStatus(active: [alarm, "tm"] + enforcement.dropLast(), expected: [alarm] + enforcement)
+        #expect(status == .differs(wakeAlarmStopped: false, missing: 1, extra: 1))
+        #expect(status.label == "1 missing, 1 extra")
+    }
+
+    @Test func noWakeAlarmYetIsNotStarted() {
+        #expect(ScheduleStatus(active: [], expected: []) == .notStarted)
+        #expect(ScheduleStatus(active: enforcement, expected: enforcement).label == "not started")
+    }
+
+    @Test func enforcementOwnsItsNames() {
+        #expect(enforcement.allSatisfy(EnforcementActivity.owns))
+        #expect(EnforcementActivity.owns("om.end") && EnforcementActivity.owns("brk.end"))
+        #expect(!EnforcementActivity.owns(alarm) && !EnforcementActivity.owns("tm"))
     }
 }

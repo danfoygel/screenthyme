@@ -129,8 +129,8 @@ Apple's Screen Time.
   are saved with `.allKeys`, so every upload is idempotent.
 - **Kid phones** write fires, samples, items, epochs, heartbeats, energy reports, alerts, time requests, extra-minute
   uses and place events. **Parents** write kids, rules, rule sets, policies, policy changes, answers (`TimeGrant`),
-  pings, family places, the link key and the issue tracker.
-- **Kid phones don't depend on pushes**: the extension fetches `RuleSet.<kid>`, `Policy.<kid>`, `FamilyPlaces` and the
+  pings, family places, app names, the link key and the issue tracker.
+- **Kid phones don't depend on pushes**: the extension fetches `RuleSet.<kid>`, `Policy.<kid>`, `FamilyPlaces`, `AppNames` and the
   answers to open requests by name at every wake (`KidSync`; back-to-back wakes within 45 s skip it). A parent's change
   reaches a phone in use within about a minute.
 - **Parents** keep a local mirror (`FamilyData`, Application Support/FamilyData): JSON files, fires and samples one per
@@ -169,6 +169,7 @@ Apple's Screen Time.
 | `LinkKey` | the nearby link's family secret (§17) |
 | `IssueTracker` | the bug repository and token (§18) |
 | `PlaceEvent`, `FamilyPlaces` | where the kid's phone was, and the family's named places (§19) |
+| `AppNames` | one per family: names parents gave apps, websites and categories, by kind and identifier (§4.5) |
 | `ParentPhone` | one per parent phone (`ParentPhone.<phone id>`): name, model, app version, battery, Low Power Mode, last sync, offline, changes waiting, kids nearby, notifications; saved after a refresh when something shown changes, else every 10 min (§4.8) |
 
 ### 4.5 App names
@@ -176,6 +177,11 @@ Apple's Screen Time.
 - Items from Apple's data have bundle IDs or domains. Parents' and kids' phones name apps from the App Store's public
   lookup (`itunes.apple.com/lookup?bundleId=`, cached in `app-catalog.json`) or `BuiltInApps`, with icons; websites
   get their site icons. Nicknames override.
+- **Parents' names** (`AppNames`, one record per family, set on an app's details screen) override Apple's everywhere:
+  parents' and kids' screens, alert text and the block page. They're keyed by kind and identifier, so one name covers
+  that app for every kid; a scanned item goes by its match's. Phones apply them to items as nicknames when they read
+  items to show (`FamilyData.items`, `AppGroup.loadNamedItems`), never to the items they save, which the kid's phone
+  owns and rewrites.
 - Scanned items (tokens, §15.3) render by `Label(token)`. A matched scanned item is named, sorted and searched by its
   match; a matched app takes its token's icon before the store's.
 
