@@ -7,8 +7,14 @@ import ThymeCore
 /// service, reads the number and opens the channel, a plain byte stream. The service and characteristic ids are derived
 /// from the family secret, so other families' phones never look for them. No Bluetooth pairing: `LinkSession`
 /// encrypts and authenticates, as on Wi-Fi.
+///
+/// A kid phone keeps this in the background too (`bluetooth-peripheral`). The channel number has no stored value, so
+/// iOS asks the app for it: a parent's read wakes a suspended kid app (or relaunches one iOS ended, by the restore
+/// identifier), which then answers on the channel (`NearbyLink.channelRequested`).
 @MainActor
 final class BluetoothRadio: NSObject {
+    static let restoreIdentifier = "nearby.kid"
+
     private weak var link: NearbyLink?
     private let serviceID: CBUUID
     private let channelID: CBUUID
@@ -19,6 +25,20 @@ final class BluetoothRadio: NSObject {
     private var centralManager: CBCentralManager?
     /// Kid phones being connected or connected, held so CoreBluetooth keeps them.
     private var peripherals: [UUID: CBPeripheral] = [:]
+    /// Devices a scan reported that had no ScreenThyme service twice in a row, and when: skipped for `lookalikeTime`.
+    /// A scan for a service backgrounded iPhones advertise also reports other iPhones' backgrounded apps whose ids
+    /// happen to match iOS's compressed form of ours. Once isn't enough: a kid phone has no service for a moment
+    /// while it publishes a new channel (a relaunch for Bluetooth, a restart), just when a parent is dialing.
+    private var lookalikes: [UUID: Date] = [:]
+    /// Devices whose last discovery found no ScreenThyme service, and when; a second miss counts within `missWindow`.
+    private var misses: [UUID: Date] = [:]
+    private static let lookalikeTime: TimeInterval = 600
+    private static let missWindow: TimeInterval = 60
+    /// Kid phones whose last connection closed, and when: dialed again after `restTime`. Each dial wakes a kid app
+    /// in the background, and its usage changes once a minute at most; on the phones this halved the time a kid's
+    /// phone was awake. (It didn't stop the stalled channels, PLAN.md §17.)
+    private var lastClosed: [UUID: Date] = [:]
+    private static let restTime: TimeInterval = 25
 
     init(link: NearbyLink, configuration: NearbyLink.Configuration) {
         self.link = link
@@ -27,7 +47,9 @@ final class BluetoothRadio: NSObject {
         super.init()
         // The first of these on a phone asks for Bluetooth access.
         switch configuration.role {
-        case .kid: peripheralManager = CBPeripheralManager(delegate: self, queue: nil)
+        case .kid:
+            peripheralManager = CBPeripheralManager(delegate: self, queue: nil,
+                                                    options: [CBPeripheralManagerOptionRestoreIdentifierKey: Self.restoreIdentifier])
         case .parent: centralManager = CBCentralManager(delegate: self, queue: nil)
         }
     }
@@ -89,8 +111,8 @@ extension BluetoothRadio: @preconcurrency CBPeripheralManagerDelegate {
             return
         }
         psm = PSM
-        let characteristic = CBMutableCharacteristic(type: channelID, properties: [.read],
-                                                     value: withUnsafeBytes(of: PSM.bigEndian) { Data($0) },
+        // No value: iOS forwards each read to the app (`didReceiveRead`), waking it in the background.
+        let characteristic = CBMutableCharacteristic(type: channelID, properties: [.read], value: nil,
                                                      permissions: [.readable])
         let service = CBMutableService(type: serviceID, primary: true)
         service.characteristics = [characteristic]
@@ -105,7 +127,31 @@ extension BluetoothRadio: @preconcurrency CBPeripheralManagerDelegate {
         peripheral.startAdvertising([CBAdvertisementDataServiceUUIDsKey: [serviceID]])
     }
 
+    /// A relaunch for Bluetooth restores the last process's service and advertising; its channel is gone, so start
+    /// over (`peripheralManagerDidUpdateState` publishes a new one).
+    func peripheralManager(_ peripheral: CBPeripheralManager, willRestoreState dict: [String: Any]) {
+        link?.log("Bluetooth restored after a relaunch")
+        peripheral.stopAdvertising()
+        peripheral.removeAllServices()
+    }
+
+    func peripheralManager(_ peripheral: CBPeripheralManager, didReceiveRead request: CBATTRequest) {
+        guard request.characteristic.uuid == channelID, let psm else {
+            return peripheral.respond(to: request, withResult: .attributeNotFound)
+        }
+        let value = withUnsafeBytes(of: psm.bigEndian) { Data($0) }
+        guard request.offset <= value.count else { return peripheral.respond(to: request, withResult: .invalidOffset) }
+        request.value = value.subdata(in: request.offset..<value.count)
+        peripheral.respond(to: request, withResult: .success)
+        link?.channelRequested()
+    }
+
     func peripheralManagerDidStartAdvertising(_ peripheral: CBPeripheralManager, error: (any Error)?) {
+        // After a relaunch iOS keeps advertising the restored service's id, which is the same.
+        if let error = error as? CBError, error.code == .alreadyAdvertising {
+            link?.log("Bluetooth advertising (kept from before the relaunch), channel \(psm ?? 0)")
+            return
+        }
         link?.log(error.map { "Bluetooth advertising: \($0)" } ?? "Bluetooth advertising, channel \(psm ?? 0)")
     }
 
@@ -129,6 +175,8 @@ extension BluetoothRadio: @preconcurrency CBCentralManagerDelegate {
     func centralManager(_ central: CBCentralManager, didDiscover peripheral: CBPeripheral,
                         advertisementData: [String: Any], rssi RSSI: NSNumber) {
         guard peripherals[peripheral.identifier] == nil, link?.isDialing(peripheral.identifier) != true else { return }
+        if let at = lookalikes[peripheral.identifier], Date().timeIntervalSince(at) < Self.lookalikeTime { return }
+        if let at = lastClosed[peripheral.identifier], Date().timeIntervalSince(at) < Self.restTime { return }
         link?.log("Bluetooth found \(peripheral.identifier.uuidString.prefix(8)), signal \(RSSI) dBm")
         peripherals[peripheral.identifier] = peripheral
         peripheral.delegate = self
@@ -152,9 +200,20 @@ extension BluetoothRadio: @preconcurrency CBCentralManagerDelegate {
 
 extension BluetoothRadio: @preconcurrency CBPeripheralDelegate {
     func peripheral(_ peripheral: CBPeripheral, didDiscoverServices error: (any Error)?) {
+        let id = peripheral.identifier
         guard let service = peripheral.services?.first(where: { $0.uuid == serviceID }) else {
+            // A discovery that failed says nothing about the device; one that worked without our service does, the
+            // second time running within a minute.
+            guard error == nil else { return disconnect(peripheral, "services: \(error!)") }
+            if let last = misses[id], Date().timeIntervalSince(last) < Self.missWindow {
+                misses[id] = nil
+                lookalikes[id] = Date()
+                return disconnect(peripheral, "no ScreenThyme service again, skipped for \(Int(Self.lookalikeTime / 60)) min")
+            }
+            misses[id] = Date()
             return disconnect(peripheral, "no ScreenThyme service")
         }
+        misses[id] = nil
         peripheral.discoverCharacteristics([channelID], for: service)
     }
 
@@ -178,7 +237,10 @@ extension BluetoothRadio: @preconcurrency CBPeripheralDelegate {
         }
         let transport = BluetoothTransport(channel: channel, label: String(peripheral.identifier.uuidString.prefix(8)))
         // When the link closes the connection, drop the Bluetooth connection too, so the next scan finds it again.
-        transport.whenDone = { [weak self] in self?.disconnect(peripheral, "connection closed") }
+        transport.whenDone = { [weak self] in
+            self?.lastClosed[peripheral.identifier] = Date()
+            self?.disconnect(peripheral, "connection closed, next dial in \(Int(Self.restTime)) s or later")
+        }
         link?.accept(transport, dialKey: peripheral.identifier, side: .dialer)
     }
 }

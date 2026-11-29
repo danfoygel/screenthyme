@@ -12,7 +12,7 @@ struct KidScreenTimeSection: View {
     @State private var askingAlwaysAllow = false
 
     var body: some View {
-        let items = Dictionary(AppGroup.loadItems().map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
+        let items = Dictionary(AppGroup.loadNamedItems().map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
         Section("Screen Time") {
             if let plan = applied?.plan, let policy = AppGroup.loadPolicy()?.resolved(items: items), policy.enabled {
                 RuleSetBadge(policy: policy).font(.headline)

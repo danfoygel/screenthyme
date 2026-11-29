@@ -26,6 +26,7 @@ struct IngestBatch: Sendable {
     var placeEvents: [PlaceEvent] = []
     var familyPlaces: [FamilyPlaces] = []
     var receipts: [PolicyReceipt] = []
+    var appNames: [AppNames] = []
     var parentPhones: [ParentPhone] = []
     var phoneBuilds: [PhoneBuild] = []
     var deletedRecordNames: [String] = []
@@ -68,6 +69,7 @@ struct IngestBatch: Sendable {
         case PlaceEvent.recordType: PlaceEvent.decode(payload: payload).map { placeEvents.append($0) }
         case FamilyPlaces.recordType: FamilyPlaces.decode(payload: payload).map { familyPlaces.append($0) }
         case PolicyReceipt.recordType: PolicyReceipt.decode(payload: payload).map { receipts.append($0) }
+        case AppNames.recordType: AppNames.decode(payload: payload).map { appNames.append($0) }
         case ParentPhone.recordType: ParentPhone.decode(payload: payload).map { parentPhones.append($0) }
         case PhoneBuild.recordType: PhoneBuild.decode(payload: payload).map { phoneBuilds.append($0) }
         default: break
@@ -106,6 +108,7 @@ struct IngestBatch: Sendable {
         placeEvents += other.placeEvents
         familyPlaces += other.familyPlaces
         receipts += other.receipts
+        appNames += other.appNames
         parentPhones += other.parentPhones
         phoneBuilds += other.phoneBuilds
         deletedRecordNames += other.deletedRecordNames
@@ -118,7 +121,7 @@ struct IngestBatch: Sendable {
             && rules.isEmpty && pings.isEmpty && energy.isEmpty && pickups.isEmpty && policies.isEmpty && policyChanges.isEmpty && requests.isEmpty && grants.isEmpty
             && extraMinutes.isEmpty && limitsReached.isEmpty && linkKeys.isEmpty && placeEvents.isEmpty && familyPlaces.isEmpty
             && receipts.isEmpty
-            && parentPhones.isEmpty
+            && appNames.isEmpty && parentPhones.isEmpty
             && phoneBuilds.isEmpty
             && deletedRecordNames.isEmpty && raw.isEmpty
     }
@@ -132,7 +135,7 @@ final class FamilyData {
     private struct Snapshot: Codable {
         /// Bump when stored types change: a snapshot of another version (or an unreadable one) is rebuilt from the
         /// raw records (`rebuildLocally`), or when those aren't whole, fetched again from scratch, shown meanwhile.
-        static let currentVersion = 19
+        static let currentVersion = 20
         var version = currentVersion
         var kids: [UUID: Kid] = [:]
         var items: [UUID: TrackedItem] = [:]
@@ -152,6 +155,7 @@ final class FamilyData {
         var familyPlaces: FamilyPlaces?
         /// What each kid's phone has taken in (`PolicyReceipt`), by kid.
         var receipts: [UUID: PolicyReceipt] = [:]
+        var appNames: AppNames?
         /// Each parent's phone, by its id (`ParentPhone`); optional so that a snapshot from before them still loads.
         var parentPhones: [UUID: ParentPhone]?
         /// Each family phone's build, by phone id (`BuildCheck`). Optional, so an older snapshot still opens.
@@ -184,7 +188,8 @@ final class FamilyData {
     @ObservationIgnored private lazy var rawLog = RawRecordLog(directory: directory.appending(path: "raw"))
 
     var kids: [UUID: Kid] { snapshot.kids }
-    var items: [UUID: TrackedItem] { snapshot.items }
+    /// Every kid's items, with the names parents gave them (`AppNames`) as nicknames: for showing, never for saving.
+    private(set) var items: [UUID: TrackedItem] = [:]
     var epochs: [UUID: LadderEpoch] { snapshot.epochs }
     var rules: [UUID: Rule] { snapshot.rules }
     var alerts: [UUID: AlertRecord] { snapshot.alerts }
@@ -200,6 +205,8 @@ final class FamilyData {
     /// The family's named places (PLAN.md §19).
     var places: [Place] { snapshot.familyPlaces?.places ?? [] }
     var familyPlaces: FamilyPlaces? { snapshot.familyPlaces }
+    /// Names parents gave apps, websites and categories, for every kid.
+    var appNames: AppNames { snapshot.appNames ?? AppNames() }
     /// Each parent's phone as it last said, this one's included once it has saved.
     var parentPhones: [UUID: ParentPhone] { snapshot.parentPhones ?? [:] }
     /// Each family phone's build, by phone id, this phone's own included.
@@ -281,6 +288,12 @@ final class FamilyData {
             snapshot.rebuild = Snapshot.Rebuild()
         }
         if linkKey == nil, let key = snapshot.linkKey { saveLinkKey(key) }
+        nameItems()
+    }
+
+    /// Refreshes `items` after the items or the names changed.
+    private func nameItems() {
+        items = snapshot.appNames?.applied(to: snapshot.items) ?? snapshot.items
     }
 
     /// The change token was dropped: the zone is fetched from scratch, and the raw records with it.
@@ -355,6 +368,9 @@ final class FamilyData {
         for receipt in batch.receipts where receipt.at >= (snapshot.receipts[receipt.kidID]?.at ?? .distantPast) {
             snapshot.receipts[receipt.kidID] = receipt
         }
+        for names in batch.appNames where names.updatedAt >= (snapshot.appNames?.updatedAt ?? .distantPast) {
+            snapshot.appNames = names
+        }
         for phone in batch.parentPhones where phone.at >= (parentPhones[phone.id]?.at ?? .distantPast) {
             snapshot.parentPhones = parentPhones.merging([phone.id: phone]) { _, new in new }
         }
@@ -396,6 +412,7 @@ final class FamilyData {
                                         by: { KidDay(kid: $0.kidID!, day: $0.day) }) {
             placeEventStore.merge(events, into: key)
         }
+        if !batch.items.isEmpty || !batch.appNames.isEmpty { nameItems() }
         saveSnapshot()
         revision += 1
         return newAlerts
@@ -436,7 +453,7 @@ final class FamilyData {
     }
 
     func items(for kid: UUID) -> [UUID: TrackedItem] {
-        snapshot.items.filter { $0.value.kidID == kid }
+        items.filter { $0.value.kidID == kid }
     }
 
     func rules(for kid: UUID) -> [Rule] {
@@ -447,6 +464,7 @@ final class FamilyData {
     func forget(kid: UUID) {
         snapshot.kids[kid] = nil
         snapshot.items = snapshot.items.filter { $0.value.kidID != kid }
+        nameItems()
         snapshot.rules = snapshot.rules.filter { $0.value.kidID != kid }
         snapshot.alerts = snapshot.alerts.filter { $0.value.kidID != kid }
         snapshot.heartbeats[kid] = nil

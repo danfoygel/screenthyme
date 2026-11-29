@@ -59,6 +59,13 @@ public struct LinkBundle: Codable, Sendable, Hashable {
     public var receipts: [PolicyReceipt]?
     /// The kid phone's own build (`BuildCheck`). Optional, so a bundle from a build without it still opens.
     public var phoneBuilds: [PhoneBuild]?
+    /// The sender is about to close this connection (a kid app's background wake is over): the other phone closes it
+    /// too and dials again. Closing a Bluetooth channel from the kid's side alone goes unnoticed. Never filtered, not
+    /// a record. Optional, so a bundle from a build without it still opens.
+    public var bye: Bool?
+    /// This `bye` answers the other phone's, so the sender got everything before it (`LinkSentLedger`). Two that
+    /// cross prove nothing. Never filtered. Optional, so a bundle from a build without it still opens.
+    public var answersBye: Bool?
 
     public init() {}
 
@@ -93,6 +100,26 @@ public struct LinkBundle: Codable, Sendable, Hashable {
     }
 }
 
+/// What each other phone is known to have, across connections, so a kid phone woken for a few seconds sends only
+/// what changed. A connection's filter counts only once the other phone confirmed it got everything (its `bye` in
+/// answer to ours): one that drops mid-bundle sends it all again next time. In memory only, since a filter's
+/// hashes hold for one process.
+public struct LinkSentLedger: Sendable {
+    private var confirmed: [String: LinkSentFilter] = [:]
+
+    public init() {}
+
+    /// Where a new connection to this phone starts.
+    public func filter(for phone: String) -> LinkSentFilter {
+        confirmed[phone] ?? LinkSentFilter()
+    }
+
+    /// The other phone has what this connection's filter saw.
+    public mutating func confirm(_ filter: LinkSentFilter, for phone: String) {
+        confirmed[phone] = filter
+    }
+}
+
 /// What a connection already carried, so later bundles hold only new or changed records.
 public struct LinkSentFilter: Sendable {
     private var sent: [String: Int] = [:]
@@ -114,6 +141,8 @@ public struct LinkSentFilter: Sendable {
         out.policies = filter(bundle.policies, "Policy", id: \.kidID)
         out.grants = filter(bundle.grants, "TimeGrant", id: \.requestID)
         out.unlock = bundle.unlock
+        out.bye = bundle.bye
+        out.answersBye = bundle.answersBye
         out.extraMinutes = bundle.extraMinutes.map { filter($0, "ExtraMinuteUse", id: \.id) }
         out.limitsReached = bundle.limitsReached.map { filter($0, "LimitReached", id: \.id) }
         out.receipts = bundle.receipts.map { filter($0, "PolicyReceipt", id: \.kidID) }

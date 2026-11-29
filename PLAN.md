@@ -129,8 +129,8 @@ Apple's Screen Time.
   are saved with `.allKeys`, so every upload is idempotent.
 - **Kid phones** write fires, samples, items, epochs, heartbeats, energy reports, alerts, time requests, extra-minute
   uses and place events. **Parents** write kids, rules, rule sets, policies, policy changes, answers (`TimeGrant`),
-  pings, family places, the link key and the issue tracker.
-- **Kid phones don't depend on pushes**: the extension fetches `RuleSet.<kid>`, `Policy.<kid>`, `FamilyPlaces` and the
+  pings, family places, app names, the link key and the issue tracker.
+- **Kid phones don't depend on pushes**: the extension fetches `RuleSet.<kid>`, `Policy.<kid>`, `FamilyPlaces`, `AppNames` and the
   answers to open requests by name at every wake (`KidSync`; back-to-back wakes within 45 s skip it). A parent's change
   reaches a phone in use within about a minute.
 - **Parents** keep a local mirror (`FamilyData`, Application Support/FamilyData): JSON files, fires and samples one per
@@ -170,6 +170,7 @@ Apple's Screen Time.
 | `LinkKey` | the nearby link's family secret (§17) |
 | `IssueTracker` | the bug repository and token (§18) |
 | `PlaceEvent`, `FamilyPlaces` | where the kid's phone was, and the family's named places (§19) |
+| `AppNames` | one per family: names parents gave apps, websites and categories, by kind and identifier (§4.5) |
 | `ParentPhone` | one per parent phone (`ParentPhone.<phone id>`): name, model, app version, battery, Low Power Mode, last sync, offline, changes waiting, kids nearby, notifications; saved after a refresh when something shown changes, else every 10 min (§4.8) |
 
 ### 4.5 App names
@@ -177,6 +178,11 @@ Apple's Screen Time.
 - Items from Apple's data have bundle IDs or domains. Parents' and kids' phones name apps from the App Store's public
   lookup (`itunes.apple.com/lookup?bundleId=`, cached in `app-catalog.json`) or `BuiltInApps`, with icons; websites
   get their site icons. Nicknames override.
+- **Parents' names** (`AppNames`, one record per family, set on an app's details screen) override Apple's everywhere:
+  parents' and kids' screens, alert text and the block page. They're keyed by kind and identifier, so one name covers
+  that app for every kid; a scanned item goes by its match's. Phones apply them to items as nicknames when they read
+  items to show (`FamilyData.items`, `AppGroup.loadNamedItems`), never to the items they save, which the kid's phone
+  owns and rewrites.
 - Scanned items (tokens, §15.3) render by `Label(token)`. A matched scanned item is named, sorted and searched by its
   match; a matched app takes its token's icon before the store's.
 
@@ -867,10 +873,40 @@ When ScreenThyme is open on a kid's phone and a parent's phone near each other (
 talk directly, so parents see current use and can answer requests with no internet. CloudKit stays the source of
 truth: records keep their CloudKit ids, so copies that arrive later overwrite what came nearby.
 
-**Foreground only, by design.** iOS suspends sockets with the app, the monitor extension lives for seconds, and
-background Bluetooth between iPhones is too unreliable. The link starts when the app becomes active (before any
-network call) and stops when it goes to the background. Asking for more time already opens ScreenThyme on the kid's
-phone.
+**The parent's app open; the kid's open or not.** The link starts when the app becomes active (before any network
+call). iOS suspends sockets with the app and the monitor extension lives for seconds, so a parent's phone stops at
+the background, as does a kid's Wi-Fi side. A kid phone's Bluetooth side stays up (`bluetooth-peripheral`):
+- The channel-number characteristic has no stored value, so iOS hands each read to the app: a parent's phone dialing
+  wakes a suspended kid app, and relaunches one iOS ended (the peripheral manager's restore identifier;
+  `didFinishLaunching` and `launched()` start the link Bluetooth-only when the app is in the background). Not after
+  the kid swipes the app away.
+- Woken, the kid app holds a background task while the phones trade hellos and bundles. Its bundle carries
+  `LinkBundle.bye`, since the parent never notices a channel closed from the kid's side. The parent answers with its
+  own bye and closes, drops the Bluetooth connection and dials again at its next scan (≤ 15 s). The answer closes the
+  kid's side too, which ends the wake (`NearbyLink.idle`); 20 s at most. A read of the channel number holds the wake
+  for up to 5 s until its channel opens, so another connection closing in between doesn't end it. A parent's
+  Bluetooth connection silent for 45 s closes anyway (one goodbye in four arrived 2 min late in a test).
+- Only what changed: a kid phone remembers what each parent's phone confirmed having (`LinkSentLedger`), so a wake
+  sends only newer records. Only a bye marked as the answer to ours (`answersBye`) confirms: two that cross, or a
+  connection that ends without the answer, confirm nothing, and the next sends it all again; so does a kid app iOS
+  ended (the ledger is in memory).
+- Tested with the kid's phone locked, its app in the background (and once ended by iOS) and Wi-Fi off. With a fixed
+  20 s wake and the whole bundle each time, the parent got fresh data every ~30 s, and the kid's phone was awake
+  ~20 s of each. With the short wake, only what changed (2 records, under 1 KB) and a parent waiting 25 s after a
+  close before dialing that phone again, a quick wake takes 3–6 s: over 7 minutes the kid's phone was awake 23% of
+  the time, and the parent got fresh data every ~40 s.
+- **Open: stalled channels.** About 1 wake in 3 opens a channel that carries nothing for 20–40 s. The parent's hello
+  never reaches the kid, and what the kid sent reaches the parent only 8–22 s after the kid closed the channel. The
+  20 s limit and the parent's 45 s one end it, and nothing is lost (an unconfirmed wake resends). The delay before
+  re-dialing doesn't cause it (stalls came 33–38 s after a close, and a dial 13 s after one was fast). Next: iOS's
+  Bluetooth logs from the kid's phone during a stall.
+- A scan for a backgrounded iPhone's service also reports other iPhones' backgrounded apps whose ids collide in iOS's
+  compressed form; a device without our service twice within a minute is skipped for 10 minutes (once isn't enough: a kid
+  phone has none for a moment while it publishes a new channel, as after a relaunch for Bluetooth).
+- In the background a kid's phone takes no parent unlock and doesn't sample Apple's data.
+- Not done: both phones in the background (the parent's phone waking for a kid's request). It would need a pending
+  connection to the kid's phone, which needs Bluetooth pairing, since an unpaired iPhone's address changes about
+  every 15 minutes.
 
 **Routes**, both at once with the same protocol (`LinkTransport`):
 - Wi-Fi (`NetworkTransport`): Bonjour (`_screenthyme._tcp`) over Network.framework with `includePeerToPeer`, on a

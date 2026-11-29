@@ -35,7 +35,9 @@ extension ScreenHelp {
                     + "time you were looking at in place.",
                 "Use the arrows by the date to go back a day, or forward again up to today.",
                 "**Options** (•••): **Show websites**, **Hide short use (under 2 min)** and **Show events**. Your "
-                    + "zoom and options are remembered."
+                    + "zoom and options are remembered.",
+                "A browser's block is named after the site it showed. **Show websites** adds the sites' use "
+                    + "that no browser's block already shows."
             ),
             topic(
                 "Good to know",
@@ -101,7 +103,7 @@ extension ScreenHelp {
 
     // MARK: - One app
 
-    /// The parent's version adds where it was used, Edit Screen Time and ending time a parent gave.
+    /// The parent's version adds its name, where it was used, Edit Screen Time and ending time a parent gave.
     static func appDetails(forParent: Bool) -> ScreenHelp {
         ScreenHelp(
             "App details",
@@ -133,6 +135,9 @@ extension ScreenHelp {
                 forParent
                     ? topic(
                         "What you can do",
+                        "**Name** gives it a shorter name than Apple's (\"Gmail\" for \"Gmail - Email by Google\"). "
+                            + "Every phone shows it, for every kid, the block page included. **Use Apple's name** "
+                            + "takes it back.",
                         "**Where**, when the kid's location is shared, shows where it was used, today or over the "
                             + "last 7 days.",
                         "**End now**, under time you gave that's still running, ends it early: what it let through is "
