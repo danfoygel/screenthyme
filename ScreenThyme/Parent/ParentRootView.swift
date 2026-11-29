@@ -31,6 +31,7 @@ struct ParentHomeView: View {
             List {
                 RebuildingNotice()
                 OfflineNoticeView()
+                OutdatedBuildsNotice()
                 if model.config.family == nil {
                     Section {
                         Text("Set up your family in Settings, then send the invite to each kid's Apple Account.")
@@ -68,6 +69,35 @@ struct RebuildingNotice: View {
                 }
                 .font(.subheadline)
                 .foregroundStyle(.secondary)
+            }
+        }
+    }
+}
+
+/// Shown when a family phone runs an older ScreenThyme build than the newest one (`BuildCheck`), wherever that was
+/// installed first. Settings › Phones lists every phone's build.
+struct OutdatedBuildsNotice: View {
+    @Environment(AppModel.self) private var model
+
+    var body: some View {
+        let check = model.buildCheck()
+        if !check.isEmpty, let latest = check.latest {
+            let names = check.behind.map(model.phoneName)
+                + check.unknownKids.compactMap { model.data.kids[$0] }.map { "\($0.displayName)'s phone (build unknown, from before builds were reported)" }
+            let list = names.formatted(.list(type: .and))
+            Section {
+                Label {
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(list.prefix(1).uppercased() + list.dropFirst()
+                             + (names.count == 1 ? " is" : " are") + " on an older build of ScreenThyme.")
+                        Text("Newest: \(latest.build.summary), on \(model.phoneName(latest)).")
+                            .foregroundStyle(.secondary)
+                    }
+                } icon: {
+                    Image(systemName: "arrow.down.app")
+                }
+                .font(.subheadline)
+                .foregroundStyle(.orange)
             }
         }
     }
@@ -122,8 +152,8 @@ struct KidCard: View {
                     Label("Nearby", systemImage: "antenna.radiowaves.left.and.right")
                         .font(.caption).foregroundStyle(.secondary)
                 }
-                Image(systemName: issues.contains(where: \.isUrgent) ? "exclamationmark.triangle.fill" : "checkmark.circle.fill")
-                    .foregroundStyle(issues.contains(where: \.isUrgent) ? .orange : .green)
+                Image(systemName: issues.contains(where: \.flagsCard) ? "exclamationmark.triangle.fill" : "checkmark.circle.fill")
+                    .foregroundStyle(issues.contains(where: \.flagsCard) ? .orange : .green)
             }
             HStack(spacing: 4) {
                 if live.inUse {
@@ -157,8 +187,7 @@ struct KidCard: View {
             }
             let mirrored = model.data.webMirrored(kid: kid.id, items: items, today: DayKey(Date()))
             let total = DayTotal(timeline, items: items, policy: model.data.policy(for: kid.id), mirrored: mirrored)
-            Text("Today: \(Format.minutes(total.minutes))"
-                 + (total.uncountedMinutes > 0 ? " · \(Format.minutes(total.uncountedMinutes)) uncounted" : ""))
+            Text("Today: \(Format.minutes(total.minutes))")
                 .font(.subheadline.monospacedDigit())
             let selfApproved = model.data.grants.values.filter {
                 $0.kidID == kid.id && $0.isSelfApproved && Calendar.current.isDateInToday($0.at)
@@ -248,7 +277,7 @@ struct KidDayView: View {
             Section {
                 TimelineLanes(timeline: timeline, items: items, dayStart: day.start(), tint: kid.color)
             } footer: {
-                Text("Apple counts each app's use between two of the phone's check-ins (every minute of use); each block puts that count on the minutes just before an on-time check-in. Fainter means the app was in use for only part of that time. Tap a block for times.")
+                Text("Apple counts each app's use between two of the phone's check-ins (every minute of use); each block puts that count on the minutes just before an on-time check-in. Fainter means the app was in use for only part of that time. An app's use under 2 min is left out; turn off Hide short use in the Day timeline to show it. Tap a block for times.")
             }
             Section {
                 UsageHeatmapView(heatmap: UsageHeatmap.build(today: DayKey(Date()), now: Date(),

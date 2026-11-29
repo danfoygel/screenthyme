@@ -210,6 +210,13 @@ extension AppNames: CloudRecordable {
     var ownerKidID: UUID { id }
 }
 
+/// One per phone, kid's or parent's, saved by the phone itself (`BuildCheck`); only parents' phones read them.
+extension PhoneBuild: CloudRecordable {
+    static let recordType = "PhoneBuild"
+    var recordUUID: UUID { id }
+    var ownerKidID: UUID { kidID ?? id }
+}
+
 /// Saves to the family zone. Used by the app and (for uploads) the monitor extension.
 struct CloudStore: Sendable {
     static let zoneName = "Family"
