@@ -203,13 +203,17 @@ struct KidCard: View {
                     .font(.caption.bold())
                     .foregroundStyle(.orange)
             }
-            ForEach(Array(top), id: \.key) { id, usage in
-                HStack {
-                    ItemName(item: items[id])
-                    Spacer()
-                    Text(Format.minutes(usage.minutes)).monospacedDigit().foregroundStyle(.secondary)
+            // Each row as tall as its icon and a gap: Apple's icons don't shrink with the caption font.
+            VStack(alignment: .leading, spacing: 8) {
+                ForEach(Array(top), id: \.key) { id, usage in
+                    HStack {
+                        ItemName(item: items[id], iconSlot: 22)
+                        Spacer()
+                        Text(Format.minutes(usage.minutes)).monospacedDigit().foregroundStyle(.secondary)
+                    }
+                    .font(.caption)
+                    .frame(minHeight: 26)
                 }
-                .font(.caption)
             }
         }
         .padding(.vertical, 4)

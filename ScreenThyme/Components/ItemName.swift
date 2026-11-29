@@ -7,35 +7,59 @@ import ThymeCore
 /// `AppNames`), the App Store's name or a readable form of the bundle ID or domain, with the icon `AppCatalog` found,
 /// else the token's (a gray tile when there's neither). An icon a parent chose (`AppIcon`) comes first, taking the
 /// place of the token's beside the token's name.
+///
+/// Outside a `List`, rows of small text are shorter than an icon, and Apple's token labels draw theirs at a fixed size
+/// whatever the font: pass `iconSlot` to give every icon that square, and a name with no icon an empty one, so stacked
+/// rows don't overlap and their names line up.
 struct ItemName: View {
     let item: TrackedItem?
     var showIcon = true
+    var iconSlot: CGFloat?
 
     var body: some View {
         if let item {
             if showIcon, let custom = AppCatalog.shared.customIcon(for: item) {
-                Label {
+                slotted(Label {
                     if item.nickname == nil, let title = tokenTitle(item) { title } else { Text(Self.plainName(for: item)) }
                 } icon: {
                     iconView(.image(custom))
-                }
+                })
             } else if item.nickname == nil, let label = tokenLabel(item) {
                 label
             } else {
                 let name = Self.plainName(for: item)
                 if showIcon,
                    let icon = AppCatalog.shared.icon(for: item) ?? tokenIcon(item) ?? .placeholder(for: item.kind) {
-                    Label {
+                    slotted(Label {
                         Text(name)
                     } icon: {
                         iconView(icon)
-                    }
+                    })
                 } else {
-                    Text(name)
+                    placeheld(Text(name))
                 }
             }
         } else {
-            Text("Unknown app").foregroundStyle(.secondary)
+            placeheld(Text("Unknown app").foregroundStyle(.secondary))
+        }
+    }
+
+    /// A name with no icon: with an `iconSlot`, an empty slot before it.
+    @ViewBuilder
+    private func placeheld<V: View>(_ name: V) -> some View {
+        if showIcon, let iconSlot {
+            Label { name } icon: { Color.clear }.labelStyle(IconSlotLabelStyle(size: iconSlot))
+        } else {
+            name
+        }
+    }
+
+    @ViewBuilder
+    private func slotted<V: View>(_ label: V) -> some View {
+        if let iconSlot {
+            label.labelStyle(IconSlotLabelStyle(size: iconSlot))
+        } else {
+            label
         }
     }
 
@@ -90,7 +114,20 @@ struct ItemName: View {
     }
 
     private func styled<V: View>(_ label: V) -> AnyView {
-        showIcon ? AnyView(label) : AnyView(label.labelStyle(.titleOnly))
+        guard showIcon else { return AnyView(label.labelStyle(.titleOnly)) }
+        return AnyView(slotted(label))
+    }
+}
+
+/// A label whose icon takes a fixed square, so rows are at least that tall and their titles line up.
+private struct IconSlotLabelStyle: LabelStyle {
+    let size: CGFloat
+
+    func makeBody(configuration: Configuration) -> some View {
+        HStack(spacing: 8) {
+            configuration.icon.frame(width: size, height: size)
+            configuration.title
+        }
     }
 }
 

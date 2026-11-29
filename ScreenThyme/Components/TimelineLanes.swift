@@ -106,7 +106,7 @@ struct TimelineLanes: View {
                     }
                 }
                 ForEach(lanes(blocks), id: \.self) { item in
-                    lane(title: ItemName(item: items[item]), axis: axis) {
+                    lane(title: ItemName(item: items[item], iconSlot: 22), axis: axis) {
                         ForEach(blocks[item] ?? []) { block in
                             let opacity = 0.25 + 0.75 * block.intensity
                             Group {
