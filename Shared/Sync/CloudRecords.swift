@@ -189,6 +189,13 @@ extension IssueTracker: CloudRecordable {
     var ownerKidID: UUID { id }
 }
 
+/// A parent's phone as it last told the family (PLAN.md §4.8), named after its own id; belongs to no kid.
+extension ParentPhone: CloudRecordable {
+    static let recordType = "ParentPhone"
+    var recordUUID: UUID { id }
+    var ownerKidID: UUID { id }
+}
+
 /// Where a kid's phone was (PLAN.md §19): only parents' phones keep them.
 extension PlaceEvent: CloudRecordable {
     static let recordType = "PlaceEvent"

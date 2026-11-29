@@ -36,7 +36,7 @@ struct PolicyView: View {
                             Text(set.days())
                         } label: {
                             Text(set.name)
-                            Text(RuleSetView.summary(set))
+                            Text(set.summary)
                         }
                     }
                     .swipeActions {
