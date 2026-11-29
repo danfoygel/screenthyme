@@ -58,6 +58,8 @@ public enum PolicyEdit: Sendable, Hashable {
     case categoryMove(item: UUID, from: UUID?, to: UUID?)
     case alwaysAllowed(added: Set<UUID>, removed: Set<UUID>)
     case uncounted(added: Set<UUID>, removed: Set<UUID>)
+    /// The websites an app opens in its own browser (`InAppSite`), by the app.
+    case inAppSites(app: UUID, added: Set<UUID>, removed: Set<UUID>)
     case blocked(added: Set<UUID>, removed: Set<UUID>)
     /// A Content & Privacy setting, with its values as shown ("On", "12+").
     case restriction(name: String, from: String, to: String)
@@ -113,6 +115,11 @@ public enum PolicyEdit: Sendable, Hashable {
             edits.append(.uncounted(added: new.uncounted.subtracting(old.uncounted),
                                     removed: old.uncounted.subtracting(new.uncounted)))
         }
+        let (oldSites, newSites) = (Self.sitesByApp(old), Self.sitesByApp(new))
+        for app in Set(oldSites.keys).union(newSites.keys).sorted() {
+            let (from, to) = (oldSites[app] ?? [], newSites[app] ?? [])
+            if from != to { edits.append(.inAppSites(app: app, added: to.subtracting(from), removed: from.subtracting(to))) }
+        }
         for setting in Restrictions.settings {
             let (from, to) = (setting.value(old.restrictions), setting.value(new.restrictions))
             if from != to { edits.append(.restriction(name: setting.name, from: from, to: to)) }
@@ -124,6 +131,10 @@ public enum PolicyEdit: Sendable, Hashable {
             if !added.isEmpty || !removed.isEmpty { edits.append(.websites(list: list, added: added, removed: removed)) }
         }
         return edits
+    }
+
+    private static func sitesByApp(_ policy: Policy) -> [UUID: Set<UUID>] {
+        policy.inAppSites.reduce(into: [:]) { $0[$1.app, default: []].formUnion($1.sites) }
     }
 
     /// Downtime, limits, Blocked, limit warnings and breaks, as a ruleset's screen shows them: the policy's own, or a
@@ -253,6 +264,8 @@ public enum PolicyEdit: Sendable, Hashable {
             return ("Changed Uncounted", listChange(added, removed))
         case let .blocked(added, removed):
             return ("Changed Blocked", listChange(added, removed))
+        case let .inAppSites(app, added, removed):
+            return ("Changed websites inside \(name(app))", listChange(added, removed))
         case let .restriction(name, from, to):
             return ("\(name): \(to)", ["Was \(from)"])
         case let .websites(list, added, removed):

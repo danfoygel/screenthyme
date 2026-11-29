@@ -39,12 +39,14 @@ public struct Policy: Codable, Sendable, Hashable {
     public var ruleSets: [PolicyRuleSet]
     /// A ruleset a parent chose for some days, over the weekdays' own.
     public var ruleSetChoice: RuleSetChoice?
+    /// Apps' own websites, which follow the app's rules in every ruleset (`InAppSites`).
+    public var inAppSites: [InAppSite]
 
     public init(kidID: UUID, updatedAt: Date = Date(), enabled: Bool = true, downtime: [DowntimeWindow] = [],
                 alwaysAllowed: Set<UUID> = [], uncounted: Set<UUID> = [], limits: [AppLimit] = [], blocked: Set<UUID> = [],
                 restrictions: Restrictions = Restrictions(), groups: [ItemGroup] = [], temporary: [TemporaryChange] = [],
                 breaks: BreakRule? = nil, limitWarningPercents: [Int] = [], ruleSets: [PolicyRuleSet] = [],
-                ruleSetChoice: RuleSetChoice? = nil) {
+                ruleSetChoice: RuleSetChoice? = nil, inAppSites: [InAppSite] = []) {
         self.kidID = kidID
         self.updatedAt = updatedAt
         self.enabled = enabled
@@ -60,6 +62,7 @@ public struct Policy: Codable, Sendable, Hashable {
         self.limitWarningPercents = limitWarningPercents
         self.ruleSets = ruleSets
         self.ruleSetChoice = ruleSetChoice
+        self.inAppSites = inAppSites
     }
 
     /// Policies saved before a field existed still load.
@@ -88,6 +91,7 @@ public struct Policy: Codable, Sendable, Hashable {
             if set.breaks == nil { ruleSets[index].breaks = breaks ?? BreakRule(enabled: false) }
         }
         ruleSetChoice = try container.decodeIfPresent(RuleSetChoice.self, forKey: .ruleSetChoice)
+        inAppSites = try container.decodeIfPresent([InAppSite].self, forKey: .inAppSites) ?? []
     }
 
     /// `ids` with each group's id replaced by its items (a category's moved-in apps too).
@@ -164,6 +168,10 @@ public struct Policy: Codable, Sendable, Hashable {
             for index in downtime.indices { downtime[index].items = follow(downtime[index].items) }
         }
         for index in policy.groups.indices { policy.groups[index].items = follow(groups[index].items) }
+        for index in policy.inAppSites.indices {
+            policy.inAppSites[index].app = follow([inAppSites[index].app]).min() ?? inAppSites[index].app
+            policy.inAppSites[index].sites = follow(inAppSites[index].sites)
+        }
         for index in policy.temporary.indices {
             policy.temporary[index].before = temporary[index].before.replacingItems(replacements)
             policy.temporary[index].after = temporary[index].after.replacingItems(replacements)
@@ -177,7 +185,7 @@ public struct Policy: Codable, Sendable, Hashable {
         ids.filter { id in items[id].map { $0.isScanned && $0.tokenData == nil } ?? false }
     }
 
-    /// Every item id the policy names, in rulesets, groups and temporary changes too.
+    /// Every item id the policy names, in rulesets, groups, websites inside apps and temporary changes too.
     var allItemIDs: Set<UUID> {
         var ids = alwaysAllowed
         for rules in ruleSets + [PolicyRuleSet(name: "", downtime: downtime, limits: limits, blocked: blocked)] {
@@ -186,6 +194,7 @@ public struct Policy: Codable, Sendable, Hashable {
             for window in rules.downtime { ids.formUnion(window.items) }
         }
         for group in groups { ids.formUnion(group.items) }
+        for entry in inAppSites { ids.formUnion(entry.sites.union([entry.app])) }
         for change in temporary { ids.formUnion(change.before.allItemIDs.union(change.after.allItemIDs)) }
         return ids
     }
