@@ -29,6 +29,7 @@ ThymeShieldAction/   ShieldAction extension: "Ask for more time" notes what was 
                      "One more minute" runs the Enforcer itself (PLAN.md §15.5)
 ScreenTour/          UI test, Simulator only: the screen map's screenshots
 Tools/ScreenMap/     the screen map (kid and parent screen flows, published to GitHub Pages); see its README
+Tools/OwnApps/       build phase: names and icons of the family's own apps (~/Dev/*/project.yml, not in the App Store)
 Tools/BugPush/       the bug repository's workflow that tells the reporter's phone an issue was closed, fixed or not; see its README
 ```
 
