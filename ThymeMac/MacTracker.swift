@@ -26,6 +26,13 @@ final class MacTracker {
 
     func start() {
         MacStore.log("started")
+        // Spans open when the app last stopped without closing them (a crash, a force quit, power lost): already
+        // uploaded up to their last save, so kept as they were then.
+        let lost = MacStore.takeOpen()
+        if !lost.isEmpty {
+            MacStore.append(lost)
+            MacStore.log("recovered \(lost.count) open span(s) from the last run")
+        }
         let center = NSWorkspace.shared.notificationCenter
         for name in [NSWorkspace.didActivateApplicationNotification, NSWorkspace.sessionDidBecomeActiveNotification,
                      NSWorkspace.sessionDidResignActiveNotification, NSWorkspace.didWakeNotification] {
@@ -63,7 +70,8 @@ final class MacTracker {
 
     /// Closes the open spans (sleep, quit).
     func close(reason: String) {
-        record(tracker.update(ForegroundState(app: nil, present: false), at: .now))
+        let now = Date.now
+        record(tracker.update(ForegroundState(app: nil, present: false), at: now), at: now)
         lastPresent = false
         self.reason = reason
         MacStore.log("away: \(reason)")
@@ -79,8 +87,8 @@ final class MacTracker {
         let site = present ? app.flatMap { website(in: $0.identifier) } : nil
         let state = ForegroundState(app: app, site: site, present: present)
         // Idle: the use ended a little after the last input, not when it was noticed.
-        let at = !present && reason.hasPrefix("idle") ? now.addingTimeInterval(-reading.secondsSinceInput + Self.idleGrace) : now
-        record(tracker.update(state, at: at))
+        let at = !present && reason.hasPrefix("idle") ? reading.useEnd(at: now, grace: Self.idleGrace) : now
+        record(tracker.update(state, at: at), at: at)
         if present != lastPresent {
             MacStore.log("\(present ? "present" : "away"): \(reason)")
             lastPresent = present
@@ -93,7 +101,8 @@ final class MacTracker {
     }
 
     func upload() {
-        let open = tracker.open(at: .now)
+        let open = tracker.open(at: Presence.read().useEnd(at: .now, grace: Self.idleGrace))
+        MacStore.saveOpen(open)
         Task {
             do {
                 let result = try await MacCloud.upload(open: open)
@@ -113,9 +122,10 @@ final class MacTracker {
         todaySpans + tracker.open(at: .now)
     }
 
-    private func record(_ closed: [ForegroundSpan]) {
+    private func record(_ closed: [ForegroundSpan], at: Date) {
         guard !closed.isEmpty else { return }
         MacStore.append(closed)
+        MacStore.saveOpen(tracker.open(at: at))
         refreshToday()
     }
 

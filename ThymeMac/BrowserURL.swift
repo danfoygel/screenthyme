@@ -25,11 +25,15 @@ enum BrowserURL {
     static func frontURL(bundleID: String) -> Result<String?, Failure>? {
         guard let dialect = browsers[bundleID] else { return nil }
         let tab = dialect == .safari ? "current tab" : "active tab"
+        // Runs on the main actor every few seconds: a browser that's hung, or showing a dialog, mustn't hold up polling
+        // for Apple Events' default two minutes.
         let source = """
-        tell application id "\(bundleID)"
-            if (count of windows) = 0 then return ""
-            return URL of \(tab) of front window
-        end tell
+        with timeout of 2 seconds
+            tell application id "\(bundleID)"
+                if (count of windows) = 0 then return ""
+                return URL of \(tab) of front window
+            end tell
+        end timeout
         """
         var error: NSDictionary?
         let result = NSAppleScript(source: source)?.executeAndReturnError(&error)

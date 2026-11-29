@@ -42,6 +42,27 @@ enum MacStore {
         return data.split(separator: UInt8(ascii: "\n")).compactMap { try? JSONDecoder.thyme.decode(ForegroundSpan.self, from: $0) }
     }
 
+    /// The open spans as last uploaded (open.json), so a run that ends without closing them doesn't lose what the
+    /// server already has.
+    static func saveOpen(_ spans: [ForegroundSpan]) {
+        try? FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        try? JSONEncoder.thyme.encode(spans).write(to: openURL, options: .atomic)
+    }
+
+    /// The last run's saved open spans, except any already closed into the day's file; removes them.
+    static func takeOpen() -> [ForegroundSpan] {
+        defer { try? FileManager.default.removeItem(at: openURL) }
+        guard let data = try? Data(contentsOf: openURL),
+              let open = try? JSONDecoder.thyme.decode([ForegroundSpan].self, from: data) else { return [] }
+        return open.filter { span in
+            !spans(on: DayKey(span.start)).contains {
+                $0.kind == span.kind && $0.identifier == span.identifier && $0.start == span.start
+            }
+        }
+    }
+
+    private static var openURL: URL { root.appending(path: "open.json") }
+
     static func log(_ line: String) {
         let stamp = Date.now.formatted(.dateTime.hour(.twoDigits(amPM: .omitted)).minute(.twoDigits).second(.twoDigits))
         appendLines(Data("\(stamp) \(line)\n".utf8), to: root.appending(path: "log.txt"))

@@ -21,6 +21,13 @@ enum Presence {
             if !displayAssertions.isEmpty { return (true, "held awake: " + displayAssertions.joined(separator: ", ")) }
             return (false, "idle \(Int(secondsSinceInput)) s")
         }
+
+        /// Where the use seen so far ends: `now`, or `grace` after the last input once that's longer ago, as a phone's
+        /// screen would lock, unless something holds the display awake. Idle use is closed there, and uploads stop
+        /// there, so nothing uploaded is later cut back.
+        func useEnd(at now: Date, grace: TimeInterval) -> Date {
+            displayAssertions.isEmpty ? now.addingTimeInterval(-max(0, secondsSinceInput - grace)) : now
+        }
     }
 
     static func read() -> Reading {
