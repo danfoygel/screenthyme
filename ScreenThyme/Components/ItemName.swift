@@ -5,7 +5,8 @@ import ThymeCore
 
 /// An app's or website's name: Apple's label for its token (icon and name), else a nickname (a parent's name for it,
 /// `AppNames`), the App Store's name or a readable form of the bundle ID or domain, with the icon `AppCatalog` found,
-/// else the token's (a gray tile when there's neither).
+/// else the token's (a gray tile when there's neither). An icon a parent chose (`AppIcon`) comes first, taking the
+/// place of the token's beside the token's name.
 ///
 /// Outside a `List`, rows of small text are shorter than an icon, and Apple's token labels draw theirs at a fixed size
 /// whatever the font: pass `iconSlot` to give every icon that square, and a name with no icon an empty one, so stacked
@@ -17,7 +18,13 @@ struct ItemName: View {
 
     var body: some View {
         if let item {
-            if item.nickname == nil, let label = tokenLabel(item) {
+            if showIcon, let custom = AppCatalog.shared.customIcon(for: item) {
+                slotted(Label {
+                    if item.nickname == nil, let title = tokenTitle(item) { title } else { Text(Self.plainName(for: item)) }
+                } icon: {
+                    iconView(.image(custom))
+                })
+            } else if item.nickname == nil, let label = tokenLabel(item) {
                 label
             } else {
                 let name = Self.plainName(for: item)
@@ -94,6 +101,15 @@ struct ItemName: View {
         case .app: TokenCoding.application(item.tokenData).map { styled(Label($0)) }
         case .domain: TokenCoding.webDomain(item.tokenData).map { styled(Label($0)) }
         case .category: TokenCoding.category(item.tokenData).map { styled(Label($0)) }
+        }
+    }
+
+    /// Apple's name for the item's token, without its icon.
+    private func tokenTitle(_ item: TrackedItem) -> AnyView? {
+        switch item.kind {
+        case .app: TokenCoding.application(item.tokenData).map { AnyView(Label($0).labelStyle(.titleOnly)) }
+        case .domain: TokenCoding.webDomain(item.tokenData).map { AnyView(Label($0).labelStyle(.titleOnly)) }
+        case .category: nil
         }
     }
 

@@ -113,6 +113,7 @@ struct RuleSetView: View {
     let kid: Kid
     let ruleSetID: UUID
     @Binding var draft: Policy?
+    @Binding var draftBase: Policy?
     @State private var editingWindow: DowntimeWindow?
     @State private var editingLimit: AppLimit?
     @State private var editingRuleSet = false
@@ -134,7 +135,7 @@ struct RuleSetView: View {
         .disabled(model.editsBlocked)
         .navigationTitle(rules?.name ?? "Ruleset")
         .bugButton(help: .ruleSet)
-        .modifier(PolicyDraftToolbar(kid: kid, stored: stored, draft: $draft))
+        .modifier(PolicyDraftToolbar(kid: kid, stored: stored, draft: $draft, draftBase: draftBase))
         .sheet(isPresented: $editingRuleSet) {
             if let rules {
                 RuleSetEditor(ruleSet: rules, isNew: false, policy: policy) { saved in
@@ -298,6 +299,7 @@ struct RuleSetView: View {
     }
 
     private func update(_ policy: Policy, _ change: (inout Policy) -> Void) {
+        if draft == nil { draftBase = model.data.storedPolicy(for: kid.id) }
         var policy = policy
         change(&policy)
         draft = policy

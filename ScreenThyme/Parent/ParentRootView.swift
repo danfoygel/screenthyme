@@ -293,10 +293,11 @@ struct KidDayView: View {
                      + " An app's use under 2 min is left out; turn off Hide short use in the Day timeline to show it. Tap a block for times. Pinch to zoom.")
             }
             Section {
-                UsageHeatmapView(tint: kid.color, refresh: model.data.revision) { range in
+                UsageHeatmapView(tint: kid.color, placeName: model.name(of:), refresh: model.data.revision) { range in
                     let today = DayKey(Date())
-                    return UsageHeatmap.build(today: today, now: Date(),
-                                              days: range.days(today: today, first: model.data.firstSampleDay(kid: kid.id)),
+                    let days = range.days(today: today, first: model.data.firstSampleDay(kid: kid.id))
+                    return UsageHeatmap.build(today: today, now: Date(), days: days,
+                                              stays: model.heatmapStays(kid: kid.id, days: days),
                                               samples: { model.data.samples(kid: kid.id, day: $0) },
                                               counts: { items[$0.itemID].map { $0.kind != .domain && !$0.isOverlay } ?? true })
                 }

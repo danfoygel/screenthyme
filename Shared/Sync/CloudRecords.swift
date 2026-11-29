@@ -17,10 +17,15 @@ extension CloudRecordable {
     func record(in zoneID: CKRecordZone.ID) throws -> CKRecord {
         let id = CKRecord.ID(recordName: "\(Self.recordType).\(recordUUID.uuidString)", zoneID: zoneID)
         let record = CKRecord(recordType: Self.recordType, recordID: id)
+        try write(to: record)
+        return record
+    }
+
+    /// Puts this value in `record`, one fetched from the server too, which keeps its change tag.
+    func write(to record: CKRecord) throws {
         record["kidID"] = ownerKidID.uuidString
         record["payload"] = try JSONEncoder.thyme.encode(self)
         addFields(to: record)
-        return record
     }
 
     static func decode(_ record: CKRecord) -> Self? {
@@ -213,6 +218,13 @@ extension PlaceEvent: CloudRecordable {
 /// One per family, under a fixed name; belongs to no kid. Kids' phones fetch it by name (`KidSync`).
 extension FamilyPlaces: CloudRecordable {
     static let recordType = "FamilyPlaces"
+    var recordUUID: UUID { id }
+    var ownerKidID: UUID { id }
+}
+
+/// One per app or website, for the whole family; belongs to no kid. Phones get it with the zone's changes.
+extension AppIcon: CloudRecordable {
+    static let recordType = "AppIcon"
     var recordUUID: UUID { id }
     var ownerKidID: UUID { id }
 }

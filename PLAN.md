@@ -129,7 +129,7 @@ Apple's Screen Time.
   are saved with `.allKeys`, so every upload is idempotent.
 - **Kid phones** write fires, samples, items, epochs, heartbeats, energy reports, alerts, time requests, extra-minute
   uses and place events. **Parents** write kids, rules, rule sets, policies, policy changes, answers (`TimeGrant`),
-  pings, family places, app names, the link key and the issue tracker.
+  pings, family places, app names, app icons, the link key and the issue tracker.
 - **Kid phones don't depend on pushes**: the extension fetches `RuleSet.<kid>`, `Policy.<kid>`, `FamilyPlaces`, `AppNames` and the
   answers to open requests by name at every wake (`KidSync`; back-to-back wakes within 45 s skip it). A parent's change
   reaches a phone in use within about a minute.
@@ -171,6 +171,7 @@ Apple's Screen Time.
 | `IssueTracker` | the bug repository and token (§18) |
 | `PlaceEvent`, `FamilyPlaces` | where the kid's phone was, and the family's named places (§19) |
 | `AppNames` | one per family: names parents gave apps, websites and categories, by kind and identifier (§4.5) |
+| `AppIcon` | one per app or website: the icon parents chose for it, a 128 px JPEG, for every kid (§4.5) |
 | `ParentPhone` | one per parent phone (`ParentPhone.<phone id>`): name, model, app version, battery, Low Power Mode, last sync, offline, changes waiting, kids nearby, notifications; saved after a refresh when something shown changes, else every 10 min (§4.8) |
 
 ### 4.5 App names
@@ -185,6 +186,11 @@ Apple's Screen Time.
   owns and rewrites.
 - Scanned items (tokens, §15.3) render by `Label(token)`. A matched scanned item is named, sorted and searched by its
   match; a matched app takes its token's icon before the store's.
+- **Parents' icons** (`AppIcon`, chosen from Photos on an app's details screen, cropped to a centered square and scaled
+  to 128 px) come before every other icon on parents' and kids' screens, a token's `Label` included (its name stays).
+  One record per app or website, id from its kind and identifier, so one icon covers it for every kid; a scanned item
+  shows its match's. "Use Apple's icon" saves the record with no image instead of deleting it. Phones get them with
+  the zone's changes (`FamilyData`, which hands them to `AppCatalog`); the block page and the extensions don't show them.
 
 ### 4.6 Alerts
 

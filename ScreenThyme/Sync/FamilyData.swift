@@ -25,6 +25,7 @@ struct IngestBatch: Sendable {
     var linkKeys: [LinkKey] = []
     var placeEvents: [PlaceEvent] = []
     var familyPlaces: [FamilyPlaces] = []
+    var appIcons: [AppIcon] = []
     var receipts: [PolicyReceipt] = []
     var appNames: [AppNames] = []
     var parentPhones: [ParentPhone] = []
@@ -68,6 +69,7 @@ struct IngestBatch: Sendable {
         case LinkKey.recordType: LinkKey.decode(payload: payload).map { linkKeys.append($0) }
         case PlaceEvent.recordType: PlaceEvent.decode(payload: payload).map { placeEvents.append($0) }
         case FamilyPlaces.recordType: FamilyPlaces.decode(payload: payload).map { familyPlaces.append($0) }
+        case AppIcon.recordType: AppIcon.decode(payload: payload).map { appIcons.append($0) }
         case PolicyReceipt.recordType: PolicyReceipt.decode(payload: payload).map { receipts.append($0) }
         case AppNames.recordType: AppNames.decode(payload: payload).map { appNames.append($0) }
         case ParentPhone.recordType: ParentPhone.decode(payload: payload).map { parentPhones.append($0) }
@@ -107,6 +109,7 @@ struct IngestBatch: Sendable {
         linkKeys += other.linkKeys
         placeEvents += other.placeEvents
         familyPlaces += other.familyPlaces
+        appIcons += other.appIcons
         receipts += other.receipts
         appNames += other.appNames
         parentPhones += other.parentPhones
@@ -120,7 +123,7 @@ struct IngestBatch: Sendable {
             && alerts.isEmpty
             && rules.isEmpty && pings.isEmpty && energy.isEmpty && pickups.isEmpty && policies.isEmpty && policyChanges.isEmpty && requests.isEmpty && grants.isEmpty
             && extraMinutes.isEmpty && limitsReached.isEmpty && linkKeys.isEmpty && placeEvents.isEmpty && familyPlaces.isEmpty
-            && receipts.isEmpty
+            && appIcons.isEmpty && receipts.isEmpty
             && appNames.isEmpty && parentPhones.isEmpty
             && phoneBuilds.isEmpty
             && deletedRecordNames.isEmpty && raw.isEmpty
@@ -135,7 +138,7 @@ final class FamilyData {
     private struct Snapshot: Codable {
         /// Bump when stored types change: a snapshot of another version (or an unreadable one) is rebuilt from the
         /// raw records (`rebuildLocally`), or when those aren't whole, fetched again from scratch, shown meanwhile.
-        static let currentVersion = 20
+        static let currentVersion = 21
         var version = currentVersion
         var kids: [UUID: Kid] = [:]
         var items: [UUID: TrackedItem] = [:]
@@ -153,6 +156,8 @@ final class FamilyData {
         var extraMinutes: [UUID: ExtraMinuteUse] = [:]
         var limitsReached: [UUID: LimitReached] = [:]
         var familyPlaces: FamilyPlaces?
+        /// Icons parents chose for apps and websites, by record id.
+        var appIcons: [UUID: AppIcon] = [:]
         /// What each kid's phone has taken in (`PolicyReceipt`), by kid.
         var receipts: [UUID: PolicyReceipt] = [:]
         var appNames: AppNames?
@@ -205,6 +210,8 @@ final class FamilyData {
     /// The family's named places (PLAN.md §19).
     var places: [Place] { snapshot.familyPlaces?.places ?? [] }
     var familyPlaces: FamilyPlaces? { snapshot.familyPlaces }
+    /// Icons parents chose for apps and websites, for every kid (`AppCatalog` shows them).
+    var appIcons: [UUID: AppIcon] { snapshot.appIcons }
     /// Names parents gave apps, websites and categories, for every kid.
     var appNames: AppNames { snapshot.appNames ?? AppNames() }
     /// Each parent's phone as it last said, this one's included once it has saved.
@@ -288,6 +295,7 @@ final class FamilyData {
             snapshot.rebuild = Snapshot.Rebuild()
         }
         if linkKey == nil, let key = snapshot.linkKey { saveLinkKey(key) }
+        AppCatalog.shared.useCustomIcons(snapshot.appIcons.values)
         nameItems()
     }
 
@@ -365,6 +373,10 @@ final class FamilyData {
         for places in batch.familyPlaces where places.updatedAt >= (snapshot.familyPlaces?.updatedAt ?? .distantPast) {
             snapshot.familyPlaces = places
         }
+        for icon in batch.appIcons where icon.updatedAt >= (snapshot.appIcons[icon.id]?.updatedAt ?? .distantPast) {
+            snapshot.appIcons[icon.id] = icon
+        }
+        if !batch.appIcons.isEmpty { AppCatalog.shared.useCustomIcons(snapshot.appIcons.values) }
         for receipt in batch.receipts where receipt.at >= (snapshot.receipts[receipt.kidID]?.at ?? .distantPast) {
             snapshot.receipts[receipt.kidID] = receipt
         }
