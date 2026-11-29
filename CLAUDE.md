@@ -160,9 +160,12 @@ xcrun devicectl device process launch --device <udid> --terminate-existing com.d
   (or the retired `tm`, stopped at launch).
 - Event names are `t.<minute>` (in iOS's count; journaled in ours) and probes `p.<minute>` (never journaled); the activity is `st.<epoch8>.tot`. Old journals also hold per-app `i.<itemUUID>.<minute>`
   fires, which are ignored.
-- The nearby link (PLAN.md §17) runs only while the app is open, over Wi-Fi (Bonjour) and Bluetooth (L2CAP) at once:
-  kid phones listen, parent phones dial. It needs the family's `LinkKey` record, fetched once with the internet.
-  Records sent nearby keep their CloudKit ids. Its events go to Application Support/nearby-diagnostics.txt.
+- The nearby link (PLAN.md §17) runs while the app is open, over Wi-Fi (Bonjour) and Bluetooth (L2CAP) at once:
+  kid phones listen, parent phones dial. A kid phone's Bluetooth side also runs in the background: a parent's phone
+  dialing wakes (or relaunches) the kid app, which sends what the parent hasn't confirmed having and a `bye`; the
+  parent's answering `bye` ends the wake (20 s at most). It needs the family's `LinkKey`
+  record, fetched once with the internet. Records sent nearby keep their CloudKit ids. Its events go to Application
+  Support/nearby-diagnostics.txt, kept across launches.
 - **Bug reports go to a private GitHub repo, never this public one** (PLAN.md §18). Each phone files its own with the
   token in the family zone's `IssueTracker` record (Settings › Bug reports on a parent's phone); screenshots are
   committed under `reports/` in that repo, since GitHub's API can't attach images to issues. A new screen gets

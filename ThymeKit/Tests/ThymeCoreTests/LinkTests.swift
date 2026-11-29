@@ -124,6 +124,45 @@ struct LinkTests {
         #expect(filter.unsent(bundle).count == 2)
     }
 
+    @Test func byeIsNeverFilteredAndIsNoRecord() throws {
+        var filter = LinkSentFilter()
+        _ = filter.unsent(grantBundle)
+        var bye = grantBundle
+        bye.bye = true
+        bye.answersBye = true
+        let unsent = filter.unsent(bye)
+        #expect(unsent.bye == true && unsent.answersBye == true && unsent.isEmpty)
+        #expect(filter.unsent(bye).bye == true)
+
+        // An older build's bundle has no `bye`.
+        let decoded = try JSONDecoder.thyme.decode(LinkBundle.self, from: JSONEncoder.thyme.encode(grantBundle))
+        #expect(decoded.bye == nil && decoded.answersBye == nil)
+    }
+
+    @Test func ledgerSendsOnlyChangesOnceConfirmed() {
+        var ledger = LinkSentLedger()
+        var bundle = grantBundle
+        bundle.kids = [testKid]
+
+        // A connection that dropped before the other phone confirmed: the next one sends it all again.
+        var dropped = ledger.filter(for: "parent.Parent A")
+        #expect(dropped.unsent(bundle) == bundle)
+        var next = ledger.filter(for: "parent.Parent A")
+        #expect(next.unsent(bundle) == bundle)
+
+        // Confirmed: the next connection sends only what changed since.
+        ledger.confirm(next, for: "parent.Parent A")
+        var later = ledger.filter(for: "parent.Parent A")
+        #expect(later.unsent(bundle).isEmpty)
+        bundle.kids = [Kid(id: testKid.id, displayName: "Emma B")]
+        let changed = later.unsent(bundle)
+        #expect(changed.kids.count == 1 && changed.count == 1)
+
+        // Another phone hasn't confirmed anything.
+        var other = ledger.filter(for: "parent.Parent B")
+        #expect(other.unsent(bundle).count == bundle.count)
+    }
+
     /// A bundle from an older build, with camera matching's fields, still decodes: they're ignored.
     @Test func bundlesWithCameraMatchingDecode() throws {
         var json = try JSONSerialization.jsonObject(with: JSONEncoder.thyme.encode(grantBundle)) as! [String: Any]
