@@ -157,8 +157,8 @@ extension ScreenHelp {
                     + "not reporting.",
                 "**Last heartbeat** is when the phone last checked in; **Last usage event** the last use it "
                     + "reported. **Ping now** asks it to check in at once, though the request may not get through.",
-                "Below that: the phone's battery, Screen Time access, the settings your kid could turn off, and "
-                    + "the app version, all as of the last heartbeat. **Waiting to upload** is how much use the "
+                "Below that: the phone's battery, with when it was read, then Screen Time access, the settings "
+                    + "your kid could turn off, and the app version, as of the last heartbeat. **Waiting to upload** is how much use the "
                     + "phone still had to send then, with when that was; a fresh heartbeat brings it up to date.",
                 "**Apps seen**, **Raw usage** and **Raw location** show what the phone sent in detail. The matches "
                     + "lists show which apps limits can count."
