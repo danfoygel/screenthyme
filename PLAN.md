@@ -837,7 +837,7 @@ the background, as does a kid's Wi-Fi side. A kid phone's Bluetooth side stays u
   20 s wake and the whole bundle each time, the parent got fresh data every ~30 s, and the kid's phone was awake
   ~20 s of each.
 - A scan for a backgrounded iPhone's service also reports other iPhones' backgrounded apps whose ids collide in iOS's
-  compressed form; a device without our service twice running is skipped for 10 minutes (once isn't enough: a kid
+  compressed form; a device without our service twice within a minute is skipped for 10 minutes (once isn't enough: a kid
   phone has none for a moment while it publishes a new channel, as after a relaunch for Bluetooth).
 - In the background a kid's phone takes no parent unlock and doesn't sample Apple's data.
 - Not done: both phones in the background (the parent's phone waking for a kid's request). It would need a pending

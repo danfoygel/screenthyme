@@ -30,9 +30,10 @@ final class BluetoothRadio: NSObject {
     /// happen to match iOS's compressed form of ours. Once isn't enough: a kid phone has no service for a moment
     /// while it publishes a new channel (a relaunch for Bluetooth, a restart), just when a parent is dialing.
     private var lookalikes: [UUID: Date] = [:]
-    /// Devices whose last discovery found no ScreenThyme service.
-    private var misses: Set<UUID> = []
+    /// Devices whose last discovery found no ScreenThyme service, and when; a second miss counts within `missWindow`.
+    private var misses: [UUID: Date] = [:]
     private static let lookalikeTime: TimeInterval = 600
+    private static let missWindow: TimeInterval = 60
 
     init(link: NearbyLink, configuration: NearbyLink.Configuration) {
         self.link = link
@@ -196,16 +197,17 @@ extension BluetoothRadio: @preconcurrency CBPeripheralDelegate {
         let id = peripheral.identifier
         guard let service = peripheral.services?.first(where: { $0.uuid == serviceID }) else {
             // A discovery that failed says nothing about the device; one that worked without our service does, the
-            // second time running.
+            // second time running within a minute.
             guard error == nil else { return disconnect(peripheral, "services: \(error!)") }
-            guard misses.insert(id).inserted else {
-                misses.remove(id)
+            if let last = misses[id], Date().timeIntervalSince(last) < Self.missWindow {
+                misses[id] = nil
                 lookalikes[id] = Date()
                 return disconnect(peripheral, "no ScreenThyme service again, skipped for \(Int(Self.lookalikeTime / 60)) min")
             }
+            misses[id] = Date()
             return disconnect(peripheral, "no ScreenThyme service")
         }
-        misses.remove(id)
+        misses[id] = nil
         peripheral.discoverCharacteristics([channelID], for: service)
     }
 
