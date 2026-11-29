@@ -247,9 +247,9 @@ final class ScreenTour: XCTestCase {
         snap("p-settings")
         replay(onto: nil)
 
-        // A rule for Leo, then the same day again, so Alerts has alerts.
+        // An alert for Leo, then the same day again, so Alerts has alerts.
         openLeo("Rules and health")
-        if choose("New app used", from: "Add rule") { tap("Save") }
+        if choose("New app used", from: "Add alert") { tap("Save") }
         back(); back()
         replay(onto: "Leo")
 
@@ -371,7 +371,7 @@ final class ScreenTour: XCTestCase {
         tap("Raw usage")
         snap("p-raw")
         back()
-        if choose("Daily app limit", from: "Add rule") {
+        if choose("Daily app use", from: "Add alert") {
             snap("p-rule")
             if tap("What") { snap("p-what"); back() }
             tap("Cancel")
