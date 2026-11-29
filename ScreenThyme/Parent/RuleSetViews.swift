@@ -292,14 +292,6 @@ struct RuleSetView: View {
         }
     }
 
-    /// "1 Downtime · 2 limits · 3 blocked · 2 warnings · breaks".
-    static func summary(_ set: PolicyRuleSet) -> String {
-        let parts = [(set.downtime.count, "Downtime", "Downtime"), (set.limits.count, "limit", "limits"),
-                     (set.blocked.count, "blocked", "blocked"), (set.limitWarningPercents.count, "warning", "warnings")]
-            .filter { $0.0 > 0 }.map { "\($0.0) \($0.0 == 1 ? $0.1 : $0.2)" } + (set.breaks.enabled ? ["breaks"] : [])
-        return parts.isEmpty ? "No rules" : parts.joined(separator: " · ")
-    }
-
     private func stepWarning(_ rules: PolicyRuleSet, _ policy: Policy, _ index: Int, up: Bool) {
         guard let percent = rules.steppingLimitWarning(index, up: up) else { return }
         update(policy) { $0.editRuleSet(rules.id) { $0.limitWarningPercents[index] = percent } }

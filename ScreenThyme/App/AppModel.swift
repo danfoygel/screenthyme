@@ -22,6 +22,9 @@ final class AppModel {
     var parentUnlock: ParentUnlock?
     @ObservationIgnored var parentUnlockEnd: Task<Void, Never>?
     var kidUnlocks: [UUID: Date] = [:]
+    /// Parent: Face ID matched for policy changes since ScreenThyme came to the foreground (`PolicyEditLock`).
+    @ObservationIgnored var policyEditsOpen = false
+    @ObservationIgnored var policyEditsChecking: Task<Bool, Never>?
     var message: String?
     private(set) var isRefreshing = false
     @ObservationIgnored private var isLaunching = false
@@ -183,6 +186,7 @@ final class AppModel {
                     newAlerts.filter { Date().timeIntervalSince($0.at) < 3600 }.forEach(Notifier.post)
                 }
                 notifyHealthIssues()
+                await publishParentPhone()
             }
         } catch {
             isOffline = (error as? CKError)?.isOffline == true

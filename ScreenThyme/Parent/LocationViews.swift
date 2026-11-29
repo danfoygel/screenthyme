@@ -7,10 +7,10 @@ struct DayLocationsSection: View {
     @Environment(AppModel.self) private var model
     let kid: Kid
     let day: DayKey
-    let timeline: DayTimeline
+    /// The kid's day by location (`AppModel.locationDay`), worked out once with the timeline's.
+    let location: LocationDay?
 
     var body: some View {
-        let location = model.locationDay(kid: kid.id, day: day, timeline: timeline)
         if location != nil || model.tracksLocation(kid.id) {
             Section {
                 if let location {
