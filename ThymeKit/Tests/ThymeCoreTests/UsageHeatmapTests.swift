@@ -147,6 +147,24 @@ struct UsageHeatmapTests {
         #expect(map.places == [.unknown, home])
     }
 
+    @Test func useBeforeTheFirstStayOrOnADayWithoutOneHasNoPlace() {
+        let home = Whereabouts.place(UUID())
+        let earlier = testDay.adding(days: -3, calendar: utc), yesterday = testDay.adding(days: -1, calendar: utc)
+        // Location starts at 12:00 today: this morning's and earlier days' use isn't while moving.
+        let byDay = [testDay: [sample(app, testDay, hour: 9, 600), sample(app, testDay, hour: 14, 300)],
+                     earlier: [sample(app, earlier, hour: 10, 3000)]]
+        let map = placeMap(byDay, stays: [stay(home, testDay, from: 12, to: 18)])
+        #expect(map.places == [home])
+        #expect(map.cell(weekday: 7, hour: 9).whereabouts == nil)
+        #expect(map.cell(weekday: 7, hour: 14).whereabouts == home)
+        let weekday = utc.component(.weekday, from: earlier.start(in: utc))
+        #expect(map.cell(weekday: weekday, hour: 10).whereabouts == nil && map.cell(weekday: weekday, hour: 10).seconds == 3000)
+        // A day with no stay after location began (it was off): its use has no place either.
+        let off = placeMap([yesterday: [sample(app, yesterday, hour: 10, 600)], testDay: [sample(app, testDay, hour: 14, 60)]],
+                           stays: [stay(home, earlier, from: 0, to: 1), stay(home, testDay, from: 12, to: 18)])
+        #expect(off.places == [home])
+    }
+
     @Test func withoutStaysNoCellHasAPlace() {
         let byDay = [testDay: [sample(app, testDay, hour: 9, 1200)]]
         let plain = placeMap(byDay, stays: nil)

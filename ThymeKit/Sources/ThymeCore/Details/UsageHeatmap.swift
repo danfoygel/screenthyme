@@ -58,7 +58,9 @@ public struct UsageHeatmap: Sendable, Hashable {
     }
 
     /// From each day's samples (all the kid's, any app), counting the ones `counts` picks. With `stays` (where the
-    /// phone was over those days), each sample's seconds are shared out by how much of it each stay covers.
+    /// phone was over those days), each sample's seconds are shared out by how much of it each stay covers, from the
+    /// first stay on and only on days with one: before then, or on a day the phone said nothing (location off), where it
+    /// was isn't known, which isn't while moving.
     public static func build(today: DayKey, now: Date, calendar: Calendar = .current, stays: [PlaceStay]? = nil,
                              samples: (DayKey) -> [UsageSample], counts: (UsageSample) -> Bool) -> UsageHeatmap {
         var seconds = Array(repeating: Array(repeating: 0.0, count: 24), count: 7)
@@ -66,6 +68,7 @@ public struct UsageHeatmap: Sendable, Hashable {
         var placeTotals: [Whereabouts: Double] = [:]
         var covered = Array(repeating: Array(repeating: 0, count: 24), count: 7)
         var reportedDays = 0
+        let placesFrom = stays?.map(\.start).min()
         for back in 0..<Self.days {
             let day = today.adding(days: -back, calendar: calendar)
             let all = samples(day)
@@ -78,11 +81,12 @@ public struct UsageHeatmap: Sendable, Hashable {
                 covered[weekday][hour] += 1
             }
             let dayStays = stays.map { PlaceStays.clip($0, to: DateInterval(start: start, end: day.end(in: calendar))) }
+                .flatMap { $0.isEmpty ? nil : $0 }
             var byHour = [Int: [Int: Double]]()
             for sample in all where counts(sample) && sample.seconds > 0 {
                 let parts = calendar.dateComponents([.weekday, .hour], from: sample.start)
                 byHour[parts.weekday! - 1, default: [:]][parts.hour!, default: 0] += sample.seconds
-                if let dayStays {
+                if let dayStays, let placesFrom, sample.start >= placesFrom {
                     for (whereabouts, share) in PlaceStays.shares(start: sample.start, end: sample.end, stays: dayStays) {
                         byPlace[parts.weekday! - 1][parts.hour!][whereabouts, default: 0] += sample.seconds * share
                         placeTotals[whereabouts, default: 0] += sample.seconds * share
