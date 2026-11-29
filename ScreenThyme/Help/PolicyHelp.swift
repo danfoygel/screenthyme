@@ -16,8 +16,8 @@ extension ScreenHelp {
                     + "days (in orange, with who chose it).",
                 "**Rulesets** lists each one with its days and how many rules it has. Tap one for its own "
                     + "**Downtime**, **App Limits**, **Blocked**, **Limit warnings** and **Breaks**.",
-                "Everything below them, **Categories**, **Groups**, **Always Allowed**, **Uncounted** and **Content & "
-                    + "Privacy**, is the same in every ruleset."
+                "Everything below them, **Categories**, **Groups**, **Always Allowed**, **Uncounted**, **Websites "
+                    + "inside apps** and **Content & Privacy**, is the same in every ruleset."
             ),
             topic(
                 "How the rules fit together",
@@ -27,6 +27,8 @@ extension ScreenHelp {
                 "**Always Allowed** apps work during Downtime and breaks and don't count toward limits. ScreenThyme "
                     + "and Phone always work.",
                 "**Uncounted** apps, chosen from Always Allowed, are also left out of the day's total.",
+                "**Websites inside apps** opened in an app's own browser follow that app's rules instead of their "
+                    + "own.",
                 "A ruleset's **Breaks** block everything but Always Allowed apps after a stretch of use, for as long "
                     + "as the break. Your phone doesn't show when a break is running."
             ),
@@ -139,6 +141,36 @@ extension ScreenHelp {
                 "This limit belongs to the ruleset whose screen you added it on, and warns as that ruleset's **Limit "
                     + "warnings** say.",
                 "**Done** adds it to your edits. Tap **Save** to send it to your kid's phone."
+            ),
+        ]
+    )
+
+    static let inAppSites = ScreenHelp(
+        "Websites inside apps",
+        summary: "Websites an app opens in its own browser, which then follow the app's rules instead of their own. "
+            + "Libby, for one, opens amazon.com to send a book to Kindle.",
+        [
+            topic(
+                "What you see",
+                "Each app with the websites chosen for it. Tap one to see its websites.",
+                "A website stands for its subdomains too: **amazon.com** covers **www.amazon.com** and "
+                    + "**read.amazon.com**."
+            ),
+            topic(
+                "What you can do",
+                "**Add app** lists an app from the app scan. Then tap it, tap **Edit** and choose its websites.",
+                "Swipe an app left to delete it.",
+                "Changes are sent to your kid's phone when you tap **Save** on the Screen Time screen."
+            ),
+            topic(
+                "Good to know",
+                "iPhone blocks a website the same way in every app, so a website chosen here works wherever its app "
+                    + "does: during Downtime and breaks, and past limits, when the app is Always Allowed. A browser "
+                    + "that's allowed then too, Safari for one, opens it as well; a blocked browser doesn't.",
+                "A rule that names one of these websites itself, **Blocked**, a limit or Downtime for some apps, "
+                    + "still blocks it everywhere, inside the app too. Their time still counts as it did.",
+                "Only websites your kid's phone has visited are listed. If one is missing, open it in the app once; "
+                    + "it shows up after ScreenThyme on your kid's phone next lists its websites (at most hourly)."
             ),
         ]
     )
