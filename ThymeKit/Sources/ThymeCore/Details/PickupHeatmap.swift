@@ -1,9 +1,9 @@
 import Foundation
 
 /// When in the week the phone is picked up and gets notifications: two `UsageHeatmap` grids of the average count in
-/// each hour of each weekday, from Apple's daily `PickupReport`s. A day with a report is reported; its hours count as
-/// covered up to the report's `updatedAt` (and now), since a report says nothing about the hours after it. A day
-/// without one is unknown, not quiet.
+/// each hour of each weekday, from Apple's daily `PickupReport`s. A day with a report is reported and covered in full
+/// (today up to now), as the use heat map's days are: its `updatedAt` is only the last fetch whose counts changed, so
+/// the quiet hours after it count as 0. A day without one is unknown, not quiet.
 public struct PickupHeatmap: Sendable, Hashable {
     public var pickups: UsageHeatmap
     public var notifications: UsageHeatmap
@@ -24,7 +24,7 @@ public struct PickupHeatmap: Sendable, Hashable {
             let day = today.adding(days: -back, calendar: calendar)
             guard let report = reports(day) else { continue }
             reportedDays += 1
-            UsageHeatmap.cover(&covered, day: day, until: Swift.min(now, report.updatedAt), calendar: calendar)
+            UsageHeatmap.cover(&covered, day: day, until: now, calendar: calendar)
             for hour in report.hours {
                 let parts = calendar.dateComponents([.weekday, .hour], from: hour.start)
                 pickups[parts.weekday! - 1][parts.hour!] += Double(hour.pickups)

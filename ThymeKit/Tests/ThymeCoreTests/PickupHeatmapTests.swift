@@ -40,17 +40,19 @@ struct PickupHeatmapTests {
         #expect(map.pickups.busiest?.weekday == 6 && map.pickups.busiest?.hour == 7)
     }
 
-    @Test func hoursAfterNowOrTheReportAreNotCovered() {
+    @Test func pastDaysAreCoveredInFullAndTodayUpToNow() {
         let friday = testDay.adding(days: -1, calendar: utc)
         let byDay: [DayKey: PickupReport] = [
             testDay: report(testDay, updatedAt: at(10, 15), [(9, 1, 1)]),
             friday: report(friday, updatedAt: friday.start(in: utc).addingTimeInterval(18.5 * 3600), [(9, 1, 1)]),
         ]
         let map = PickupHeatmap.build(today: testDay, now: at(12, 30), calendar: utc, reports: { byDay[$0] })
-        #expect(map.pickups.cell(weekday: 7, hour: 10).days == 1)
-        #expect(map.pickups.cell(weekday: 7, hour: 11).value == nil)
-        #expect(map.pickups.cell(weekday: 6, hour: 18).days == 1)
-        #expect(map.pickups.cell(weekday: 6, hour: 19).value == nil)
+        // Hours after the report's last change were quiet, not unreported.
+        #expect(map.pickups.cell(weekday: 7, hour: 12).days == 1)
+        #expect(map.pickups.cell(weekday: 7, hour: 11).value == 0)
+        #expect(map.pickups.cell(weekday: 7, hour: 13).value == nil)
+        #expect(map.pickups.cell(weekday: 6, hour: 23).days == 1)
+        #expect(map.pickups.cell(weekday: 6, hour: 23).value == 0)
 
         // Today's later hours aren't covered even by a report from later on (a clock running ahead).
         let ahead: [DayKey: PickupReport] = [testDay: report(testDay, updatedAt: at(22, 0), [(9, 1, 1)])]
