@@ -208,11 +208,11 @@ struct KidSettingsView: View {
                 }
                 Menu("Add alert") {
                     Button("Used at bedtime") {
-                        editing = Rule(kidID: kid.id, condition: .quietHours(name: "Used at bedtime", startMinute: 21 * 60 + 30,
+                        editing = Rule(kidID: kid.id, condition: .quietHours(name: "Bedtime", startMinute: 21 * 60 + 30,
                                                                              endMinute: 7 * 60, weekdays: [], repeatEvery: 30))
                     }
                     Button("Used during school") {
-                        editing = Rule(kidID: kid.id, condition: .quietHours(name: "Used during school", startMinute: 8 * 60,
+                        editing = Rule(kidID: kid.id, condition: .quietHours(name: "School", startMinute: 8 * 60,
                                                                              endMinute: 15 * 60, weekdays: [2, 3, 4, 5, 6],
                                                                              repeatEvery: 30))
                     }
