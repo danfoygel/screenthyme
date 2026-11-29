@@ -22,6 +22,9 @@ extension ScreenHelp {
                     + "them instead of the usual schedule.",
                 "A moon with **Not used**: how long the phone rested overnight.",
                 "**Self-approved more time** (orange): your kid gave themselves more time when no parent answered.",
+                "**Waiting for** the kid's **phone** (orange): a change to Screen Time, or more time a parent "
+                    + "approved, hasn't reached the phone after 5 minutes. After 15, both parents get a notification. "
+                    + "**Change history** says what's still on its way.",
                 "**New apps to match** (orange): apps used since the last match, which limits don't count yet. "
                     + "Match them from the kid's day."
             ),
@@ -153,8 +156,8 @@ extension ScreenHelp {
         [
             topic(
                 "Health",
-                "**All good** in green, or each problem in orange, like Screen Time access turned off or the phone "
-                    + "not reporting.",
+                "**All good** in green, or each problem in orange, like Screen Time access turned off, the phone "
+                    + "not reporting, or a change that hasn't reached it after 15 minutes.",
                 "**Last heartbeat** is when the phone last checked in; **Last usage event** the last use it "
                     + "reported. **Ping now** asks it to check in at once, though the request may not get through.",
                 "Below that: the phone's battery, Screen Time access, the settings your kid could turn off, and "
@@ -384,7 +387,10 @@ extension ScreenHelp {
                 "Temporary changes are marked in orange with how long they last, then show again when they change "
                     + "back. Changes still to come are under days marked **Coming up**.",
                 "Each answer to a request for more time, and time ended early.",
-                "Marked **self-approved** (orange): time your kid took when no parent answered, with their reason."
+                "Marked **self-approved** (orange): time your kid took when no parent answered, with their reason.",
+                "Under the latest change and each answer: **On** the kid's **phone at** the time it arrived, or "
+                    + "**Not on** the kid's **phone yet** (orange). If it still hasn't arrived after 15 minutes, both "
+                    + "parents get a notification. A phone with an older ScreenThyme doesn't say, so nothing shows."
             ),
             topic(
                 "Good to know",

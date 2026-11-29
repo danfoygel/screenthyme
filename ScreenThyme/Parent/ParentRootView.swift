@@ -161,6 +161,11 @@ struct KidCard: View {
             let selfApproved = model.data.grants.values.filter {
                 $0.kidID == kid.id && $0.isSelfApproved && Calendar.current.isDateInToday($0.at)
             }.count
+            if !model.delivery(for: kid.id).waiting(longerThan: AppModel.deliveryBadgeAfter, now: Date()).isEmpty {
+                Label("Waiting for \(kid.displayName)'s phone", systemImage: "hourglass")
+                    .font(.caption.bold())
+                    .foregroundStyle(.orange)
+            }
             if selfApproved > 0 {
                 Label(selfApproved == 1 ? "Self-approved more time today" : "Self-approved more time \(selfApproved) times today",
                       systemImage: "exclamationmark.triangle.fill")

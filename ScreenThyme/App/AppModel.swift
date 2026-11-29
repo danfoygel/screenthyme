@@ -165,6 +165,15 @@ final class AppModel {
                     if let policy { KidSync.savePolicy(policy) }
                     for grant in grants { Enforcer.apply(grant) }
                 }
+                // Parents see what arrived without waiting for the next upload.
+                if let receipt = KidSync.pendingReceipt(kid: kid.id) {
+                    do {
+                        try await store.save([receipt])
+                        KidSync.markReceiptUploaded(receipt)
+                    } catch {
+                        showUnlessOffline(error)
+                    }
+                }
                 if let places = batch.familyPlaces.last {
                     KidSync.saveFamilyPlaces(places)
                     PlaceWatcher.shared.reloadFamilyPlaces()

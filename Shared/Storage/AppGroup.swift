@@ -80,6 +80,8 @@ enum AppGroup {
     static var snapshotURL: URL { container.appending(path: "sampler-snapshot.json") }
     /// Apps whose use is Safari's on their website (`WebMirror`): the `Sampler` adds to it, the `Enforcer` reads it.
     static var webMirrorURL: URL { container.appending(path: "web-mirror.json") }
+    /// What this phone has taken in (`PolicyReceiptFile`), under the "receipt" lock: written by `KidSync`.
+    static var policyReceiptURL: URL { container.appending(path: "policy-receipt.json") }
     /// Pickup reports waiting to go up (`PickupOutbox`), under the "pickups" lock.
     static var pickupsURL: URL { container.appending(path: "pickups.json") }
     /// The places the location test marked on this phone (`[Place]`), and what iOS said about where the phone is

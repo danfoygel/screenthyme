@@ -13,10 +13,13 @@ public enum HealthIssue: Sendable, Hashable {
     case permissionDenied(DevicePermission)
     /// Pauses Background App Refresh, so pings and heartbeats wait for the app to open.
     case lowPowerMode
+    /// A parent's change (`grant` nil) or approval of more time (`grant`, its request) hasn't reached the phone after
+    /// `HealthEvaluator.deliveryWarning` (`PolicyDelivery`).
+    case changeNotReceived(since: Date, grant: UUID?)
 
     public var isUrgent: Bool {
         switch self {
-        case .notAuthorized, .dataAccessLost, .activitiesMissing, .stale, .permissionDenied: true
+        case .notAuthorized, .dataAccessLost, .activitiesMissing, .stale, .permissionDenied, .changeNotReceived: true
         case .neverReported, .backlog, .lowPowerMode: false
         }
     }
@@ -31,6 +34,9 @@ public enum HealthIssue: Sendable, Hashable {
         case let .backlog(count): "\(count) events waiting to upload"
         case let .permissionDenied(permission): permission.offSummary
         case .lowPowerMode: "Low Power Mode is on: updates may be late"
+        case let .changeNotReceived(since, grant):
+            grant == nil ? "The change saved at \(since.formatted(date: .omitted, time: .shortened)) hasn't arrived"
+                : "More time approved at \(since.formatted(date: .omitted, time: .shortened)) hasn't arrived"
         }
     }
 }
@@ -40,12 +46,17 @@ public enum HealthEvaluator {
     public static let backlogWarning = 50
     /// The healthy `Heartbeat.authStatus`.
     public static let dataAccessStatus = "approved with data access"
+    /// How long a change or approval may take to reach the phone before parents are told (`changeNotReceived`).
+    public static let deliveryWarning: TimeInterval = 15 * 60
 
     public static func issues(latest: Heartbeat?, lastFireAt: Date?, now: Date, staleHours: Int = 3,
                               wakingStartMinute: Int = 7 * 60, wakingEndMinute: Int = 22 * 60,
+                              delivery: [PolicyDelivery.Waiting] = [],
                               calendar: Calendar = .current) -> [HealthIssue] {
+        let undelivered = delivery.filter { now.timeIntervalSince($0.since) > deliveryWarning }
+            .map { HealthIssue.changeNotReceived(since: $0.since, grant: $0.grant) }
         guard let latest else {
-            return lastFireAt == nil ? [.neverReported] : []
+            return (lastFireAt == nil ? [.neverReported] : []) + undelivered
         }
         var issues: [HealthIssue] = []
         switch latest.authStatus {
@@ -75,6 +86,6 @@ public enum HealthEvaluator {
         if latest.lowPowerMode == true {
             issues.append(.lowPowerMode)
         }
-        return issues
+        return issues + undelivered
     }
 }

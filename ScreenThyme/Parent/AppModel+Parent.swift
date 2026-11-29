@@ -63,6 +63,7 @@ extension AppModel {
         let changes = change.edits.isEmpty ? [] : [change]
         data.ingest(IngestBatch(policies: [policy], policyChanges: changes))
         nearby.sendUpdates()
+        scheduleDeliveryCheck(.changeNotReceived(since: policy.updatedAt, grant: nil), kidID: policy.kidID)
         guard let store else { return }
         do {
             try await PendingSaves.save([policy.record(in: store.zoneID)] + changes.map { try $0.record(in: store.zoneID) },
@@ -130,6 +131,7 @@ extension AppModel {
         }
         data.ingest(IngestBatch(grants: [grant]))
         nearby.sendUpdates()
+        if approved { scheduleDeliveryCheck(.changeNotReceived(since: grant.at, grant: grant.requestID), kidID: grant.kidID) }
         guard let store else { return }
         do { try await PendingSaves.save([grant], to: store) } catch { show(error) }
     }
@@ -242,25 +244,59 @@ extension AppModel {
         }.first ?? (3, 7 * 60, 22 * 60)
         return HealthEvaluator.issues(latest: data.heartbeats[kid.id], lastFireAt: data.lastFireAt[kid.id], now: now,
                                       staleHours: staleness.0, wakingStartMinute: staleness.1,
-                                      wakingEndMinute: staleness.2)
+                                      wakingEndMinute: staleness.2, delivery: delivery(for: kid.id, now: now).waiting)
     }
 
-    /// Notifies each urgent issue once until it clears.
+    /// Whether the kid's latest policy and the parents' answers have reached the kid's phone (`PolicyReceipt`).
+    func delivery(for kidID: UUID, now: Date = Date()) -> PolicyDelivery.Status {
+        PolicyDelivery.status(policy: data.storedPolicy(for: kidID), receipt: data.receipts[kidID],
+                              grants: data.grants.values.filter { $0.kidID == kidID }, now: now)
+    }
+
+    /// When the card says a change is waiting for the kid's phone: well before parents are notified.
+    static let deliveryBadgeAfter: TimeInterval = 5 * 60
+
+    /// Notifies each urgent issue once until it clears. A change this phone made notifies on time by itself
+    /// (`scheduleDeliveryCheck`); here, once it arrived, its notification is called off.
     func notifyHealthIssues() {
         let defaults = UserDefaults.standard
         var notified = Set(defaults.stringArray(forKey: "notifiedHealthIssues") ?? [])
+        var scheduled = Set(defaults.stringArray(forKey: Self.scheduledDeliveryKey) ?? [])
         var current = Set<String>()
+        var waiting = Set<String>()
         for kid in data.sortedKids where !kid.isTest {
+            for pending in delivery(for: kid.id).waiting {
+                waiting.insert("\(kid.id).\(HealthIssue.changeNotReceived(since: pending.since, grant: pending.grant).kind)")
+            }
             for issue in healthIssues(for: kid) where issue.isUrgent {
                 let key = "\(kid.id).\(issue.kind)"
                 current.insert(key)
-                if !notified.contains(key) {
+                if !notified.contains(key), !scheduled.contains(key) {
                     Notifier.post(id: key, title: "\(kid.displayName)'s phone", body: issue.summary)
                 }
             }
         }
+        let arrived = scheduled.subtracting(waiting)
+        Notifier.cancel(ids: Array(arrived))
+        scheduled.subtract(arrived)
         notified = current
         defaults.set(Array(notified), forKey: "notifiedHealthIssues")
+        defaults.set(Array(scheduled), forKey: Self.scheduledDeliveryKey)
+    }
+
+    private static let scheduledDeliveryKey = "scheduledDeliveryChecks"
+
+    /// A change or approval this phone just sent: notifies after `HealthEvaluator.deliveryWarning` unless the kid's
+    /// phone says it arrived first (`notifyHealthIssues` calls it off). Not for test kids, or a phone that sends no
+    /// receipts (an older build), which could never call it off.
+    private func scheduleDeliveryCheck(_ issue: HealthIssue, kidID: UUID) {
+        guard let kid = data.kids[kidID], !kid.isTest, data.receipts[kidID] != nil else { return }
+        let key = "\(kidID).\(issue.kind)"
+        Notifier.post(id: key, title: "\(kid.displayName)'s phone", body: issue.summary,
+                      after: HealthEvaluator.deliveryWarning)
+        let defaults = UserDefaults.standard
+        defaults.set(Array(Set(defaults.stringArray(forKey: Self.scheduledDeliveryKey) ?? []).union([key])),
+                     forKey: Self.scheduledDeliveryKey)
     }
 
     func timeline(kid: UUID, day: DayKey) -> (input: DayInput, timeline: DayTimeline) {
@@ -287,6 +323,9 @@ extension HealthIssue {
         case .backlog: "backlog"
         case let .permissionDenied(permission): "permission.\(permission.rawValue)"
         case .lowPowerMode: "low-power"
+        // Each change once: a new save or approval is a new issue.
+        case let .changeNotReceived(since, grant): grant.map { "delivery.grant.\($0)" }
+            ?? "delivery.change.\(Int(since.timeIntervalSince1970))"
         }
     }
 }

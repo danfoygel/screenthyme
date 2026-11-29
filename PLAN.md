@@ -159,6 +159,7 @@ Apple's Screen Time.
 | `Heartbeat` | `kidID`, `at`, `source` (fire/backgroundRefresh/ping/launch/manual/nearby), `authStatus`, `activeActivities`, `expectedActivities`, `appVersion`, `backlogCount`, `lastFireAt`, `batteryLevel`, the Settings switches (§4.7), `lastTokenPairing` |
 | `EnergyReport` | `kidID`, `day`, `deviceModel`, `monitor` and `app` usage (energy, CPU time, wake-ups, callbacks, launches), `batteryLevel`; one per kid per day, overwritten |
 | `PickupReport` | `kidID`, `day`, `updatedAt`, per hour: pickups without an app, first pickup, and each app's pickups and notifications; one per kid per day, overwritten (§13) |
+| `PolicyReceipt` | `kidID`, the stored policy's `updatedAt` and when it arrived, the answers applied (request, when); one per kid, overwritten (§15.16) |
 | `Alert` | `kidID`, `ruleID?`, `itemID?`, `at`, `title`, `body` |
 | `Rule`, `RuleSet` | a rule's `condition` (§4.6) and `enabled`; `RuleSet.<kid>` holds all of a kid's rules |
 | `Policy` | one per kid: rulesets (Downtime, limits, limit warnings, breaks, Blocked) and the one chosen, Always Allowed, Uncounted, restrictions, groups, temporary changes (§15.1, §15.15) |
@@ -778,6 +779,25 @@ policy's, the same in every ruleset.
   Blocked are only the ruleset in effect's and aren't compared. Temporary changes change rulesets back field by field.
 - Grants and limit fires go by window and limit id, so a ruleset change mid-day starts the new ruleset's limits from
   its own budgets (the use still counts) and a grant for the old ruleset's window doesn't carry over.
+
+### 15.16 Has it arrived? (`PolicyReceipt`)
+
+Kids' phones say what they've taken in, so parents can tell a change that's on its way from one that's in force.
+- **Kid phone:** one `PolicyReceipt.<kid id>`, overwritten: the stored policy's `updatedAt` (as the parent saved it)
+  and when it arrived, and the answers it applied in the last 3 days (request id, when). `KidSync.pendingReceipt`
+  notes it from the App Group (`policy.json`, the Enforcer's state) into `policy-receipt.json`, and it goes up only
+  when it changed: from the extension right after the fetch that brought the change, else with the next upload
+  (`Uploader.flush`, in the same request as the fires). The app sends it after its own fetch, and nearby in the kid's
+  bundle (`LinkBundle.receipts`). A first receipt doesn't know when its policy came.
+- **Parent phones:** `PolicyDelivery.status` compares it with the mirror: the latest save is on the phone once the
+  receipt's `policyUpdatedAt` is as new (a receipt newer than the mirror counts), each parent's answer once it's
+  listed; today's answers not listed are waiting, older ones unknown. A phone sending no receipts (an older build) is
+  unknown and never warns. Change history says "On ‹kid›'s phone at …" or "Not on ‹kid›'s phone yet" under the
+  latest change and each answer; the kid's card says "Waiting for ‹kid›'s phone" after 5 minutes.
+- **Notifying:** after 15 minutes the latest save, or an approval not ended early, is a `HealthIssue.changeNotReceived`
+  (urgent), notified once per change by `notifyHealthIssues` until the receipt catches up. A parent's phone checks
+  only when it refreshes, so the parent who saves or approves also schedules a local notification for 15 minutes
+  later, called off at a refresh that finds it arrived; the other parent's phone notifies at its next refresh.
 
 ## 16. Losing data access, and iOS's count restarting
 
