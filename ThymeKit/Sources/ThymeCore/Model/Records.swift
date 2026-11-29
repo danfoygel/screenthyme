@@ -273,9 +273,20 @@ public struct AlertRecord: Codable, Sendable, Hashable, Identifiable {
         return String(String.UnicodeScalarView(scalars).drop { $0 == " " })
     }
 
-    /// Whether the body already names this app or website, so a list needn't show its name again.
+    /// Whether the body already names this app or website, so a list needn't show its name again. Only the app's own
+    /// words count, before the kid's quoted note or reason (“…”), and only the whole name: "X" isn't in "exam".
     public func namesItem(_ name: String) -> Bool {
-        !name.isEmpty && body.localizedCaseInsensitiveContains(name)
+        guard !name.isEmpty else { return false }
+        let own = body.prefix { $0 != "\u{201C}" }
+        var from = own.startIndex
+        while let match = own.range(of: name, options: [.caseInsensitive], range: from..<own.endIndex) {
+            let before = match.lowerBound == own.startIndex ? nil : own[own.index(before: match.lowerBound)]
+            let after = match.upperBound == own.endIndex ? nil : own[match.upperBound]
+            if !(before?.isLetter ?? false || before?.isNumber ?? false)
+                && !(after?.isLetter ?? false || after?.isNumber ?? false) { return true }
+            from = own.index(after: match.lowerBound)
+        }
+        return false
     }
 }
 
