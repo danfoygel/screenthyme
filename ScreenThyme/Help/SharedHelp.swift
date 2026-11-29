@@ -117,7 +117,8 @@ extension ScreenHelp {
                     "Use",
                     "Today, yesterday, the last 7 and 30 days, the daily average and when it was last used, from "
                         + "Apple's count. The chart shows each of the last 30 days; the dashed line is the average.",
-                    "**When** shows the hours of the week it's used most. Tap a square for its numbers.",
+                    "**When** shows the hours of the week it's used most, over the period you pick above it. Tap a square for "
+                        + "its numbers.",
                     "**Raw usage** lists each time the phone found new use of it."
                 ),
                 topic(

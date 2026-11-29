@@ -170,6 +170,7 @@ Apple's Screen Time.
 | `IssueTracker` | the bug repository and token (§18) |
 | `PlaceEvent`, `FamilyPlaces` | where the kid's phone was, and the family's named places (§19) |
 | `AppIcon` | one per app or website: the icon parents chose for it, a 128 px JPEG, for every kid (§4.5) |
+| `ParentPhone` | one per parent phone (`ParentPhone.<phone id>`): name, model, app version, battery, Low Power Mode, last sync, offline, changes waiting, kids nearby, notifications; saved after a refresh when something shown changes, else every 10 min (§4.8) |
 
 ### 4.5 App names
 
@@ -233,9 +234,13 @@ test rule of each kind with the `-addTestRules <kid name>` launch argument (CLAU
 - **An app's details** (§15.9).
 - **Alerts:** every alert, with requests for more time answered in place.
 - **Places:** §19.
-- **Settings:** kids (Screen Time policy, Health with permissions, energy and battery, Ping now, Apps seen, Raw usage,
-  Raw location, token matches, Rules), Bug reports, Permissions, CloudKit records (the zone's records by kid, type and
-  age), and test mode.
+- **Settings:** a row per kid (the ruleset in effect and its rules, a health check or warning with when the phone was
+  last seen and its battery, `HealthBadge`), opening the kid's settings (Screen Time policy, Health with permissions,
+  energy and battery, Ping now, Apps seen, Raw usage, Raw location, token matches, Rules); a row per parent phone
+  (`ParentPhone`: sync, changes waiting, battery, notifications), this phone's first as **You**, opening its own
+  settings (name, nearby, notifications, Permissions, push subscriptions, test mode), the other's a read-only view;
+  then the family (invite, Bug reports, CloudKit records: the zone's records by kid, type and age), and Phones: each
+  family phone's build (`PhoneBuild`, `BuildCheck`), marking those behind the newest.
 
 ### 4.9 Kid UI
 
@@ -794,6 +799,21 @@ policy's, the same in every ruleset.
 - Grants and limit fires go by window and limit id, so a ruleset change mid-day starts the new ruleset's limits from
   its own budgets (the use still counts) and a grant for the old ruleset's window doesn't carry over.
 
+### 15.16 Face ID for policy changes
+
+A kid's policy changes on a parent's phone only with the parent's face (`PolicyEditLock`, `AppModel.unlockPolicyEdits`):
+Save on the policy screen, choosing a ruleset, moving an app to a category, approving a request (more time, or always
+allowing an app) and unlocking a kid phone's parent controls (§17) ask for Face ID (Touch ID on a phone with a home
+button) first. Declining a request, ending more time early and locking parent controls don't. Once it matches, more changes need nothing more
+until ScreenThyme leaves the foreground, which locking the phone does too; it's kept in memory only.
+- **Not the passcode:** a kid may know a parent's passcode, so the prompt has no "Enter Password". When Face ID is
+  locked out after too many tries the save is refused until the phone is unlocked with its passcode, which turns
+  Face ID back on. Turning Face ID off for ScreenThyme in Settings asks nothing, so then it's refused too, until it's
+  turned back on. Only a phone with no Face ID or Touch ID set up asks for its passcode, and one with no passcode asks
+  nothing.
+- A refused or cancelled Save keeps the draft. Setting up what a newer build adds to a policy (custom categories,
+  rulesets, §15.14, §15.15) changes no rule and saves without asking. Alert rules and places don't ask.
+
 ## 16. Losing data access, and iOS's count restarting
 
 **Apple's Screen Time settings take data access back silently.** When a parent's device sends the kid's Screen Time
@@ -942,6 +962,9 @@ Goal: say where each app was used ("YouTube: 50 min at home, 12 at school") with
 - **Use by location:** a kid's day's Where section (`LocationDayView`), an app's Where in its details (today or the
   last 7 days), and Raw location (the day's visits on a map, stays, and every event with coordinates, accuracy, the
   place it matched and how late it came).
+- **Timeline by place:** a kid's day's Timeline colours the in-use strip and each block by where the phone was
+  (`PlaceStays.segments` cuts them at stay boundaries): the day's five locations with the most use
+  (`LocationDay.topPlaces`, other locations and while moving included) get fixed colours (`PlaceColors`), the rest grey.
 - **Parents are told when it stops:** while places are watched, heartbeats carry Location; anything short of Always
   with Precise Location is `denied` and raises the usual permission alert. A phone not watching places reports nil.
 - The replay tool's school day comes with visits (spots in a public park) for the Simulator and the screen map.

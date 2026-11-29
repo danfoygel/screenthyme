@@ -63,6 +63,8 @@ targets:
         # The location test on kid phones: geofences and visits, no location background mode (PLAN.md §19).
         NSLocationWhenInUseUsageDescription: ScreenThyme notes which of your places (like home or school) your phone is at, so your parents can see where apps get used.
         NSLocationAlwaysAndWhenInUseUsageDescription: ScreenThyme notes where your phone stays and when it arrives at or leaves your places (like home or school), so your parents can see where apps get used. iOS tells it only when that changes.
+        # Policy changes on a parent's phone (PolicyEditLock, PLAN.md §15.16).
+        NSFaceIDUsageDescription: ScreenThyme asks for Face ID before you change your kids' Screen Time, so no one else can change it on your phone.
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
     # Which build this is, for comparing family phones' builds (`AppBuild`, `BuildCheck`): every development build is

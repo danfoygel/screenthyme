@@ -3,9 +3,14 @@ import ThymeCore
 
 /// When in the week use happens (`UsageHeatmap`), GitHub's way: weekdays down, hours across, darker for more use on
 /// average (fixed bands of minutes, `UsageHeatmap.level`). Hollow squares are hours no reported day covers yet. Tap a square for its numbers.
+/// A picker above chooses the span (`UsageHeatmap.Range`), the same on every screen and kept on the phone.
 struct UsageHeatmapView: View {
-    let heatmap: UsageHeatmap
     var tint: Color = .accentColor
+    /// Changes when the data does, so the heat map is built again; redraws don't rebuild it.
+    var refresh: Int = 0
+    let build: (UsageHeatmap.Range) -> UsageHeatmap
+    @AppStorage("heatmapRange") private var range: UsageHeatmap.Range = .month
+    @State private var heatmap = UsageHeatmap(cells: [], reportedDays: 0)
     @State private var selected: UsageHeatmap.Cell?
     /// The grid's width, measured: squares sized to fit it.
     @State private var width: CGFloat = 0
@@ -19,13 +24,18 @@ struct UsageHeatmapView: View {
         let calendar = Calendar.current
         let weekdays = (0..<7).map { (calendar.firstWeekday - 1 + $0) % 7 + 1 }
         VStack(alignment: .leading, spacing: 8) {
+            Picker("Period", selection: $range) {
+                ForEach(UsageHeatmap.Range.allCases, id: \.self) { Text($0.title).tag($0) }
+            }
+            .pickerStyle(.segmented)
+            .labelsHidden()
             VStack(alignment: .leading, spacing: spacing) {
                 ForEach(weekdays, id: \.self) { weekday in
                     HStack(spacing: spacing) {
                         Text(calendar.shortStandaloneWeekdaySymbols[weekday - 1])
                             .frame(width: gutter, height: side, alignment: .leading)
                         ForEach(0..<24, id: \.self) { hour in
-                            square(heatmap.cell(weekday: weekday, hour: hour))
+                            square(cell(weekday: weekday, hour: hour))
                         }
                     }
                 }
@@ -55,6 +65,13 @@ struct UsageHeatmapView: View {
             }
         }
         .padding(.vertical, 4)
+        .task(id: "\(range.rawValue).\(refresh)") { heatmap = build(range) }
+        .onChange(of: range) { selected = nil }
+    }
+
+    /// Before the first build there are no cells: hollow squares.
+    private func cell(weekday: Int, hour: Int) -> UsageHeatmap.Cell {
+        heatmap.cells.isEmpty ? .init(weekday: weekday, hour: hour, seconds: nil, days: 0) : heatmap.cell(weekday: weekday, hour: hour)
     }
 
     private func square(_ cell: UsageHeatmap.Cell) -> some View {
@@ -92,10 +109,10 @@ struct UsageHeatmapView: View {
 
     // MARK: - Text
 
-    static let footer = "Average use in each hour of the week over the last 4 weeks, on the days the phone reported use. Darker squares mean 5, 15 and 30 min or more. Tap a square for its numbers."
+    static let footer = "Average use in each hour of the week over the chosen period, on the days the phone reported use. Darker squares mean 5, 15 and 30 min or more. Tap a square for its numbers."
 
     private var summary: String {
-        guard let busiest = heatmap.busiest else { return "No use in the last 4 weeks." }
+        guard let busiest = heatmap.busiest else { return "No use \(range.period)." }
         return "Busiest: \(describe(busiest))"
     }
 

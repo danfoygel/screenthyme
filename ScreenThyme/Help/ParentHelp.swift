@@ -57,9 +57,14 @@ extension ScreenHelp {
                     + "block means the app was in use for only part of that time. An app's use under 2 minutes is "
                     + "left out, as in the **Day timeline**; its **Hide short use** option shows it here too. Tap a "
                     + "block for its times.",
+                "When your kid's phone shares its location, the timeline is coloured by where the phone was: the "
+                    + "five places with the most use that day (other locations and while moving count too) get "
+                    + "colours, named under the timeline, and the rest are grey. A block changes colour where the "
+                    + "phone moved, and tapping it says where it was used.",
                 "Switch the timeline between **Active hours** and **Whole day**.",
-                "**When** shows the average use in each hour of the week over the last 4 weeks. Darker squares "
-                    + "mean 5, 15 and 30 minutes or more in the hour. Tap a square for its numbers.",
+                "**When** shows the average use in each hour of the week over the last **Week**, **Month** (4 weeks), "
+                    + "**Year**, or **All time**: pick one above it, and every screen's heat map uses it. Darker "
+                    + "squares mean 5, 15 and 30 minutes or more in the hour. Tap a square for its numbers.",
                 "**Where** splits the day's use by place, when your kid's phone shares its location. Name places in "
                     + "the **Places** tab."
             ),
@@ -90,6 +95,8 @@ extension ScreenHelp {
                 "Requests for more time",
                 "**Approve** gives the time asked for, **Change** lets you give more or less, and **Decline** says "
                     + "no. A request to always allow an app has **Always allow** and **Decline**.",
+                "Approving asks for Face ID, unless it matched since you opened ScreenThyme, so no one else can "
+                    + "give time on your phone. Declining doesn't ask.",
                 "Your answer reaches your kid's phone through iCloud within a minute or two, or at once when the "
                     + "phones are near each other with ScreenThyme open."
             ),
@@ -101,7 +108,7 @@ extension ScreenHelp {
             ),
             topic(
                 "The alerts",
-                "Alerts come from the rules you set (Settings, then the kid, then **Rules**), from each request for "
+                "Alerts come from the ones you set (Settings, then the kid, then **Alerts**), from each request for "
                     + "more time, and from your kid's phone when it loses Screen Time access.",
                 "Under a request's alert you see how it was answered.",
                 "Orange with **Self-approved, no parent answered**: your kid gave themselves more time because no "
@@ -110,27 +117,40 @@ extension ScreenHelp {
             topic(
                 "Good to know",
                 "Use the **Kid** picker to see one kid only. Pull down to refresh.",
-                "To get alerts as banners, tap **Allow notifications** in Settings."
+                "To get alerts as banners, tap **Allow notifications** in Settings › You."
             ),
         ]
     )
 
     static let parentSettings = ScreenHelp(
         "Settings",
-        summary: "Set up your family and your name, open each kid's rules and health, and find a few tools for "
-            + "when something isn't working.",
+        summary: "How each kid's phone and each parent's phone is doing, then the family and each phone's build. "
+            + "This phone's own settings are under **You**.",
         [
+            topic(
+                "Kids",
+                "Each kid's row shows the ruleset in effect today and its rules (Downtime, limits, Blocked, warnings, "
+                    + "breaks), then their phone's health.",
+                "A green check means all is well. An orange triangle names the problem, like Screen Time access "
+                    + "turned off, the phone not reporting, or a low battery. The line also says when the phone was "
+                    + "last seen and its battery.",
+                "Tap a kid for their Screen Time, phone health, parent controls and alert rules."
+            ),
+            topic(
+                "Parents",
+                "**You** is this phone: when it last synced with iCloud, changes waiting for the internet, and its "
+                    + "battery. Tap it for your name, the nearby link, notifications, permissions and test mode.",
+                "The other parent's phone shows the same, as it last told the family, once it runs this version. "
+                    + "It's orange when it hasn't been seen for a day, is behind on syncing, has notifications off or "
+                    + "a low battery. Tap it for the details; its settings are on that phone."
+            ),
             topic(
                 "Family",
                 "**Create family** starts a family on this phone. The other parent opens your invite instead.",
                 "**Invite parent or kid** opens Apple's sharing sheet. Invite the other parent and each kid's Apple "
                     + "Account with read/write permission; kids open the link on their own phone.",
-                "**Your name** is what your kids call you, like Mom or Dad. Their phone shows it when you answer a "
-                    + "request for more time, and the change history names you by it."
-            ),
-            topic(
-                "Kids",
-                "Tap a kid for their Screen Time, phone health, parent controls and alert rules."
+                "**Bug reports** sets where reports from the bug button go. **CloudKit records** shows what the "
+                    + "family has stored in iCloud."
             ),
             topic(
                 "Phones",
@@ -139,21 +159,55 @@ extension ScreenHelp {
                     + "behind the newest; **Build unknown** a kid's phone on a build from before builds were reported.",
                 "A phone not seen in two weeks is left out of the comparison."
             ),
+        ]
+    )
+
+    static let myPhone = ScreenHelp(
+        "Your phone",
+        summary: "This phone's own settings.",
+        [
+            topic(
+                "Your name",
+                "What your kids call you, like Mom or Dad. Their phone shows it when you answer a request for more "
+                    + "time, the change history names you by it, and the other parent's Settings names this phone by it."
+            ),
             topic(
                 "Nearby",
+                "**Last synced** is when this phone last fetched the family's changes from iCloud.",
                 "**Kids' phones** says which kids' phones are talking to this one directly. With ScreenThyme open "
                     + "on both phones, they swap usage, requests and your answers with no internet needed.",
                 "**Waiting for the internet** counts changes made on this phone that reach iCloud once it's back "
                     + "online."
             ),
             topic(
-                "Tools",
-                "**Bug reports** sets where reports from the bug button go.",
-                "**Permissions** lists what this phone has allowed, and what each kid's phone last reported. "
-                    + "**CloudKit records** shows what the family has stored in iCloud.",
-                "**Allow notifications** lets ScreenThyme show alert banners. **Re-install push subscriptions** "
-                    + "sets up iCloud's notifications again, if alerts or updates stop arriving.",
+                "Notifications and permissions",
+                "**Allow notifications** lets ScreenThyme show alert banners. **Permissions** lists what this phone "
+                    + "has allowed, and what each kid's phone last reported.",
+                "**Re-install push subscriptions** sets up iCloud's notifications again, if alerts or updates stop "
+                    + "arriving."
+            ),
+            topic(
+                "Development",
                 "**Single-phone test mode** is for development: one phone can then act as a kid or a parent."
+            ),
+        ]
+    )
+
+    static let parentPhone = ScreenHelp(
+        "A parent's phone",
+        summary: "The other parent's phone, as it last told the family. It sends this when something changes, and "
+            + "every 10 minutes while ScreenThyme is open on it.",
+        [
+            topic(
+                "Health",
+                "When it was last seen and last synced with iCloud, changes on it waiting for the internet, its "
+                    + "battery and Low Power Mode, whether it shows notifications, and which kids' phones were nearby.",
+                "Orange when it hasn't been seen for a day, it hasn't synced with iCloud for half a day (an hour, "
+                    + "for this phone), notifications are off, or its battery is low."
+            ),
+            topic(
+                "Phone",
+                "Its app version and model. Its settings can only be changed on that phone."
             ),
         ]
     )
@@ -172,13 +226,16 @@ extension ScreenHelp {
                 "Below that: the phone's battery, with when it was read, then Screen Time access, the settings "
                     + "your kid could turn off, and the app version, as of the last heartbeat. **Waiting to upload** is how much use the "
                     + "phone still had to send then, with when that was; a fresh heartbeat brings it up to date.",
-                "**Apps seen**, **Raw usage** and **Raw location** show what the phone sent in detail. The matches "
-                    + "lists show which apps limits can count."
+                "**Seen**, **Raw usage** and **Raw location** show what the phone sent in detail. **Seen** counts "
+                    + "each app, website and category in Apple's data once.",
+                "The matches rows count the apps, websites and categories from the app scan, and how many of them "
+                    + "are matched to one in Apple's data, which is what limits need. The matched count is at most "
+                    + "that kind's **Seen** count; ones not matched yet may not be in Apple's data at all."
             ),
             topic(
                 "Parent controls on your kid's phone",
                 "Setup controls on your kid's phone are locked. With ScreenThyme open on it near this phone, "
-                    + "**Unlock for 15 minutes** opens them, and **Lock now** locks them again.",
+                    + "**Unlock for 15 minutes** opens them, after Face ID, and **Lock now** locks them again.",
                 "They also lock when ScreenThyme leaves the screen on your kid's phone."
             ),
             topic(
@@ -188,57 +245,66 @@ extension ScreenHelp {
                     + "past days."
             ),
             topic(
-                "Rules",
-                "Rules alert you when something happens on your kid's phone; they don't block anything. Blocking "
+                "Alerts",
+                "Alerts notify you when something happens on your kid's phone; they don't block anything. Blocking "
                     + "is under **Screen Time: Downtime, limits, content**.",
-                "**Add rule** offers Bedtime, School hours, Daily phone total, Daily app limit, Long session, New "
-                    + "app used and Phone offline.",
-                "Tap a rule to change it, or swipe it left to delete it. **Off** marks a rule that's turned off."
+                "**Add alert** offers Used at bedtime, Used during school, Daily phone use, Daily app use, Long "
+                    + "session, New app used and Phone offline.",
+                "Tap an alert to change it, or swipe it left to delete it. **Off** marks an alert that's turned off."
             ),
         ]
     )
 
     static let ruleEditor = ScreenHelp(
-        "Edit a rule",
-        summary: "Choose when this rule alerts you. Tap **Save** to keep it, or **Cancel** to leave it as it was.",
+        "Edit an alert",
+        summary: "An alert never blocks anything: to block, use Downtime and App Limits in Screen Time. Choose when "
+            + "this alert notifies you. Tap **Save** to keep it, or **Cancel** to leave it as it was.",
         [
             topic(
-                "Bedtime and School hours",
+                "Used at bedtime and Used during school",
                 "An alert when the phone is used between **Starts** and **Ends**, then again every few minutes "
-                    + "while it stays in use (**Remind every**).",
+                    + "while it stays in use (**Alert again every**).",
                 "Pick the **Days** it applies to, or none for every day."
             ),
             topic(
                 "Use limits",
-                "**Daily phone total** and **Daily app limit**: an alert once the day's use passes the time you "
+                "**Daily phone use** and **Daily app use**: an alert once the day's use passes the time you "
                     + "set, for the **Whole phone** or the app you pick under **What**.",
                 "**Long session**: an alert when one stretch of use lasts longer than the time you set."
             ),
             topic(
-                "Other rules",
+                "Other alerts",
                 "**New app used**: an alert the first time an app or website is used on this phone.",
                 "**Phone offline**: an alert when the phone sends no report for the hours you set, counted only "
                     + "during waking hours (**Waking from** to **Waking until**)."
             ),
             topic(
                 "Good to know",
-                "**Enabled** turns the rule off or on without deleting it.",
-                "Rules are checked on your kid's phone at each minute of use, so alerts arrive within a minute or "
+                "**Enabled** turns the alert off or on without deleting it.",
+                "Alerts are checked on your kid's phone at each minute of use, so alerts arrive within a minute or "
                     + "two. **Phone offline** is checked on parents' phones.",
-                "Rules only alert you. To block apps, use Downtime and limits in Screen Time."
+                "Alerts never block. To block apps, use Downtime and App Limits in Screen Time."
             ),
         ]
     )
 
     static let appsSeen = ScreenHelp(
         "Apps seen",
-        summary: "Every app, website and category your kid's phone has reported, grouped by kind.",
+        summary: "Every app, website and category in Apple's data from your kid's phone, grouped by kind. The "
+            + "counts match the **Seen** row.",
         [
             topic(
                 "What you see",
                 "Each one's name, with the identifier Apple uses for it underneath (an app's ID or a website's "
                     + "address).",
                 "Tap one for its details: its use, groups, limits and requests for more time."
+            ),
+            topic(
+                "From the app scan",
+                "The apps, websites and categories the app scan on your kid's phone found, with the token Downtime "
+                    + "and limits need. Most are the same as one above, so they aren't counted again; ones not "
+                    + "matched yet are in the matches rows.",
+                "Ones left over from an earlier scan aren't shown."
             ),
         ]
     )
@@ -401,7 +467,7 @@ extension ScreenHelp {
             ),
             topic(
                 "Good to know",
-                "Each parent is named as they set **Your name** in Settings.",
+                "Each parent is named as they set **Your name** in Settings › You.",
                 "Pull down to refresh."
             ),
         ]
