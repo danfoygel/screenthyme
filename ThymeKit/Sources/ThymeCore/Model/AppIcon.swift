@@ -5,22 +5,22 @@ import Foundation
 /// can't carry it: the kid's phone owns those and rewrites them. "Use Apple's icon" saves the record without an image
 /// rather than deleting it, so the change reaches every phone like any other save.
 public struct AppIcon: Codable, Sendable, Hashable, Identifiable {
-    /// Images are scaled to this many pixels square: a few KB as PNG.
+    /// Images are scaled to this many pixels square: a few KB as JPEG.
     public static let side = 128
 
     public var id: UUID
     public var kind: ItemKind
     /// Bundle ID or domain, as in Apple's data (never a scanned item's).
     public var identifier: String
-    /// A square PNG, `side` pixels; nil goes back to Apple's icon.
-    public var png: Data?
+    /// A square image (JPEG), `side` pixels; nil goes back to Apple's icon.
+    public var image: Data?
     public var updatedAt: Date
 
-    public init(kind: ItemKind, identifier: String, png: Data?, updatedAt: Date = Date()) {
+    public init(kind: ItemKind, identifier: String, image: Data?, updatedAt: Date = Date()) {
         self.id = Self.id(kind: kind, identifier: identifier)
         self.kind = kind
         self.identifier = identifier
-        self.png = png
+        self.image = image
         self.updatedAt = updatedAt
     }
 
@@ -55,13 +55,13 @@ public enum AppIcons {
         target(for: item, items: items).map { key(kind: $0.kind, identifier: $0.identifier) }
     }
 
-    /// Key → PNG, the newest record for each; those going back to Apple's icon are left out.
+    /// Key → image, the newest record for each; those going back to Apple's icon are left out.
     public static func images(_ icons: some Sequence<AppIcon>) -> [String: Data] {
         var newest: [String: AppIcon] = [:]
         for icon in icons where icon.updatedAt >= (newest[icon.key]?.updatedAt ?? .distantPast) {
             newest[icon.key] = icon
         }
-        return newest.compactMapValues(\.png)
+        return newest.compactMapValues(\.image)
     }
 
     /// The centered square to crop a `width` × `height` image to, in its pixels.

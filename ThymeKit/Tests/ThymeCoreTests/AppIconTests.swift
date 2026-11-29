@@ -5,7 +5,7 @@ import Testing
 struct AppIconTests {
     let kid = UUID(), otherKid = UUID()
     let start = Date(timeIntervalSince1970: 1_800_000_000)
-    let png = Data([0x89, 0x50, 0x4E, 0x47])
+    let image = Data([0xFF, 0xD8, 0xFF, 0xE0])
 
     func app(_ identifier: String, kid: UUID? = nil) -> TrackedItem {
         TrackedItem(kidID: kid ?? self.kid, kind: .app, identifier: identifier, firstSeen: start)
@@ -21,8 +21,8 @@ struct AppIconTests {
         let category = TrackedItem(kidID: kid, kind: .category, identifier: "Social", firstSeen: start)
         #expect(AppIcons.key(for: category, items: [:]) == nil)
         // The record's id is stable and differs by kind.
-        #expect(AppIcon(kind: .app, identifier: "x", png: png).id == AppIcon(kind: .app, identifier: "x", png: nil).id)
-        #expect(AppIcon(kind: .app, identifier: "x", png: png).id != AppIcon(kind: .domain, identifier: "x", png: png).id)
+        #expect(AppIcon(kind: .app, identifier: "x", image: image).id == AppIcon(kind: .app, identifier: "x", image: nil).id)
+        #expect(AppIcon(kind: .app, identifier: "x", image: image).id != AppIcon(kind: .domain, identifier: "x", image: image).id)
     }
 
     @Test func scannedItemUsesItsMatch() {
@@ -43,10 +43,10 @@ struct AppIconTests {
     }
 
     @Test func newestRecordWinsAndAppleIconsDrop() {
-        let old = AppIcon(kind: .app, identifier: "com.apple.Music", png: Data([1]), updatedAt: start)
-        let new = AppIcon(kind: .app, identifier: "com.apple.Music", png: Data([2]), updatedAt: start + 60)
+        let old = AppIcon(kind: .app, identifier: "com.apple.Music", image: Data([1]), updatedAt: start)
+        let new = AppIcon(kind: .app, identifier: "com.apple.Music", image: Data([2]), updatedAt: start + 60)
         #expect(AppIcons.images([new, old]) == ["app:com.apple.Music": Data([2])])
-        let reset = AppIcon(kind: .app, identifier: "com.apple.Music", png: nil, updatedAt: start + 120)
+        let reset = AppIcon(kind: .app, identifier: "com.apple.Music", image: nil, updatedAt: start + 120)
         #expect(AppIcons.images([old, reset, new]).isEmpty)
     }
 
@@ -57,8 +57,8 @@ struct AppIconTests {
     }
 
     @Test func codableRoundTrip() throws {
-        for icon in [AppIcon(kind: .app, identifier: "com.apple.Music", png: png, updatedAt: start),
-                     AppIcon(kind: .domain, identifier: "www.youtube.com", png: nil, updatedAt: start)] {
+        for icon in [AppIcon(kind: .app, identifier: "com.apple.Music", image: image, updatedAt: start),
+                     AppIcon(kind: .domain, identifier: "www.youtube.com", image: nil, updatedAt: start)] {
             let decoded = try JSONDecoder.thyme.decode(AppIcon.self, from: JSONEncoder.thyme.encode(icon))
             #expect(decoded == icon)
         }

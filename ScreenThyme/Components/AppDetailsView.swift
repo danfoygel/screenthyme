@@ -345,7 +345,7 @@ private struct AppIconSection: View {
                     Label("Choose from Photos", systemImage: "photo")
                 }
                 if AppCatalog.shared.customIcon(for: item) != nil {
-                    Button("Use Apple's icon") { Task { await model.save(iconPNG: nil, for: item) } }
+                    Button("Use Apple's icon") { Task { await model.save(iconImage: nil, for: item) } }
                 }
             } header: {
                 Text("Icon")
@@ -363,22 +363,23 @@ private struct AppIconSection: View {
     private func use(_ chosen: PhotosPickerItem) async {
         defer { picked = nil }
         guard let data = try? await chosen.loadTransferable(type: Data.self), let image = UIImage(data: data),
-              let png = Self.iconPNG(image) else {
+              let jpeg = Self.iconJPEG(image) else {
             failed = true
             return
         }
         failed = false
-        await model.save(iconPNG: png, for: item)
+        await model.save(iconImage: jpeg, for: item)
     }
 
-    /// The image's centered square, `AppIcon.side` pixels, as PNG. Drawing a `UIImage` turns it upright.
-    static func iconPNG(_ image: UIImage) -> Data? {
+    /// The image's centered square, `AppIcon.side` pixels, as JPEG: a few KB, where a photo as PNG is ten times that.
+    /// Drawing a `UIImage` turns it upright.
+    static func iconJPEG(_ image: UIImage) -> Data? {
         guard image.size.width > 0, image.size.height > 0 else { return nil }
         let crop = AppIcons.squareCrop(width: image.size.width, height: image.size.height)
         let side = CGFloat(AppIcon.side), scale = side / crop.side
         let format = UIGraphicsImageRendererFormat(for: UITraitCollection(displayScale: 1))
-        format.opaque = false
-        return UIGraphicsImageRenderer(size: CGSize(width: side, height: side), format: format).pngData { _ in
+        format.opaque = true
+        return UIGraphicsImageRenderer(size: CGSize(width: side, height: side), format: format).jpegData(withCompressionQuality: 0.8) { _ in
             image.draw(in: CGRect(x: -crop.x * scale, y: -crop.y * scale,
                                   width: image.size.width * scale, height: image.size.height * scale))
         }

@@ -34,9 +34,9 @@ extension AppModel {
 
     /// Sets the icon of an app or website for every kid (a scanned item's match's); nil goes back to Apple's. Phones
     /// get it with the zone's changes.
-    func save(iconPNG png: Data?, for item: TrackedItem) async {
+    func save(iconImage image: Data?, for item: TrackedItem) async {
         guard let target = AppIcons.target(for: item, items: data.items) else { return }
-        let icon = AppIcon(kind: target.kind, identifier: target.identifier, png: png)
+        let icon = AppIcon(kind: target.kind, identifier: target.identifier, image: image)
         data.ingest(IngestBatch(appIcons: [icon]))
         guard let store else { return }
         do { try await PendingSaves.save([icon], to: store) } catch { show(error) }

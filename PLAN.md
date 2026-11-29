@@ -169,7 +169,7 @@ Apple's Screen Time.
 | `LinkKey` | the nearby link's family secret (§17) |
 | `IssueTracker` | the bug repository and token (§18) |
 | `PlaceEvent`, `FamilyPlaces` | where the kid's phone was, and the family's named places (§19) |
-| `AppIcon` | one per app or website: the icon parents chose for it, a 128 px PNG, for every kid (§4.5) |
+| `AppIcon` | one per app or website: the icon parents chose for it, a 128 px JPEG, for every kid (§4.5) |
 
 ### 4.5 App names
 
