@@ -1077,6 +1077,12 @@ them either. The spike asks whether an ordinary Mac app can capture a kid's Mac 
   Wake Lock", which `Presence` counts), even with Chrome in the background: a video playing behind another app keeps
   that app's use going while nobody types.
 
-**To verify:** websites on a parent's phone with a build that has the Mac's browsers; idle detection (no away period
-yet); a video with nobody at the Mac, start to finish; Safari (the Automation prompt, and which process holds its
-video's assertion); sleep, lock and fast user switching.
+- Idle: with nobody at the Mac, it went away 2 minutes after the last input and the use ended 30 s after it (within a
+  poll), with nothing uploaded past that. On battery this Mac's display sleeps and the screen locks at the same 2
+  minutes, so the lock was seen too (locked: away, even once the display is woken).
+- Chrome holds its "Video Wake Lock" only while the video's tab is visible: a video in a background tab, or behind a
+  sleeping display, holds it on and off for seconds at a time. A video in a background tab doesn't count as use.
+
+**To verify:** websites on a parent's phone with a build that has the Mac's browsers; a whole video in a visible tab with
+nobody at the Mac (the display stays on, use continues, and ends with the video); Safari (the Automation prompt, and
+which process holds its video's assertion); sleep and fast user switching.
