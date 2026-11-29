@@ -268,7 +268,7 @@ extension AppModel {
         ParentPhone(id: BugReportQueue.phoneID, name: config.parentName ?? "", deviceModel: EnergyMeter.deviceModel,
                     appVersion: Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "?",
                     at: now, batteryLevel: EnergyMeter.batteryLevel(), lowPowerMode: DevicePermissions.lowPowerMode,
-                    lastSyncAt: lastSyncAt, isOffline: isOffline, pendingSaves: PendingSaves.count,
+                    lastSyncAt: lastSyncAt, pendingSaves: PendingSaves.count,
                     nearbyKids: nearby.peers.compactMap(\.hello.kidID), notifications: notifications,
                     isTest: config.testMode)
     }

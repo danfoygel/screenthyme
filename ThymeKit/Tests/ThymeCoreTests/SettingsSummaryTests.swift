@@ -90,7 +90,7 @@ struct SettingsSummaryTests {
 
     @Test func aHealthyParentPhoneIsAllGood() {
         let badge = HealthBadge.parent(phone(), now: now, relative: relative)
-        #expect(badge == HealthBadge(isWarning: false, caption: "All good · seen 5 min ago · synced 6 min ago · battery 80%"))
+        #expect(badge == HealthBadge(isWarning: false, caption: "All good · seen 5 min ago · battery 80%"))
     }
 
     @Test func thisPhoneLeavesOutWhenItWasSeen() {
@@ -107,14 +107,18 @@ struct SettingsSummaryTests {
     }
 
     @Test func aParentPhoneBehindOnSyncIsAWarning() {
-        let badge = HealthBadge.parent(phone(synced: at(10, 0), pending: 3), now: now, relative: relative)
-        #expect(badge == HealthBadge(isWarning: true, caption: "Last synced 120 min ago · seen 5 min ago · 3 changes waiting · battery 80%"))
-        #expect(HealthBadge.parent(phone(synced: nil), now: now, relative: relative).caption.hasPrefix("Never synced"))
+        // Another phone saves only after a fetch that worked: when it saved is when it synced.
+        let badge = HealthBadge.parent(phone(at: at(10, 0), synced: at(10, 0), pending: 3), now: now, relative: relative)
+        #expect(badge == HealthBadge(isWarning: true, caption: "Last synced 120 min ago · 3 changes waiting · battery 80%"))
+        let mine = HealthBadge.parent(phone(at: now, synced: at(10, 0)), isThisPhone: true, now: now, relative: relative)
+        #expect(mine.caption == "Last synced 120 min ago · battery 80%")
+        #expect(HealthBadge.parent(phone(at: now, synced: nil), isThisPhone: true, now: now, relative: relative)
+            .caption.hasPrefix("Never synced"))
     }
 
     @Test func notificationsOffAndALowBatteryAreProblems() {
         let badge = HealthBadge.parent(phone(battery: 0.1, notifications: .denied), now: now, relative: relative)
-        #expect(badge.caption == "2 problems: Notifications are off, … · seen 5 min ago · synced 6 min ago · battery 10%")
+        #expect(badge.caption == "2 problems: Notifications are off, … · seen 5 min ago · battery 10%")
     }
 
     // MARK: Saving a parent phone's status

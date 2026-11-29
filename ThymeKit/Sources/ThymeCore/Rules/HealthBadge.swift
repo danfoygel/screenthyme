@@ -14,7 +14,7 @@ public struct HealthBadge: Sendable, Hashable {
 
     /// A parent's phone not heard from in this long is a problem.
     public static let parentStale: TimeInterval = 24 * 3600
-    /// A parent's phone whose last fetch is this much older than its status is behind.
+    /// A parent's phone that last synced this long ago is behind.
     public static let parentSyncBehind: TimeInterval = 3600
 
     /// A kid's phone, from its health issues (`HealthEvaluator`), when it was last heard from (its heartbeat or last
@@ -29,28 +29,26 @@ public struct HealthBadge: Sendable, Hashable {
     }
 
     /// A parent's phone, from the status it last saved. `isThisPhone`: the status was made just now, on this phone, so
-    /// when it was seen says nothing.
+    /// when it was seen says nothing. Another phone saves its status only after a fetch that worked, so when it saved
+    /// is when it last synced.
     public static func parent(_ phone: ParentPhone, isThisPhone: Bool = false, now: Date,
                               relative: (Date) -> String) -> HealthBadge {
         var problems: [String] = []
         let stale = !isThisPhone && now.timeIntervalSince(phone.at) > parentStale
         if stale { problems.append("Last seen \(relative(phone.at))") }
-        if let synced = phone.lastSyncAt {
-            if phone.at.timeIntervalSince(synced) > parentSyncBehind { problems.append("Last synced \(relative(synced))") }
-        } else {
-            problems.append("Never synced")
-        }
+        let synced = isThisPhone ? phone.lastSyncAt : phone.at
+        let behind = synced.map { now.timeIntervalSince($0) > parentSyncBehind } ?? true
+        if let synced, behind, !stale { problems.append("Last synced \(relative(synced))") }
+        if synced == nil { problems.append("Never synced") }
         if phone.notifications == .denied { problems.append("Notifications are off") }
         let battery = stale ? nil : phone.battery
         if let battery, battery.isLow { problems.append("Battery low") }
-        // Not seen lately: when it synced and its battery are as old as that.
-        let synced = phone.lastSyncAt.flatMap { synced in
-            stale || phone.at.timeIntervalSince(synced) > parentSyncBehind ? nil : "synced \(relative(synced))"
-        }
         let waiting = phone.pendingSaves > 0
             ? "\(phone.pendingSaves) \(phone.pendingSaves == 1 ? "change" : "changes") waiting" : nil
-        return badge(problems: problems, details: [stale || isThisPhone ? nil : "seen \(relative(phone.at))", synced,
-                                                   waiting, battery.map(batteryText)])
+        // Another phone's save is its sync, so "seen" says both; this phone shows when it synced.
+        let seen = stale ? nil : isThisPhone ? synced.flatMap { behind ? nil : "synced \(relative($0))" }
+            : behind ? nil : "seen \(relative(phone.at))"
+        return badge(problems: problems, details: [seen, waiting, battery.map(batteryText)])
     }
 
     private static func badge(problems: [String], details: [String?]) -> HealthBadge {

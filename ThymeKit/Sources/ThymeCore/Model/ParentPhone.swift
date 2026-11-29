@@ -14,9 +14,8 @@ public struct ParentPhone: Codable, Sendable, Hashable, Identifiable {
     /// The phone's charge, 0–1; nil if iOS didn't say.
     public var batteryLevel: Double?
     public var lowPowerMode: Bool?
-    /// The phone's last family fetch that succeeded.
+    /// The phone's last family fetch that succeeded. It saves this only after one, so `at` says as much for others.
     public var lastSyncAt: Date?
-    public var isOffline: Bool
     /// Changes made on the phone that wait for the internet (`PendingSaves`).
     public var pendingSaves: Int
     /// Kids whose phone was connected to it nearby (PLAN.md §17).
@@ -27,7 +26,7 @@ public struct ParentPhone: Codable, Sendable, Hashable, Identifiable {
     public var isTest: Bool
 
     public init(id: UUID, name: String, deviceModel: String, appVersion: String, at: Date, batteryLevel: Double? = nil,
-                lowPowerMode: Bool? = nil, lastSyncAt: Date? = nil, isOffline: Bool = false, pendingSaves: Int = 0,
+                lowPowerMode: Bool? = nil, lastSyncAt: Date? = nil, pendingSaves: Int = 0,
                 nearbyKids: [UUID] = [], notifications: PermissionState? = nil, isTest: Bool = false) {
         self.id = id
         self.name = name
@@ -37,7 +36,6 @@ public struct ParentPhone: Codable, Sendable, Hashable, Identifiable {
         self.batteryLevel = batteryLevel
         self.lowPowerMode = lowPowerMode
         self.lastSyncAt = lastSyncAt
-        self.isOffline = isOffline
         self.pendingSaves = pendingSaves
         self.nearbyKids = nearbyKids
         self.notifications = notifications
@@ -55,7 +53,6 @@ public struct ParentPhone: Codable, Sendable, Hashable, Identifiable {
         batteryLevel = try container.decodeIfPresent(Double.self, forKey: .batteryLevel)
         lowPowerMode = try container.decodeIfPresent(Bool.self, forKey: .lowPowerMode)
         lastSyncAt = try container.decodeIfPresent(Date.self, forKey: .lastSyncAt)
-        isOffline = try container.decodeIfPresent(Bool.self, forKey: .isOffline) ?? false
         pendingSaves = try container.decodeIfPresent(Int.self, forKey: .pendingSaves) ?? 0
         nearbyKids = try container.decodeIfPresent([UUID].self, forKey: .nearbyKids) ?? []
         notifications = try container.decodeIfPresent(PermissionState.self, forKey: .notifications)
@@ -92,7 +89,7 @@ public struct ParentPhone: Codable, Sendable, Hashable, Identifiable {
         func step(_ level: Double?) -> Int? { level.map { Int(($0 * 20).rounded(.down)) } }
         return name != saved.name || deviceModel != saved.deviceModel || appVersion != saved.appVersion
             || step(batteryLevel) != step(saved.batteryLevel) || lowPowerMode != saved.lowPowerMode
-            || isOffline != saved.isOffline || pendingSaves != saved.pendingSaves
+            || pendingSaves != saved.pendingSaves
             || Set(nearbyKids) != Set(saved.nearbyKids) || notifications != saved.notifications || isTest != saved.isTest
             || (lastSyncAt == nil) != (saved.lastSyncAt == nil)
     }
