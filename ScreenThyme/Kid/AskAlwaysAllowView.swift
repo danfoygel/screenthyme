@@ -15,7 +15,7 @@ struct AskAlwaysAllowView: View {
     @State private var answer: TimeGrant?
 
     var body: some View {
-        let items = Dictionary(AppGroup.loadItems().map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
+        let items = Dictionary(AppGroup.loadNamedItems().map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
         let allowed = item.map { AppGroup.loadPolicy()?.isAlwaysAllowed($0.id, items: items) ?? false } ?? false
         NavigationStack {
             Form {

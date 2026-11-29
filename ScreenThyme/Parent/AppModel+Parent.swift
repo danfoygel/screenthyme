@@ -35,11 +35,22 @@ extension AppModel {
     /// Sets the icon of an app or website for every kid (a scanned item's match's); nil goes back to Apple's. Phones
     /// get it with the zone's changes.
     func save(iconImage image: Data?, for item: TrackedItem) async {
+        guard !refuseWhileRebuilding() else { return }
         guard let target = AppIcons.target(for: item, items: data.items) else { return }
         let icon = AppIcon(kind: target.kind, identifier: target.identifier, image: image)
         data.ingest(IngestBatch(appIcons: [icon]))
         guard let store else { return }
         do { try await PendingSaves.save([icon], to: store) } catch { show(error) }
+    }
+
+    /// Names an app, website or category for every kid; nil or blank goes back to Apple's name. The whole record is
+    /// saved; kids' phones fetch it by name (`KidSync`).
+    func save(name: String?, for item: TrackedItem) async {
+        guard !refuseWhileRebuilding() else { return }
+        let names = data.appNames.setting(name, for: item, in: data.items)
+        data.ingest(IngestBatch(appNames: [names]))
+        guard let store else { return }
+        do { try await PendingSaves.save([names], to: store) } catch { show(error) }
     }
 
     func save(_ rule: Rule) async {

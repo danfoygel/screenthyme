@@ -52,7 +52,7 @@ final class ThymeMonitorExtension: DeviceActivityMonitor {
         let state = AppGroup.withLock("monitor-state") {
             var state = MonitorStateStore.load(day: DayKey(entry.at))
             if let kid = config.kid {
-                let items = Dictionary(AppGroup.loadItems().map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
+                let items = Dictionary(AppGroup.loadNamedItems().map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
                 // Uncounted apps leave the phone's daily total; the web mirror is read only when some are.
                 let policy = AppGroup.loadPolicy(now: entry.at)?.resolved(items: items)
                 let mirrored = policy?.uncounted.isEmpty == false ? Enforcer.webMirrored(items, now: entry.at) : []

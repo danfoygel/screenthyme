@@ -66,7 +66,7 @@ struct KidTimelineView: View {
         case .family(let kid):
             return (model.timeline(kid: kid.id, day: day).timeline, model.data.items(for: kid.id))
         case .thisPhone:
-            let items = Dictionary(AppGroup.loadItems().map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
+            let items = Dictionary(AppGroup.loadNamedItems().map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
             return (Reconstructor.build(model.config.dayInput(day)), items)
         }
     }

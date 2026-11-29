@@ -69,7 +69,7 @@ struct KidAppsView: View {
     }
 
     private func load() {
-        let items = AppGroup.loadItems()
+        let items = AppGroup.loadNamedItems()
         let today = DayKey(Date())
         let since = today.adding(days: -(AppDetails.usageDays - 1))
         var todaySeconds: [UUID: Double] = [:]
