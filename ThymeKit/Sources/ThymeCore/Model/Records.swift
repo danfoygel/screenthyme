@@ -179,7 +179,9 @@ public struct Heartbeat: Codable, Sendable, Hashable, Identifiable {
     public var source: HeartbeatSource
     /// "approved", "denied", "notDetermined".
     public var authStatus: String
+    /// Every DeviceActivity activity registered on the phone.
     public var activeActivities: [String]
+    /// The ones that should be: the wake alarm's and (from newer builds) the Enforcer's (`ScheduleStatus`).
     public var expectedActivities: [String]
     public var appVersion: String
     public var backlogCount: Int

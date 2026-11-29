@@ -8,20 +8,22 @@ import UserNotifications
 /// and limits, and DeviceActivity activities whose callbacks call `reconcile`. Runs in the app and the extension,
 /// one at a time.
 enum Enforcer {
-    static let downtimePrefix = "dt."
-    static let limitPrefix = "lim."
+    static let downtimePrefix = EnforcementActivity.downtimePrefix
+    static let limitPrefix = EnforcementActivity.limitPrefix
     /// Re-applies the plan when a "one more minute" runs out (PLAN.md §15.5).
-    static let extraMinuteActivity = "om.end"
+    static let extraMinuteActivity = EnforcementActivity.extraMinute
     /// Re-applies the plan when a mandatory break ends (PLAN.md §15.13): with no use there are no wakes to lift it.
-    static let breakEndActivity = "brk.end"
+    static let breakEndActivity = EnforcementActivity.breakEnd
     /// iOS allows 20 activities per app; the wake alarm needs one, and the retired token matcher (`tm`) one until launch
     /// stops it.
     static let maxActivities = 18
 
     /// The Enforcer's activities, which the wake alarm's registration leaves alone.
-    static func owns(_ activity: String) -> Bool {
-        activity.hasPrefix(downtimePrefix) || activity.hasPrefix(limitPrefix) || activity == extraMinuteActivity
-            || activity == breakEndActivity
+    static func owns(_ activity: String) -> Bool { EnforcementActivity.owns(activity) }
+
+    /// The activities the last reconcile registered: the ones that should be running (for the heartbeat).
+    static func registeredActivities() -> [String] {
+        (AppGroup.load([String: String].self, from: AppGroup.enforcementActivitiesURL) ?? [:]).keys.sorted()
     }
 
     // MARK: - Reconcile

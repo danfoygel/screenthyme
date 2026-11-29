@@ -159,6 +159,9 @@ extension ScreenHelp {
                     + "reported. **Ping now** asks it to check in at once, though the request may not get through.",
                 "Below that: the phone's battery, Screen Time access, the settings your kid could turn off, and "
                     + "the app version.",
+                "**Schedules** is **on** when the phone runs exactly the schedules it should: the wake alarm that "
+                    + "notices each minute of use, and one for each Downtime and limit. Otherwise it says what's "
+                    + "off: the wake alarm stopped, or some missing or extra.",
                 "**Apps seen**, **Raw usage** and **Raw location** show what the phone sent in detail. The matches "
                     + "lists show which apps limits can count."
             ),
