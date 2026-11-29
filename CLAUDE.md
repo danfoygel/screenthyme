@@ -34,6 +34,9 @@ ScreenTour/          UI test, Simulator only: the screen map's screenshots
 Tools/ScreenMap/     the screen map (kid and parent screen flows, published to GitHub Pages); see its README
 Tools/OwnApps/       build phase: names and icons of the family's own apps (~/Dev/*/project.yml, not in the App Store)
 Tools/BugPush/       the bug repository's workflow that tells the reporter's phone an issue was closed, fixed or not; see its README
+Tools/phones.sh      the family's phones: install, pull, launch, logs, status (below)
+Tools/githooks/      git hooks (core.hooksPath): no conflict markers, family names or UDIDs in commits; no push to a merged PR
+Tools/claude/        Claude Code's SessionStart hook (.claude/settings.json); `/ship` is .claude/skills/ship
 ```
 
 - **`ScreenThyme.xcodeproj` and the Info.plist / .entitlements files are generated and git-ignored.** Change `project.yml`, then `xcodegen generate`. Run it after adding or removing files.
@@ -58,21 +61,36 @@ Tools/BugPush/       the bug repository's workflow that tells the reporter's pho
 xcodegen generate
 (cd ThymeKit && swift test)                       # unit tests, run on the Mac
 
-# Pull the App Group off a phone (Xcode 27's devicectl only copies from Library/) and reconstruct
-xcrun devicectl device copy from --device <udid> --domain-type appGroupDataContainer \
-  --domain-identifier group.com.danfoygel.screenthyme --source Library/ScreenThyme --destination /tmp/st
-(cd ThymeKit && swift run thyme-inspect /tmp/st/Journal/journal-YYYY-MM-DD.jsonl /tmp/st/Outbox/samples.jsonl /tmp/st/items.json [/tmp/st/Places])
-
-# A parent's local mirror of the family zone
-xcrun devicectl device copy from --device <udid> --domain-type appDataContainer \
-  --domain-identifier com.danfoygel.screenthyme --source "Library/Application Support/FamilyData" --destination /tmp/fd
-
+# Compile check. Not `name=iPhone 17 Pro`: that Simulator is iOS 26.3, below the target. For a Simulator to run,
+# use "iPhone 18 Pro" (iOS 27.2 only); "iPhone Air" and "iPhone 17" exist on 26.3 too.
 xcodebuild -project ScreenThyme.xcodeproj -scheme ScreenThyme \
-  -destination 'platform=iOS Simulator,name=iPhone 17 Pro' -derivedDataPath build build
+  -destination 'generic/platform=iOS Simulator' -derivedDataPath build build
+
+# The phones, named as in CLAUDE.local.md ("all", "parent", "kids" or a name). install refuses a branch behind
+# origin/main, builds once, retries asleep phones for 3 minutes, one install at a time across worktrees.
+Tools/phones.sh status
+Tools/phones.sh install all [--launch]           # not --launch on a kid's phone unless asked: it takes over the screen
+Tools/phones.sh pull <phone> [group|mirror|app]  # prints the copy's directory (private: delete it when done)
+Tools/phones.sh launch <phone> -- -addTestRules <kid name>
+Tools/phones.sh logs <phone> [minutes]           # sudo log collect: needs a cable and Dan's password, so run it in a terminal tab
+
+# Read what pull copied, with the app's own types (no throwaway Python): ids get their names
+(cd ThymeKit && swift run thyme-inspect <group>/Journal/journal-YYYY-MM-DD.jsonl <group>/Outbox/samples.jsonl <group>/items.json [<group>/Places])
+(cd ThymeKit && swift run thyme-inspect mirror <mirror dir> [kid])   # kids, heartbeats, each phone's build; a kid's policy
+(cd ThymeKit && swift run thyme-inspect items <group>/items.json [text])
+(cd ThymeKit && swift run thyme-inspect journal <group>/Journal/journal-YYYY-MM-DD.jsonl [text])
+(cd ThymeKit && swift run thyme-inspect show <any .json> [<items.json> | <mirror dir>])
+
+# One screen in the Simulator, without tapping by hand: the taps from launch, "/"-separated (about 1½ minutes; the
+# first run on a Simulator adds the tour's setup)
+Tools/ScreenMap/shot.sh "Kids/Leo/Day timeline" [out.jpg]
+
+# Session worktrees that are merged, clean and unused for 2 days (each holds ~1 GB of build): dry run, then --delete
+Tools/prune-worktrees.sh [--delete]
 
 # The screen map: screenshots from a Simulator (test data only), the page, then GitHub Pages.
 # A change to the app's navigation changes Tools/ScreenMap/build.py's graph too.
-Tools/ScreenMap/capture.sh "iPhone Air" /tmp/screen-map && python3 Tools/ScreenMap/build.py /tmp/screen-map
+Tools/ScreenMap/capture.sh "iPhone 18 Pro" /tmp/screen-map && python3 Tools/ScreenMap/build.py /tmp/screen-map
 Tools/ScreenMap/publish.sh /tmp/screen-map
 
 # On a parent phone (unlocked): save one test rule of each kind for a kid, set to fire soon (stable ids);
@@ -82,6 +100,24 @@ xcrun devicectl device process launch --device <udid> --terminate-existing com.d
 # Library/Application Support/push-diagnostics.txt (copy with --domain-type appDataContainer)
 ```
 
+## Working with Dan
+
+- **Ask before a trade-off he'd notice.** When a design choice changes what Dan gets (it works only while the app is
+  open, a local notification instead of a push, a cap on apps, phone-wide instead of per-app), say so and ask before
+  building it.
+- **Check before claiming.** Before explaining what a phone does, or saying a feature exists or is missing, look:
+  pull the phone's data, `devicectl device info apps` for what's installed, grep the code. Say which phone's data
+  it was. Mark anything unchecked as a guess.
+- **Name where a control is:** "ScreenThyme › Settings › Kids › …" or "iOS Settings › Screen Time › …", never
+  just "Settings". When a feature is done, say where it is in the app.
+- **Finish the job.** When a change works and its tests pass, ship it as `/ship` does (merge the latest main, commit,
+  PR, install on the phones that answer) unless Dan said otherwise or only asked a question.
+- **Phones need Dan's hands.** Before an on-device test, ask once for everything: which phones unlocked, Auto-Lock on
+  Never, on the Mac's Wi-Fi or plugged in. Error 4016 or "unavailable" means asleep or off Wi-Fi. Waiting for
+  something to happen on a phone, poll it yourself (Monitor, an until-loop of `phones.sh pull` and `thyme-inspect`)
+  instead of asking Dan to say "check again".
+- **Look at UI with `shot.sh` or a ScreenTour subset** (Tools/ScreenMap/README.md), not by tapping the Simulator by hand.
+
 ## Pull requests
 
 - **Never push more work to a merged PR's branch: a merged PR can't be updated.** Check first
@@ -89,6 +125,12 @@ xcrun devicectl device process launch --device <udid> --terminate-existing com.d
 - Claude reviews each PR when it's opened (`.github/workflows/claude-review.yml`): inline comments and a
   "🤖 Review (Claude)" summary. It reviews again two minutes after the last push (or on a `/review` comment), so
   push the fixes for a review together; there's no need to ask for another.
+- Each review sets the "Claude review" status on the PR's head commit: success only for "looks good to merge". main's
+  ruleset requires it, so auto-merge (`gh pr merge --auto --merge`, only when Dan asks) waits for a clean review.
+- The git hooks (`core.hooksPath` is `Tools/githooks`) refuse family names, UDIDs and conflict markers in commits,
+  and a push to a merged PR. Fix the text; don't `--no-verify` past them.
+- Parallel sessions collide on counters. Bump `FamilyData.Snapshot.currentVersion` only after merging the latest
+  main, to main's value + 1. Don't number new PLAN.md subsections (`### Title`, not `### 15.16`).
 
 ## What runs where
 
@@ -129,7 +171,8 @@ xcrun devicectl device process launch --device <udid> --terminate-existing com.d
   The midnight restart (`Roller.startDayIfNeeded`) runs at any extension callback of a new day, and the app
   re-registers when the state is from an earlier day. The journal notes each restart ("wake alarm: new day").
 - Several sessions install builds on the kid's phone. A build from a branch behind `main` silently undoes `main`'s
-  work there (it once dropped `tm`): install only from a branch that contains the latest `main`.
+  work there (it once dropped `tm`): install only with `Tools/phones.sh`, which refuses such a branch. Which build a
+  phone runs: `thyme-inspect mirror` (each phone's commit).
 - **`DeviceActivityCenter.stopMonitoring([])` stops every activity.** Only `Roller.registerAll` does that, on purpose.
 - Every registration replays today's already-passed thresholds (counted from midnight), in random order, sometimes ~2/s.
   A first registration late in the day becomes a chain of rolls for a few minutes, each journalled as an

@@ -38,6 +38,7 @@ jobs:
       contents: read
       pull-requests: write
       issues: write
+      statuses: write
     env:
       PR: ${{ github.event.pull_request.number || github.event.issue.number }}
     steps:
@@ -69,6 +70,15 @@ jobs:
 
       - name: Fetch main
         run: git fetch origin main
+
+      # The "Claude review" status on the PR's head commit: pending now, then the verdict (last step). main's ruleset
+      # requires it, so auto-merge waits for a "looks good to merge"; Dan can still merge past it.
+      - name: Mark the review pending
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api "repos/$GITHUB_REPOSITORY/statuses/$(git rev-parse HEAD)" -f state=pending \
+            -f context="Claude review" -f description="Reviewing…" >/dev/null
 
       # The reviewer can't read inline comments (they're under pulls/<n>/comments, and `gh api` would also allow
       # writes), so a re-review gets them, and the commit the last summary reviewed, in a file.
@@ -177,3 +187,19 @@ jobs:
               changes, merge, label or edit the PR or its branch.
             - Never write anything personal (see Privacy) in a comment: they're public. You can't read
               danfoygel/screenthyme-bugs, and don't try.
+
+      # Not when cancelled: a newer run (a push or `/review`) has taken over and sets the status itself.
+      - name: Set the verdict
+        if: ${{ !cancelled() }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SUMMARY: ${{ runner.temp }}/review-summary.md
+        run: |
+          verdict=$(grep -m1 -i 'verdict:' "$SUMMARY" 2>/dev/null | sed -E 's/.*[Vv]erdict:\**[[:space:]]*//' | cut -c1-100)
+          case "$verdict" in
+            *"looks good"*) state=success ;;
+            "") state=error; verdict="The review didn't finish: comment /review" ;;
+            *) state=failure ;;
+          esac
+          gh api "repos/$GITHUB_REPOSITORY/statuses/$(git rev-parse HEAD)" -f state="$state" \
+            -f context="Claude review" -f description="$verdict" >/dev/null

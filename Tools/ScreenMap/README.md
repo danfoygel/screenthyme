@@ -5,7 +5,7 @@ and a screenshot of each screen on hover. Published at https://danfoygel.github.
 branch).
 
 ```bash
-Tools/ScreenMap/capture.sh "iPhone Air" /tmp/screen-map   # screenshots, from a fresh install (about 4½ minutes)
+Tools/ScreenMap/capture.sh "iPhone 18 Pro" /tmp/screen-map   # screenshots, from a fresh install (about 4½ minutes)
 python3 Tools/ScreenMap/build.py /tmp/screen-map           # index.html
 open /tmp/screen-map/index.html
 Tools/ScreenMap/publish.sh /tmp/screen-map                 # push to gh-pages
@@ -23,9 +23,13 @@ Tools/ScreenMap/publish.sh /tmp/screen-map                 # push to gh-pages
   `test1Setup`; the site's other screenshots stay:
 
   ```bash
-  Tools/ScreenMap/capture.sh "iPhone Air" /tmp/screen-map test3ScreenTime   # about 1½ minutes
+  Tools/ScreenMap/capture.sh "iPhone 18 Pro" /tmp/screen-map test3ScreenTime   # about 1½ minutes; --reuse: less
   ```
 
+- `--reuse` keeps the app and its test data from an earlier run on that Simulator and skips `test1Setup` (once it has
+  passed there), so one test takes well under a minute. `shot.sh "<path>"` uses it to save one screen: `testOpen` taps
+  the `/`-separated tabs and buttons from launch ("Kids/Leo/Day timeline"). A Simulator name means the newest iOS
+  runtime's device: "iPhone 18 Pro" is the default; "iPhone Air" exists on iOS 26.3 too.
 - It prints `TOUR saved <name>` for each screenshot, each test's time, and `TOUR missing <label>` for a button it
   couldn't find, which costs a scroll to the list's end and back. The helpers wait for what they need, never a fixed
   time, except a short settle before each screenshot: keep it that way when adding screens. The app runs with

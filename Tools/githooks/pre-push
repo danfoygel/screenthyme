@@ -1,0 +1,20 @@
+#!/bin/sh
+# Refuses a push to a branch whose PR is already merged (a merged PR can't be updated: branch from main for a new
+# one), and a branch name holding a family name (private-words). Reads "<local ref> <sha> <remote ref> <sha>" lines.
+words=$("$(dirname "$0")/private-words")
+while read -r _ local_sha remote_ref _; do
+  branch=${remote_ref#refs/heads/}
+  [ "$local_sha" = 0000000000000000000000000000000000000000 ] && continue  # a delete
+  if [ -n "$words" ] && printf '%s\n' "$branch" | grep -qiE "$words"; then
+    echo "pre-push: the branch name \"$branch\" holds a private word; this repo is public. Rename it first." >&2
+    exit 1
+  fi
+  if command -v gh >/dev/null 2>&1; then
+    state=$(gh pr view "$branch" --json state -q .state 2>/dev/null)
+    if [ "$state" = MERGED ]; then
+      echo "pre-push: $branch's PR is already merged. Branch from the latest main and open a new PR." >&2
+      exit 1
+    fi
+  fi
+done
+exit 0
