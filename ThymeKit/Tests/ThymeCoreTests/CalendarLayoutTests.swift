@@ -113,4 +113,16 @@ struct CalendarJoinTests {
         let blocks = [block(messages, at(16, 0), at(16, 2), 90), block(messages, at(16, 2, 30), at(16, 4), 80)]
         #expect(CalendarLayout.visible(blocks, minimum: 120).first?.seconds == 170)
     }
+
+    @Test func shortUseLeavesAnAppOutEvenAfterJoining() {
+        // Messages: two 40 s check-ins a minute apart join to 1 min 40 s, still under 2 min. YouTube's 10 min stays.
+        let blocks = [
+            block(messages, at(9, 0), at(9, 0).addingTimeInterval(40)),
+            block(messages, at(9, 1), at(9, 1).addingTimeInterval(60)),
+            block(youtube, at(10, 0), at(10, 10)),
+        ]
+        let shown = CalendarLayout.visible(blocks, minimum: CalendarLayout.shortUse)
+        #expect(Set(shown.map(\.itemID)) == [youtube])
+        #expect(Set(CalendarLayout.visible(blocks).map(\.itemID)) == [youtube, messages])
+    }
 }
