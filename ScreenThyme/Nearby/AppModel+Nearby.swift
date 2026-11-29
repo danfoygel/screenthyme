@@ -23,6 +23,7 @@ extension AppModel {
         nearby.bundleFor = { [unowned self] peer in nearbyBundle(for: peer) }
         nearby.received = { [unowned self] bundle, peer in receivedNearby(bundle, from: peer) }
         nearby.woken = { [unowned self] in nearbyWoken() }
+        nearby.idle = { [unowned self] in endNearbyWake("nothing left open") }
         nearby.start(configuration, background: background)
         if !background { endNearbyWake("foreground") }
         guard nearbyTicker == nil else { return }
@@ -56,8 +57,9 @@ extension AppModel {
     }
 
     /// Kid, in the background: a parent's phone asked for the Bluetooth channel, which woke this app. It stays awake
-    /// long enough to trade bundles, then closes the connection, so the parent's next dial (it rescans every 15 s)
-    /// wakes it again instead of talking to a suspended app.
+    /// while the two trade bundles: its first says goodbye too, and the parent's answer closes the connection, which
+    /// ends the wake (`NearbyLink.idle`), usually within seconds. The parent's next dial (it rescans every 15 s) wakes
+    /// it again. 20 s at most, closing what's still open then.
     private func nearbyWoken() {
         guard nearby.isBackground else { return }
         let state = switch UIApplication.shared.applicationState {

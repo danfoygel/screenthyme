@@ -825,12 +825,17 @@ the background, as does a kid's Wi-Fi side. A kid phone's Bluetooth side stays u
   wakes a suspended kid app, and relaunches one iOS ended (the peripheral manager's restore identifier;
   `didFinishLaunching` and `launched()` start the link Bluetooth-only when the app is in the background). Not after
   the kid swipes the app away.
-- Woken, the kid app holds a background task for 20 s: hellos, its bundle, an update. Then it sends `LinkBundle.bye`
-  and closes, since the parent never notices a channel closed from the kid's side; the parent closes too, drops the
-  Bluetooth connection and dials again at its next scan (≤ 15 s). A parent's Bluetooth connection silent for 45 s
-  closes anyway (one goodbye in four arrived 2 min late in the first test).
-- Tested with the kid's phone locked, its app in the background (and once ended by iOS) and Wi-Fi off: the parent
-  got fresh data every ~30 s. Each wake sends the whole bundle again (the sent filter is per connection), ~5 s.
+- Woken, the kid app holds a background task while the phones trade hellos and bundles. Its bundle carries
+  `LinkBundle.bye`, since the parent never notices a channel closed from the kid's side. The parent answers with its
+  own bye and closes, drops the Bluetooth connection and dials again at its next scan (≤ 15 s). The answer closes the
+  kid's side too, which ends the wake (`NearbyLink.idle`); 20 s at most. A parent's Bluetooth connection silent for
+  45 s closes anyway (one goodbye in four arrived 2 min late in a test).
+- Only what changed: a kid phone remembers what each parent's phone confirmed having (`LinkSentLedger`, the answer
+  to its bye), so a wake sends only newer records. A connection that ends without the answer confirms nothing, so the
+  next sends it all again; so does a kid app iOS ended (the ledger is in memory).
+- Tested with the kid's phone locked, its app in the background (and once ended by iOS) and Wi-Fi off. With a fixed
+  20 s wake and the whole bundle each time, the parent got fresh data every ~30 s, and the kid's phone was awake
+  ~20 s of each.
 - A scan for a backgrounded iPhone's service also reports other iPhones' backgrounded apps whose ids collide in iOS's
   compressed form; a device without our service twice running is skipped for 10 minutes (once isn't enough: a kid
   phone has none for a moment while it publishes a new channel, as after a relaunch for Bluetooth).

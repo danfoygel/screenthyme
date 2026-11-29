@@ -159,7 +159,8 @@ xcrun devicectl device process launch --device <udid> --terminate-existing com.d
   fires, which are ignored.
 - The nearby link (PLAN.md §17) runs while the app is open, over Wi-Fi (Bonjour) and Bluetooth (L2CAP) at once:
   kid phones listen, parent phones dial. A kid phone's Bluetooth side also runs in the background: a parent's phone
-  dialing wakes (or relaunches) the kid app for 20 s, which ends with a `bye`. It needs the family's `LinkKey`
+  dialing wakes (or relaunches) the kid app, which sends what the parent hasn't confirmed having and a `bye`; the
+  parent's answering `bye` ends the wake (20 s at most). It needs the family's `LinkKey`
   record, fetched once with the internet. Records sent nearby keep their CloudKit ids. Its events go to Application
   Support/nearby-diagnostics.txt, kept across launches.
 - **Bug reports go to a private GitHub repo, never this public one** (PLAN.md §18). Each phone files its own with the

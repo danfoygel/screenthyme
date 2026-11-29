@@ -138,6 +138,30 @@ struct LinkTests {
         #expect(decoded.bye == nil)
     }
 
+    @Test func ledgerSendsOnlyChangesOnceConfirmed() {
+        var ledger = LinkSentLedger()
+        var bundle = grantBundle
+        bundle.kids = [testKid]
+
+        // A connection that dropped before the other phone confirmed: the next one sends it all again.
+        var dropped = ledger.filter(for: "parent.Parent A")
+        #expect(dropped.unsent(bundle) == bundle)
+        var next = ledger.filter(for: "parent.Parent A")
+        #expect(next.unsent(bundle) == bundle)
+
+        // Confirmed: the next connection sends only what changed since.
+        ledger.confirm(next, for: "parent.Parent A")
+        var later = ledger.filter(for: "parent.Parent A")
+        #expect(later.unsent(bundle).isEmpty)
+        bundle.kids = [Kid(id: testKid.id, displayName: "Emma B")]
+        let changed = later.unsent(bundle)
+        #expect(changed.kids.count == 1 && changed.count == 1)
+
+        // Another phone hasn't confirmed anything.
+        var other = ledger.filter(for: "parent.Parent B")
+        #expect(other.unsent(bundle).count == bundle.count)
+    }
+
     /// A bundle from an older build, with camera matching's fields, still decodes: they're ignored.
     @Test func bundlesWithCameraMatchingDecode() throws {
         var json = try JSONSerialization.jsonObject(with: JSONEncoder.thyme.encode(grantBundle)) as! [String: Any]

@@ -58,6 +58,9 @@ final class NearbyLink {
     @ObservationIgnored var received: (LinkBundle, LinkHello) -> Void = { _, _ in }
     /// Kid phones: a parent's phone asked for the Bluetooth channel, which may have woken this app in the background.
     @ObservationIgnored var woken: () -> Void = {}
+    /// Kid phones in the background: the last connection closed, so the wake can end.
+    @ObservationIgnored var idle: () -> Void = {}
+    @ObservationIgnored private var ledger = LinkSentLedger()
     /// Kid phones in the background: Bluetooth only, as iOS suspends Wi-Fi.
     private(set) var isBackground = false
 
@@ -114,22 +117,29 @@ final class NearbyLink {
         status = .looking
     }
 
-    /// Closes every connection, keeping the listeners. Each ready one says so first (`LinkBundle.bye`), since the
-    /// other phone doesn't notice a Bluetooth channel closed from this side; it closes then and dials again. The
-    /// closing waits a second, so the goodbye can leave.
+    /// Closes every connection, keeping the listeners. Each ready one says goodbye first (`sayBye`); one that already
+    /// did just closes.
     func closeAll(_ reason: String) {
+        for (id, connection) in connections {
+            if connection.session.isReady, !connection.saidBye {
+                sayBye(id, connection, reason)
+            } else {
+                close(id, reason)
+            }
+        }
+    }
+
+    /// Says goodbye (`LinkBundle.bye`), since the other phone doesn't notice a Bluetooth channel closed from this
+    /// side, then closes a second later, so it can leave. The other phone answers with its own and closes too; a
+    /// parent's phone then dials again at its next scan.
+    private func sayBye(_ id: ObjectIdentifier, _ connection: Connection, _ reason: String) {
         var bye = LinkBundle()
         bye.bye = true
-        for (id, connection) in connections {
-            guard connection.session.isReady else {
-                close(id, reason)
-                continue
-            }
-            send(bye, on: connection, evenIfEmpty: true)
-            Task { [weak self] in
-                try? await Task.sleep(for: .seconds(1))
-                self?.close(id, reason)
-            }
+        connection.saidBye = true
+        send(bye, on: connection, evenIfEmpty: true)
+        Task { [weak self] in
+            try? await Task.sleep(for: .seconds(1))
+            self?.close(id, reason)
         }
     }
 
@@ -145,6 +155,7 @@ final class NearbyLink {
         for connection in connections.values { connection.transport.cancel() }
         connections = [:]
         peers = []
+        ledger = LinkSentLedger()
         configuration = nil
         isBackground = false
         status = .off
@@ -163,7 +174,9 @@ final class NearbyLink {
                 close(id, "silent for \(Int(Self.silenceLimit)) s")
             }
         }
-        for connection in connections.values where connection.session.isReady && isPreferred(connection) {
+        // Nothing after a goodbye: the other phone's answer confirms only what came before it.
+        for connection in connections.values
+        where connection.session.isReady && !connection.saidBye && isPreferred(connection) {
             send(bundleFor(connection.session.peer!), on: connection)
         }
         restartFailedWiFi()
@@ -183,7 +196,8 @@ final class NearbyLink {
     }
 
     private func send(_ bundle: LinkBundle, to accepts: (LinkHello) -> Bool) {
-        for connection in connections.values where connection.session.isReady && isPreferred(connection) {
+        for connection in connections.values
+        where connection.session.isReady && !connection.saidBye && isPreferred(connection) {
             if let peer = connection.session.peer, accepts(peer) { send(bundle, on: connection) }
         }
     }
@@ -349,9 +363,18 @@ final class NearbyLink {
         switch event {
         case let .hello(peer):
             log("hello from \(peer.role.rawValue) \(peer.name) over \(route.rawValue)")
+            // Only what this phone hasn't confirmed having, from earlier connections.
+            connection.filter = ledger.filter(for: Self.phone(peer))
             // A bundle, even an empty one, is what proves this phone to the peer. Only the preferred route carries data.
             if isPreferred(connection) {
-                send(bundleFor(peer), on: connection, evenIfEmpty: true)
+                var bundle = bundleFor(peer)
+                // A kid app woken in the background sends what's new and goodbye at once; the parent's answer ends
+                // the wake (`idle`).
+                if isBackground {
+                    bundle.bye = true
+                    connection.saidBye = true
+                }
+                send(bundle, on: connection, evenIfEmpty: true)
             } else {
                 send(LinkBundle(), on: connection, evenIfEmpty: true)
             }
@@ -367,8 +390,15 @@ final class NearbyLink {
                 peers.append(Peer(id: id, hello: peer, route: route, connectedAt: Date(), lastReceivedAt: Date()))
             }
             if !bundle.isEmpty { received(bundle, peer) }
-            // Closing drops a Bluetooth connection too (`BluetoothRadio.disconnect`), so the next scan dials again.
-            if bundle.bye == true { close(id, "the other phone said bye") }
+            guard bundle.bye == true else { return }
+            if connection.saidBye {
+                // The answer to ours: the other phone has everything this connection carried.
+                ledger.confirm(connection.filter, for: Self.phone(peer))
+                close(id, "goodbye confirmed")
+            } else {
+                // Closing drops a Bluetooth connection too (`BluetoothRadio.disconnect`), so the next scan dials again.
+                sayBye(id, connection, "the other phone said bye")
+            }
         }
     }
 
@@ -404,6 +434,7 @@ final class NearbyLink {
         log("\(connection.transport.route.rawValue) \(connection.transport.label) closed: \(reason)")
         connection.transport.cancel()
         peers.removeAll { $0.id == id }
+        if isBackground, connections.isEmpty { idle() }
     }
 
     // MARK: - Diagnostics
@@ -471,6 +502,8 @@ private final class Connection {
     var filter = LinkSentFilter()
     /// The last bundle from the other phone, or the opening (`NearbyLink.silenceLimit`).
     var lastReceivedAt = Date()
+    /// This phone sent `bye` here: it sends nothing more, and the other phone's `bye` is the answer.
+    var saidBye = false
 
     init(transport: any LinkTransport, dialKey: AnyHashable?, session: LinkSession) {
         Self.count += 1

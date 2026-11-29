@@ -90,6 +90,26 @@ public struct LinkBundle: Codable, Sendable, Hashable {
     }
 }
 
+/// What each other phone is known to have, across connections, so a kid phone woken for a few seconds sends only
+/// what changed. A connection's filter counts only once the other phone confirmed it got everything (its `bye` in
+/// answer to ours): one that drops mid-bundle sends it all again next time. In memory only, since a filter's
+/// hashes hold for one process.
+public struct LinkSentLedger: Sendable {
+    private var confirmed: [String: LinkSentFilter] = [:]
+
+    public init() {}
+
+    /// Where a new connection to this phone starts.
+    public func filter(for phone: String) -> LinkSentFilter {
+        confirmed[phone] ?? LinkSentFilter()
+    }
+
+    /// The other phone has what this connection's filter saw.
+    public mutating func confirm(_ filter: LinkSentFilter, for phone: String) {
+        confirmed[phone] = filter
+    }
+}
+
 /// What a connection already carried, so later bundles hold only new or changed records.
 public struct LinkSentFilter: Sendable {
     private var sent: [String: Int] = [:]
