@@ -35,7 +35,7 @@ struct TimelineLanes: View {
                     }
                 }
                 ForEach(lanes, id: \.self) { item in
-                    lane(title: ItemName(item: items[item]), height: 14) { width in
+                    lane(title: ItemName(item: items[item], iconSlot: 22), height: 14) { width in
                         ForEach(timeline.blocks.filter { $0.itemID == item }) { block in
                             bar(start: block.start, end: block.end, width: width, height: 14)
                                 .fill(tint.opacity(0.25 + 0.75 * block.intensity))
