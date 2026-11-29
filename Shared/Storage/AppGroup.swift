@@ -72,6 +72,8 @@ enum AppGroup {
     static var enforcementURL: URL { container.appending(path: "enforcement.json") }
     /// DeviceActivity registrations made by the `Enforcer`: activity name → signature.
     static var enforcementActivitiesURL: URL { container.appending(path: "enforcement-activities.json") }
+    /// The names of the DeviceActivity activities the `Enforcer` last wanted, whether or not they registered.
+    static var enforcementWantedURL: URL { container.appending(path: "enforcement-wanted.json") }
     /// Encoded ApplicationTokens Downtime and limits never shield: ScreenThyme's own, from the app scan.
     static var exemptTokensURL: URL { container.appending(path: "exempt-tokens.json") }
     /// When the `Enforcer` emptied the overflow stores from before `ShieldBudget`, once per phone.

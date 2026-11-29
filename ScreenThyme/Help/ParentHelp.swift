@@ -226,6 +226,9 @@ extension ScreenHelp {
                 "Below that: the phone's battery, with when it was read, then Screen Time access, the settings "
                     + "your kid could turn off, and the app version, as of the last heartbeat. **Waiting to upload** is how much use the "
                     + "phone still had to send then, with when that was; a fresh heartbeat brings it up to date.",
+                "**Schedules** is **on** when the phone runs exactly the schedules it should: the wake alarm that "
+                    + "notices each minute of use, and one for each Downtime and limit. Otherwise it says what's "
+                    + "off: the wake alarm stopped, or some missing or extra.",
                 "**Seen**, **Raw usage** and **Raw location** show what the phone sent in detail. **Seen** counts "
                     + "each app, website and category in Apple's data once.",
                 "The matches rows count the apps, websites and categories from the app scan, and how many of them "
