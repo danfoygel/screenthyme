@@ -142,7 +142,7 @@ struct KidSettingsView: View {
                     }
                 }
                 Button("Ping now") { Task { await model.ping(kid) } }
-                NavigationLink("Apps seen (\(model.data.items(for: kid.id).count))") { TrackedItemsView(kid: kid) }
+                NavigationLink("Seen (\(TrackedItem.seenSummary(model.data.items(for: kid.id).values)))") { TrackedItemsView(kid: kid) }
                 NavigationLink("Raw usage") {
                     RawUsageView(items: model.data.items(for: kid.id), samples: { model.data.samples(kid: kid.id, day: $0) },
                                  day: DayKey(Date()))
@@ -334,32 +334,47 @@ struct RuleEditor: View {
     }
 }
 
-/// Every app and website seen on the kid's phone, as this device renders it (Apple's label if it can, S2).
+/// Every app, website and category in Apple's data from the kid's phone, as this device renders it (Apple's label if
+/// it can, S2), then the scan's items that still have a token. The per-kind counts match the "Seen" row.
 struct TrackedItemsView: View {
     @Environment(AppModel.self) private var model
     let kid: Kid
 
     var body: some View {
         let items = model.data.items(for: kid.id).values
+        let scanned = items.filter { $0.isScanned && $0.tokenData != nil }
+            .sorted { ($0.kind.rawValue, $0.firstSeen, $0.identifier) < ($1.kind.rawValue, $1.firstSeen, $1.identifier) }
         List {
             ForEach(ItemKind.allCases, id: \.self) { kind in
-                let group = items.filter { $0.kind == kind }.sorted { $0.displayName.lowercased() < $1.displayName.lowercased() }
+                let group = items.filter { $0.kind == kind && !$0.isScanned }
+                    .sorted { $0.displayName.lowercased() < $1.displayName.lowercased() }
                 if !group.isEmpty {
                     Section("\(kind.pluralTitle) · \(group.count)") {
-                        ForEach(group) { item in
-                            ItemDetailsLink(item: item) {
-                                VStack(alignment: .leading) {
-                                    ItemName(item: item)
-                                    Text(item.identifier).font(.caption).foregroundStyle(.secondary)
-                                }
-                            }
-                        }
+                        ForEach(group) { row($0) }
                     }
+                }
+            }
+            if !scanned.isEmpty {
+                Section {
+                    ForEach(scanned) { row($0) }
+                } header: {
+                    Text("From the app scan · \(scanned.count)")
+                } footer: {
+                    Text("Each is the same app, website or category as one above, with the token Downtime and limits need.")
                 }
             }
         }
         .navigationTitle("\(kid.displayName)'s apps")
         .bugButton(help: .appsSeen)
+    }
+
+    private func row(_ item: TrackedItem) -> some View {
+        ItemDetailsLink(item: item) {
+            VStack(alignment: .leading) {
+                ItemName(item: item)
+                Text(item.identifier).font(.caption).foregroundStyle(.secondary)
+            }
+        }
     }
 }
 

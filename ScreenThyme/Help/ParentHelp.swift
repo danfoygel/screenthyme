@@ -159,8 +159,11 @@ extension ScreenHelp {
                     + "reported. **Ping now** asks it to check in at once, though the request may not get through.",
                 "Below that: the phone's battery, Screen Time access, the settings your kid could turn off, and "
                     + "the app version.",
-                "**Apps seen**, **Raw usage** and **Raw location** show what the phone sent in detail. The matches "
-                    + "lists show which apps limits can count."
+                "**Seen**, **Raw usage** and **Raw location** show what the phone sent in detail. **Seen** counts "
+                    + "each app, website and category in Apple's data once.",
+                "The matches rows count the apps, websites and categories from the app scan, and how many of them "
+                    + "are matched to one in Apple's data, which is what limits need. Each row's total is at most "
+                    + "that kind's **Seen** count."
             ),
             topic(
                 "Parent controls on your kid's phone",
@@ -219,13 +222,20 @@ extension ScreenHelp {
 
     static let appsSeen = ScreenHelp(
         "Apps seen",
-        summary: "Every app, website and category your kid's phone has reported, grouped by kind.",
+        summary: "Every app, website and category in Apple's data from your kid's phone, grouped by kind. The "
+            + "counts match the **Seen** row.",
         [
             topic(
                 "What you see",
                 "Each one's name, with the identifier Apple uses for it underneath (an app's ID or a website's "
                     + "address).",
                 "Tap one for its details: its use, groups, limits and requests for more time."
+            ),
+            topic(
+                "From the app scan",
+                "The apps, websites and categories the app scan on your kid's phone found. Each is the same as "
+                    + "one above, with the token Downtime and limits need, so they aren't counted again.",
+                "Ones left over from an earlier scan aren't shown."
             ),
         ]
     )

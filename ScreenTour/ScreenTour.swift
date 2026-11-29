@@ -365,7 +365,7 @@ final class ScreenTour: XCTestCase {
 
     func test4Rules() {
         openLeo("Rules and health")
-        tap("Apps seen")
+        tap("Seen (")
         snap("p-apps")
         back()
         tap("Raw usage")
