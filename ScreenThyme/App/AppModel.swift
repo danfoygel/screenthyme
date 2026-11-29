@@ -4,6 +4,7 @@ import FamilyControls
 import Foundation
 import Observation
 import ThymeCore
+import UIKit
 
 /// App-wide state and actions. A singleton so the app and scene delegates (pushes, share links) can reach it.
 @MainActor @Observable
@@ -17,6 +18,8 @@ final class AppModel {
     /// This phone's reports of problems, until filed on GitHub (PLAN.md §18).
     let bugReports = BugReportQueue()
     @ObservationIgnored var nearbyTicker: Task<Void, Never>?
+    /// Kid, in the background: the time a parent's phone woke this app for (`AppModel+Nearby`).
+    @ObservationIgnored var nearbyWake: (task: UIBackgroundTaskIdentifier, end: Task<Void, Never>)?
     /// Parent controls (`AppModel+Nearby`). Kid: unlocked by a parent's phone nearby, in memory only, so they lock
     /// when the app leaves the foreground. Parent: each kid phone's, unlocked until then, as it last said.
     var parentUnlock: ParentUnlock?
@@ -67,8 +70,9 @@ final class AppModel {
 
     /// Called by both the launch task and the scene becoming active; only one runs at a time.
     func launched() async {
-        // First, and with no network calls before it: the point is to work offline.
-        updateNearby()
+        // First, and with no network calls before it: the point is to work offline. A relaunch in the background
+        // (for Bluetooth) runs this too, as the window appears: the link stays Bluetooth-only then.
+        updateNearby(background: UIApplication.shared.applicationState == .background)
         guard !isLaunching else { return }
         isLaunching = true
         defer { isLaunching = false }

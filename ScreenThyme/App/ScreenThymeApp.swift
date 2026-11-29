@@ -21,8 +21,9 @@ struct ScreenThymeApp: App {
             } else if phase == .background {
                 // Before the link closes, so a parent's phone hears of it.
                 AppModel.shared.lockParentControls()
-                // iOS suspends the sockets anyway; closing them lets the other phone notice at once.
-                AppModel.shared.stopNearby()
+                // iOS suspends the sockets anyway; closing them lets the other phone notice at once. A kid phone
+                // keeps Bluetooth, which a parent's phone dialing wakes.
+                AppModel.shared.nearbyEnteredBackground()
                 if AppModel.shared.isKid {
                     // Counts the time the kid spent looking at the app.
                     EnergyMeter.record(.app, isCallback: false)
@@ -43,6 +44,9 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
         if SharedConfig.load().role == .kid {
             // A relaunch for a geofence crossing or a visit has no scene: pick the event up here.
             PlaceWatcher.shared.start()
+            // Any background launch (Bluetooth's included, by `BluetoothRadio.restoreIdentifier`): be reachable
+            // nearby. A launch into the foreground starts the link when the scene does.
+            if application.applicationState == .background { AppModel.shared.updateNearby(background: true) }
         }
         return true
     }

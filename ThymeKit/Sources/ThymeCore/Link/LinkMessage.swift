@@ -55,6 +55,10 @@ public struct LinkBundle: Codable, Sendable, Hashable {
     /// Parent controls (`ParentUnlock`), sent at once rather than every 15 s, and never filtered. Optional, so a bundle
     /// from a build without it still opens.
     public var unlock: [LinkUnlock]?
+    /// The sender is about to close this connection (a kid app's background wake is over): the other phone closes it
+    /// too and dials again. Closing a Bluetooth channel from the kid's side alone goes unnoticed. Never filtered, not
+    /// a record. Optional, so a bundle from a build without it still opens.
+    public var bye: Bool?
 
     public init() {}
 
@@ -107,6 +111,7 @@ public struct LinkSentFilter: Sendable {
         out.policies = filter(bundle.policies, "Policy", id: \.kidID)
         out.grants = filter(bundle.grants, "TimeGrant", id: \.requestID)
         out.unlock = bundle.unlock
+        out.bye = bundle.bye
         out.extraMinutes = bundle.extraMinutes.map { filter($0, "ExtraMinuteUse", id: \.id) }
         out.limitsReached = bundle.limitsReached.map { filter($0, "LimitReached", id: \.id) }
         return out

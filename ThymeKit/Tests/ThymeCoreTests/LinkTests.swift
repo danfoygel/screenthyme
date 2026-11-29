@@ -124,6 +124,20 @@ struct LinkTests {
         #expect(filter.unsent(bundle).count == 2)
     }
 
+    @Test func byeIsNeverFilteredAndIsNoRecord() throws {
+        var filter = LinkSentFilter()
+        _ = filter.unsent(grantBundle)
+        var bye = grantBundle
+        bye.bye = true
+        let unsent = filter.unsent(bye)
+        #expect(unsent.bye == true && unsent.isEmpty)
+        #expect(filter.unsent(bye).bye == true)
+
+        // An older build's bundle has no `bye`.
+        let decoded = try JSONDecoder.thyme.decode(LinkBundle.self, from: JSONEncoder.thyme.encode(grantBundle))
+        #expect(decoded.bye == nil)
+    }
+
     /// A bundle from an older build, with camera matching's fields, still decodes: they're ignored.
     @Test func bundlesWithCameraMatchingDecode() throws {
         var json = try JSONSerialization.jsonObject(with: JSONEncoder.thyme.encode(grantBundle)) as! [String: Any]

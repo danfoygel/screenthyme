@@ -7,8 +7,14 @@ import ThymeCore
 /// service, reads the number and opens the channel, a plain byte stream. The service and characteristic ids are derived
 /// from the family secret, so other families' phones never look for them. No Bluetooth pairing: `LinkSession`
 /// encrypts and authenticates, as on Wi-Fi.
+///
+/// A kid phone keeps this in the background too (`bluetooth-peripheral`). The channel number has no stored value, so
+/// iOS asks the app for it: a parent's read wakes a suspended kid app (or relaunches one iOS ended, by the restore
+/// identifier), which then answers on the channel (`NearbyLink.woken`).
 @MainActor
 final class BluetoothRadio: NSObject {
+    static let restoreIdentifier = "nearby.kid"
+
     private weak var link: NearbyLink?
     private let serviceID: CBUUID
     private let channelID: CBUUID
@@ -19,6 +25,11 @@ final class BluetoothRadio: NSObject {
     private var centralManager: CBCentralManager?
     /// Kid phones being connected or connected, held so CoreBluetooth keeps them.
     private var peripherals: [UUID: CBPeripheral] = [:]
+    /// Devices a scan reported that had no ScreenThyme service, and when: skipped for `lookalikeTime`. A scan for a
+    /// service backgrounded iPhones advertise also reports other iPhones' backgrounded apps whose ids happen to match
+    /// iOS's compressed form of ours.
+    private var lookalikes: [UUID: Date] = [:]
+    private static let lookalikeTime: TimeInterval = 600
 
     init(link: NearbyLink, configuration: NearbyLink.Configuration) {
         self.link = link
@@ -27,7 +38,9 @@ final class BluetoothRadio: NSObject {
         super.init()
         // The first of these on a phone asks for Bluetooth access.
         switch configuration.role {
-        case .kid: peripheralManager = CBPeripheralManager(delegate: self, queue: nil)
+        case .kid:
+            peripheralManager = CBPeripheralManager(delegate: self, queue: nil,
+                                                    options: [CBPeripheralManagerOptionRestoreIdentifierKey: Self.restoreIdentifier])
         case .parent: centralManager = CBCentralManager(delegate: self, queue: nil)
         }
     }
@@ -89,8 +102,8 @@ extension BluetoothRadio: @preconcurrency CBPeripheralManagerDelegate {
             return
         }
         psm = PSM
-        let characteristic = CBMutableCharacteristic(type: channelID, properties: [.read],
-                                                     value: withUnsafeBytes(of: PSM.bigEndian) { Data($0) },
+        // No value: iOS forwards each read to the app (`didReceiveRead`), waking it in the background.
+        let characteristic = CBMutableCharacteristic(type: channelID, properties: [.read], value: nil,
                                                      permissions: [.readable])
         let service = CBMutableService(type: serviceID, primary: true)
         service.characteristics = [characteristic]
@@ -105,7 +118,31 @@ extension BluetoothRadio: @preconcurrency CBPeripheralManagerDelegate {
         peripheral.startAdvertising([CBAdvertisementDataServiceUUIDsKey: [serviceID]])
     }
 
+    /// A relaunch for Bluetooth restores the last process's service and advertising; its channel is gone, so start
+    /// over (`peripheralManagerDidUpdateState` publishes a new one).
+    func peripheralManager(_ peripheral: CBPeripheralManager, willRestoreState dict: [String: Any]) {
+        link?.log("Bluetooth restored after a relaunch")
+        peripheral.stopAdvertising()
+        peripheral.removeAllServices()
+    }
+
+    func peripheralManager(_ peripheral: CBPeripheralManager, didReceiveRead request: CBATTRequest) {
+        guard request.characteristic.uuid == channelID, let psm else {
+            return peripheral.respond(to: request, withResult: .attributeNotFound)
+        }
+        let value = withUnsafeBytes(of: psm.bigEndian) { Data($0) }
+        guard request.offset <= value.count else { return peripheral.respond(to: request, withResult: .invalidOffset) }
+        request.value = value.subdata(in: request.offset..<value.count)
+        peripheral.respond(to: request, withResult: .success)
+        link?.woken()
+    }
+
     func peripheralManagerDidStartAdvertising(_ peripheral: CBPeripheralManager, error: (any Error)?) {
+        // After a relaunch iOS keeps advertising the restored service's id, which is the same.
+        if let error = error as? CBError, error.code == .alreadyAdvertising {
+            link?.log("Bluetooth advertising (kept from before the relaunch), channel \(psm ?? 0)")
+            return
+        }
         link?.log(error.map { "Bluetooth advertising: \($0)" } ?? "Bluetooth advertising, channel \(psm ?? 0)")
     }
 
@@ -129,6 +166,7 @@ extension BluetoothRadio: @preconcurrency CBCentralManagerDelegate {
     func centralManager(_ central: CBCentralManager, didDiscover peripheral: CBPeripheral,
                         advertisementData: [String: Any], rssi RSSI: NSNumber) {
         guard peripherals[peripheral.identifier] == nil, link?.isDialing(peripheral.identifier) != true else { return }
+        if let at = lookalikes[peripheral.identifier], Date().timeIntervalSince(at) < Self.lookalikeTime { return }
         link?.log("Bluetooth found \(peripheral.identifier.uuidString.prefix(8)), signal \(RSSI) dBm")
         peripherals[peripheral.identifier] = peripheral
         peripheral.delegate = self
@@ -153,7 +191,10 @@ extension BluetoothRadio: @preconcurrency CBCentralManagerDelegate {
 extension BluetoothRadio: @preconcurrency CBPeripheralDelegate {
     func peripheral(_ peripheral: CBPeripheral, didDiscoverServices error: (any Error)?) {
         guard let service = peripheral.services?.first(where: { $0.uuid == serviceID }) else {
-            return disconnect(peripheral, "no ScreenThyme service")
+            // A discovery that failed says nothing about the device; one that worked without our service does.
+            if error == nil { lookalikes[peripheral.identifier] = Date() }
+            return disconnect(peripheral, error.map { "services: \($0)" }
+                              ?? "no ScreenThyme service, skipped for \(Int(Self.lookalikeTime / 60)) min")
         }
         peripheral.discoverCharacteristics([channelID], for: service)
     }

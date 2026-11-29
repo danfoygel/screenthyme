@@ -9,6 +9,8 @@ import ThymeCore
 /// - Bluetooth: an L2CAP channel (`BluetoothRadio`), for when Wi-Fi is off.
 /// Kid phones listen and advertise; parent phones find them and connect. A phone reachable both ways gets updates over
 /// Wi-Fi only; the Bluetooth connection stays open in case Wi-Fi drops. Only while the app is open: iOS suspends it.
+/// The exception is a kid phone's Bluetooth side, which stays up in the background (`isBackground`): a parent's
+/// phone dialing wakes the kid app for a short while (`woken`), long enough to send what's new.
 ///
 /// What goes over a connection is the owner's business (`AppModel+Nearby`); this class moves bundles and keeps
 /// `LinkSession` (encryption, the hello exchange) and a `LinkSentFilter` per connection.
@@ -54,6 +56,10 @@ final class NearbyLink {
     /// What to send a peer now; the link drops what it already sent on that connection.
     @ObservationIgnored var bundleFor: (LinkHello) -> LinkBundle = { _ in LinkBundle() }
     @ObservationIgnored var received: (LinkBundle, LinkHello) -> Void = { _, _ in }
+    /// Kid phones: a parent's phone asked for the Bluetooth channel, which may have woken this app in the background.
+    @ObservationIgnored var woken: () -> Void = {}
+    /// Kid phones in the background: Bluetooth only, as iOS suspends Wi-Fi.
+    private(set) var isBackground = false
 
     @ObservationIgnored private(set) var configuration: Configuration?
     @ObservationIgnored private var listener: NWListener?
@@ -61,7 +67,8 @@ final class NearbyLink {
     @ObservationIgnored private var found: [NWEndpoint: NWBrowser.Result] = [:]
     @ObservationIgnored private var bluetooth: BluetoothRadio?
     @ObservationIgnored private var connections: [ObjectIdentifier: Connection] = [:]
-    @ObservationIgnored private var diagnostics: [String] = []
+    /// Kept across launches: a relaunch in the background for Bluetooth would otherwise lose the last one's events.
+    @ObservationIgnored private var diagnostics = NearbyLink.savedDiagnostics()
 
     var isRunning: Bool { configuration != nil }
 
@@ -69,19 +76,61 @@ final class NearbyLink {
         peers.contains { $0.hello.kidID == kid }
     }
 
-    /// Starts or restarts for this configuration; if it's already running with it, only replaces a failed Wi-Fi side.
-    func start(_ configuration: Configuration) {
-        guard configuration != self.configuration else { return restartFailedWiFi() }
+    /// Starts or restarts for this configuration; if it's already running with it, only replaces a failed Wi-Fi side
+    /// (and brings back Wi-Fi after the background). `background`: a kid app iOS launched in the background, for
+    /// Bluetooth or anything else.
+    func start(_ configuration: Configuration, background: Bool = false) {
+        guard configuration != self.configuration else {
+            if !background, isBackground {
+                log("foreground")
+                isBackground = false
+            }
+            return restartFailedWiFi()
+        }
         stop()
         self.configuration = configuration
+        // A parent phone launched in the background runs as it always did; only kid phones stay up there.
+        isBackground = background && configuration.role == .kid
         status = .looking
         log("start \(configuration.role.rawValue) family \(configuration.key.familyTag)"
-            + (configuration.kidID.map { ", service \(configuration.key.serviceName(kid: $0))" } ?? ""))
+            + (configuration.kidID.map { ", service \(configuration.key.serviceName(kid: $0))" } ?? "")
+            + (background ? ", in the background" : ""))
         switch configuration.role {
-        case .kid: listen(configuration)
+        case .kid: if !background { listen(configuration) }
         case .parent: browse(configuration)
         }
         bluetooth = BluetoothRadio(link: self, configuration: configuration)
+    }
+
+    /// A kid phone leaving the foreground: Wi-Fi stops (iOS would suspend it) and every connection closes, so a
+    /// parent's phone notices and dials again over Bluetooth, which wakes this app.
+    func enterBackground() {
+        guard isRunning, configuration?.role == .kid else { return stop() }
+        log("background: Bluetooth only")
+        isBackground = true
+        listener?.cancel()
+        listener = nil
+        closeAll("app in the background")
+        status = .looking
+    }
+
+    /// Closes every connection, keeping the listeners. Each ready one says so first (`LinkBundle.bye`), since the
+    /// other phone doesn't notice a Bluetooth channel closed from this side; it closes then and dials again. The
+    /// closing waits a second, so the goodbye can leave.
+    func closeAll(_ reason: String) {
+        var bye = LinkBundle()
+        bye.bye = true
+        for (id, connection) in connections {
+            guard connection.session.isReady else {
+                close(id, reason)
+                continue
+            }
+            send(bye, on: connection, evenIfEmpty: true)
+            Task { [weak self] in
+                try? await Task.sleep(for: .seconds(1))
+                self?.close(id, reason)
+            }
+        }
     }
 
     func stop() {
@@ -97,12 +146,23 @@ final class NearbyLink {
         connections = [:]
         peers = []
         configuration = nil
+        isBackground = false
         status = .off
         bluetoothProblem = nil
     }
 
+    /// A kid phone's heartbeat changes every 15 s, so a parent hears from it at least that often on the route that
+    /// carries updates; longer is a Bluetooth connection that ended unnoticed (a goodbye that never came).
+    static let silenceLimit: TimeInterval = 45
+
     /// Sends every connected phone what changed since its last bundle; parents also re-dial phones they lost.
     func sendUpdates() {
+        if configuration?.role == .parent {
+            for (id, connection) in connections where connection.transport.route == .bluetooth
+                && isPreferred(connection) && Date().timeIntervalSince(connection.lastReceivedAt) > Self.silenceLimit {
+                close(id, "silent for \(Int(Self.silenceLimit)) s")
+            }
+        }
         for connection in connections.values where connection.session.isReady && isPreferred(connection) {
             send(bundleFor(connection.session.peer!), on: connection)
         }
@@ -131,7 +191,7 @@ final class NearbyLink {
     /// A failed listener or browser stays failed: after a suspension iOS can drop its connection to the Bonjour daemon
     /// (`DefunctConnection`). Its state handler dropped it; make a new one.
     private func restartFailedWiFi() {
-        guard let configuration, listener == nil, browser == nil else { return }
+        guard let configuration, !isBackground, listener == nil, browser == nil else { return }
         log("restart Wi-Fi")
         switch configuration.role {
         case .kid: listen(configuration)
@@ -297,14 +357,18 @@ final class NearbyLink {
             }
         case let .bundle(bundle):
             guard let peer = connection.session.peer else { return }
-            log("bundle from \(peer.name) over \(route.rawValue): \(bundle.count) records")
+            log("bundle from \(peer.name) over \(route.rawValue): \(bundle.count) records"
+                + (bundle.bye == true ? ", bye" : ""))
             let id = ObjectIdentifier(connection)
+            connection.lastReceivedAt = Date()
             if let index = peers.firstIndex(where: { $0.id == id }) {
                 peers[index].lastReceivedAt = Date()
             } else {
                 peers.append(Peer(id: id, hello: peer, route: route, connectedAt: Date(), lastReceivedAt: Date()))
             }
             if !bundle.isEmpty { received(bundle, peer) }
+            // Closing drops a Bluetooth connection too (`BluetoothRadio.disconnect`), so the next scan dials again.
+            if bundle.bye == true { close(id, "the other phone said bye") }
         }
     }
 
@@ -349,8 +413,16 @@ final class NearbyLink {
     func log(_ line: String) {
         diagnostics.append("\(Date().formatted(.iso8601)) \(line)")
         if diagnostics.count > 400 { diagnostics.removeFirst(diagnostics.count - 400) }
-        let url = URL.applicationSupportDirectory.appending(path: "nearby-diagnostics.txt")
-        try? diagnostics.joined(separator: "\n").write(to: url, atomically: true, encoding: .utf8)
+        try? diagnostics.joined(separator: "\n").write(to: Self.diagnosticsURL, atomically: true, encoding: .utf8)
+    }
+
+    private nonisolated static var diagnosticsURL: URL {
+        URL.applicationSupportDirectory.appending(path: "nearby-diagnostics.txt")
+    }
+
+    private nonisolated static func savedDiagnostics() -> [String] {
+        guard let text = try? String(contentsOf: diagnosticsURL, encoding: .utf8) else { return [] }
+        return text.split(separator: "\n").suffix(400).map(String.init)
     }
 
     // MARK: - Setup
@@ -397,6 +469,8 @@ private final class Connection {
     let serial: Int
     var session: LinkSession
     var filter = LinkSentFilter()
+    /// The last bundle from the other phone, or the opening (`NearbyLink.silenceLimit`).
+    var lastReceivedAt = Date()
 
     init(transport: any LinkTransport, dialKey: AnyHashable?, session: LinkSession) {
         Self.count += 1

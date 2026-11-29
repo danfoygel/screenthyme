@@ -1,12 +1,14 @@
 import Foundation
 import ThymeCore
+import UIKit
 
 /// What goes over the nearby link (PLAN.md §17). Kid → parent: today's and yesterday's usage, a fresh heartbeat,
 /// alerts and requests for more time. Parent → kid: that kid's rules, policy and answers. Received records go where
 /// CloudKit's copies would, and CloudKit's copies overwrite them later (same ids).
 extension AppModel {
-    /// Runs the link while this phone is open, has a role and has the family's secret.
-    func updateNearby() {
+    /// Runs the link while this phone is open, has a role and has the family's secret; a kid phone's Bluetooth side
+    /// runs in the background too. `background`: iOS launched this kid app in the background.
+    func updateNearby(background: Bool = false) {
         guard let key = data.linkKey, config.family != nil else { return stopNearby() }
         let configuration: NearbyLink.Configuration
         switch config.role {
@@ -20,15 +22,18 @@ extension AppModel {
         }
         nearby.bundleFor = { [unowned self] peer in nearbyBundle(for: peer) }
         nearby.received = { [unowned self] bundle, peer in receivedNearby(bundle, from: peer) }
-        nearby.start(configuration)
+        nearby.woken = { [unowned self] in nearbyWoken() }
+        nearby.start(configuration, background: background)
+        if !background { endNearbyWake("foreground") }
         guard nearbyTicker == nil else { return }
         nearbyTicker = Task { [weak self] in
             var lastSample = Date.distantPast
             while !Task.isCancelled {
                 try? await Task.sleep(for: .seconds(15))
                 guard let self, nearby.isRunning else { return }
-                // Fresher numbers for a parent watching: the extension samples only every minute of use.
-                if isKid, !nearby.peers.isEmpty, Date().timeIntervalSince(lastSample) >= 60 {
+                // Fresher numbers for a parent watching: the extension samples only every minute of use. Not in the
+                // background, where Apple's data can take longer than the wake lasts.
+                if isKid, !nearby.isBackground, !nearby.peers.isEmpty, Date().timeIntervalSince(lastSample) >= 60 {
                     lastSample = Date()
                     await sampleNow()
                 }
@@ -40,7 +45,53 @@ extension AppModel {
     func stopNearby() {
         nearbyTicker?.cancel()
         nearbyTicker = nil
+        endNearbyWake("stopped")
         nearby.stop()
+    }
+
+    /// The app left the foreground: a kid phone keeps Bluetooth, a parent phone stops (iOS suspends it anyway).
+    func nearbyEnteredBackground() {
+        guard isKid, nearby.isRunning else { return stopNearby() }
+        nearby.enterBackground()
+    }
+
+    /// Kid, in the background: a parent's phone asked for the Bluetooth channel, which woke this app. It stays awake
+    /// long enough to trade bundles, then closes the connection, so the parent's next dial (it rescans every 15 s)
+    /// wakes it again instead of talking to a suspended app.
+    private func nearbyWoken() {
+        guard nearby.isBackground else { return }
+        let state = switch UIApplication.shared.applicationState {
+        case .active: "active"
+        case .inactive: "inactive"
+        case .background: "background"
+        @unknown default: "?"
+        }
+        nearby.log("woken by a parent's phone: app \(state), \(Int(min(UIApplication.shared.backgroundTimeRemaining, 999))) s left")
+        guard nearbyWake == nil else { return }
+        let task = UIApplication.shared.beginBackgroundTask(withName: "nearby") { [weak self] in
+            MainActor.assumeIsolated { self?.endNearbyWake("out of background time", now: true) }
+        }
+        let end = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(20))
+            guard !Task.isCancelled else { return }
+            self?.endNearbyWake("background wake over")
+        }
+        nearbyWake = (task, end)
+    }
+
+    /// Ends the wake. In the background the connections say bye and close; the app stays awake 2 s more for that,
+    /// unless iOS is out of time for it (`now`).
+    func endNearbyWake(_ reason: String, now: Bool = false) {
+        guard let wake = nearbyWake else { return }
+        nearbyWake = nil
+        wake.end.cancel()
+        guard nearby.isBackground else { return UIApplication.shared.endBackgroundTask(wake.task) }
+        nearby.closeAll(reason)
+        if now { return UIApplication.shared.endBackgroundTask(wake.task) }
+        Task {
+            try? await Task.sleep(for: .seconds(2))
+            UIApplication.shared.endBackgroundTask(wake.task)
+        }
     }
 
     private func nearbyBundle(for peer: LinkHello) -> LinkBundle {
@@ -174,6 +225,8 @@ extension AppModel {
     private func receivedUnlock(_ message: LinkUnlock, from peer: LinkHello) {
         switch (config.role, peer.role, message) {
         case let (.kid, .parent, .unlock(minutes, name)):
+            // Parent controls open only on a phone in use; they'd lock again in the foreground's absence anyway.
+            guard !nearby.isBackground else { return }
             unlockParentControls(minutes: minutes, by: name)
         case (.kid, .parent, .lock):
             lockParentControls()
