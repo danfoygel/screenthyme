@@ -4,12 +4,20 @@ import ThymeCore
 // Usage: thyme-inspect <journal-YYYY-MM-DD.jsonl> [samples.jsonl] [items.json] [Places/]
 // Files as copied off a kid phone (App Group Library/ScreenThyme: Journal/, Outbox/samples.jsonl, items.json, and the
 // location test's Places/, PLAN.md §19).
-// Prints the day in the Mac's time zone, which should match the phone's.
+// Prints the day in the Mac's time zone, which should match the phone's. Other subcommands: Commands.swift.
 
 let arguments = CommandLine.arguments
 guard arguments.count >= 2 else {
     print("usage: thyme-inspect <journal-YYYY-MM-DD.jsonl> [samples.jsonl] [items.json] [Places/]")
+    print("       thyme-inspect mirror|items|journal|show … (Commands.swift)")
     exit(1)
+}
+if let command = Commands.all[arguments[1]] {
+    do { try command(Array(arguments.dropFirst(2))) } catch {
+        print(error)
+        exit(1)
+    }
+    exit(0)
 }
 let journalURL = URL(filePath: arguments[1])
 let dayString = journalURL.deletingPathExtension().lastPathComponent.replacingOccurrences(of: "journal-", with: "")

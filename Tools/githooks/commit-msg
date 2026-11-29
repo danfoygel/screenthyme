@@ -1,0 +1,8 @@
+#!/bin/sh
+# Refuses a commit message holding a family name or phone UDID (private-words).
+words=$("$(dirname "$0")/private-words")
+if [ -n "$words" ] && grep -v '^#' "$1" | grep -qiwE "$words"; then
+  echo "commit-msg: the message names a family member or a phone; this repo is public." >&2
+  exit 1
+fi
+exit 0
