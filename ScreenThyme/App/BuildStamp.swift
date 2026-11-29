@@ -32,10 +32,10 @@ extension AppModel {
         switch config.role {
         case .kid:
             guard let kid = config.kid else { return nil }
-            return PhoneBuild(id: BugReportQueue.phoneID, role: .kid, name: kid.displayName, kidID: kid.id,
+            return PhoneBuild(id: AppModel.phoneID, role: .kid, name: kid.displayName, kidID: kid.id,
                               build: .current, seenAt: Date())
         case .parent:
-            return PhoneBuild(id: BugReportQueue.phoneID, role: .parent, name: senderName, kidID: nil, build: .current,
+            return PhoneBuild(id: AppModel.phoneID, role: .parent, name: senderName, kidID: nil, build: .current,
                               seenAt: Date())
         case .unset:
             return nil

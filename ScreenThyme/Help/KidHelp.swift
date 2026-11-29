@@ -1,3 +1,4 @@
+import BugFilerUI
 import Foundation
 
 /// Help for the welcome screen and the kid's phone's screens.
@@ -40,7 +41,8 @@ extension ScreenHelp {
                 "**Apps** shows how long you've used each app and website, and its Downtime and limits. **Day "
                     + "timeline** shows when, as your parents see it. **Time by category** adds up games, social "
                     + "apps and the rest.",
-                "**Report a problem** tells us something isn't working right; add screenshots if they help.",
+                "**Report a problem** tells us something isn't working right; add screenshots if they help. Tap a "
+                    + "report you sent to read it and any replies.",
                 "Pull down to send this phone's latest use and check for changes."),
             topic(
                 "Status and the block page",

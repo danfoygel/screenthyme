@@ -1,3 +1,4 @@
+import BugFilerUI
 import SwiftUI
 import ThymeCore
 
@@ -36,7 +37,10 @@ struct AlertsView: View {
             .bugButton(help: .alerts)
             .refreshable {
                 await model.refresh()
-                if part == .bugs { await model.alertFeed.listIssues(store: model.store, now: true) }
+                if part == .bugs {
+                    await model.bugFiler.sync()
+                    await model.alertFeed.listIssues(with: model.bugFiler, store: model.store, now: true)
+                }
             }
             .overlay { if isEmpty { empty } }
         }
@@ -58,9 +62,9 @@ struct AlertsView: View {
         }
         // What arrives while the part is on screen has been seen.
         .onChange(of: model.data.revision) { if isOnScreen { model.alertFeed.markSeen(part) } }
-        .onChange(of: model.alertFeed.issues) { if isOnScreen && part == .bugs { model.alertFeed.markSeen(.bugs) } }
+        .onChange(of: model.bugFiler.issues) { if isOnScreen && part == .bugs { model.alertFeed.markSeen(.bugs) } }
         .task(id: part) {
-            if part == .bugs { await model.alertFeed.listIssues(store: model.store) }
+            if part == .bugs { await model.alertFeed.listIssues(with: model.bugFiler, store: model.store) }
         }
     }
 
@@ -195,8 +199,8 @@ struct AlertsView: View {
         case .edits: editEntries.isEmpty
         case .requests: !model.data.requests.values.contains { matches($0.kidID) }
         case .alerts: alertRecords.isEmpty
-        case .bugs: model.alertFeed.issues.isEmpty && model.bugReports.reports.isEmpty && model.alertFeed.issuesError == nil
-            && !model.alertFeed.isListingIssues
+        case .bugs: model.bugFiler.issues.isEmpty && model.bugFiler.queue.reports.isEmpty
+            && model.bugFiler.listError == nil && !model.bugFiler.isListing
         }
     }
 
@@ -212,8 +216,8 @@ struct AlertsView: View {
             ContentUnavailableView("No alerts", systemImage: "bell.slash")
         case .bugs:
             ContentUnavailableView("No bug reports", systemImage: "ladybug",
-                                   description: Text(model.alertFeed.hasTracker ? "Reports from the bug button on every family phone show here."
-                                                     : "Set up where reports go in Settings › Bug reports."))
+                                   description: Text(model.bugFiler.isSetUp == false ? "Set up where reports go in Settings › Bug reports."
+                                                     : "Reports from the bug button on every family phone show here."))
         }
     }
 }
@@ -230,8 +234,8 @@ extension AppModel {
             AlertFeed.alerts(data.alerts.values, requests: Array(data.requests.values), grants: Array(data.grants.values))
                 .map { AlertFeedItem(at: $0.at) }
         case .bugs:
-            alertFeed.issues.map { issue in
-                AlertFeedItem(at: issue.createdAt, isMine: bugReports.reports.contains { $0.id == issue.reportID })
+            bugFiler.issues.map { issue in
+                AlertFeedItem(at: issue.createdAt, isMine: bugFiler.queue.reports.contains { $0.id == issue.reportID })
             }
         }
         return AlertFeed.unseen(items, seen: alertFeed.seen.seen(kind), me: senderName, now: now)
@@ -300,21 +304,21 @@ private struct AnsweredRequestRow: View {
 }
 
 /// The family's bug reports: this phone's still waiting to be sent, then every phone's filed ones as GitHub has them,
-/// each with where it stands; tap one for its issue.
+/// each with where it stands; tap one to read its issue and any replies (`IssueView`).
 private struct AlertsBugsList: View {
     @Environment(AppModel.self) private var model
     let isNew: (AlertFeedItem) -> Bool
 
     var body: some View {
-        let queue = model.bugReports
-        let feed = model.alertFeed
+        let filer = model.bugFiler
+        let queue = filer.queue
         let waiting = queue.reports.filter { !$0.isFiled }
         if !waiting.isEmpty {
             Section {
                 ForEach(waiting) { report in
                     VStack(alignment: .leading, spacing: 2) {
-                        Text(report.summary).lineLimit(2)
-                        Text("\(Format.relative(report.at)) · \(queue.status(of: report))")
+                        Text(filer.summary(of: report)).lineLimit(2)
+                        Text("\(Format.relative(report.at)) · \(filer.status(of: report))")
                             .font(.caption).foregroundStyle(.orange)
                     }
                     .swipeActions { Button("Delete", role: .destructive) { queue.remove(report) } }
@@ -326,17 +330,18 @@ private struct AlertsBugsList: View {
             }
         }
         // Offline, or GitHub not answering: this phone's own filed reports, as last looked up.
-        let fallback = feed.issues.isEmpty && feed.issuesError != nil
+        let fallback = filer.issues.isEmpty && filer.listError != nil
         Section {
             if fallback {
                 ForEach(queue.reports.filter(\.isFiled)) { report in
-                    row(summary: report.summary, by: nil, at: report.at, status: queue.status(of: report),
+                    row(summary: filer.summary(of: report), by: nil, at: report.at, status: filer.status(of: report),
                         done: report.resolution == .fixed, url: report.issueURL, isNew: false)
                 }
             } else {
-                ForEach(feed.issues) { issue in
+                ForEach(filer.issues) { issue in
                     let mine = queue.reports.contains { $0.id == issue.reportID }
-                    row(summary: issue.summary, by: issue.reporter, at: issue.createdAt, status: issue.status,
+                    row(summary: issue.summary, by: issue.reporter, at: issue.createdAt,
+                        status: issue.status(in: filer.configuration),
                         done: !issue.isOpen && issue.stateReason == "completed", url: issue.url,
                         isNew: isNew(AlertFeedItem(at: issue.createdAt, isMine: mine)))
                 }
@@ -344,15 +349,15 @@ private struct AlertsBugsList: View {
         } header: {
             HStack {
                 Text("Filed")
-                if feed.isListingIssues { ProgressView().controlSize(.mini) }
+                if filer.isListing { ProgressView().controlSize(.mini) }
             }
         } footer: {
-            if let error = feed.issuesError {
+            if let error = filer.listError {
                 Text("Couldn't list the family's reports: \(error). Showing this phone's. Pull down to try again.")
-            } else if !feed.hasTracker {
+            } else if filer.isSetUp == false {
                 Text("Set up where reports go in Settings › Bug reports.")
-            } else if !feed.issues.isEmpty {
-                Text("Every family phone's reports. Tap one to open it on GitHub. Pull down to refresh.")
+            } else if !filer.issues.isEmpty {
+                Text("Every family phone's reports. Tap one to read it and any replies. Pull down to refresh.")
             }
         }
     }
@@ -365,7 +370,7 @@ private struct AlertsBugsList: View {
             Text(status).font(.caption).foregroundStyle(done ? .green : .secondary)
         }
         if let url {
-            Link(destination: url) { content }
+            NavigationLink { IssueView(url: url) } label: { content }
         } else {
             content
         }

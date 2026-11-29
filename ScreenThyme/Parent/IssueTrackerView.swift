@@ -1,3 +1,4 @@
+import BugFilerUI
 import SwiftUI
 import ThymeCore
 
@@ -23,7 +24,7 @@ struct IssueTrackerView: View {
             } header: {
                 Text("GitHub")
             } footer: {
-                Text("Each phone files its reports as issues in this repository, with its screenshots committed under reports/. Use a private repository, and a fine-grained token for that repository only, with Issues and Contents set to Read and write. Every phone in the family can read the token.")
+                Text("Each phone files its reports as issues in this repository, with its screenshots attached. Use a private repository, and a fine-grained token for that repository only, with Issues set to Read and write. While any family phone still runs an older ScreenThyme, which commits its screenshots, give it Contents too. Every phone in the family can read the token.")
             }
             Section {
                 Button(saving ? "Saving…" : "Save") { Task { await save() } }

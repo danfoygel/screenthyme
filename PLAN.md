@@ -973,38 +973,60 @@ links to it. It opens **Report a problem** with a picture of the screen already 
 screen's source file and line. The reporter must choose Bug, Feature or Question, writes what happened (or the idea,
 or the question) and adds up to five pictures from Photos (`PhotosPicker`, no photo-library permission). Tapping a
 picture opens it to draw on with a red pen (Undo, Cancel, Done); the marks are drawn into the picture that's sent. The phone files a GitHub issue itself; nobody needs a GitHub account.
-Beside the bug, a question mark opens that screen's help: what it shows and what can be done there (`ScreenHelp`,
-in `ScreenThyme/Help/`).
+Beside the bug, a question mark opens that screen's help: what it shows and what can be done there (`ScreenHelp`
+statics in `ScreenThyme/Help/`).
 This repository is public, so issues go to a **private** repository: a kid's words and screenshots must not be
 published.
 
+**BugFiler.** The filing, the screens above and the push workflow are the BugFiler package (private,
+github.com/danfoygel/bugfiler, pinned to a commit in `project.yml` and `ThymeBugs/Package.swift`), extracted from
+ScreenThyme's own. `AppModel` owns one `BugFiler` (`AppModel+BugReports`), in its `.dedicated` mode: the family's
+repository holds only its reports. ScreenThyme's settings for it (`BugReports`: its marker name, the triage labels and the Feature kind's prompt)
+are in the `ThymeBugs` package, apart from ThymeKit, which stays free of BugFiler.
+
 - **Where:** a parent enters the repository (`owner/name`) and a fine-grained token in Settings › Bug reports, saved as
-  `IssueTracker.<fixed id>` in the family zone and fetched by name when a phone files (`IssueTrackerService`). Every
-  family phone can read the token, so scope it to that repository with Issues and Contents read and write.
-- **Screenshots:** GitHub's API can't attach images to issues. Each picture is shrunk to at most 2000 px as JPEG (which
-  drops location metadata), committed under `reports/<day>-<id8>/` with the Contents API, and shown in the issue from
-  its page (`…/blob/<branch>/<path>?raw=true`), which renders only for people with access.
+  `IssueTracker.<fixed id>` in the family zone. Each phone fetches it by name whenever it files or lists
+  (`IssueTrackerService`), and points the filer at that repository. Every family phone can read the token, so scope
+  it to that repository with Issues read and write. Older builds also need Contents read and write, for their
+  screenshots and push tokens.
+- **Screenshots:** each picture is shrunk to at most 2000 px as JPEG, which drops location metadata. It's uploaded
+  with GitHub's user-attachments upload (the call `gh issue create --attach` makes), which needs the token's account
+  to have the Write role. In a private repository only people who can see it can see them. If GitHub refuses the
+  upload, the picture is committed under `reports/<day>-<id8>/` instead, as older builds always did.
 - **The issue:** labeled by its kind with GitHub's default labels (`bug`, `enhancement`, `question`; reports queued
-  before kinds have none); title `<reporter>: <first line>`; body: their words, the pictures, a table (time, role, screen, app
-  version, build date, iOS, phone model, family; on a kid's phone Screen Time access, monitoring, last wake, backlog;
-  on a parent's the number of kids and saves waiting for the internet; phones nearby) and yesterday's and today's
-  journal notes, collapsed. Logic is in `ThymeCore/BugReport` (`GitHubIssues`, tested with a fake transport).
-- **Queue:** reports wait in Application Support (`BugReportQueue`, `BugReports/`), sent at once, then at every launch,
-  background refresh and visit to the screen, until filed. Each upload is saved as it succeeds, so a retry skips
-  screenshots already committed. Filing stops at the first failure and says why ("Waiting for the internet",
+  before kinds have none). Title `<reporter>: <first line>`. Body:
+  - their words and the pictures;
+  - a table: time, screen, app version, iOS and phone model (BugFiler's), then role, build date and commit and family;
+    on a kid's phone Screen Time access, monitoring, last wake and backlog; on a parent's the number of kids and saves
+    waiting for the internet; phones nearby;
+  - yesterday's and today's journal notes, collapsed ("Recent log");
+  - a hidden `<!-- screenthyme-fixed {...} -->` marker naming the report and the phone, with its push target.
+- **Queue:** reports wait in Application Support (`BugReports/`, BugFiler's `ReportQueue`), sent at once, then at
+  every launch, background refresh and visit to the screen, until filed. Each upload is saved as it succeeds, so a
+  retry skips pictures already sent. Filing stops at the first failure and says why ("Waiting for the internet",
   "Waiting for a parent to set up bug reports", GitHub's message). The last 20 filed reports stay listed.
+  - **No duplicates:** the time an issue was asked for is saved first. If the answer is lost, the next attempt looks
+    for an issue with the report's marker, a minute later, before opening another.
+  - **Older builds' queue:** the first launch on BugFiler converts `reports.json` once (`LegacyBugReports`). The
+    reporter, screenshots, log, uploads (as their `?raw=true` addresses), issue, error and fix carry over; the kid's
+    id goes in `userInfo` and the phone's id is kept as `deviceID`.
 - **Closed:** when an issue is closed, the phone that filed it gets a push quoting the reporter's first line and
   saying whether it was fixed (closed as completed; for an idea "done", for a question "answered") or closed without
-  a fix (not planned, a duplicate). A workflow in the bug repository sends it to APNs (`Tools/BugPush`, with the family's APNs key as secrets):
-  the issue ends with a hidden marker naming the phone, and each phone keeps its device token in `phones/<id>.json`
-  there. The phone also looks its issues up (at most every 30 minutes, or on pull to refresh) to show "Fixed" or
-  "Closed".
-- **The family's list:** a parent's Alerts › Bugs (§15.18) lists every family phone's issues (`GitHubIssues.issues()`,
-  `FiledIssue`, pull requests left out), with the triage labels as a status ("Triaged: fix planned", "Being fixed",
-  "Fix ready for review"), and this phone's reports still waiting. A kid's phone lists only its own, under Report a
-  problem.
-- **Not covered:** a lost answer to a filed issue files it again (a duplicate); the picture can't show Apple's own
-  views (the report extension's, the pickers).
+  a fix (not planned, a duplicate). A workflow in the bug repository sends it to APNs (`Tools/BugPush`, BugFiler's
+  `notify-closed`, with the family's APNs key as secrets).
+  - **The push target** (device token, topic, environment) is in each issue's marker. When the phone's token
+    changes, BugFiler rewrites its open issues' markers.
+  - **Older issues** name only the phone: the workflow reads its token from `phones/<id>.json`, where older builds
+    saved it. The phone's id (`bugReportPhoneID`) is unchanged, so those still match.
+  - The phone also looks its issues up (at most every 30 minutes, or on pull to refresh) to show "Fixed" or "Closed".
+- **The family's list:** a parent's Alerts › Bugs (§15.18) lists every family phone's issues (`BugFiler.issues`, pull
+  requests left out), with the triage labels as a status ("Triaged: fix planned", "Being fixed", "Fix ready for
+  review"), and this phone's reports still waiting. A kid's phone lists only its own, under Report a problem.
+  Tapping a filed one opens it in the app (`IssueView`): GitHub's rendering, pictures and replies included, from
+  short-lived signed addresses, with no JavaScript.
+- **Simulator:** the `-pretendGitHub` launch argument files to a GitHub in memory (BugFiler's `PretendGitHub`), with
+  two example issues, so filing and the lists can be seen with no token.
+- **Not covered:** the picture can't show Apple's own views (the report extension's, the pickers).
 
 ## 19. Where apps get used: places
 
