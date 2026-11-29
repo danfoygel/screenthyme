@@ -134,7 +134,7 @@ struct UsageHeatmapTests {
         let map = placeMap([testDay: samples], stays: stays)
         #expect(map.places == Array(named.prefix(5)))
         #expect(map.cell(weekday: 7, hour: 0).whereabouts == named[0])
-        #expect(map.cell(weekday: 7, hour: 5).whereabouts == nil)
+        #expect(map.cell(weekday: 7, hour: 5).whereabouts == nil && map.cell(weekday: 7, hour: 5).isPlaced)
         #expect(map.cell(weekday: 7, hour: 5).seconds == 300)
     }
 
@@ -155,7 +155,7 @@ struct UsageHeatmapTests {
                      earlier: [sample(app, earlier, hour: 10, 3000)]]
         let map = placeMap(byDay, stays: [stay(home, testDay, from: 12, to: 18)])
         #expect(map.places == [home])
-        #expect(map.cell(weekday: 7, hour: 9).whereabouts == nil)
+        #expect(map.cell(weekday: 7, hour: 9).whereabouts == nil && !map.cell(weekday: 7, hour: 9).isPlaced)
         #expect(map.cell(weekday: 7, hour: 14).whereabouts == home)
         let weekday = utc.component(.weekday, from: earlier.start(in: utc))
         #expect(map.cell(weekday: weekday, hour: 10).whereabouts == nil && map.cell(weekday: weekday, hour: 10).seconds == 3000)
@@ -163,6 +163,24 @@ struct UsageHeatmapTests {
         let off = placeMap([yesterday: [sample(app, yesterday, hour: 10, 600)], testDay: [sample(app, testDay, hour: 14, 60)]],
                            stays: [stay(home, earlier, from: 0, to: 1), stay(home, testDay, from: 12, to: 18)])
         #expect(off.places == [home])
+        let yesterdayWeekday = utc.component(.weekday, from: yesterday.start(in: utc))
+        #expect(!off.cell(weekday: yesterdayWeekday, hour: 10).isPlaced && off.cell(weekday: yesterdayWeekday, hour: 10).whereabouts == nil)
+    }
+
+    @Test func anHourNamesAPlaceOnlyWhenMostOfItsUseHasOne() {
+        let home = Whereabouts.place(UUID())
+        let lastWeek = testDay.adding(days: -7, calendar: utc), twoWeeks = testDay.adding(days: -14, calendar: utc)
+        // The same weekday hour: 40 min with no location two weeks ago, then 20 min a week ago and 20 min today at home.
+        let byDay = [twoWeeks: [sample(app, twoWeeks, hour: 20, 2400)],
+                     lastWeek: [sample(app, lastWeek, hour: 20, 1200)],
+                     testDay: [sample(app, testDay, hour: 20, 1200)]]
+        let stays = [stay(home, lastWeek, from: 19, to: 22), stay(home, testDay, from: 19, to: 22)]
+        let half = placeMap(byDay, stays: stays).cell(weekday: 7, hour: 20)
+        #expect(half.isPlaced && half.whereabouts == home)
+        // Only today's 20 of 80 minutes placed: the square isn't named.
+        let less = placeMap(byDay, stays: [stay(home, testDay, from: 19, to: 22)])
+            .cell(weekday: 7, hour: 20)
+        #expect(!less.isPlaced && less.whereabouts == nil && less.seconds != nil)
     }
 
     @Test func withoutStaysNoCellHasAPlace() {

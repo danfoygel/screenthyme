@@ -281,7 +281,6 @@ struct KidDayView: View {
                      + (location == nil ? "" : " Colours show where the phone was: the day's five places with the most use, grey for the rest.")
                      + " An app's use under 2 min is left out; turn off Hide short use in the Day timeline to show it. Tap a block for times.")
             }
-            let heatmapStays = model.heatmapStays(kid: kid.id)
             Section {
                 UsageHeatmapView(tint: kid.color, placeName: model.name(of:), refresh: model.data.revision) { range in
                     let today = DayKey(Date())
@@ -294,7 +293,7 @@ struct KidDayView: View {
             } header: {
                 Text("When")
             } footer: {
-                Text("All apps. " + UsageHeatmapView.footer + (heatmapStays == nil ? "" : " " + UsageHeatmapView.placesFooter))
+                Text("All apps. " + UsageHeatmapView.footer)
             }
             DayLocationsSection(kid: kid, day: day, location: location)
             Section("Apps and websites") {

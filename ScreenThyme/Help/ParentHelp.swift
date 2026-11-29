@@ -67,7 +67,8 @@ extension ScreenHelp {
                     + "squares mean 5, 15 and 30 minutes or more in the hour. When your kid's phone shares its location, "
                     + "each square takes the colour of where most of that hour's use was: the five places with the "
                     + "most use (other locations and while moving count too) get colours, named below it. The rest are "
-                    + "grey, and so is use from before the phone shared its location or on a day it didn't. Tap a square for its numbers.",
+                    + "grey, and so is an hour whose use is mostly from before the phone shared its location or from "
+                    + "a day it didn't. Tap a square for its numbers.",
                 "**Where** splits the day's use by place, when your kid's phone shares its location. Name places in "
                     + "the **Places** tab."
             ),
