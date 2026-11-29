@@ -2,14 +2,18 @@ import SwiftUI
 import ThymeCore
 
 /// The day timeline (PLAN.md §4.8): the in-use strip from total fires, then one lane per app or website used that
-/// day, from Apple's samples. A block's opacity is the share of its stretch the app was in use. It spans the active
-/// hours (`TimelineSpan`); pinching zooms in around the fingers, and the axis and every lane scroll sideways together.
+/// day, from Apple's samples. A block's opacity is the share of its stretch the app was in use. Like the Day timeline
+/// (`UsageCalendar`), it joins an app's blocks across short pauses and leaves out use under 2 min, by the same setting.
+/// It spans the active hours (`TimelineSpan`); pinching zooms in around the fingers, and the axis and every lane scroll
+/// sideways together.
 struct TimelineLanes: View {
     let timeline: DayTimeline
     let items: [UUID: TrackedItem]
     let dayStart: Date
     var tint: Color = .accentColor
 
+    /// The Day timeline's "Hide short use" option.
+    @AppStorage("timelineHideShort") private var hideShort = true
     @State private var selected: UsageBlock?
     /// 1 shows the whole span; pinching changes it.
     @State private var scale: Double = 1
@@ -47,10 +51,13 @@ struct TimelineLanes: View {
                         .font(.subheadline)
                 }
             }
-            if timeline.inUse.isEmpty && timeline.blocks.isEmpty {
+            if timeline.inUse.isEmpty && shown.isEmpty {
                 Text("No use recorded.").foregroundStyle(.secondary)
             } else {
                 lanesView(axis)
+                if shown.isEmpty && !timeline.blocks.isEmpty {
+                    Text("Only short use (under 2 min).").font(.footnote).foregroundStyle(.secondary)
+                }
                 if let selected {
                     detail(selected)
                 }
@@ -64,7 +71,7 @@ struct TimelineLanes: View {
     }
 
     private func lanesView(_ axis: TimelineSpan) -> some View {
-        let blocks = Dictionary(grouping: timeline.blocks, by: \.itemID)
+        let blocks = Dictionary(grouping: shown, by: \.itemID)
         return ScrollView(.horizontal) {
             VStack(alignment: .leading, spacing: 10) {
                 labels(axis)
@@ -104,7 +111,12 @@ struct TimelineLanes: View {
         }
     }
 
-    /// Items used that day with blocks, most first (a website seen only inside an app has none).
+    /// The app blocks drawn: joined across short pauses, and without short use unless that's shown.
+    private var shown: [UsageBlock] {
+        CalendarLayout.visible(timeline.blocks, minimum: hideShort ? CalendarLayout.shortUse : 0)
+    }
+
+    /// Items with blocks drawn, most used first (a website seen only inside an app has none).
     private func lanes(_ blocks: [UUID: [UsageBlock]]) -> [UUID] {
         timeline.items.filter { blocks[$0.key] != nil }.sorted { $0.value.seconds > $1.value.seconds }.map(\.key)
     }
@@ -112,7 +124,7 @@ struct TimelineLanes: View {
     private var span: DateInterval {
         TimelineSpan.activeHours(day: DateInterval(start: dayStart, duration: 86400),
                                  intervals: timeline.inUse.map { DateInterval(start: $0.start, end: max($0.start, $0.end)) }
-                                    + timeline.blocks.map { DateInterval(start: $0.start, end: max($0.start, $0.end)) })
+                                    + shown.map { DateInterval(start: $0.start, end: max($0.start, $0.end)) })
     }
 
     /// `span` walks every minute and block, so callers compute it once and pass it in.
