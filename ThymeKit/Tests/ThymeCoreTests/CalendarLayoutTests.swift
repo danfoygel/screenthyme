@@ -104,6 +104,19 @@ struct CalendarJoinTests {
         #expect(shown.count == 1 && shown.first?.itemID == youtube)
     }
 
+    @Test func aSiteItsBrowserIsNamedAfterIsDrawnOnce() {
+        let safari = UUID(), site = UUID(), other = UUID()
+        var browser = block(safari, at(16, 0), at(16, 20))
+        browser.site = site
+        let shown = CalendarLayout.visible([browser, block(site, at(16, 1), at(16, 19)), block(other, at(16, 5), at(16, 8)),
+                                            block(site, at(18, 0), at(18, 10))])
+        // The browser's block stays (drawn under the site's name), the site's own beside it doesn't; a site no
+        // browser block names, and a named site's use at another time, are kept.
+        #expect(shown.filter { $0.itemID == safari }.count == 1)
+        #expect(shown.filter { $0.itemID == site }.map(\.start) == [at(18, 0)])
+        #expect(shown.contains { $0.itemID == other })
+    }
+
     @Test func placedAndGuessedStayApart() {
         let blocks = [block(youtube, at(9, 40), at(9, 50), guessed: true), block(youtube, at(9, 50), at(9, 58))]
         #expect(CalendarLayout.visible(blocks).count == 2)

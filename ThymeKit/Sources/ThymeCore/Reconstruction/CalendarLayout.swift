@@ -20,8 +20,11 @@ public enum CalendarLayout {
 
     /// The blocks the calendar shows: each app's blocks joined across short pauses, then those under `minimum`
     /// left out. Two blocks join when they're under `joinGap` apart, both placed or both guessed, and no other app's
-    /// block that's shown lies in the pause between them (a short one that's left out doesn't count).
+    /// block that's shown lies in the pause between them (a short one that's left out doesn't count). A website's
+    /// block that a browser's or web app's block beside it is named after (`site`) is left out: it's the same use,
+    /// already drawn under the site's name.
     public static func visible(_ blocks: [UsageBlock], minimum: TimeInterval = 0) -> [UsageBlock] {
+        let blocks = withoutNamedSites(blocks)
         // What's shown depends on the joining, and the joining on what's shown: judge the pauses by the blocks that
         // would be shown if every app were joined freely.
         let shownFreely = join(blocks) { _, _ in true }.filter { $0.seconds >= minimum }
@@ -29,6 +32,14 @@ public enum CalendarLayout {
             !shownFreely.contains { $0.itemID != before.itemID && $0.start < after.start && $0.end > before.end }
         }
         return joined.filter { $0.seconds >= minimum }
+    }
+
+    /// The blocks without each website's that overlaps a block named after it (Apple counts that time twice).
+    static func withoutNamedSites(_ blocks: [UsageBlock]) -> [UsageBlock] {
+        let named = blocks.filter { $0.site != nil }
+        return blocks.filter { block in
+            !named.contains { $0.site == block.itemID && $0.start <= block.end && block.start <= $0.end }
+        }
     }
 
     static func join(_ blocks: [UsageBlock], allowed: (UsageBlock, UsageBlock) -> Bool) -> [UsageBlock] {
