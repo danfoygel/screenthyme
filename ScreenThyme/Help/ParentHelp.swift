@@ -183,8 +183,8 @@ extension ScreenHelp {
                 "Health",
                 "When it was last seen and last synced with iCloud, changes on it waiting for the internet, its "
                     + "battery and Low Power Mode, whether it shows notifications, and which kids' phones were nearby.",
-                "Orange when it hasn't been seen for a day, its last sync is more than an hour older than its "
-                    + "status, notifications are off, or its battery is low."
+                "Orange when it hasn't been seen for a day, it hasn't synced with iCloud for half a day (an hour, "
+                    + "for this phone), notifications are off, or its battery is low."
             ),
             topic(
                 "Phone",
