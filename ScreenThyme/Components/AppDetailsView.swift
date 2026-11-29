@@ -28,6 +28,9 @@ struct AppDetailsView: View {
                     Text("Not matched to the app scan yet, so ScreenThyme can block it only through its category or Downtime for the whole phone.")
                 }
             }
+            if model.isParent {
+                AppNameSection(item: shown, items: data.items)
+            }
             usageSection(usage, details: details, data: data, name: AppCatalog.shared.name(of: shown, in: data.items))
             if model.isParent {
                 AppLocationsSection(kid: item.kidID, ids: details.ids)
@@ -327,6 +330,51 @@ struct AppDetailsView: View {
 }
 
 
+/// The name parents gave the app or website, for every kid and on every phone (`AppNames`); parents' phones only.
+private struct AppNameSection: View {
+    @Environment(AppModel.self) private var model
+    let item: TrackedItem
+    let items: [UUID: TrackedItem]
+    @State private var text = ""
+    @FocusState private var focused: Bool
+
+    var body: some View {
+        let saved = model.data.appNames.name(for: item, in: items)
+        Section {
+            TextField("Name", text: $text, prompt: Text(appleName))
+                .focused($focused)
+                .submitLabel(.done)
+                .onSubmit { save() }
+                .disabled(model.editsBlocked)
+            if saved != nil {
+                Button("Use Apple's name") {
+                    text = ""
+                    save()
+                }
+            }
+        } header: {
+            Text("Name")
+        } footer: {
+            Text("A shorter name to show instead of Apple's, on every phone and for every kid.")
+        }
+        .onAppear { text = saved ?? "" }
+        .onChange(of: focused) { _, isFocused in if !isFocused { save() } }
+    }
+
+    /// The App Store's name or the item's own, without a parent's (a scanned app's is its match's).
+    private var appleName: String {
+        var named = AppNames.named(item, in: items)
+        named.nickname = nil
+        return AppCatalog.shared.name(of: named, in: [:]) ?? named.displayName
+    }
+
+    private func save() {
+        let name = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard (name.isEmpty ? nil : name) != model.data.appNames.name(for: item, in: items) else { return }
+        Task { await model.save(name: name, for: item) }
+    }
+}
+
 /// A row that opens an app's or website's details; categories have none.
 struct ItemDetailsLink<Content: View>: View {
     let item: TrackedItem?
@@ -530,7 +578,7 @@ struct AppDetailsData {
     }
 
     static func kid() -> AppDetailsData {
-        let items = Dictionary(AppGroup.loadItems().map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
+        let items = Dictionary(AppGroup.loadNamedItems().map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
         let stored = AppGroup.loadPolicy()?.followingNewTokens(items: items)
         let samples = Dictionary(grouping: ItemAliases.apply(ItemAliases.build(items.values), to: AppGroup.samples.readAll()),
                                  by: \.day)

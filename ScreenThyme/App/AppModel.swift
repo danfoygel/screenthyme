@@ -169,6 +169,7 @@ final class AppModel {
                     KidSync.saveFamilyPlaces(places)
                     PlaceWatcher.shared.reloadFamilyPlaces()
                 }
+                if let names = batch.appNames.last { KidSync.saveAppNames(names) }
                 if batch.pings.contains(where: { $0.kidID == kid.id && $0.at > (lastHeartbeatAt ?? .distantPast) }) {
                     await sendHeartbeat(.ping)
                 }

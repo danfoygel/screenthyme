@@ -25,6 +25,7 @@ struct IngestBatch: Sendable {
     var linkKeys: [LinkKey] = []
     var placeEvents: [PlaceEvent] = []
     var familyPlaces: [FamilyPlaces] = []
+    var appNames: [AppNames] = []
     var deletedRecordNames: [String] = []
     /// The fetched records as CloudKit sent them, for the mirror's `RawRecordLog`.
     var raw: [RawRecord] = []
@@ -64,6 +65,7 @@ struct IngestBatch: Sendable {
         case LinkKey.recordType: LinkKey.decode(payload: payload).map { linkKeys.append($0) }
         case PlaceEvent.recordType: PlaceEvent.decode(payload: payload).map { placeEvents.append($0) }
         case FamilyPlaces.recordType: FamilyPlaces.decode(payload: payload).map { familyPlaces.append($0) }
+        case AppNames.recordType: AppNames.decode(payload: payload).map { appNames.append($0) }
         default: break
         }
     }
@@ -99,6 +101,7 @@ struct IngestBatch: Sendable {
         linkKeys += other.linkKeys
         placeEvents += other.placeEvents
         familyPlaces += other.familyPlaces
+        appNames += other.appNames
         deletedRecordNames += other.deletedRecordNames
         raw += other.raw
     }
@@ -108,7 +111,7 @@ struct IngestBatch: Sendable {
             && alerts.isEmpty
             && rules.isEmpty && pings.isEmpty && energy.isEmpty && pickups.isEmpty && policies.isEmpty && policyChanges.isEmpty && requests.isEmpty && grants.isEmpty
             && extraMinutes.isEmpty && limitsReached.isEmpty && linkKeys.isEmpty && placeEvents.isEmpty && familyPlaces.isEmpty
-            && deletedRecordNames.isEmpty && raw.isEmpty
+            && appNames.isEmpty            && deletedRecordNames.isEmpty && raw.isEmpty
     }
 }
 
@@ -120,7 +123,7 @@ final class FamilyData {
     private struct Snapshot: Codable {
         /// Bump when stored types change: a snapshot of another version (or an unreadable one) is rebuilt from the
         /// raw records (`rebuildLocally`), or when those aren't whole, fetched again from scratch, shown meanwhile.
-        static let currentVersion = 16
+        static let currentVersion = 17
         var version = currentVersion
         var kids: [UUID: Kid] = [:]
         var items: [UUID: TrackedItem] = [:]
@@ -138,6 +141,7 @@ final class FamilyData {
         var extraMinutes: [UUID: ExtraMinuteUse] = [:]
         var limitsReached: [UUID: LimitReached] = [:]
         var familyPlaces: FamilyPlaces?
+        var appNames: AppNames?
         /// Where builds before link-key.json kept the nearby link's secret; read once, to move it.
         var linkKey: LinkKey?
         /// A full re-fetch under way (`isRebuilding`), kept so that a relaunch resumes it.
@@ -166,7 +170,8 @@ final class FamilyData {
     @ObservationIgnored private lazy var rawLog = RawRecordLog(directory: directory.appending(path: "raw"))
 
     var kids: [UUID: Kid] { snapshot.kids }
-    var items: [UUID: TrackedItem] { snapshot.items }
+    /// Every kid's items, with the names parents gave them (`AppNames`) as nicknames: for showing, never for saving.
+    private(set) var items: [UUID: TrackedItem] = [:]
     var epochs: [UUID: LadderEpoch] { snapshot.epochs }
     var rules: [UUID: Rule] { snapshot.rules }
     var alerts: [UUID: AlertRecord] { snapshot.alerts }
@@ -180,6 +185,8 @@ final class FamilyData {
     /// The family's named places (PLAN.md §19).
     var places: [Place] { snapshot.familyPlaces?.places ?? [] }
     var familyPlaces: FamilyPlaces? { snapshot.familyPlaces }
+    /// Names parents gave apps, websites and categories, for every kid.
+    var appNames: AppNames { snapshot.appNames ?? AppNames() }
     /// "One more minute" taken on kids' block pages.
     var extraMinutes: [UUID: ExtraMinuteUse] { snapshot.extraMinutes }
     /// Limits used up on kids' phones.
@@ -257,6 +264,12 @@ final class FamilyData {
             snapshot.rebuild = Snapshot.Rebuild()
         }
         if linkKey == nil, let key = snapshot.linkKey { saveLinkKey(key) }
+        nameItems()
+    }
+
+    /// Refreshes `items` after the items or the names changed.
+    private func nameItems() {
+        items = snapshot.appNames?.applied(to: snapshot.items) ?? snapshot.items
     }
 
     /// The change token was dropped: the zone is fetched from scratch, and the raw records with it.
@@ -328,6 +341,9 @@ final class FamilyData {
         for places in batch.familyPlaces where places.updatedAt >= (snapshot.familyPlaces?.updatedAt ?? .distantPast) {
             snapshot.familyPlaces = places
         }
+        for names in batch.appNames where names.updatedAt >= (snapshot.appNames?.updatedAt ?? .distantPast) {
+            snapshot.appNames = names
+        }
         for heartbeat in batch.heartbeats where heartbeat.at > (snapshot.heartbeats[heartbeat.kidID]?.at ?? .distantPast) {
             snapshot.heartbeats[heartbeat.kidID] = heartbeat
         }
@@ -363,6 +379,7 @@ final class FamilyData {
                                         by: { KidDay(kid: $0.kidID!, day: $0.day) }) {
             placeEventStore.merge(events, into: key)
         }
+        if !batch.items.isEmpty || !batch.appNames.isEmpty { nameItems() }
         saveSnapshot()
         revision += 1
         return newAlerts
@@ -397,7 +414,7 @@ final class FamilyData {
     }
 
     func items(for kid: UUID) -> [UUID: TrackedItem] {
-        snapshot.items.filter { $0.value.kidID == kid }
+        items.filter { $0.value.kidID == kid }
     }
 
     func rules(for kid: UUID) -> [Rule] {
@@ -408,6 +425,7 @@ final class FamilyData {
     func forget(kid: UUID) {
         snapshot.kids[kid] = nil
         snapshot.items = snapshot.items.filter { $0.value.kidID != kid }
+        nameItems()
         snapshot.rules = snapshot.rules.filter { $0.value.kidID != kid }
         snapshot.alerts = snapshot.alerts.filter { $0.value.kidID != kid }
         snapshot.heartbeats[kid] = nil

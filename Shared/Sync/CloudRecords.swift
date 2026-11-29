@@ -203,6 +203,13 @@ extension FamilyPlaces: CloudRecordable {
     var ownerKidID: UUID { id }
 }
 
+/// One per family, under a fixed name; belongs to no kid. Kids' phones fetch it by name (`KidSync`).
+extension AppNames: CloudRecordable {
+    static let recordType = "AppNames"
+    var recordUUID: UUID { id }
+    var ownerKidID: UUID { id }
+}
+
 /// Saves to the family zone. Used by the app and (for uploads) the monitor extension.
 struct CloudStore: Sendable {
     static let zoneName = "Family"
