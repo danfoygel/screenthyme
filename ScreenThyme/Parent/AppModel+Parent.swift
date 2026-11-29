@@ -243,9 +243,26 @@ extension AppModel {
             guard rule.enabled, case let .staleness(hours, start, end) = rule.condition else { return nil }
             return (hours, start, end)
         }.first ?? (3, 7 * 60, 22 * 60)
-        return HealthEvaluator.issues(latest: data.heartbeats[kid.id], lastFireAt: data.lastFireAt[kid.id], now: now,
-                                      staleHours: staleness.0, wakingStartMinute: staleness.1,
-                                      wakingEndMinute: staleness.2, delivery: delivery(for: kid.id, now: now).waiting)
+        var issues = HealthEvaluator.issues(latest: data.heartbeats[kid.id], lastFireAt: data.lastFireAt[kid.id],
+                                            now: now, staleHours: staleness.0, wakingStartMinute: staleness.1,
+                                            wakingEndMinute: staleness.2, delivery: delivery(for: kid.id, now: now).waiting)
+        if buildCheck(now: now).isBehind(kid: kid.id) { issues.append(.outdatedBuild) }
+        return issues
+    }
+
+    /// Which family phones run an older build than the newest, this one included. Test kids have no phone.
+    func buildCheck(now: Date = Date()) -> BuildCheck {
+        var heard: [UUID: Date] = [:]
+        for kid in data.kids.values where !kid.isTest {
+            let last = max(data.heartbeats[kid.id]?.at ?? .distantPast, data.lastFireAt[kid.id] ?? .distantPast)
+            if last > .distantPast { heard[kid.id] = last }
+        }
+        return BuildCheck.check(Array(data.phoneBuilds.values), kidsHeard: heard, now: now)
+    }
+
+    /// How the Kids screen and Settings name a phone, mid-sentence.
+    func phoneName(_ phone: PhoneBuild) -> String {
+        phone.id == BugReportQueue.phoneID ? "this phone" : "\(phone.name)'s phone"
     }
 
     /// Whether the kid's latest policy and the parents' answers have reached the kid's phone (`PolicyReceipt`).
@@ -327,6 +344,7 @@ extension HealthIssue {
         // Each change once: a new save or approval is a new issue.
         case let .changeNotReceived(since, grant): grant.map { "delivery.grant.\($0)" }
             ?? "delivery.change.\(Int(since.timeIntervalSince1970))"
+        case .outdatedBuild: "outdated-build"
         }
     }
 }

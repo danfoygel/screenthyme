@@ -16,12 +16,21 @@ public enum HealthIssue: Sendable, Hashable {
     /// A parent's change (`grant` nil) or approval of more time (`grant`, its request) hasn't reached the phone after
     /// `HealthEvaluator.deliveryWarning` (`PolicyDelivery`).
     case changeNotReceived(since: Date, grant: UUID?)
+    /// The phone runs an older ScreenThyme build than another family phone (`BuildCheck`). Not notified: the Kids
+    /// screen's banner says it.
+    case outdatedBuild
 
     public var isUrgent: Bool {
         switch self {
         case .notAuthorized, .dataAccessLost, .activitiesMissing, .stale, .permissionDenied, .changeNotReceived: true
-        case .neverReported, .backlog, .lowPowerMode: false
+        case .neverReported, .backlog, .lowPowerMode, .outdatedBuild: false
         }
+    }
+
+    /// Whether the kid's card shows the orange triangle for it: urgent issues, and an older build, which only a
+    /// parent can fix.
+    public var flagsCard: Bool {
+        isUrgent || self == .outdatedBuild
     }
 
     public var summary: String {
@@ -37,6 +46,7 @@ public enum HealthIssue: Sendable, Hashable {
         case let .changeNotReceived(since, grant):
             grant == nil ? "The change saved at \(since.formatted(date: .omitted, time: .shortened)) hasn't arrived"
                 : "More time approved at \(since.formatted(date: .omitted, time: .shortened)) hasn't arrived"
+        case .outdatedBuild: "ScreenThyme is an older build: install the latest"
         }
     }
 }

@@ -25,6 +25,9 @@ extension ScreenHelp {
                 "**Waiting for** the kid's **phone** (orange): a change to Screen Time, or more time a parent "
                     + "approved, hasn't reached the phone after 5 minutes. After 15, both parents get a notification. "
                     + "**Change history** says what's still on its way.",
+                "**On an older build of ScreenThyme** (orange, at the top): a family phone, a kid's or a parent's, "
+                    + "this one included, runs an older build than the newest one on any of them. Install the latest "
+                    + "build on the phones it names. A kid whose phone is behind gets the orange triangle too.",
                 "**New apps to match** (orange): apps used since the last match, which limits don't count yet. "
                     + "Match them from the kid's day."
             ),
@@ -32,7 +35,7 @@ extension ScreenHelp {
                 "Good to know",
                 "Kids' phones report within a minute or two of use. This screen refreshes itself every 30 seconds "
                     + "while it's open; pull down to refresh now.",
-                "**Uncounted** is time on apps you've chosen to leave out of the day's total.",
+                "The day's total leaves out apps you've marked **Uncounted**.",
                 "A kid appears once their phone joins the family. Invite them from **Settings**.",
                 "While **Syncing with iCloud** shows, kids or history may be missing, and changes wait until it ends."
             ),
@@ -54,7 +57,9 @@ extension ScreenHelp {
             topic(
                 "Timeline and charts",
                 "The **Timeline** has a strip for when the phone was in use, then a row for each app. A fainter "
-                    + "block means the app was in use for only part of that time. Tap a block for its times.",
+                    + "block means the app was in use for only part of that time. An app's use under 2 minutes is "
+                    + "left out, as in the **Day timeline**; its **Hide short use** option shows it here too. Tap a "
+                    + "block for its times.",
                 "Switch the timeline between **Active hours** and **Whole day**.",
                 "**When** shows the average use in each hour of the week over the last 4 weeks. Darker squares "
                     + "mean 5, 15 and 30 minutes or more in the hour. Tap a square for its numbers.",
@@ -131,6 +136,13 @@ extension ScreenHelp {
                 "Tap a kid for their Screen Time, phone health, parent controls and alert rules."
             ),
             topic(
+                "Phones",
+                "Each family phone's build of ScreenThyme, newest first: the date and commit of the newest change "
+                    + "to main it has, when it was built and when the phone last said. **Older build** marks those "
+                    + "behind the newest; **Build unknown** a kid's phone on a build from before builds were reported.",
+                "A phone not seen in two weeks is left out of the comparison."
+            ),
+            topic(
                 "Nearby",
                 "**Kids' phones** says which kids' phones are talking to this one directly. With ScreenThyme open "
                     + "on both phones, they swap usage, requests and your answers with no internet needed.",
@@ -160,8 +172,9 @@ extension ScreenHelp {
                     + "not reporting, or a change that hasn't reached it after 15 minutes.",
                 "**Last heartbeat** is when the phone last checked in; **Last usage event** the last use it "
                     + "reported. **Ping now** asks it to check in at once, though the request may not get through.",
-                "Below that: the phone's battery, Screen Time access, the settings your kid could turn off, and "
-                    + "the app version.",
+                "Below that: the phone's battery, with when it was read, then Screen Time access, the settings "
+                    + "your kid could turn off, and the app version, as of the last heartbeat. **Waiting to upload** is how much use the "
+                    + "phone still had to send then, with when that was; a fresh heartbeat brings it up to date.",
                 "**Apps seen**, **Raw usage** and **Raw location** show what the phone sent in detail. The matches "
                     + "lists show which apps limits can count."
             ),

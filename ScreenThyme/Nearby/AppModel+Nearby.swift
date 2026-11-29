@@ -72,6 +72,7 @@ extension AppModel {
         bundle.grants = AppGroup.selfGrants.readAll().filter { recent($0.at) }
         bundle.unlock = [unlockState]
         bundle.receipts = KidSync.currentReceipt().map { [$0] }
+        bundle.phoneBuilds = phoneBuild.map { [$0] }
         return bundle
     }
 
@@ -103,7 +104,8 @@ extension AppModel {
                                                     grants: usage.grants.filter(\.isSelfApproved),
                                                     extraMinutes: usage.extraMinutes ?? [],
                                                     limitsReached: usage.limitsReached ?? [],
-                                                    receipts: usage.receipts ?? []))
+                                                    receipts: usage.receipts ?? [],
+                                                    phoneBuilds: usage.phoneBuilds ?? []))
             // Offline there's no CloudKit push; "asks for more time" is one of these. Once ingested, a later fetch
             // doesn't notify again (the owner's CloudKit push may still come when the kid's phone uploads).
             newAlerts.filter { Date().timeIntervalSince($0.at) < 3600 }.forEach(Notifier.post)

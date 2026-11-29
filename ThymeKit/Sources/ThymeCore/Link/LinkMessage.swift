@@ -57,6 +57,8 @@ public struct LinkBundle: Codable, Sendable, Hashable {
     public var unlock: [LinkUnlock]?
     /// What the kid's phone has taken in (`PolicyReceipt`). Optional, so a bundle from a build without it still opens.
     public var receipts: [PolicyReceipt]?
+    /// The kid phone's own build (`BuildCheck`). Optional, so a bundle from a build without it still opens.
+    public var phoneBuilds: [PhoneBuild]?
 
     public init() {}
 
@@ -66,6 +68,7 @@ public struct LinkBundle: Codable, Sendable, Hashable {
         kids.count + items.count + epochs.count + fires.count + samples.count + heartbeats.count + alerts.count
             + requests.count + ruleSets.count + policies.count + grants.count
             + (extraMinutes?.count ?? 0) + (limitsReached?.count ?? 0) + (unlock?.count ?? 0) + (receipts?.count ?? 0)
+            + (phoneBuilds?.count ?? 0)
     }
 
     /// Keeps only the records about one kid: a phone accepts nothing about other kids from a peer.
@@ -85,6 +88,7 @@ public struct LinkBundle: Codable, Sendable, Hashable {
         copy.extraMinutes = extraMinutes?.filter { $0.kidID == kid }
         copy.limitsReached = limitsReached?.filter { $0.kidID == kid }
         copy.receipts = receipts?.filter { $0.kidID == kid }
+        copy.phoneBuilds = phoneBuilds?.filter { $0.kidID == kid && $0.role == .kid }
         return copy
     }
 }
@@ -113,6 +117,8 @@ public struct LinkSentFilter: Sendable {
         out.extraMinutes = bundle.extraMinutes.map { filter($0, "ExtraMinuteUse", id: \.id) }
         out.limitsReached = bundle.limitsReached.map { filter($0, "LimitReached", id: \.id) }
         out.receipts = bundle.receipts.map { filter($0, "PolicyReceipt", id: \.kidID) }
+        // Saved again each day with only `seenAt` changed; that alone needn't go again.
+        out.phoneBuilds = bundle.phoneBuilds.map { filter($0, "PhoneBuild", id: \.id, content: { $0.build }) }
         return out
     }
 
