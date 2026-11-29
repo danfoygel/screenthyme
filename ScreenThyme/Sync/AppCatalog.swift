@@ -6,9 +6,9 @@ import UIKit
 
 /// Real names and icons for the bundle IDs and domains in Apple's data (PLAN.md §15.6), cached on each phone.
 /// Apps come from the App Store's public lookup, which knows most of Apple's own apps too (`BuiltInApps` keeps their
-/// short names); websites from the sites themselves. An Apple app matched to a scanned item takes that item's icon, as
-/// the kid's phone draws it, before the store's (Settings and App Store aren't in the store); other apps take the store's
-/// first. Settings, which the scan never offers, gets a drawn gear.
+/// short names); websites from the sites themselves. Apps take the store's icon first and then the matched scanned
+/// item's, as the kid's phone draws it; Music, whose store icon isn't the phone's, takes the item's first (App Store
+/// isn't in the store). Settings, which the scan never offers, gets a drawn gear.
 @MainActor @Observable
 final class AppCatalog {
     static let shared = AppCatalog()
@@ -27,6 +27,8 @@ final class AppCatalog {
     }
 
     private static let symbols = ["com.apple.Preferences": "gearshape.fill", "com.apple.webapp": "globe"]
+    /// Apple apps whose store icon isn't the phone's (Music's is a white tile).
+    private static let tokenFirst: Set<String> = ["com.apple.Music"]
 
     /// By bundle ID.
     private(set) var entries: [String: Entry] = [:]
@@ -58,10 +60,10 @@ final class AppCatalog {
     func icon(for item: TrackedItem) -> Icon? {
         switch item.kind {
         case .app:
-            // A matched token draws the icon the kid's phone shows, where the store's differs for Apple's apps (Music's
-            // is a white tile). Other apps take the store's: a token for an app this phone lacks draws a blank tile.
+            // The store's icon is an ordinary image. A token's label is drawn outside the app, so the bug button's
+            // screenshot leaves a gap, and it's a blank tile for an app this phone lacks.
             let token = TokenCoding.application(matchedTokens[item.id])
-            if item.identifier.hasPrefix("com.apple."), let token { return .token(token) }
+            if Self.tokenFirst.contains(item.identifier), let token { return .token(token) }
             if let url = entries[item.identifier]?.icon { return .remote(url) }
             if let token { return .token(token) }
             if item.identifier == Bundle.main.bundleIdentifier, let own = Self.ownIcon { return .image(own) }
