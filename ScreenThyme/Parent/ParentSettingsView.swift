@@ -181,7 +181,8 @@ struct KidSettingsView: View {
                 if let heartbeat {
                     LabeledContent("Screen Time access", value: heartbeat.authStatus)
                     LabeledContent("Schedules", value: "\(heartbeat.activeActivities.count) running / \(heartbeat.expectedActivities.count) expected")
-                    LabeledContent("Waiting to upload", value: "\(heartbeat.backlogCount)")
+                    // The count is the phone's at its last heartbeat, not a live one, so say how old it is.
+                    LabeledContent("Waiting to upload", value: "\(heartbeat.backlogCount) · \(Format.relative(heartbeat.at))")
                     LabeledContent("App version", value: heartbeat.appVersion)
                     ForEach(DevicePermission.allCases, id: \.self) { permission in
                         if let state = permission.state(in: heartbeat) {
