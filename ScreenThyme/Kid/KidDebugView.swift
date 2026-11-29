@@ -1,3 +1,4 @@
+import BugFilerUI
 import DeviceActivity
 import SwiftUI
 import ThymeCore

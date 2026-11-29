@@ -19,6 +19,10 @@ settings:
 packages:
   ThymeKit:
     path: ThymeKit
+  # Bug reports as GitHub issues (PLAN.md §18): private, at the same commit as ThymeKit/Package.swift's.
+  BugFiler:
+    url: https://github.com/danfoygel/bugfiler
+    revision: 4ac17546f3508461875c6c0cbccf95516557cbbb
 
 targets:
   # One app, two roles (kid / parent), chosen at first launch. PLAN.md §5.
@@ -31,6 +35,10 @@ targets:
     dependencies:
       - package: ThymeKit
         product: ThymeCore
+      - package: ThymeKit
+        product: ThymeBugs
+      - package: BugFiler
+        product: BugFilerUI
       - target: ThymeMonitor
       - target: ThymeReport
       - target: ThymeShield

@@ -17,7 +17,8 @@ final class ScreenTour: XCTestCase {
     override func setUp() {
         continueAfterFailure = true
         app = XCUIApplication()
-        app.launchArguments = ["-screenTour"]
+        // Bug reports go to a pretend GitHub in memory, with two example issues (PLAN.md §18).
+        app.launchArguments = ["-screenTour", "-pretendGitHub"]
         // The replayed day's alerts arrive as banners, which otherwise hold up each tap until they're gone.
         addUIInterruptionMonitor(withDescription: "Notification banner") { banner in
             guard banner.identifier == "NotificationShortLookView" else { return false }

@@ -26,3 +26,6 @@ CLAUDE.local.md
 
 # Claude Code session worktrees
 .claude/worktrees/
+
+# SwiftPM writes it; the package pins are in project.yml and ThymeKit/Package.swift
+ThymeKit/Package.resolved

@@ -1,25 +1,40 @@
-// Tells the phone that filed a bug report that its issue was closed, and whether it was fixed (closed as completed)
-// or closed without a fix (not planned, a duplicate) (PLAN.md §18). Runs in the family's private bug repository (see README.md): the issue's hidden `screenthyme-fixed` marker names
-// the phone and the words, the phone's `phones/<id>.json` holds its APNs device token, and the push goes straight to
-// Apple, so the app needn't be running. Node 20+, no dependencies.
+// Tells the device that filed a report that its issue was closed, and whether it was done (closed as completed) or
+// closed for another reason (not planned, a duplicate). Runs in the repository the reports go to (see README.md): the
+// issue's hidden marker names the device, where to push and the words to show, and the push goes straight to Apple,
+// so the app needn't be running. Node 20+, no dependencies.
 
 import crypto from 'node:crypto'
 import { readFile } from 'node:fs/promises'
 import http2 from 'node:http2'
 import { pathToFileURL } from 'node:url'
 
-const markerPattern = /<!-- screenthyme-fixed (\{.*?\}) -->/s
+const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
-/** The marker ScreenThyme puts at the end of an issue it files (`GitHubIssues.fixMarker`), or null. */
-export function fixMarker(body) {
-  const match = markerPattern.exec(body ?? '')
+/** The marker the app ends each issue with (`IssueFormat.marker`), named `name`, or null when there's none the
+ * workflow can use: it needs the words, and a device to push to. Anyone who can edit the issue can edit the marker,
+ * so everything that goes into the push's address is checked. */
+export function fixMarker(body, name = 'bugfiler') {
+  const escaped = name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+  const match = new RegExp(`<!-- ${escaped} (\\{.*?\\}) -->`, 's').exec(body ?? '')
   if (!match) return null
+  let marker
   try {
-    const marker = JSON.parse(match[1])
-    return /^[0-9a-f-]{36}$/.test(marker.phone) && marker.title && marker.body ? marker : null
+    marker = JSON.parse(match[1])
   } catch {
     return null
   }
+  if (typeof marker.title !== 'string' || typeof marker.body !== 'string') return null
+  if (marker.phone !== undefined && !uuid.test(marker.phone)) return null
+  return pushTarget(marker) || marker.phone ? marker : null
+}
+
+/** Where the marker says to push, or null: a hex device token, a bundle ID and APNs' environment. */
+export function pushTarget(marker) {
+  const { pushToken: token, pushTopic: topic, pushEnvironment: environment } = marker
+  if (typeof token !== 'string' || !/^[0-9a-f]{16,200}$/i.test(token)) return null
+  if (typeof topic !== 'string' || !/^[A-Za-z0-9.-]{1,155}$/.test(topic)) return null
+  if (environment !== 'development' && environment !== 'production') return null
+  return { token, topic, environment }
 }
 
 /** APNs' provider token: ES256, signed with the team's APNs key (a .p8). */
@@ -35,6 +50,8 @@ export function notification(marker, issueNumber, fixed) {
   const alert = fixed
     ? { title: marker.title, body: marker.body }
     : { title: marker.closedTitle ?? 'A problem you reported was closed', body: marker.closedBody ?? closedBody(marker.body) }
+  alert.title = shorten(alert.title, 100)
+  alert.body = shorten(alert.body, 300)
   return { aps: { alert, sound: 'default' }, report: marker.report, issue: issueNumber, fixed }
 }
 
@@ -43,20 +60,30 @@ function closedBody(fixedBody) {
   return quote ? `${quote[0]}. It was closed without a fix.` : 'The problem you reported was closed without a fix.'
 }
 
+function shorten(text, length) {
+  return text.length > length ? `${text.slice(0, length - 1)}…` : text
+}
+
 export function apnsHost(environment) {
   return environment === 'production' ? 'https://api.push.apple.com' : 'https://api.sandbox.push.apple.com'
 }
 
+/** Whether `topic` may be pushed to: any, unless the workflow lists the app's bundle IDs (`APNS_TOPICS`). */
+export function allowedTopic(topic, topics) {
+  const allowed = (topics ?? '').split(',').map((t) => t.trim()).filter(Boolean)
+  return allowed.length === 0 || allowed.includes(topic)
+}
+
 /** Sends one push. Resolves to APNs' status and reason. */
-export function push({ phone, payload, token, id }) {
+export function push({ target, payload, token, id }) {
   return new Promise((resolve, reject) => {
-    const client = http2.connect(apnsHost(phone.environment))
+    const client = http2.connect(apnsHost(target.environment))
     client.on('error', reject)
     const request = client.request({
       ':method': 'POST',
-      ':path': `/3/device/${phone.token}`,
+      ':path': `/3/device/${target.token}`,
       authorization: `bearer ${token}`,
-      'apns-topic': phone.topic,
+      'apns-topic': target.topic,
       'apns-push-type': 'alert',
       'apns-priority': '10',
       'apns-collapse-id': id,
@@ -76,8 +103,9 @@ export function push({ phone, payload, token, id }) {
   })
 }
 
+/** Older apps (screenthyme's) kept each device's token in `phones/<id>.json` in the repository instead. */
 async function phoneFile(repository, phoneID, githubToken) {
-  const response = await fetch(`https://api.github.com/repos/${repository}/contents/phones/${phoneID}.json`, {
+  const response = await fetch(`https://api.github.com/repos/${repository}/contents/phones/${phoneID.toLowerCase()}.json`, {
     headers: {
       authorization: `Bearer ${githubToken}`,
       accept: 'application/vnd.github.raw+json',
@@ -86,7 +114,8 @@ async function phoneFile(repository, phoneID, githubToken) {
   })
   if (response.status === 404) return null
   if (!response.ok) throw new Error(`GitHub ${response.status} for phones/${phoneID}.json`)
-  return response.json()
+  const phone = await response.json()
+  return pushTarget({ pushToken: phone.token, pushTopic: phone.topic, pushEnvironment: phone.environment })
 }
 
 async function main() {
@@ -95,22 +124,25 @@ async function main() {
   const issue = event.issue
   if (issue?.state !== 'closed') return console.log('Not closed: nothing to send.')
   const fixed = issue.state_reason === 'completed'
-  const marker = fixMarker(issue.body)
-  if (!marker) return console.log(`Issue #${issue.number} wasn't filed by a phone that can be told.`)
-  const phone = await phoneFile(env.GITHUB_REPOSITORY, marker.phone, env.GITHUB_TOKEN)
-  if (!phone) return console.log(`No push token for phone ${marker.phone.slice(0, 8)} yet.`)
+  const marker = fixMarker(issue.body, env.BUGFILER_MARKER || 'bugfiler')
+  if (!marker) return console.log(`Issue #${issue.number} wasn't filed by a device that can be told.`)
+  const target = pushTarget(marker) ?? (marker.phone && await phoneFile(env.GITHUB_REPOSITORY, marker.phone, env.GITHUB_TOKEN))
+  if (!target) return console.log(`No push token for issue #${issue.number}'s device yet.`)
+  if (!allowedTopic(target.topic, env.APNS_TOPICS)) {
+    throw new Error(`Issue #${issue.number}'s marker names ${target.topic}, which APNS_TOPICS doesn't list.`)
+  }
   for (const name of ['APNS_KEY', 'APNS_KEY_ID', 'APNS_TEAM_ID']) {
     if (!env[name]) throw new Error(`The ${name} secret isn't set.`)
   }
   const token = providerToken({ key: env.APNS_KEY, keyID: env.APNS_KEY_ID, teamID: env.APNS_TEAM_ID })
   // One notification per issue: a later closing replaces the earlier one's.
   const payload = notification(marker, issue.number, fixed)
-  const result = await push({ phone, payload, token, id: `issue-${issue.number}` })
+  const result = await push({ target, payload, token, id: `issue-${issue.number}` })
   if (result.status === 200) {
-    return console.log(`Told phone ${marker.phone.slice(0, 8)} that issue #${issue.number} was closed`
-      + (fixed ? ' as fixed.' : ` without a fix (${issue.state_reason ?? 'no reason'}).`))
+    return console.log(`Told the device that issue #${issue.number} was closed`
+      + (fixed ? ' as done.' : ` without being done (${issue.state_reason ?? 'no reason'}).`))
   }
-  // 410: the app was deleted, or the token is stale; the phone saves its new one when it next syncs.
+  // 410: the app was deleted, or the token is stale.
   const message = `APNs ${result.status}: ${result.reason ?? 'no reason given'}`
   if (result.status === 410) return console.log(message)
   throw new Error(message)

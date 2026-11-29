@@ -19,7 +19,8 @@ ThymeKit/            local Swift package, product ThymeCore: pure logic, no Appl
   Energy/            EnergyLedger: our processes' daily energy from kernel counters (sampled by Shared/Energy)
   Places/            Place, FamilyPlaces, PlaceEvent, PlaceStays, LocationDay, VisitClusters: geofences and visits →
                      stays → use by place; visits → spots to name (PLAN.md §19)
-  BugReport/         a kid's bug report, the family's GitHub repo and token (IssueTracker), filing it (GitHubIssues)
+  BugReport/         the family's GitHub repo and token for bug reports (IssueTracker)
+  (ThymeBugs)        second product, app only: ScreenThyme's BugFiler settings (BugReports) and the old queue's migration
   Replay/            Trace, retarget/schedule, synthetic traces and scenarios
 Shared/              compiled into the app AND the monitor extension: App Group files, SharedConfig, CloudKit records, Uploader
 ScreenThyme/         app target: App/ (model, delegates), Sync/ (zone, share, fetch, local mirror), Nearby/ (local link), Kid/, Parent/, Components/, Debug/
@@ -32,7 +33,7 @@ ThymeShieldAction/   ShieldAction extension: "Ask for more time" notes what was 
 ScreenTour/          UI test, Simulator only: the screen map's screenshots
 Tools/ScreenMap/     the screen map (kid and parent screen flows, published to GitHub Pages); see its README
 Tools/OwnApps/       build phase: names and icons of the family's own apps (~/Dev/*/project.yml, not in the App Store)
-Tools/BugPush/       the bug repository's workflow that tells the reporter's phone an issue was closed, fixed or not; see its README
+Tools/BugPush/       BugFiler's workflow for the bug repository: tells the reporter's phone an issue was closed, fixed or not; see its README
 Tools/MirrorSwipe/   Mac helper app: scrolls a real phone through iPhone Mirroring (below)
 Tools/phones.sh      the family's phones: install, pull, launch, logs, status (below)
 Tools/githooks/      git hooks (core.hooksPath): no conflict markers, family names or UDIDs in commits; no push to a merged PR
@@ -221,10 +222,13 @@ xcrun devicectl device process launch --device <udid> --terminate-existing com.d
   record, fetched once with the internet. Records sent nearby keep their CloudKit ids. Its events go to Application
   Support/nearby-diagnostics.txt, kept across launches.
 - **Bug reports go to a private GitHub repo, never this public one** (PLAN.md §18). Each phone files its own with the
-  token in the family zone's `IssueTracker` record (Settings › Bug reports on a parent's phone); screenshots are
-  committed under `reports/` in that repo, since GitHub's API can't attach images to issues. A new screen gets
-  `.bugButton(help:)` beside its `navigationTitle`, with its help (a `ScreenHelp` static in `ScreenThyme/Help/`) for
-  the question mark beside the bug; a change to a screen's controls changes its help too.
+  token in the family zone's `IssueTracker` record (Settings › Bug reports on a parent's phone), through the BugFiler
+  package (`AppModel+BugReports`); screenshots are attached with GitHub's user-attachments upload. A new screen gets
+  `.bugButton(help:)` beside its `navigationTitle` (`import BugFilerUI`), with its help (a `ScreenHelp` static in
+  `ScreenThyme/Help/`) for the question mark beside the bug; a change to a screen's controls changes its help too.
+- **BugFiler** is a private package (github.com/danfoygel/bugfiler, its own repository at `~/Dev/bugfiler`), pinned to
+  one commit in both `project.yml` and `ThymeKit/Package.swift`: change both together. SwiftPM fetches it with this
+  Mac's git credentials. A change to BugFiler goes on a branch there, pushed, then the pin moves.
 - A parent's mirror (`FamilyData`) carries a snapshot version: bump it when stored types change. Phones then decode
   again the records they kept as fetched (`RawRecordLog`), and fetch the whole zone only when that log isn't whole.
 - Record names are `<Type>.<uuid>`, saved with `.allKeys`, so every upload is idempotent. Except `Policy`: parents'

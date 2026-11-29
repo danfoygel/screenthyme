@@ -1,3 +1,4 @@
+import BugFilerUI
 import Foundation
 
 /// Help for the screens shared by parents' and kids' phones (Components) and for the Debug screens.

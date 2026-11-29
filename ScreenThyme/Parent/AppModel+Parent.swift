@@ -305,7 +305,7 @@ extension AppModel {
 
     /// How the Kids screen and Settings name a phone, mid-sentence.
     func phoneName(_ phone: PhoneBuild) -> String {
-        phone.id == BugReportQueue.phoneID ? "this phone" : "\(phone.name)'s phone"
+        phone.id == AppModel.phoneID ? "this phone" : "\(phone.name)'s phone"
     }
 
     /// Whether the kid's latest policy and the parents' answers have reached the kid's phone (`PolicyReceipt`).
@@ -362,7 +362,7 @@ extension AppModel {
 
     /// This phone's status for the family (`ParentPhone`), as it is now.
     func thisParentPhone(notifications: PermissionState?, now: Date = Date()) -> ParentPhone {
-        ParentPhone(id: BugReportQueue.phoneID, name: config.parentName ?? "", deviceModel: EnergyMeter.deviceModel,
+        ParentPhone(id: AppModel.phoneID, name: config.parentName ?? "", deviceModel: EnergyMeter.deviceModel,
                     appVersion: Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "?",
                     at: now, batteryLevel: EnergyMeter.batteryLevel(), lowPowerMode: DevicePermissions.lowPowerMode,
                     lastSyncAt: lastSyncAt, pendingSaves: PendingSaves.count,

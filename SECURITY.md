@@ -40,7 +40,10 @@ Most severe first. ~~Struck out~~ and ✅: done.
 12. **Authenticate pairing codes**: a MAC from a secret in the App Group (the report extension can read it, the kid
     can't), so screenshots can't be forged. Finding A4.
 13. **File bug reports as a bot account or GitHub App**, not the repository owner's token, so the triage workflow's
-    owner check on `/approve` means the owner. Finding F1.
+    owner check on `/approve` means the owner. Finding F1. A step toward it is done: with BugFiler (PLAN.md §18) the
+    token needs only Issues read and write once every family phone runs it, not Contents. A bot means moving the bug
+    repository into an org, since fine-grained tokens reach only their own account's or an org's repositories; a
+    GitHub App's installation tokens can't use the picture upload.
 14. **Try the [device] findings on a phone**: Picture in Picture, shields over WKWebView pages, a blocked app's token
     after delete and reinstall, Private Browsing's domains, App Clips, and Debug's Re-register tapped repeatedly.
 15. **Write parents' guidance** into the policy screen: Always Allowed Safari, Messages, FaceTime, browsers or whole
@@ -131,6 +134,9 @@ Apple's data credits time to the app on screen, so whatever runs inside an Alway
    from the repository owner, and comments made with the family's token (every family phone can read it from the
    zone) are the owner's. A leaked token can approve plans that the fix task then implements. Kid-written issues also
    appear as the owner's (the triage prompt does resist instructions in them). Task 13.
+   - **Since BugFiler,** the token can drop Contents write once the family's phones all run it: no screenshot
+     commits, and push targets travel in each issue's marker instead of `phones/<id>.json`. That takes away pushing
+     to the repository. It doesn't fix the finding: Issues write is enough to comment `/approve`.
 2. **The family zone is read/write for every phone**, the kid's included. Not exploitable without the team's container
    or a CloudKit API token, but nothing else protects `Policy` and `TimeGrant` records.
 3. **A borrowed, unlocked parent's phone** can approve requests and change the policy (change history names the

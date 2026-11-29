@@ -1,3 +1,4 @@
+import BugFilerUI
 import SwiftUI
 import ThymeCore
 
@@ -17,7 +18,7 @@ struct ParentRootView: View {
             while !Task.isCancelled {
                 await model.refresh()
                 await AppCatalog.shared.lookUp(model.data.kids.keys.flatMap { model.data.items(for: $0).values })
-                await model.alertFeed.listIssues(store: model.store)
+                await model.alertFeed.listIssues(with: model.bugFiler, store: model.store)
                 try? await Task.sleep(for: .seconds(30))
             }
         }

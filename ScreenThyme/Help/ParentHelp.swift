@@ -1,3 +1,4 @@
+import BugFilerUI
 import Foundation
 
 /// Help for the parent's screens: the four tabs, a kid's day and settings, places, matching and history.
@@ -108,7 +109,7 @@ extension ScreenHelp {
                 "**Alerts**: what the alerts you set flagged (Settings, then the kid, then **Alerts**), and your "
                     + "kid's phone losing Screen Time access.",
                 "**Bugs**: this phone's reports still waiting to be sent, then every family phone's reports with "
-                    + "where each stands. Tap one to open it on GitHub."
+                    + "where each stands. Tap one to read it and any replies."
             ),
             topic(
                 "What's new",
@@ -336,14 +337,18 @@ extension ScreenHelp {
             topic(
                 "Setting it up",
                 "Enter the repository as **owner/repository** and a GitHub token, then tap **Save**.",
-                "Use a private repository, and a fine-grained token for that repository only, with Issues and "
-                    + "Contents set to Read and write.",
+                "Use a private repository, and a fine-grained token for that repository only, with **Issues** set "
+                    + "to Read and write.",
+                "Also give it **Contents**, Read and write, while any family phone still runs an older ScreenThyme: "
+                    + "those builds commit their screenshots under reports/. **On an older build of ScreenThyme**, on "
+                    + "the Kids screen, names them.",
                 "To change only the repository, leave the token field empty: the saved token is kept."
             ),
             topic(
                 "How reports work",
                 "The bug at the top right of every screen, on kids' phones and here, files a report with a picture "
-                    + "of the screen. It becomes an issue in this repository, with its screenshots under reports/.",
+                    + "of the screen. It becomes an issue in this repository, with its screenshots attached: only people "
+                    + "who can see the repository can see them.",
                 "Until this is set up, reports wait on each phone.",
                 "Every phone in the family can read the token, so give it access to nothing else."
             ),
