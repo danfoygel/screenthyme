@@ -222,6 +222,13 @@ extension FamilyPlaces: CloudRecordable {
     var ownerKidID: UUID { id }
 }
 
+/// One per app or website, for the whole family; belongs to no kid. Phones get it with the zone's changes.
+extension AppIcon: CloudRecordable {
+    static let recordType = "AppIcon"
+    var recordUUID: UUID { id }
+    var ownerKidID: UUID { id }
+}
+
 /// One per family, under a fixed name; belongs to no kid. Kids' phones fetch it by name (`KidSync`).
 extension AppNames: CloudRecordable {
     static let recordType = "AppNames"

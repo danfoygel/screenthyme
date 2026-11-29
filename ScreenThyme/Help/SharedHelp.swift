@@ -103,7 +103,7 @@ extension ScreenHelp {
 
     // MARK: - One app
 
-    /// The parent's version adds its name, where it was used, Edit Screen Time and ending time a parent gave.
+    /// The parent's version adds its name and icon, where it was used, Edit Screen Time and ending time a parent gave.
     static func appDetails(forParent: Bool) -> ScreenHelp {
         ScreenHelp(
             "App details",
@@ -138,6 +138,8 @@ extension ScreenHelp {
                         "**Name** gives it a shorter name than Apple's (\"Gmail\" for \"Gmail - Email by Google\"). "
                             + "Every phone shows it, for every kid, the block page included. **Use Apple's name** "
                             + "takes it back.",
+                        "**Icon** shows a picture from Photos instead of Apple's icon, cropped to a square, on every "
+                            + "phone and for every kid. **Use Apple's icon** takes it back.",
                         "**Where**, when the kid's location is shared, shows where it was used, today or over the "
                             + "last 7 days.",
                         "**End now**, under time you gave that's still running, ends it early: what it let through is "
