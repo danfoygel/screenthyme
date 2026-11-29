@@ -2,12 +2,17 @@ import SwiftUI
 import ThymeCore
 
 /// The day timeline (PLAN.md §4.8): the in-use strip from total fires, then one lane per app or website used that
-/// day, from Apple's samples. A block's opacity is the share of its stretch the app was in use.
+/// day, from Apple's samples. A block's opacity is the share of its stretch the app was in use. With where the phone
+/// was (a parent's view of a kid who shares location), the strip and blocks take the colour of the place they were
+/// used at (`PlaceColors`, the day's top places), changing colour where the phone moved, with a legend naming them.
 struct TimelineLanes: View {
     let timeline: DayTimeline
     let items: [UUID: TrackedItem]
     let dayStart: Date
     var tint: Color = .accentColor
+    var location: LocationDay?
+    /// Names a place; given with `location`.
+    var placeName: (Whereabouts) -> String = { _ in "" }
 
     @State private var wholeDay = false
     @State private var selected: UsageBlock?
@@ -30,24 +35,79 @@ struct TimelineLanes: View {
                 axis
                 lane(title: Text("In use"), height: 8) { width in
                     ForEach(Array(timeline.inUse.enumerated()), id: \.offset) { _, minute in
-                        bar(start: minute.start, end: minute.end, width: width, height: 8)
-                            .fill(Color.gray.opacity(minute.inferred ? 0.4 : 1))
+                        let opacity = minute.inferred ? 0.4 : 1
+                        if let location {
+                            ForEach(PlaceStays.segments(start: minute.start, end: minute.end, stays: location.stays),
+                                    id: \.self) { segment in
+                                bar(start: segment.start, end: segment.end, width: width, height: 8)
+                                    .fill(placeColor(segment.whereabouts).opacity(opacity))
+                            }
+                        } else {
+                            bar(start: minute.start, end: minute.end, width: width, height: 8)
+                                .fill(Color.gray.opacity(opacity))
+                        }
                     }
                 }
                 ForEach(lanes, id: \.self) { item in
                     lane(title: ItemName(item: items[item]), height: 14) { width in
                         ForEach(timeline.blocks.filter { $0.itemID == item }) { block in
-                            bar(start: block.start, end: block.end, width: width, height: 14)
-                                .fill(tint.opacity(0.25 + 0.75 * block.intensity))
-                                .onTapGesture { selected = block }
+                            let opacity = 0.25 + 0.75 * block.intensity
+                            Group {
+                                if let location {
+                                    ForEach(PlaceStays.segments(start: block.start, end: block.end, stays: location.stays),
+                                            id: \.self) { segment in
+                                        bar(start: segment.start, end: segment.end, width: width, height: 14)
+                                            .fill(placeColor(segment.whereabouts).opacity(opacity))
+                                    }
+                                } else {
+                                    bar(start: block.start, end: block.end, width: width, height: 14)
+                                        .fill(tint.opacity(opacity))
+                                }
+                            }
+                            .onTapGesture { selected = block }
                         }
                     }
+                }
+                if location != nil, !legendPlaces.isEmpty {
+                    placesLegend
                 }
                 if let selected {
                     detail(selected)
                 }
             }
         }
+    }
+
+    /// The day's places with the most use: they get colours.
+    private var topPlaces: [Whereabouts] { location?.topPlaces() ?? [] }
+
+    private func placeColor(_ whereabouts: Whereabouts) -> Color {
+        PlaceColors.color(whereabouts, in: topPlaces)
+    }
+
+    /// The top places, and grey for the rest when the timeline draws any of it.
+    private var legendPlaces: [(name: String, color: Color)] {
+        guard let location else { return [] }
+        let top = topPlaces
+        let stretches = timeline.inUse.map { ($0.start, $0.end) } + timeline.blocks.map { ($0.start, $0.end) }
+        let others = stretches.contains { start, end in
+            PlaceStays.segments(start: start, end: end, stays: location.stays).contains { !top.contains($0.whereabouts) }
+        }
+        return top.map { (placeName($0), placeColor($0)) } + (others ? [(PlaceColors.otherName, PlaceColors.other)] : [])
+    }
+
+    private var placesLegend: some View {
+        LazyVGrid(columns: [GridItem(.adaptive(minimum: 110), alignment: .leading)], alignment: .leading, spacing: 4) {
+            ForEach(Array(legendPlaces.enumerated()), id: \.offset) { _, place in
+                HStack(spacing: 4) {
+                    Circle().fill(place.color).frame(width: 8, height: 8)
+                    Text(place.name).lineLimit(1)
+                }
+            }
+        }
+        .font(.caption2)
+        .foregroundStyle(.secondary)
+        .accessibilityElement(children: .combine)
     }
 
     /// Items used that day with blocks, most first (a website seen only inside an app has none).
@@ -108,11 +168,29 @@ struct TimelineLanes: View {
     }
 
     private func detail(_ block: UsageBlock) -> some View {
-        HStack {
-            ItemName(item: items[block.itemID], showIcon: false)
-            Spacer()
-            Text("\(Format.time(block.start))–\(Format.time(block.end)) · \(Format.minutes(Int((block.seconds / 60).rounded())))")
-                .monospacedDigit()
+        VStack(alignment: .leading, spacing: 4) {
+            HStack {
+                ItemName(item: items[block.itemID], showIcon: false)
+                Spacer()
+                Text("\(Format.time(block.start))–\(Format.time(block.end)) · \(Format.minutes(Int((block.seconds / 60).rounded())))")
+                    .monospacedDigit()
+            }
+            if let location {
+                let segments = PlaceStays.segments(start: block.start, end: block.end, stays: location.stays)
+                if segments.count == 1, let only = segments.first {
+                    Text("At \(placeName(only.whereabouts))").foregroundStyle(.secondary)
+                } else {
+                    ForEach(segments, id: \.self) { segment in
+                        HStack(spacing: 4) {
+                            Circle().fill(placeColor(segment.whereabouts)).frame(width: 8, height: 8)
+                            Text(placeName(segment.whereabouts))
+                            Spacer()
+                            Text("\(Format.time(segment.start))–\(Format.time(segment.end))").monospacedDigit()
+                        }
+                        .foregroundStyle(.secondary)
+                    }
+                }
+            }
         }
         .font(.footnote)
         .padding(8)

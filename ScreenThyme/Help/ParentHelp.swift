@@ -52,6 +52,10 @@ extension ScreenHelp {
                 "Timeline and charts",
                 "The **Timeline** has a strip for when the phone was in use, then a row for each app. A fainter "
                     + "block means the app was in use for only part of that time. Tap a block for its times.",
+                "When your kid's phone shares its location, the timeline is coloured by where the phone was: the "
+                    + "five places with the most use that day (other locations and while moving count too) get "
+                    + "colours, named under the timeline, and the rest are grey. A block changes colour where the "
+                    + "phone moved, and tapping it says where it was used.",
                 "Switch the timeline between **Active hours** and **Whole day**.",
                 "**When** shows the average use in each hour of the week over the last 4 weeks. Darker squares "
                     + "mean 5, 15 and 30 minutes or more in the hour. Tap a square for its numbers.",
