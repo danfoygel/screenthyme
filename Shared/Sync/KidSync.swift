@@ -86,9 +86,10 @@ enum KidSync {
 
     static func markReceiptUploaded(_ receipt: PolicyReceipt) {
         AppGroup.withLock("receipt") {
-            guard var file = AppGroup.load(PolicyReceiptFile.self, from: AppGroup.policyReceiptURL),
-                  file.receipt.at == receipt.at else { return }
-            file.uploadedAt = receipt.at
+            guard var file = AppGroup.load(PolicyReceiptFile.self, from: AppGroup.policyReceiptURL) else { return }
+            // An older receipt's save can land after the current one's and replace it in CloudKit: send the current
+            // one again.
+            file.uploadedAt = file.receipt.at == receipt.at ? receipt.at : nil
             AppGroup.save(file, to: AppGroup.policyReceiptURL)
         }
     }

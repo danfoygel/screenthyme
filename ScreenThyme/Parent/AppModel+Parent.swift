@@ -131,7 +131,8 @@ extension AppModel {
         }
         data.ingest(IngestBatch(grants: [grant]))
         nearby.sendUpdates()
-        if approved { scheduleDeliveryCheck(.changeNotReceived(since: grant.at, grant: grant.requestID), kidID: grant.kidID) }
+        // The kid's phone fetches answers only to today's requests.
+        if approved, DayKey(request.at) == DayKey(grant.at) { scheduleDeliveryCheck(.changeNotReceived(since: grant.at, grant: grant.requestID), kidID: grant.kidID) }
         guard let store else { return }
         do { try await PendingSaves.save([grant], to: store) } catch { show(error) }
     }
@@ -250,7 +251,7 @@ extension AppModel {
     /// Whether the kid's latest policy and the parents' answers have reached the kid's phone (`PolicyReceipt`).
     func delivery(for kidID: UUID, now: Date = Date()) -> PolicyDelivery.Status {
         PolicyDelivery.status(policy: data.storedPolicy(for: kidID), receipt: data.receipts[kidID],
-                              grants: data.grants.values.filter { $0.kidID == kidID }, now: now)
+                              grants: data.grants.values.filter { $0.kidID == kidID }, requests: data.requests, now: now)
     }
 
     /// When the card says a change is waiting for the kid's phone: well before parents are notified.

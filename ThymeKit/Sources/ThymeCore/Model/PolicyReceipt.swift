@@ -90,9 +90,10 @@ public enum PolicyDelivery {
         }
     }
 
-    /// `policy` is the latest saved (a parent's mirror), `grants` the kid's answers.
-    public static func status(policy: Policy?, receipt: PolicyReceipt?, grants: some Sequence<TimeGrant>, now: Date,
-                              calendar: Calendar = .current) -> Status {
+    /// `policy` is the latest saved (a parent's mirror), `grants` the kid's answers, `requests` the kid's requests (by
+    /// id). The kid's phone fetches answers only to today's requests (`KidSync.openRequests`), so only those can wait.
+    public static func status(policy: Policy?, receipt: PolicyReceipt?, grants: some Sequence<TimeGrant>,
+                              requests: [UUID: TimeRequest], now: Date, calendar: Calendar = .current) -> Status {
         var status = Status(policy: nil, grants: [:], waiting: [])
         if let policy {
             if let receipt {
@@ -112,13 +113,13 @@ public enum PolicyDelivery {
             guard let receipt else { status.grants[grant.requestID] = .unknown; continue }
             if let applied = receipt.applied(grant.requestID) {
                 status.grants[grant.requestID] = .onPhone(at: applied.appliedAt)
-            } else if DayKey(grant.at, calendar: calendar) == today {
+            } else if let request = requests[grant.requestID], DayKey(request.at, calendar: calendar) == today {
                 status.grants[grant.requestID] = .waiting(since: grant.at)
                 if grant.approved, grant.endedAt == nil {
                     status.waiting.append(Waiting(since: grant.at, grant: grant.requestID))
                 }
             } else {
-                // A day's answers end with it.
+                // A day's requests end with it: the phone no longer fetches their answers.
                 status.grants[grant.requestID] = .unknown
             }
         }

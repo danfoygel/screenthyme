@@ -6,6 +6,9 @@ import Testing
 struct PolicyReceiptTests {
     let request = TimeRequest(kidID: testKid.id, itemID: UUID(), reason: .limit(UUID()), minutes: 30, at: at(14, 0))
 
+    /// The kid's requests, by id, as a parent's mirror has them.
+    var requests: [UUID: TimeRequest] { [request.id: request] }
+
     func grant(_ approved: Bool = true, at time: Date = at(14, 5), request: TimeRequest? = nil) -> TimeGrant {
         TimeGrant(request: request ?? self.request, approved: approved, minutes: 20, at: time, by: "Mom")
     }
@@ -53,12 +56,12 @@ struct PolicyReceiptTests {
     @Test func aSaveIsOnThePhoneOnceTheReceiptHasIt() {
         let policy = Policy(kidID: testKid.id, updatedAt: at(14, 0))
         let received = PolicyDelivery.status(policy: policy, receipt: receipt(policy: at(14, 0), received: at(14, 1)),
-                                             grants: [], now: at(14, 30), calendar: utc)
+                                             grants: [], requests: requests, now: at(14, 30), calendar: utc)
         #expect(received.policy == .onPhone(at: at(14, 1)))
         #expect(received.waiting.isEmpty)
 
         let waiting = PolicyDelivery.status(policy: policy, receipt: receipt(policy: at(13, 0)), grants: [],
-                                            now: at(14, 30), calendar: utc)
+                                            requests: requests, now: at(14, 30), calendar: utc)
         #expect(waiting.policy == .waiting(since: at(14, 0)))
         #expect(waiting.waiting == [PolicyDelivery.Waiting(since: at(14, 0), grant: nil)])
     }
@@ -67,24 +70,24 @@ struct PolicyReceiptTests {
         // The other parent saved again, and this mirror hasn't fetched it yet.
         let policy = Policy(kidID: testKid.id, updatedAt: at(14, 0))
         let status = PolicyDelivery.status(policy: policy, receipt: receipt(policy: at(14, 10), received: at(14, 11)),
-                                           grants: [], now: at(14, 30), calendar: utc)
+                                           grants: [], requests: requests, now: at(14, 30), calendar: utc)
         #expect(status.policy == .onPhone(at: at(14, 11)))
     }
 
     @Test func anOlderBuildIsUnknownAndNeverWaits() {
         let policy = Policy(kidID: testKid.id, updatedAt: at(14, 0))
-        let status = PolicyDelivery.status(policy: policy, receipt: nil, grants: [grant()], now: at(16, 0), calendar: utc)
+        let status = PolicyDelivery.status(policy: policy, receipt: nil, grants: [grant()], requests: requests, now: at(16, 0), calendar: utc)
         #expect(status.policy == .unknown)
         #expect(status.grants[request.id] == .unknown)
         #expect(status.waiting.isEmpty)
-        #expect(PolicyDelivery.status(policy: nil, receipt: nil, grants: [], now: at(16, 0), calendar: utc).policy == nil)
+        #expect(PolicyDelivery.status(policy: nil, receipt: nil, grants: [], requests: requests, now: at(16, 0), calendar: utc).policy == nil)
     }
 
     @Test func anAnswerAppliedBeforeALaterSaveStaysOnThePhone() {
         let answer = grant(at: at(14, 5))
         let policy = Policy(kidID: testKid.id, updatedAt: at(14, 20))
         let receipt = receipt(policy: at(13, 0), grants: [PolicyReceipt.Grant(requestID: request.id, appliedAt: at(14, 6))])
-        let status = PolicyDelivery.status(policy: policy, receipt: receipt, grants: [answer], now: at(14, 30), calendar: utc)
+        let status = PolicyDelivery.status(policy: policy, receipt: receipt, grants: [answer], requests: requests, now: at(14, 30), calendar: utc)
         #expect(status.grants[request.id] == .onPhone(at: at(14, 6)))
         #expect(status.policy == .waiting(since: at(14, 20)))
         #expect(status.waiting == [PolicyDelivery.Waiting(since: at(14, 20), grant: nil)])
@@ -97,11 +100,12 @@ struct PolicyReceiptTests {
         let selfApproved = TimeGrant.selfApproved(
             TimeRequest(kidID: testKid.id, itemID: nil, reason: .limit(UUID()), minutes: 10, at: at(14, 0)),
             by: "Emma", because: "no one answered me", at: at(14, 5))
-        let yesterday = grant(at: at(14, 5).addingTimeInterval(-86400),
-                              request: TimeRequest(kidID: testKid.id, itemID: nil, reason: .limit(UUID()), minutes: 10,
-                                                   at: at(14, 0).addingTimeInterval(-86400)))
+        let yesterdays = TimeRequest(kidID: testKid.id, itemID: nil, reason: .limit(UUID()), minutes: 10,
+                                     at: at(14, 0).addingTimeInterval(-86400))
+        let yesterday = grant(at: at(14, 5).addingTimeInterval(-86400), request: yesterdays)
+        let all = Dictionary(uniqueKeysWithValues: [request, other, yesterdays].map { ($0.id, $0) })
         let status = PolicyDelivery.status(policy: nil, receipt: receipt(policy: nil),
-                                           grants: [approved, declined, selfApproved, yesterday], now: at(14, 30),
+                                           grants: [approved, declined, selfApproved, yesterday], requests: all, now: at(14, 30),
                                            calendar: utc)
         #expect(status.grants[approved.requestID] == .waiting(since: at(14, 5)))
         #expect(status.grants[declined.requestID] == .waiting(since: at(14, 5)))
@@ -110,9 +114,24 @@ struct PolicyReceiptTests {
         #expect(status.waiting == [PolicyDelivery.Waiting(since: at(14, 5), grant: request.id)])
         // Ended early: nothing left to let through.
         let ended = PolicyDelivery.status(policy: nil, receipt: receipt(policy: nil),
-                                          grants: [approved.ending(at: at(14, 10), by: "Dad")], now: at(14, 30),
+                                          grants: [approved.ending(at: at(14, 10), by: "Dad")], requests: requests, now: at(14, 30),
                                           calendar: utc)
         #expect(ended.waiting.isEmpty)
+    }
+
+    @Test func anAnswerAfterMidnightToYesterdaysRequestNeverWaits() {
+        // The kid's phone fetches answers only to today's requests, so this one never arrives.
+        let late = TimeRequest(kidID: testKid.id, itemID: nil, reason: .limit(UUID()), minutes: 10,
+                               at: at(23, 50).addingTimeInterval(-86400))
+        let answer = grant(at: at(0, 5), request: late)
+        let status = PolicyDelivery.status(policy: nil, receipt: receipt(policy: nil), grants: [answer],
+                                           requests: [late.id: late], now: at(14, 30), calendar: utc)
+        #expect(status.grants[late.id] == .unknown)
+        #expect(status.waiting.isEmpty)
+        // A request the mirror doesn't have can't wait either.
+        let unknown = PolicyDelivery.status(policy: nil, receipt: receipt(policy: nil), grants: [grant()],
+                                            requests: [:], now: at(14, 30), calendar: utc)
+        #expect(unknown.grants[request.id] == .unknown)
     }
 
     @Test func healthWarnsAfterFifteenMinutesUntilTheReceiptCatchesUp() {
@@ -121,7 +140,7 @@ struct PolicyReceiptTests {
                                   authStatus: HealthEvaluator.dataAccessStatus, activeActivities: [],
                                   expectedActivities: [], appVersion: "1", backlogCount: 0, lastFireAt: nil)
         func issues(receipt: PolicyReceipt?, now: Date) -> [HealthIssue] {
-            let status = PolicyDelivery.status(policy: policy, receipt: receipt, grants: [grant(at: at(14, 0))], now: now,
+            let status = PolicyDelivery.status(policy: policy, receipt: receipt, grants: [grant(at: at(14, 0))], requests: requests, now: now,
                                                calendar: utc)
             return HealthEvaluator.issues(latest: heartbeat, lastFireAt: nil, now: now, delivery: status.waiting,
                                           calendar: utc)
