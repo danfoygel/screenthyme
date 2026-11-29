@@ -20,7 +20,7 @@ struct UsageCalendar: View {
     @Binding var scale: Double
 
     static let scales: ClosedRange<Double> = 30...960
-    static let shortUse: TimeInterval = 120
+    static let shortUse = CalendarLayout.shortUse
 
     @State private var selected: CalendarPiece?
     @State private var selectedEvent: DayEvent?

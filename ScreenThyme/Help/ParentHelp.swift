@@ -51,7 +51,9 @@ extension ScreenHelp {
             topic(
                 "Timeline and charts",
                 "The **Timeline** has a strip for when the phone was in use, then a row for each app. A fainter "
-                    + "block means the app was in use for only part of that time. Tap a block for its times.",
+                    + "block means the app was in use for only part of that time. An app's use under 2 minutes is "
+                    + "left out, as in the **Day timeline**; its **Hide short use** option shows it here too. Tap a "
+                    + "block for its times.",
                 "Switch the timeline between **Active hours** and **Whole day**.",
                 "**When** shows the average use in each hour of the week over the last 4 weeks. Darker squares "
                     + "mean 5, 15 and 30 minutes or more in the hour. Tap a square for its numbers.",
