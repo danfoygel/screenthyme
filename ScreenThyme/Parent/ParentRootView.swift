@@ -272,22 +272,29 @@ struct KidDayView: View {
                     Label("Change history", systemImage: "clock.arrow.circlepath")
                 }
             }
+            let location = model.locationDay(kid: kid.id, day: day, timeline: timeline)
             Section {
-                TimelineLanes(timeline: timeline, items: items, dayStart: day.start(), tint: kid.color)
+                TimelineLanes(timeline: timeline, items: items, dayStart: day.start(), tint: kid.color,
+                              location: location, placeName: model.name(of:))
             } footer: {
-                Text("Apple counts each app's use between two of the phone's check-ins (every minute of use); each block puts that count on the minutes just before an on-time check-in. Fainter means the app was in use for only part of that time. An app's use under 2 min is left out; turn off Hide short use in the Day timeline to show it. Tap a block for times.")
+                Text("Apple counts each app's use between two of the phone's check-ins (every minute of use); each block puts that count on the minutes just before an on-time check-in. Fainter means the app was in use for only part of that time."
+                     + (location == nil ? "" : " Colours show where the phone was: the day's five places with the most use, grey for the rest.")
+                     + " An app's use under 2 min is left out; turn off Hide short use in the Day timeline to show it. Tap a block for times.")
             }
             Section {
-                UsageHeatmapView(heatmap: UsageHeatmap.build(today: DayKey(Date()), now: Date(),
-                                                             samples: { model.data.samples(kid: kid.id, day: $0) },
-                                                             counts: { items[$0.itemID].map { $0.kind != .domain && !$0.isOverlay } ?? true }),
-                                 tint: kid.color)
+                UsageHeatmapView(tint: kid.color, refresh: model.data.revision) { range in
+                    let today = DayKey(Date())
+                    return UsageHeatmap.build(today: today, now: Date(),
+                                              days: range.days(today: today, first: model.data.firstSampleDay(kid: kid.id)),
+                                              samples: { model.data.samples(kid: kid.id, day: $0) },
+                                              counts: { items[$0.itemID].map { $0.kind != .domain && !$0.isOverlay } ?? true })
+                }
             } header: {
                 Text("When")
             } footer: {
                 Text("All apps. " + UsageHeatmapView.footer)
             }
-            DayLocationsSection(kid: kid, day: day, timeline: timeline)
+            DayLocationsSection(kid: kid, day: day, location: location)
             Section("Apps and websites") {
                 let shielded = day == DayKey(Date()) ? timeShielded(used.map(\.key), items: items)
                     : limitsReached(used.map(\.key), items: items)
