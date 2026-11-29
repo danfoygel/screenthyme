@@ -200,4 +200,20 @@ struct TokenMatchingTests {
         #expect(TokenMatching.unmatched(items, lastImport: nil).toMatch.map(\.identifier) == ["com.apple.camera"])
     }
 
+    @Test func seenCountsEachMatchedPairOnceAndSkipsLeftovers() {
+        var app = scanned("app")
+        app.match = TrackedItem.id(kid: kid, kind: .app, identifier: "com.app")
+        var leftover = scanned("old")
+        leftover.tokenData = nil
+        leftover.match = app.match
+        var site = scanned("site", .domain)
+        site.match = TrackedItem.id(kid: kid, kind: .domain, identifier: "a.com")
+        let items = [app, leftover, data("com.app"), data("com.other"), site, data("a.com", .domain),
+                     scanned("social", .category)]
+
+        #expect(TrackedItem.seenCounts(items) == [.app: 2, .domain: 1])
+        #expect(TrackedItem.seenSummary(items) == "2 apps · 1 site")
+        #expect(TrackedItem.seenSummary([data("Social", .category)]) == "1 category")
+        #expect(TrackedItem.seenSummary([leftover]) == "none yet")
+    }
 }

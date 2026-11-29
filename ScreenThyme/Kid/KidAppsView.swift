@@ -13,13 +13,21 @@ struct KidAppsView: View {
     }
 
     @State private var rows: [Row]?
-    @State private var heatmap: UsageHeatmap?
+    /// This phone's samples by day, for the heat map; nil until loaded.
+    @State private var byDay: [DayKey: [UsageSample]]?
+    @State private var countsInHeatmap: (UsageSample) -> Bool = { _ in true }
+    /// Counts the loads, so the heat map is built again after each.
+    @State private var loads = 0
 
     var body: some View {
         List {
-            if let heatmap, !heatmap.isEmpty {
+            if let byDay, !byDay.isEmpty {
                 Section {
-                    UsageHeatmapView(heatmap: heatmap)
+                    UsageHeatmapView(refresh: loads) { range in
+                        let today = DayKey(Date())
+                        return UsageHeatmap.build(today: today, now: Date(), days: range.days(today: today, first: byDay.keys.min()),
+                                                  samples: { byDay[$0] ?? [] }, counts: countsInHeatmap)
+                    }
                 } header: {
                     Text("When")
                 } footer: {
@@ -71,8 +79,9 @@ struct KidAppsView: View {
         let websites = Set(items.filter { $0.kind == .domain }.map(\.id))
         let browsers = Set(items.filter { $0.kind == .app && BuiltInApps.showsWebsites($0.identifier) }.map(\.id))
         let overlays = Set(items.filter(\.isOverlay).map(\.id))
-        heatmap = UsageHeatmap.build(today: today, now: Date(), samples: { byDay[$0] ?? [] },
-                                     counts: { !websites.contains($0.itemID) && !overlays.contains($0.itemID) })
+        countsInHeatmap = { !websites.contains($0.itemID) && !overlays.contains($0.itemID) }
+        self.byDay = byDay
+        loads += 1
         // A browser's time on a website is the site's; iOS's sheets over an app are in its time already.
         for sample in BrowserSites.attributed(samples, websites: websites, browsers: browsers)
         where sample.day >= since && !overlays.contains(sample.itemID) {
