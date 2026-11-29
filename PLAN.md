@@ -30,7 +30,7 @@ Apple's limits.
 - 2 parents and 1–2 kids, all on **iOS 26.4+**.
 
 **Non-goals**
-- Mac, iPad or web viewers.
+- Mac, iPad or web viewers. (A kid's Mac as a captured device is a spike, §20.)
 - App Store distribution. This is a family-only app installed with development builds from a paid developer account.
 - Content inspection: no screenshots, messages or browsing contents.
 - Communication Limits (no API).
@@ -1024,3 +1024,56 @@ Goal: say where each app was used ("YouTube: 50 min at home, 12 at school") with
 - **Parents are told when it stops:** while places are watched, heartbeats carry Location; anything short of Always
   with Precise Location is `denied` and raises the usual permission alert. A phone not watching places reports nil.
 - The replay tool's school day comes with visits (spots in a public park) for the Simulator and the screen map.
+
+## 20. A kid's Mac (spike)
+
+Apple's Screen Time works on Macs, but its API for other apps doesn't: the macOS 27.2 SDK marks `AuthorizationCenter`,
+`DeviceActivityCenter`, `DeviceActivityMonitor`, `DeviceActivityData.activityData`, `FamilyActivityData` and
+`ManagedSettingsStore` `macOS, unavailable` (and `macCatalyst, unavailable`), so an iPad build run on a Mac can't use
+them either. The spike asks whether an ordinary Mac app can capture a kid's Mac well enough instead.
+
+- **Target `ThymeMac`:** a menu bar app (`LSUIElement`), not sandboxed, built from `ThymeMac/`, `ThymeCore` and
+  `Shared/Sync/CloudRecords.swift`. It uploads as a test kid named "Mac" (`isTest`, so no health alerts) to the family
+  zone of the Mac's iCloud account, as single-phone test mode does (§7.1). A build signed to run locally has no iCloud
+  entitlement and only tracks (`MacCloud.isEntitled`). It uses the phones' App ID, `com.danfoygel.screenthyme`, which is
+  universal and already has the iCloud container: builds signed with the App Store Connect API key
+  (`-authenticationKeyPath`, no Xcode account) fail "Authentication failed" when they'd have to create a new App ID,
+  and the API can't attach an iCloud container to one. The Mac is registered as a development device.
+- **Capture:** `NSWorkspace` names the front app on every switch (bundle ID and name, no permission); every 5 s the
+  tracker checks whether someone's there (`Presence`): no input for 2 minutes (`CGEventSource`), the screen locked or
+  asleep, or another user's session is away, unless a process holds the display awake (a video, by IOKit power
+  assertions). Idle use ends 30 s after the last input, as a phone's screen would lock. A browser's front tab comes
+  from Apple Events (Safari's and Chrome's dictionaries; Edge, Brave, Arc and Vivaldi share Chrome's; Firefox has
+  none), behind macOS's Automation prompt per browser.
+- **Records (`ThymeCore/Mac`, `MacUsage`):** closed spans go to Application Support/ScreenThymeMac/Spans/<day>.jsonl;
+  every minute the tracker uploads, as a kid's phone would, `UsageSample`s (spans cut at hours and at every fire, each
+  reported at its own end, as a phone fetches at each wake, so every minute is placed even when uploaded late; ids
+  from the item and start, so an open span's last sample grows in place), total `UsageFire`s (minute n when the nth minute of app use was
+  reached, websites aside) and `TrackedItem`s (an app's category from its `LSApplicationCategoryType`, mapped to
+  Apple's names). Parents' phones show the Mac with no changes: the reconstruction needs only fires and samples.
+- **Not tried:** enforcement (closing a blocked app on launch, `NSRunningApplication.terminate`; websites need a
+  Network Extension filter), keeping a kid from quitting it (a standard account and a root LaunchDaemon), launching at
+  login (`SMAppService`), and one kid with a phone and a Mac (records carry no device; §6).
+
+**Findings so far:**
+- Reading the front app and the time since the last input needs no permission prompt at all.
+- Chrome's front tab was readable at once, with no Automation prompt shown (an ad-hoc signed build).
+- Uploads work from a parent's Mac: it found its own Family zone and saved the Kid, items, samples and fires. Spans
+  recorded before it could upload went up with the first upload.
+- A parent's phone fetches them with no changes: the Kids list shows the Mac in use ("Claude for 12 min") and today's
+  total, and its timeline matches the spans. Samples cut only at hours and uploaded late were drawn as guesses ("sometime
+  between"); cut at every fire, every block is placed. Parents' phones drop a deleted kid but never a sample, so
+  changing how samples are cut retires the test kid and starts a new one (`MacCloud.samplesVersion`).
+- Apps are named by the Mac (`TrackedItem.name`). Icons come from the App Store lookup, which finds Mac App Store apps
+  (Xcode) but not others (Claude, Chrome, Terminal, System Settings), which get the blank icon. The kid's day says
+  "Phone in use".
+- Websites: Chrome's front tab gives each site its own spans and items, as Apple's data does a phone's. Parents' phones
+  name a browser's blocks by their website only for `BuiltInApps.browsers`, which held only iOS bundle IDs; the Mac's
+  browsers are in it now.
+- A video playing in Chrome holds the display awake through Chrome's own process (`NoDisplaySleepAssertion` "Video
+  Wake Lock", which `Presence` counts), even with Chrome in the background: a video playing behind another app keeps
+  that app's use going while nobody types.
+
+**To verify:** websites on a parent's phone with a build that has the Mac's browsers; idle detection (no away period
+yet); a video with nobody at the Mac, start to finish; Safari (the Automation prompt, and which process holds its
+video's assertion); sleep, lock and fast user switching.

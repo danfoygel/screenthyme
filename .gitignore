@@ -10,6 +10,8 @@ ThymeShield/Info.plist
 ThymeShield/ThymeShield.entitlements
 ThymeShieldAction/Info.plist
 ThymeShieldAction/ThymeShieldAction.entitlements
+ThymeMac/Info.plist
+ThymeMac/ThymeMac.entitlements
 
 build/
 .build/

@@ -4,6 +4,7 @@ options:
   bundleIdPrefix: com.danfoygel
   deploymentTarget:
     iOS: "26.4"
+    macOS: "26.0"
   createIntermediateGroups: true
   generateEmptyDirectories: true
 
@@ -231,6 +232,37 @@ targets:
         GENERATE_INFOPLIST_FILE: YES
         INFOPLIST_KEY_CFBundleDisplayName: ScreenThyme Report
 
+  # Spike (PLAN.md §20): a Mac menu bar app that tracks the front app and uploads it as a test kid. Not sandboxed, so
+  # it can ask browsers for their front tab.
+  ThymeMac:
+    type: application
+    platform: macOS
+    sources:
+      - ThymeMac
+      - Shared/Sync/CloudRecords.swift
+    dependencies:
+      - package: ThymeKit
+        product: ThymeCore
+    entitlements:
+      path: ThymeMac/ThymeMac.entitlements
+      properties:
+        com.apple.developer.icloud-container-identifiers: [iCloud.com.danfoygel.screenthyme]
+        com.apple.developer.icloud-services: [CloudKit]
+    info:
+      path: ThymeMac/Info.plist
+      properties:
+        CFBundleDisplayName: ScreenThyme Mac
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        LSUIElement: true
+        NSAppleEventsUsageDescription: ScreenThyme reads the front tab's address to track which websites are used.
+    settings:
+      base:
+        # The phones' own App ID: it's universal and already has the iCloud container, which the App Store Connect
+        # API key's builds can't add to a new App ID.
+        PRODUCT_BUNDLE_IDENTIFIER: com.danfoygel.screenthyme
+        ENABLE_HARDENED_RUNTIME: NO
+
   # Simulator only: screenshots for the screen map (Tools/ScreenMap/capture.sh).
   ScreenTour:
     type: bundle.ui-testing
@@ -254,3 +286,9 @@ schemes:
       config: Debug
     test:
       targets: [ScreenTour]
+  ThymeMac:
+    build:
+      targets:
+        ThymeMac: all
+    run:
+      config: Debug

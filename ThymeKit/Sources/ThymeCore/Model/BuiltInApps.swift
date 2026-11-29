@@ -53,10 +53,14 @@ public enum BuiltInApps {
     public static let webApp = "com.apple.webapp"
 
     /// Browsers. Apple counts a browser's use twice, under its bundle ID and under the site's domain (Chrome's minutes
-    /// matched one site's second for second on a kid's phone), so its blocks can go by the site.
+    /// matched one site's second for second on a kid's phone), so its blocks can go by the site. A kid's Mac (PLAN.md
+    /// §20) records its browsers' websites the same way.
     public static let browsers: Set<String> = [
         "com.apple.mobilesafari", "com.google.chrome.ios", "org.mozilla.ios.Firefox", "org.mozilla.ios.Focus",
         "com.microsoft.msedge", "com.brave.ios.browser", "com.duckduckgo.mobile.ios",
+        // macOS
+        "com.apple.Safari", "com.google.Chrome", "org.mozilla.firefox", "com.microsoft.edgemac", "com.brave.Browser",
+        "company.thebrowser.Browser", "com.vivaldi.Vivaldi",
     ]
 
     /// Apps whose time is a website's too, and whose blocks are matched to one: browsers and Home Screen web apps.
