@@ -14,9 +14,15 @@ struct TimelineLanes: View {
     /// 1 shows the whole span; pinching changes it.
     @State private var scale: Double = 1
     @State private var position = ScrollPosition(edge: .leading)
-    @State private var geometry: ScrollGeometry?
+    @State private var viewportWidth: Double = 0
+    /// How far the content is scrolled, read only when a pinch begins. Not state, so scrolling never re-runs `body`.
+    @State private var scrolled = ScrollOffset()
     /// While pinching. Gesture state, so a pinch that's cancelled can't leave a stale anchor for the next one.
     @GestureState private var pinch: Pinch?
+
+    @MainActor private final class ScrollOffset {
+        var x: Double = 0
+    }
 
     private struct Pinch: Equatable {
         var magnification: Double
@@ -29,11 +35,13 @@ struct TimelineLanes: View {
     private let inset: CGFloat = 14
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
+        let span = span
+        let axis = self.axis(scale: drawnScale(span: span), span: span)
+        return VStack(alignment: .leading, spacing: 10) {
             HStack {
                 Text("Timeline").font(.headline)
                 Spacer()
-                if drawnScale > 1 {
+                if axis.scale > 1 {
                     Button("Zoom out", systemImage: "minus.magnifyingglass", action: zoomOut)
                         .buttonStyle(.borderless)
                         .font(.subheadline)
@@ -42,7 +50,7 @@ struct TimelineLanes: View {
             if timeline.inUse.isEmpty && timeline.blocks.isEmpty {
                 Text("No use recorded.").foregroundStyle(.secondary)
             } else {
-                lanesView
+                lanesView(axis)
                 if let selected {
                     detail(selected)
                 }
@@ -55,8 +63,8 @@ struct TimelineLanes: View {
         }
     }
 
-    private var lanesView: some View {
-        let axis = axis(scale: drawnScale)
+    private func lanesView(_ axis: TimelineSpan) -> some View {
+        let blocks = Dictionary(grouping: timeline.blocks, by: \.itemID)
         return ScrollView(.horizontal) {
             VStack(alignment: .leading, spacing: 10) {
                 labels(axis)
@@ -66,9 +74,9 @@ struct TimelineLanes: View {
                             .fill(Color.gray.opacity(minute.inferred ? 0.4 : 1))
                     }
                 }
-                ForEach(lanes, id: \.self) { item in
+                ForEach(lanes(blocks), id: \.self) { item in
                     lane(title: ItemName(item: items[item]), height: 14, axis: axis) {
-                        ForEach(timeline.blocks.filter { $0.itemID == item }) { block in
+                        ForEach(blocks[item] ?? []) { block in
                             bar(start: block.start, end: block.end, height: 14, axis: axis)
                                 .fill(tint.opacity(0.25 + 0.75 * block.intensity))
                                 .onTapGesture { selected = block }
@@ -78,26 +86,27 @@ struct TimelineLanes: View {
             }
             .frame(width: axis.contentWidth, alignment: .leading)
         }
-        .scrollIndicators(drawnScale > 1 ? .automatic : .hidden)
+        .scrollIndicators(axis.scale > 1 ? .automatic : .hidden)
         .scrollBounceBehavior(.basedOnSize, axes: .horizontal)
         .scrollPosition($position)
         // On the scroll view, not its content, so the pinch's location is on screen (on the content it moves with
         // the scrolling). Scrolling stops while pinching: a pan under the fingers would fight the anchor.
         .simultaneousGesture(magnify)
         .scrollDisabled(pinch != nil)
-        .onScrollGeometryChange(for: ScrollGeometry.self, of: { $0 }) { _, new in geometry = new }
+        .onScrollGeometryChange(for: Double.self, of: { Double($0.containerSize.width) }) { _, new in viewportWidth = new }
+        .onScrollGeometryChange(for: Double.self, of: { Double($0.contentOffset.x) }) { _, new in scrolled.x = new }
         // Pinching keeps the time under the fingers in place; when it ends (or is cancelled), at the scale it leaves.
         .onChange(of: pinch) { old, new in
             guard let pinch = new ?? old else { return }
-            position.scrollTo(x: self.axis(scale: drawnScale).anchoredOffset(anchor: pinch.anchor,
-                                                                             screenX: pinch.screenX))
+            let span = span
+            position.scrollTo(x: self.axis(scale: drawnScale(span: span), span: span)
+                .anchoredOffset(anchor: pinch.anchor, screenX: pinch.screenX))
         }
     }
 
     /// Items used that day with blocks, most first (a website seen only inside an app has none).
-    private var lanes: [UUID] {
-        let drawn = Set(timeline.blocks.map(\.itemID))
-        return timeline.items.filter { drawn.contains($0.key) }.sorted { $0.value.seconds > $1.value.seconds }.map(\.key)
+    private func lanes(_ blocks: [UUID: [UsageBlock]]) -> [UUID] {
+        timeline.items.filter { blocks[$0.key] != nil }.sorted { $0.value.seconds > $1.value.seconds }.map(\.key)
     }
 
     private var span: DateInterval {
@@ -106,32 +115,31 @@ struct TimelineLanes: View {
                                     + timeline.blocks.map { DateInterval(start: $0.start, end: max($0.start, $0.end)) })
     }
 
-    private var viewportWidth: Double { Double(geometry?.containerSize.width ?? 0) }
-
-    private func axis(scale: Double) -> TimelineSpan {
+    /// `span` walks every minute and block, so callers compute it once and pass it in.
+    private func axis(scale: Double, span: DateInterval) -> TimelineSpan {
         TimelineSpan(span: span, width: viewportWidth, inset: inset, scale: scale)
     }
 
     /// The scale as drawn: mid-pinch, the pinch's.
-    private var drawnScale: Double {
-        let committed = axis(scale: scale).scale
-        return pinch.map { axis(scale: committed * $0.magnification).scale } ?? committed
-    }
-
-    /// How far the content is scrolled, within its bounds (not the bounce past them).
-    private var offset: CGFloat {
-        CGFloat(axis(scale: drawnScale).clamp(offset: Double(geometry?.contentOffset.x ?? 0)))
+    private func drawnScale(span: DateInterval) -> Double {
+        let committed = axis(scale: scale, span: span).scale
+        return pinch.map { axis(scale: committed * $0.magnification, span: span).scale } ?? committed
     }
 
     private var magnify: some Gesture {
         MagnifyGesture()
             .updating($pinch) { value, pinch, _ in
                 let screenX = pinch?.screenX ?? value.startLocation.x
-                let anchor = pinch?.anchor ?? axis(scale: scale).date(atX: Double(offset + screenX))
+                // At the pinch's start only: where the content is scrolled, within its bounds (not the bounce past them).
+                let anchor = pinch?.anchor ?? {
+                    let axis = self.axis(scale: scale, span: span)
+                    return axis.date(atX: axis.clamp(offset: scrolled.x) + Double(screenX))
+                }()
                 pinch = Pinch(magnification: value.magnification, anchor: anchor, screenX: screenX)
             }
             .onEnded { value in
-                scale = axis(scale: axis(scale: scale).scale * value.magnification).scale
+                let span = span
+                scale = axis(scale: axis(scale: scale, span: span).scale * value.magnification, span: span).scale
             }
     }
 
@@ -142,7 +150,8 @@ struct TimelineLanes: View {
         }
     }
 
-    /// The lane's title stays at the screen's leading edge while the bars scroll under it.
+    /// The lane's title stays at the screen's leading edge while the bars scroll under it (a visual effect, so
+    /// scrolling doesn't re-run `body`).
     private func lane<Title: View, Bars: View>(title: Title, height: CGFloat, axis: TimelineSpan,
                                                @ViewBuilder bars: () -> Bars) -> some View {
         VStack(alignment: .leading, spacing: 2) {
@@ -150,7 +159,9 @@ struct TimelineLanes: View {
                 .font(.caption)
                 .lineLimit(1)
                 .frame(width: max(0, viewportWidth - 2 * inset), alignment: .leading)
-                .offset(x: inset + offset)
+                .visualEffect { [inset] content, proxy in
+                    content.offset(x: inset - proxy.frame(in: .scrollView).minX)
+                }
             ZStack(alignment: .topLeading) {
                 Capsule().fill(.quaternary)
                     .frame(width: axis.trackWidth, height: height)
