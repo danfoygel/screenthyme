@@ -1,8 +1,9 @@
 import SwiftUI
 import ThymeCore
 
-/// When in the week use happens (`UsageHeatmap`), GitHub's way: weekdays down, hours across, darker for more use on
-/// average (fixed bands of minutes, `UsageHeatmap.level`). Hollow squares are hours no reported day covers yet. Tap a square for its numbers.
+/// When in the week use happens (`UsageHeatmap`), GitHub's way: weekdays down, hours across, stronger colour for more
+/// use on average (fixed bands of minutes, `UsageHeatmap.level`). Hollow squares are hours no reported day covers yet.
+/// Tap a square for its numbers, or the Less–More legend for every shade's band (`UsageHeatmap.bands`).
 /// With places (a parent's view of a kid who shares location), each square takes the colour of the place with the most
 /// use in that hour, from a fixed palette for the top places and grey for the rest (or where the phone was isn't
 /// known), with a legend naming them and a line saying what the colours mean.
@@ -22,6 +23,7 @@ struct UsageHeatmapView: View {
     @AppStorage("heatmapRange") private var range: UsageHeatmap.Range = .month
     @State private var heatmap = UsageHeatmap(cells: [], reportedDays: 0)
     @State private var selected: UsageHeatmap.Cell?
+    @State private var showsBands = false
     /// The grid's width, measured: squares sized to fit it.
     @State private var width: CGFloat = 0
 
@@ -145,23 +147,60 @@ struct UsageHeatmapView: View {
         level == 0 ? Color.secondary.opacity(0.15) : tint.opacity([0.3, 0.5, 0.75, 1][level - 1])
     }
 
+    private var legendTint: Color { hasPlaces ? .gray : tint }
+
+    /// Less to More; a tap shows what each shade means.
     private var legend: some View {
-        HStack(spacing: spacing) {
-            Text("Less").padding(.trailing, 2)
-            ForEach(0..<5, id: \.self) { level in
-                RoundedRectangle(cornerRadius: 2).fill(Self.fill(level: level, tint: hasPlaces ? .gray : tint))
-                    .frame(width: 10, height: 10)
+        Button { showsBands = true } label: {
+            HStack(spacing: spacing) {
+                Text("Less").padding(.trailing, 2)
+                ForEach(0..<5, id: \.self) { level in
+                    RoundedRectangle(cornerRadius: 2).fill(Self.fill(level: level, tint: legendTint))
+                        .frame(width: 10, height: 10)
+                }
+                Text("More").padding(.leading, 2)
             }
-            Text("More").padding(.leading, 2)
+            .font(.caption2)
+            .foregroundStyle(.secondary)
+            .contentShape(Rectangle())
         }
-        .font(.caption2)
-        .foregroundStyle(.secondary)
-        .accessibilityHidden(true)
+        .buttonStyle(.plain)
+        .accessibilityLabel("Shades")
+        .accessibilityHint("Shows what each shade means")
+        .popover(isPresented: $showsBands) {
+            bandsList
+                .padding()
+                .presentationCompactAdaptation(.popover)
+        }
+    }
+
+    /// Each shade with its band of an hour's average, from the heat map's own thresholds.
+    private var bandsList: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text("Average in the hour").font(.caption.bold())
+            ForEach(heatmap.bands, id: \.level) { band in
+                HStack(spacing: 8) {
+                    RoundedRectangle(cornerRadius: 2).fill(Self.fill(level: band.level, tint: legendTint))
+                        .frame(width: 12, height: 12)
+                    Text(bandName(band)).font(.caption)
+                }
+                .accessibilityElement(children: .combine)
+            }
+        }
+        .fixedSize()
+    }
+
+    /// "No use", "Under 5 min", "5 min to 15 min", "30 min or more".
+    private func bandName(_ band: UsageHeatmap.Band) -> String {
+        if band.level == 0 { return none }
+        guard band.from > 0 else { return band.to.map { "Under \(amount($0))" } ?? "Any" }
+        guard let to = band.to else { return "\(amount(band.from)) or more" }
+        return "\(amount(band.from)) to \(amount(to))"
     }
 
     // MARK: - Text
 
-    static let footer = "Average use in each hour of the week over the chosen period, on the days the phone reported use. Darker squares mean 5, 15 and 30 min or more. Tap a square for its numbers."
+    static let footer = "Average use in each hour of the week over the chosen period, on the days the phone reported use. Tap a square for its numbers, or the legend for what each shade means."
 
     static let placesFooter = "Each square's colour is where most of that hour's use was; grey when that's another place or isn't known."
 

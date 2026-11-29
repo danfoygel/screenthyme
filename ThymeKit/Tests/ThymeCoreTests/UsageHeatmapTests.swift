@@ -86,6 +86,19 @@ struct UsageHeatmapTests {
         #expect(map.level(.init(weekday: 1, hour: 0, seconds: nil, days: 0)) == 0)
     }
 
+    @Test func bandsMatchTheLevels() {
+        let map = UsageHeatmap(cells: [], reportedDays: 0)
+        #expect(map.bands.map(\.level) == [0, 1, 2, 3, 4])
+        #expect(map.bands.map(\.from) == [0, 0, 300, 900, 1800])
+        #expect(map.bands.map(\.to) == [nil, 300, 900, 1800, nil])
+        // Each band's start, and a value just under its end, get its level.
+        for band in map.bands.dropFirst() {
+            let low = band.from == 0 ? 1 : band.from
+            #expect(map.level(.init(weekday: 1, hour: 0, seconds: low, days: 1)) == band.level)
+            if let to = band.to { #expect(map.level(.init(weekday: 1, hour: 0, seconds: to - 1, days: 1)) == band.level) }
+        }
+    }
+
     @Test func emptyWithoutUse() {
         let map = UsageHeatmap.build(today: testDay, now: at(12, 0), calendar: utc, samples: { _ in [] }, counts: { _ in true })
         #expect(map.isEmpty && map.busiest == nil && map.reportedDays == 0)
