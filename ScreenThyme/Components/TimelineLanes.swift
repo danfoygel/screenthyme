@@ -28,16 +28,17 @@ struct TimelineLanes: View {
                 Text("No use recorded.").foregroundStyle(.secondary)
             } else {
                 axis
-                lane(title: Text("In use"), height: 8) { width in
+                lane(title: inUseTitle) { width in
                     ForEach(Array(timeline.inUse.enumerated()), id: \.offset) { _, minute in
-                        bar(start: minute.start, end: minute.end, width: width, height: 8)
-                            .fill(Color.gray.opacity(minute.inferred ? 0.4 : 1))
+                        // An inferred minute (spread out from a burst of fires) is fainter than any app block.
+                        bar(start: minute.start, end: minute.end, width: width)
+                            .fill(tint.opacity(minute.inferred ? 0.15 : 1))
                     }
                 }
                 ForEach(lanes, id: \.self) { item in
-                    lane(title: ItemName(item: items[item]), height: 14) { width in
+                    lane(title: ItemName(item: items[item])) { width in
                         ForEach(timeline.blocks.filter { $0.itemID == item }) { block in
-                            bar(start: block.start, end: block.end, width: width, height: 14)
+                            bar(start: block.start, end: block.end, width: width)
                                 .fill(tint.opacity(0.25 + 0.75 * block.intensity))
                                 .onTapGesture { selected = block }
                         }
@@ -67,17 +68,34 @@ struct TimelineLanes: View {
         return DateInterval(start: max(day.start, start), end: min(day.end, max(end, start.addingTimeInterval(3600))))
     }
 
-    private func lane<Title: View, Bars: View>(title: Title, height: CGFloat,
+    /// Every lane's height, the in-use strip's too.
+    private let laneHeight: CGFloat = 14
+
+    /// The in-use strip's title, shaped like an app's (`ItemName`: a 22 pt icon, then the name) so the names line up.
+    private var inUseTitle: some View {
+        Label {
+            Text("In use")
+        } icon: {
+            Image(systemName: "iphone")
+                .font(.system(size: 15))
+                .foregroundStyle(Color(white: 0.35))
+                .frame(width: 22, height: 22)
+                .background(LinearGradient(colors: [Color(white: 0.9), Color(white: 0.7)], startPoint: .top, endPoint: .bottom),
+                            in: .rect(cornerRadius: 5))
+        }
+    }
+
+    private func lane<Title: View, Bars: View>(title: Title,
                                                @ViewBuilder bars: @escaping (CGFloat) -> Bars) -> some View {
         VStack(alignment: .leading, spacing: 2) {
             title.font(.caption)
             GeometryReader { geometry in
                 ZStack(alignment: .leading) {
-                    Capsule().fill(.quaternary).frame(height: height)
+                    Capsule().fill(.quaternary).frame(height: laneHeight)
                     bars(geometry.size.width)
                 }
             }
-            .frame(height: height)
+            .frame(height: laneHeight)
         }
     }
 
@@ -96,10 +114,10 @@ struct TimelineLanes: View {
         .frame(height: 12)
     }
 
-    private func bar(start: Date, end: Date, width: CGFloat, height: CGFloat) -> some Shape {
+    private func bar(start: Date, end: Date, width: CGFloat) -> some Shape {
         let left = x(start, width: width)
         let right = max(left + 1.5, x(end, width: width))
-        return Rectangle().path(in: CGRect(x: left, y: 0, width: right - left, height: height))
+        return Rectangle().path(in: CGRect(x: left, y: 0, width: right - left, height: laneHeight))
     }
 
     private func x(_ date: Date, width: CGFloat) -> CGFloat {
