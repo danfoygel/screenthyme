@@ -167,7 +167,8 @@ extension ScreenHelp {
                 "iPhone blocks a website the same way in every app, so a website chosen here works wherever its app "
                     + "does: during Downtime and breaks, and past limits, when the app is Always Allowed. A browser "
                     + "that's allowed then too, Safari for one, opens it as well; a blocked browser doesn't.",
-                "**Blocked** still blocks these websites, and their time still counts as it did.",
+                "A rule that names one of these websites itself, **Blocked**, a limit or Downtime for some apps, "
+                    + "still blocks it everywhere, inside the app too. Their time still counts as it did.",
                 "Only websites your kid's phone has visited are listed. If one is missing, open it in the app once; "
                     + "it shows up after ScreenThyme on your kid's phone next lists its websites (at most hourly)."
             ),

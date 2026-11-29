@@ -35,7 +35,7 @@ struct InAppSitesView: View {
                 }
                 Button("Add app") { adding = true }
             } footer: {
-                Text("Website blocks go by the website, not the app showing it, so an Always Allowed app's own pages (Libby's Kindle checkout on amazon.com) can be blocked during Downtime. Websites chosen here go through wherever their app does. Blocked still blocks them, and a browser that's allowed too opens them as well.")
+                Text("Website blocks go by the website, not the app showing it, so an Always Allowed app's own pages (Libby's Kindle checkout on amazon.com) can be blocked during Downtime. Websites chosen here go through wherever their app does, and a browser that's allowed too opens them as well. Blocked, or a limit or Downtime that names a website itself, still blocks it, inside the app too.")
             }
         }
         .navigationTitle("Websites inside apps")

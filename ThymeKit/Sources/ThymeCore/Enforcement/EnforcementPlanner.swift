@@ -309,21 +309,17 @@ public enum EnforcementPlanner {
             if isLeft(applied, usage: usage, now: now) { plan.blockedItems.remove(item) }
         }
 
-        // Websites an app opens in its own browser go through wherever the app does (`InAppSites`); Blocked still
-        // blocks them.
-        func withSites(_ ids: Set<UUID>) -> Set<UUID> {
-            ids.union(InAppSites.sites(for: ids, entries: policy.inAppSites, items: items))
-        }
-        plan.alwaysAllowed = withSites(plan.alwaysAllowed)
-        plan.downtimeExceptions = withSites(plan.downtimeExceptions)
-        plan.breakExceptions = withSites(plan.breakExceptions)
-        plan.limitExceptions = withSites(plan.limitExceptions)
+        // Websites an app opens in its own browser go through the "everything but" and category shields wherever the
+        // app does (`InAppSites`). Only as exceptions: Blocked, a limit or a Downtime window naming the site itself
+        // still shields it by its token, in every app and browser.
+        func sites(_ ids: Set<UUID>) -> Set<UUID> { InAppSites.sites(for: ids, entries: policy.inAppSites, items: items) }
+        plan.downtimeExceptions.formUnion(sites(plan.downtimeExceptions))
+        plan.breakExceptions.formUnion(sites(plan.breakExceptions))
+        // The Enforcer lets Always Allowed through every limit itself; its apps' sites go with the grants' here.
+        plan.limitExceptions.formUnion(sites(plan.limitExceptions.union(plan.alwaysAllowed)))
         for index in plan.scopedDowntime.indices {
-            plan.scopedDowntime[index].exceptions = withSites(plan.scopedDowntime[index].exceptions)
-            plan.scopedDowntime[index].items.subtract(plan.scopedDowntime[index].exceptions)
+            plan.scopedDowntime[index].exceptions.formUnion(sites(plan.scopedDowntime[index].exceptions))
         }
-        plan.scopedDowntime.removeAll { $0.items.isEmpty }
-        plan.limitedItems.subtract(plan.alwaysAllowed)
         return plan
     }
 

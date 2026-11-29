@@ -549,8 +549,9 @@ approves the amount asked or changes it, saved as `TimeGrant.<request id>`.
   it, so Downtime's "every website but Always Allowed" blocked amazon.com inside Libby (its Kindle checkout) though
   Libby was allowed. Parents list an app (scanned) and the websites it opens (scanned, from Apple's visited-websites
   list; each with its subdomains, "www." dropped), on the Screen Time screen, for every ruleset. The planner adds
-  them wherever the app goes through: Always Allowed, grants, one more minute. Blocked still blocks them, and their
-  use still counts. iOS can't scope a website exception to one app, so a browser that's let through too (Safari, if
+  them to the "everything but" and category shields' exceptions wherever the app goes through: Always Allowed,
+  grants, one more minute. Only as exceptions: Blocked, a limit or a Downtime window naming the site itself still
+  shields its token, in every app and browser (it isn't made Always Allowed). Their use still counts. iOS can't scope a website exception to one app, so a browser that's let through too (Safari, if
   Always Allowed) opens the site as well; a shielded browser doesn't.
 - **A rescan can re-issue every token.** A scan drops only tokens the last scan picked, and a token picked again goes
   back to its item, match and all (tokens picked in Ask for more time are kept). Items it didn't pick lose their

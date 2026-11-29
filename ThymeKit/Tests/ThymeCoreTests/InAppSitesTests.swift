@@ -60,13 +60,14 @@ struct InAppSitesTests {
         let policy = Policy(kidID: kid, downtime: [night, shoppingTime], alwaysAllowed: [scannedLibby.id], limits: [shop],
                             inAppSites: [libbysAmazon])
         let plan = plan(policy, usage: [amazonApp.id: 20 * 60.0])
-        #expect(plan.alwaysAllowed == sites.union([scannedLibby.id]))
+        #expect(plan.alwaysAllowed == [scannedLibby.id])
         #expect(plan.downtimeExceptions == sites.union([scannedLibby.id]))
-        #expect(plan.scopedDowntime.map(\.items) == [[shopping.id]])
         #expect(plan.scopedDowntime.first?.exceptions.isSuperset(of: sites) == true)
-        // The limit still shields Shopping, but not amazon.com.
         #expect(plan.exhaustedLimits == [shop.id])
-        #expect(plan.limitedItems == [shopping.id])
+        #expect(plan.limitExceptions == sites)
+        // Rules naming amazon.com itself still shield it, in Safari too: only the category shields let it through.
+        #expect(plan.scopedDowntime.map(\.items) == [[shopping.id, amazon.id]])
+        #expect(plan.limitedItems == [shopping.id, scannedAmazon.id])
     }
 
     @Test func blockedStillBlocksAndOtherAppsChangeNothing() {

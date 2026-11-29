@@ -18,9 +18,10 @@ public struct InAppSite: Codable, Sendable, Hashable, Identifiable {
     }
 }
 
-/// Lets an app's own websites (`InAppSite`) through wherever the app goes. iOS can't let a website through inside one
-/// app only, so a browser that isn't shielded (Safari, when it's allowed too) opens the site as well. Their use still
-/// counts as Apple reports it, and Blocked still blocks them.
+/// Lets an app's own websites (`InAppSite`) through the "everything but" and category shields wherever the app goes.
+/// iOS can't let a website through inside one app only, so a browser that isn't shielded (Safari, when it's allowed
+/// too) opens the site as well. Their use still counts as Apple reports it, and a rule naming the site itself (Blocked,
+/// a limit, a Downtime window for some apps) still shields it, in the app too.
 public enum InAppSites {
     /// The websites that `entries`' apps in `allowed` open: Apple's items and the scanned ones (which hold the tokens)
     /// for each chosen site and its subdomains. An app is in `allowed` itself, through an item for the same app (Apple's
