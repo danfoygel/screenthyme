@@ -166,10 +166,12 @@ struct TimelineLanes: View {
     /// scrolling doesn't re-run `body`).
     private func lane<Title: View, Bars: View>(title: Title, height: CGFloat, axis: TimelineSpan,
                                                @ViewBuilder bars: () -> Bars) -> some View {
-        VStack(alignment: .leading, spacing: 2) {
+        // The title gets a slot taller than a 22 pt app icon, which overflows a caption line, so no icon sits on its bar.
+        VStack(alignment: .leading, spacing: 4) {
             title
                 .font(.caption)
                 .lineLimit(1)
+                .frame(minHeight: 24, alignment: .leading)
                 .frame(width: max(0, viewportWidth - 2 * inset), alignment: .leading)
                 .visualEffect { [inset] content, proxy in
                     content.offset(x: inset - proxy.frame(in: .scrollView).minX)
