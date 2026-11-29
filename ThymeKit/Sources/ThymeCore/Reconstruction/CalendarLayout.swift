@@ -17,6 +17,8 @@ public struct CalendarPiece: Sendable, Hashable, Identifiable {
 public enum CalendarLayout {
     /// An app's blocks closer together than this are joined: a pause shorter than one step of the wake alarm.
     public static let joinGap: TimeInterval = 120
+    /// Blocks with less use than this (after joining) are brief switches between apps, hidden by default.
+    public static let shortUse: TimeInterval = 120
 
     /// The blocks the calendar shows: each app's blocks joined across short pauses, then those under `minimum`
     /// left out. Two blocks join when they're under `joinGap` apart, both placed or both guessed, and no other app's

@@ -113,10 +113,15 @@ struct PolicyView: View {
                     LabeledContent("Uncounted", value: "\(policy.uncounted.count)")
                 }
                 .disabled(policy.alwaysAllowed.isEmpty)
+                NavigationLink {
+                    InAppSitesView(items: items, entries: binding(policy, \.inAppSites))
+                } label: {
+                    LabeledContent("Websites inside apps", value: "\(policy.inAppSites.count)")
+                }
             } header: {
                 Text("Every ruleset")
             } footer: {
-                Text("Always Allowed apps work during Downtime and don't count toward limits, in every ruleset. Uncounted ones, chosen from those, don't count toward the day's total either. ScreenThyme and Phone are always allowed.")
+                Text("Always Allowed apps work during Downtime and don't count toward limits, in every ruleset. Uncounted ones, chosen from those, don't count toward the day's total either. Websites inside apps follow their app's rules there. ScreenThyme and Phone are always allowed.")
             }
             Section {
                 NavigationLink("Content & Privacy") { RestrictionsView(restrictions: binding(policy, \.restrictions)) }
@@ -214,8 +219,8 @@ struct PolicyDraftToolbar: ViewModifier {
                     SavePolicySheet(kidName: kid.displayName,
                                     changes: PolicyEdit.between(stored, draft).map { $0.describe(name: name) }) { until in
                         Task {
-                            await model.save(draft, until: until, startedFrom: draftBase)
-                            self.draft = nil
+                            // Kept when not saved (no Face ID match), to save again.
+                            if await model.save(draft, until: until, startedFrom: draftBase) { self.draft = nil }
                         }
                     }
                 }
@@ -488,6 +493,8 @@ struct ItemSelectionView: View {
     var groups: [ItemGroup] = []
     /// The items and groups to choose from; nil for all of them.
     var choices: Set<UUID>?
+    /// Shown when `choices` is empty.
+    var emptyMessage = "Nothing is Always Allowed yet."
     @Binding var selection: Set<UUID>
     @State private var search = ""
 
@@ -502,7 +509,7 @@ struct ItemSelectionView: View {
         let hasCategories = groups.contains(where: \.isCategory)
         List {
             if choices?.isEmpty == true {
-                Text("Nothing is Always Allowed yet.").foregroundStyle(.secondary)
+                Text(emptyMessage).foregroundStyle(.secondary)
             } else if named.isEmpty && groups.isEmpty {
                 Text("On the kid's phone, open ScreenThyme and scan apps under Apps for Screen Time.")
                     .foregroundStyle(.secondary)

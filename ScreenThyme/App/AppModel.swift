@@ -22,6 +22,9 @@ final class AppModel {
     var parentUnlock: ParentUnlock?
     @ObservationIgnored var parentUnlockEnd: Task<Void, Never>?
     var kidUnlocks: [UUID: Date] = [:]
+    /// Parent: Face ID matched for policy changes since ScreenThyme came to the foreground (`PolicyEditLock`).
+    @ObservationIgnored var policyEditsOpen = false
+    @ObservationIgnored var policyEditsChecking: Task<Bool, Never>?
     var message: String?
     private(set) var isRefreshing = false
     @ObservationIgnored private var isLaunching = false
@@ -102,6 +105,7 @@ final class AppModel {
         case .unset:
             break
         }
+        await publishBuild()
         await bugReports.sync(store: store)
     }
 
@@ -117,6 +121,8 @@ final class AppModel {
             await flush()
             await sendHeartbeat(.backgroundRefresh)
             PlaceWatcher.shared.reloadFamilyPlaces()
+            // A kid may not open the app for days.
+            await publishBuild()
         }
         await refresh()
         await bugReports.sync(store: store)
