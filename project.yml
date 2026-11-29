@@ -78,8 +78,11 @@ targets:
           commit=$(git rev-parse --short HEAD)
           [ -z "$(git status --porcelain --untracked-files=no)" ] || commit="${commit}-dirty"
           put STCommit "$commit"
-          # The newest commit of main this build contains: a build from a branch behind main is older.
-          base=$(git merge-base HEAD origin/main 2>/dev/null) || exit 0
+          # The newest commit of main this build contains: a build from a branch behind main is older. Either ref can
+          # be stale (nothing fetches here), so take the newer of the two bases.
+          base=$( { git merge-base HEAD origin/main; git merge-base HEAD main; } 2>/dev/null \
+            | xargs -n1 git show -s --format='%ct %H' 2>/dev/null | sort -n | tail -1 | cut -d' ' -f2)
+          [ -n "$base" ] || exit 0
           put STMainCommit "$(git rev-parse --short "$base")"
           put STMainDate "$(git show -s --format=%cI "$base")"
     settings:
