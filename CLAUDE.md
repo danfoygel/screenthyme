@@ -82,10 +82,15 @@ xcrun devicectl device process launch --device <udid> --terminate-existing com.d
 
 - **Never push more work to a merged PR's branch: a merged PR can't be updated.** Check first
   (`gh pr view <n> --json state`); once it's merged, branch from the latest `main` and open a new PR.
+- Claude reviews each PR when it's opened (`.github/workflows/claude-review.yml`): inline comments and a
+  "🤖 Review (Claude)" summary. Comment `/review` to have it review again after changes.
 
 ## What runs where
 
 - **Simulator:** parent UI, test mode, replay tool with "This phone only". No DeviceActivity fires and no iCloud account, so no capture or sync.
+  **Shut down the Simulators you booted when you're done** (`xcrun simctl shutdown <udid>`; `xcrun simctl
+  list devices booted` shows them): each runs a few hundred processes, and a dozen left booted by past sessions
+  hit the Mac's per-user process limit, after which no shell could start.
 - **Real device:** everything else. The first device build with `-allowProvisioningUpdates` registers the App IDs, App Group and iCloud container on the team. CloudKit containers can't be deleted.
 - **Device logs:** `sudo log collect --device-udid <udid> --last 30m --output ~/Dev/screenthyme/x.logarchive` (needs
   the user's password). `*.logarchive` is git-ignored; it holds private data, so delete it after use.
