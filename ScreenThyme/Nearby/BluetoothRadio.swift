@@ -25,10 +25,13 @@ final class BluetoothRadio: NSObject {
     private var centralManager: CBCentralManager?
     /// Kid phones being connected or connected, held so CoreBluetooth keeps them.
     private var peripherals: [UUID: CBPeripheral] = [:]
-    /// Devices a scan reported that had no ScreenThyme service, and when: skipped for `lookalikeTime`. A scan for a
-    /// service backgrounded iPhones advertise also reports other iPhones' backgrounded apps whose ids happen to match
-    /// iOS's compressed form of ours.
+    /// Devices a scan reported that had no ScreenThyme service twice in a row, and when: skipped for `lookalikeTime`.
+    /// A scan for a service backgrounded iPhones advertise also reports other iPhones' backgrounded apps whose ids
+    /// happen to match iOS's compressed form of ours. Once isn't enough: a kid phone has no service for a moment
+    /// while it publishes a new channel (a relaunch for Bluetooth, a restart), just when a parent is dialing.
     private var lookalikes: [UUID: Date] = [:]
+    /// Devices whose last discovery found no ScreenThyme service.
+    private var misses: Set<UUID> = []
     private static let lookalikeTime: TimeInterval = 600
 
     init(link: NearbyLink, configuration: NearbyLink.Configuration) {
@@ -190,12 +193,19 @@ extension BluetoothRadio: @preconcurrency CBCentralManagerDelegate {
 
 extension BluetoothRadio: @preconcurrency CBPeripheralDelegate {
     func peripheral(_ peripheral: CBPeripheral, didDiscoverServices error: (any Error)?) {
+        let id = peripheral.identifier
         guard let service = peripheral.services?.first(where: { $0.uuid == serviceID }) else {
-            // A discovery that failed says nothing about the device; one that worked without our service does.
-            if error == nil { lookalikes[peripheral.identifier] = Date() }
-            return disconnect(peripheral, error.map { "services: \($0)" }
-                              ?? "no ScreenThyme service, skipped for \(Int(Self.lookalikeTime / 60)) min")
+            // A discovery that failed says nothing about the device; one that worked without our service does, the
+            // second time running.
+            guard error == nil else { return disconnect(peripheral, "services: \(error!)") }
+            guard misses.insert(id).inserted else {
+                misses.remove(id)
+                lookalikes[id] = Date()
+                return disconnect(peripheral, "no ScreenThyme service again, skipped for \(Int(Self.lookalikeTime / 60)) min")
+            }
+            return disconnect(peripheral, "no ScreenThyme service")
         }
+        misses.remove(id)
         peripheral.discoverCharacteristics([channelID], for: service)
     }
 
