@@ -235,3 +235,59 @@ struct BugReportTests {
         #expect(decoded.kind == nil && decoded.text == report.text)
     }
 }
+
+struct FiledIssueTests {
+    let tracker = IssueTracker(repository: "family/screenthyme-bugs", token: "token", updatedAt: at(8, 0))
+
+    func issue(labels: [String], state: String = "open", reason: String? = nil) -> FiledIssue {
+        FiledIssue(number: 1, title: "Emma: The timer says zero", url: URL(string: "https://github.com/f/b/issues/1")!,
+                   state: state, stateReason: reason, labels: labels, createdAt: at(9, 0), closedAt: nil, reportID: nil)
+    }
+
+    @Test func listsIssuesWithoutPullRequestsNewestFirst() async throws {
+        let page = #"""
+        [{"number": 3, "title": "Dad: Sync is slow", "html_url": "https://github.com/f/b/issues/3", "state": "open",
+          "state_reason": null, "labels": [{"name": "bug"}, {"name": "recommend-fix"}],
+          "created_at": "2026-11-14T10:00:00Z", "closed_at": null,
+          "body": "Slow\n\n<!-- screenthyme-fixed {\"body\":\"x\",\"phone\":\"p\",\"report\":\"12345678-0000-0000-0000-000000000000\"} -->"},
+         {"number": 2, "title": "Fix it", "html_url": "https://github.com/f/b/pull/2", "state": "open", "labels": [],
+          "created_at": "2026-11-14T11:00:00Z", "closed_at": null, "body": null, "pull_request": {"url": "x"}},
+         {"number": 1, "title": "Emma: Add dark mode", "html_url": "https://github.com/f/b/issues/1", "state": "closed",
+          "state_reason": "completed", "labels": [{"name": "enhancement"}],
+          "created_at": "2026-11-14T09:00:00Z", "closed_at": "2026-11-14T12:00:00Z",
+          "body": "<sub>Filed by ScreenThyme on Emma's phone · report 87654321-0000-0000-0000-000000000000</sub>"}]
+        """#
+        let github = BugReportTests.FakeGitHub([(200, page)])
+        let issues = try await GitHubIssues(tracker: tracker, transport: github.transport).issues()
+        #expect(github.requests.first?.url?.absoluteString
+                == "https://api.github.com/repos/family/screenthyme-bugs/issues?state=all&per_page=100&page=1")
+        #expect(issues.map(\.number) == [3, 1])
+        #expect(issues[0].reporter == "Dad" && issues[0].summary == "Sync is slow")
+        #expect(issues[0].reportID == UUID(uuidString: "12345678-0000-0000-0000-000000000000"))
+        #expect(issues[0].status == "Triaged: fix planned")
+        #expect(issues[1].reportID == UUID(uuidString: "87654321-0000-0000-0000-000000000000"))
+        #expect(issues[1].kind == .feature && issues[1].status == "Done" && issues[1].closedAt != nil)
+    }
+
+    @Test func failureIsGitHubsMessage() async {
+        let github = BugReportTests.FakeGitHub([(401, #"{"message": "Bad credentials"}"#)])
+        await #expect(throws: GitHubIssues.Failure.http(status: 401, message: "Bad credentials")) {
+            try await GitHubIssues(tracker: tracker, transport: github.transport).issues()
+        }
+    }
+
+    @Test func statusFollowsTheFixAlong() {
+        #expect(issue(labels: []).status == "Open")
+        #expect(issue(labels: ["recommend-investigate"]).status == "Triaged: needs a look")
+        #expect(issue(labels: ["recommend-close"]).status == "Triaged: suggests closing")
+        #expect(issue(labels: ["recommend-fix", "approved"]).status == "Fix approved")
+        #expect(issue(labels: ["approved", "fixing"]).status == "Being fixed")
+        #expect(issue(labels: ["approved", "pr-open"]).status == "Fix ready for review")
+        #expect(issue(labels: ["bug"], state: "closed", reason: "completed").status == "Fixed")
+        #expect(issue(labels: ["question"], state: "closed", reason: "completed").status == "Answered")
+        #expect(issue(labels: ["pr-open"], state: "closed", reason: "not_planned").status == "Closed")
+        var untitled = issue(labels: [])
+        untitled.title = "No prefix here"
+        #expect(untitled.reporter == nil && untitled.summary == "No prefix here")
+    }
+}

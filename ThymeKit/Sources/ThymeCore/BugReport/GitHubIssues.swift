@@ -163,7 +163,7 @@ public struct GitHubIssues: Sendable {
         value.replacingOccurrences(of: "|", with: "\\|").split(whereSeparator: \.isNewline).joined(separator: " ")
     }
 
-    private func request(_ method: String, _ endpoint: String) -> URLRequest {
+    func request(_ method: String, _ endpoint: String) -> URLRequest {
         request(method, url: URL(string: "https://api.github.com/repos/\(tracker.repository)/\(endpoint)")!)
     }
 
@@ -177,7 +177,7 @@ public struct GitHubIssues: Sendable {
         return request
     }
 
-    private static func failure(_ status: Int, _ body: Data) -> Failure {
+    static func failure(_ status: Int, _ body: Data) -> Failure {
         let message = (try? JSONDecoder().decode(Message.self, from: body))?.message
         return .http(status: status, message: message ?? HTTPURLResponse.localizedString(forStatusCode: status))
     }

@@ -17,6 +17,8 @@ final class AppModel {
     let nearby = NearbyLink()
     /// This phone's reports of problems, until filed on GitHub (PLAN.md §18).
     let bugReports = BugReportQueue()
+    /// The parent's Alerts screen: what this phone has shown, and the family's bug reports.
+    let alertFeed = AlertFeedState()
     @ObservationIgnored var nearbyTicker: Task<Void, Never>?
     /// Kid, in the background: the time a parent's phone woke this app for (`AppModel+Nearby`).
     @ObservationIgnored var nearbyWake: (task: UIBackgroundTaskIdentifier, end: Task<Void, Never>)?

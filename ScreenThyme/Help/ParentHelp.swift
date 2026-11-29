@@ -96,9 +96,27 @@ extension ScreenHelp {
 
     static let alerts = ScreenHelp(
         "Alerts",
-        summary: "Everything your kids' phones flagged for you, newest first, and their requests for more time, "
-            + "which you can answer right here.",
+        summary: "What's happened in the family, in four parts: parents' edits, kids' requests for more time, the "
+            + "alerts kids' phones sent, and bug reports. A number on a part counts what's new for you.",
         [
+            topic(
+                "The four parts",
+                "**Edits**: every saved change to a kid's Screen Time, by any parent, newest first, and temporary "
+                    + "changes changing back. Each kid's full **Change history** is still under Kids.",
+                "**Requests**: requests waiting for an answer, time running now, and requests already answered, "
+                    + "with how.",
+                "**Alerts**: what the alerts you set flagged (Settings, then the kid, then **Alerts**), and your "
+                    + "kid's phone losing Screen Time access.",
+                "**Bugs**: this phone's reports still waiting to be sent, then every family phone's reports with "
+                    + "where each stands. Tap one to open it on GitHub."
+            ),
+            topic(
+                "What's new",
+                "A part's number counts what came in since you last opened that part on this phone. What you did "
+                    + "yourself (your edits, your answers, this phone's reports) never counts.",
+                "The Alerts tab's badge adds up all four. New rows have a blue dot until you leave the part.",
+                "Each parent's phone keeps its own count."
+            ),
             topic(
                 "Requests for more time",
                 "**Approve** gives the time asked for, **Change** lets you give more or less, and **Decline** says "
@@ -106,25 +124,16 @@ extension ScreenHelp {
                 "Approving asks for Face ID, unless it matched since you opened ScreenThyme, so no one else can "
                     + "give time on your phone. Declining doesn't ask.",
                 "Your answer reaches your kid's phone through iCloud within a minute or two, or at once when the "
-                    + "phones are near each other with ScreenThyme open."
-            ),
-            topic(
-                "More time running now",
-                "Time given today that may not have run out yet, by a parent or by your kid.",
-                "**End now** blocks it again at your kid's next minute of use, or at once when the phone is nearby. "
-                    + "The change history keeps both."
-            ),
-            topic(
-                "The alerts",
-                "Alerts come from the ones you set (Settings, then the kid, then **Alerts**), from each request for "
-                    + "more time, and from your kid's phone when it loses Screen Time access.",
-                "Under a request's alert you see how it was answered.",
+                    + "phones are near each other with ScreenThyme open.",
+                "**More time running now**: time given today that may not have run out yet, by a parent or by your "
+                    + "kid. **End now** blocks it again at your kid's next minute of use, or at once when the phone "
+                    + "is nearby. The change history keeps both.",
                 "Orange with **Self-approved, no parent answered**: your kid gave themselves more time because no "
                     + "parent answered."
             ),
             topic(
                 "Good to know",
-                "Use the **Kid** picker to see one kid only. Pull down to refresh.",
+                "Use the **Kid** picker to see one kid only, in every part but Bugs. Pull down to refresh.",
                 "To get alerts as banners, tap **Allow notifications** in Settings › You."
             ),
         ]

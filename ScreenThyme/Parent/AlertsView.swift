@@ -1,0 +1,360 @@
+import SwiftUI
+import ThymeCore
+
+/// The parent's Alerts tab in four parts (PLAN.md §15.18): Edits (every kid's change history), Requests (open ones to
+/// answer, time running now, answered ones), Alerts (what kids' phones flagged) and Bugs (the family's reports). Each
+/// part's chip counts what's new since this phone last showed it, leaving out this parent's own; the tab's badge is
+/// their sum. New rows get a dot while the part is open.
+struct AlertsView: View {
+    @Environment(AppModel.self) private var model
+    @Environment(\.scenePhase) private var scenePhase
+    @State private var kidFilter: UUID?
+    @State private var part: AlertFeedKind = .alerts
+    /// When each part was last seen before this visit, to mark its new rows.
+    @State private var seenBefore: [AlertFeedKind: Date] = [:]
+
+    var body: some View {
+        NavigationStack {
+            List {
+                if part != .bugs {
+                    Picker("Kid", selection: $kidFilter) {
+                        Text("All").tag(UUID?.none)
+                        ForEach(model.data.sortedKids) { Text($0.displayName).tag(UUID?.some($0.id)) }
+                    }
+                }
+                switch part {
+                case .edits: edits
+                case .requests: requests
+                case .alerts: alerts
+                case .bugs: AlertsBugsList(isNew: isNew)
+                }
+            }
+            .safeAreaInset(edge: .top) { chips }
+            .navigationTitle("Alerts")
+            .bugButton(help: .alerts)
+            .refreshable {
+                await model.refresh()
+                if part == .bugs { await model.alertFeed.listIssues(store: model.store, now: true) }
+            }
+            .overlay { if isEmpty { empty } }
+        }
+        .onAppear {
+            seenBefore = [:]
+            if model.unseen(part) == 0, let first = AlertFeedKind.allCases.first(where: { model.unseen($0) > 0 }) {
+                part = first
+            }
+            open(part)
+        }
+        .onChange(of: part) { old, new in
+            model.alertFeed.markSeen(old)
+            open(new)
+        }
+        .onDisappear { model.alertFeed.markSeen(part) }
+        // What arrives while the part is on screen has been seen.
+        .onChange(of: model.data.revision) { if scenePhase == .active { model.alertFeed.markSeen(part) } }
+        .onChange(of: model.alertFeed.issues) { if scenePhase == .active && part == .bugs { model.alertFeed.markSeen(.bugs) } }
+        .task(id: part) {
+            if part == .bugs { await model.alertFeed.listIssues(store: model.store) }
+        }
+    }
+
+    private func open(_ kind: AlertFeedKind) {
+        if seenBefore[kind] == nil { seenBefore[kind] = model.alertFeed.seen.seen(kind) }
+        model.alertFeed.markSeen(kind)
+    }
+
+    /// Whether a row is new since the part was last seen before this visit.
+    private func isNew(_ item: AlertFeedItem) -> Bool {
+        AlertFeed.isNew(item, seen: seenBefore[part] ?? .distantFuture, me: model.senderName, now: Date())
+    }
+
+    private func matches(_ kid: UUID) -> Bool { kidFilter == nil || kid == kidFilter }
+
+    // MARK: - Chips
+
+    private var chips: some View {
+        ScrollView(.horizontal) {
+            HStack(spacing: 8) {
+                ForEach(AlertFeedKind.allCases, id: \.self) { kind in
+                    let count = kind == part ? 0 : model.unseen(kind)
+                    Button { part = kind } label: {
+                        HStack(spacing: 4) {
+                            Text(kind.title)
+                            if count > 0 {
+                                Text("\(count)").font(.caption2.bold()).monospacedDigit()
+                                    .padding(.horizontal, 6).padding(.vertical, 1)
+                                    .background(Capsule().fill(.red))
+                                    .foregroundStyle(.white)
+                            }
+                        }
+                        .font(.subheadline.weight(kind == part ? .semibold : .regular))
+                        .padding(.horizontal, 12).padding(.vertical, 6)
+                        .background(Capsule().fill(kind == part ? Color.accentColor : Color(.secondarySystemFill)))
+                        .foregroundStyle(kind == part ? .white : .primary)
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityAddTraits(kind == part ? .isSelected : [])
+                    .accessibilityValue(count > 0 ? "\(count) new" : "")
+                }
+            }
+            .padding(.horizontal)
+            .padding(.vertical, 6)
+        }
+        .scrollIndicators(.hidden)
+        .background(.bar)
+    }
+
+    // MARK: - Parts
+
+    private var editEntries: [PolicyHistoryEntry] {
+        model.data.familyHistory().filter { entry in kid(of: entry).map { matches($0) } ?? false }
+    }
+
+    private func kid(of entry: PolicyHistoryEntry) -> UUID? {
+        switch entry {
+        case let .change(change): change.kidID
+        case let .revert(revert): revert.change.kidID
+        case let .grant(grant): grant.kidID
+        }
+    }
+
+    @ViewBuilder private var edits: some View {
+        ForEach(editEntries) { entry in
+            if let kid = kid(of: entry).flatMap({ model.data.kids[$0] }) {
+                VStack(alignment: .leading, spacing: 4) {
+                    NewCaption(text: "\(kid.displayName) · \(entry.at.formatted(.dateTime.weekday(.abbreviated).month().day()))",
+                               isNew: isNew(AlertFeedItem(at: entry.at, by: entry.by)))
+                    PolicyHistoryRow(entry: entry, kid: kid)
+                }
+            }
+        }
+    }
+
+    @ViewBuilder private var requests: some View {
+        let open = model.data.openRequests.filter { matches($0.kidID) }
+        if !open.isEmpty {
+            Section("Asking for more time") {
+                ForEach(open) { RequestRow(request: $0) }
+            }
+        }
+        let running = model.data.grants.values
+            .filter { matches($0.kidID) && $0.mightBeRunning(at: Date()) }
+            .sorted { $0.at > $1.at }
+        if !running.isEmpty {
+            Section {
+                ForEach(running) { RunningGrantRow(grant: $0) }
+            } header: {
+                Text("More time running now")
+            } footer: {
+                Text("Time given today that may not have run out yet. End it and the kid's phone blocks again at its next minute of use, or at once when it's nearby.")
+            }
+        }
+        let answered = model.data.answeredRequests.filter { matches($0.kidID) }
+        if !answered.isEmpty {
+            Section("Answered") {
+                ForEach(answered) { request in
+                    AnsweredRequestRow(request: request, isNew: isNew(AlertFeedItem(at: request.at))
+                                       || model.data.grants[request.id].map { isNew(AlertFeedItem(at: $0.at, by: $0.by)) } == true)
+                }
+            }
+        }
+    }
+
+    private var alertRecords: [AlertRecord] {
+        AlertFeed.alerts(model.data.alerts.values.filter { matches($0.kidID) }, requests: Array(model.data.requests.values),
+                         grants: Array(model.data.grants.values))
+            .sorted { $0.at > $1.at }
+    }
+
+    @ViewBuilder private var alerts: some View {
+        ForEach(alertRecords) { alert in
+            VStack(alignment: .leading, spacing: 2) {
+                NewCaption(text: model.data.kids[alert.kidID]?.displayName ?? "", isNew: isNew(AlertFeedItem(at: alert.at)))
+                Text(alert.title).font(.headline)
+                if let item = alert.itemID.flatMap({ model.data.items[$0] }), !alert.namesItem(ItemName.plainName(for: item)) {
+                    ItemName(item: item)
+                }
+                Text(alert.body)
+                Text(alert.at.formatted(date: .abbreviated, time: .shortened))
+                    .font(.caption).foregroundStyle(.secondary)
+            }
+        }
+    }
+
+    // MARK: - Empty
+
+    private var isEmpty: Bool {
+        switch part {
+        case .edits: editEntries.isEmpty
+        case .requests: !model.data.requests.values.contains { matches($0.kidID) }
+        case .alerts: alertRecords.isEmpty
+        case .bugs: model.alertFeed.issues.isEmpty && model.bugReports.reports.isEmpty && model.alertFeed.issuesError == nil
+            && !model.alertFeed.isListingIssues
+        }
+    }
+
+    @ViewBuilder private var empty: some View {
+        switch part {
+        case .edits:
+            ContentUnavailableView("No edits", systemImage: "slider.horizontal.3",
+                                   description: Text("Each parent's saved change to a kid's Screen Time shows here, with who made it."))
+        case .requests:
+            ContentUnavailableView("No requests", systemImage: "hourglass",
+                                   description: Text("When a kid asks for more time, you can answer here."))
+        case .alerts:
+            ContentUnavailableView("No alerts", systemImage: "bell.slash")
+        case .bugs:
+            ContentUnavailableView("No bug reports", systemImage: "ladybug",
+                                   description: Text(model.alertFeed.hasTracker ? "Reports from the bug button on every family phone show here."
+                                                     : "Set up where reports go in Settings › Bug reports."))
+        }
+    }
+}
+
+extension AppModel {
+    /// What's new in a part of the Alerts screen since this phone last showed it, for every kid.
+    func unseen(_ kind: AlertFeedKind, now: Date = Date()) -> Int {
+        let items: [AlertFeedItem] = switch kind {
+        case .edits:
+            data.familyHistory().map { AlertFeedItem(at: $0.at, by: $0.by) }
+        case .requests:
+            data.requests.values.map { AlertFeedItem(at: $0.at) }
+                + data.grants.values.map { AlertFeedItem(at: $0.at, by: $0.by) }
+        case .alerts:
+            AlertFeed.alerts(data.alerts.values, requests: Array(data.requests.values), grants: Array(data.grants.values))
+                .map { AlertFeedItem(at: $0.at) }
+        case .bugs:
+            alertFeed.issues.map { issue in
+                AlertFeedItem(at: issue.createdAt, isMine: bugReports.reports.contains { $0.id == issue.reportID })
+            }
+        }
+        return AlertFeed.unseen(items, seen: alertFeed.seen.seen(kind), me: senderName, now: now)
+    }
+
+    /// The Alerts tab's badge.
+    var unseenAlerts: Int {
+        AlertFeedKind.allCases.reduce(0) { $0 + unseen($1) }
+    }
+}
+
+/// A row's small first line, with a dot when the row is new.
+private struct NewCaption: View {
+    let text: String
+    let isNew: Bool
+
+    var body: some View {
+        HStack(spacing: 6) {
+            if isNew {
+                Circle().fill(.blue).frame(width: 8, height: 8).accessibilityLabel("New")
+            }
+            Text(text).font(.caption.bold()).foregroundStyle(.secondary)
+        }
+    }
+}
+
+/// A request someone answered: what was asked, the kid's words, and the answer, orange when the kid approved it
+/// themselves or got a different amount.
+private struct AnsweredRequestRow: View {
+    @Environment(AppModel.self) private var model
+    let request: TimeRequest
+    let isNew: Bool
+
+    var body: some View {
+        let answer = model.data.grants[request.id]
+        let item = request.itemID.flatMap { model.data.items[$0] }
+        let selfApproved = answer?.isSelfApproved == true
+        VStack(alignment: .leading, spacing: 4) {
+            NewCaption(text: model.data.kids[request.kidID]?.displayName ?? "", isNew: isNew)
+            if selfApproved {
+                Label("Self-approved, no parent answered", systemImage: "exclamationmark.triangle.fill")
+                    .font(.caption.bold()).foregroundStyle(.orange)
+            }
+            if let item { ItemName(item: item) }
+            Text(request.reason == .alwaysAllow ? "To always allow it"
+                 : "More time " + RequestRow.describe(request.reason, itemID: request.itemID,
+                                                      policy: model.data.policy(for: request.kidID)))
+            if let note = request.note { Text("\u{201C}\(note)\u{201D}").italic() }
+            if let why = answer?.selfApproval { Text("Why: \u{201C}\(why)\u{201D}").italic().font(.subheadline) }
+            Text(MoreTime.outcome(of: request, answer: answer))
+                .font(.subheadline)
+                .foregroundStyle(answer.map { $0.isSelfApproved || $0.approved && $0.minutes != request.minutes } == true
+                                 ? .orange : .secondary)
+            Text(request.at.formatted(date: .abbreviated, time: .shortened))
+                .font(.caption).foregroundStyle(.secondary)
+        }
+        .listRowBackground(selfApproved ? SelfApproval.background : nil)
+    }
+}
+
+/// The family's bug reports: this phone's still waiting to be sent, then every phone's filed ones as GitHub has them,
+/// each with where it stands; tap one for its issue.
+private struct AlertsBugsList: View {
+    @Environment(AppModel.self) private var model
+    let isNew: (AlertFeedItem) -> Bool
+
+    var body: some View {
+        let queue = model.bugReports
+        let feed = model.alertFeed
+        let waiting = queue.reports.filter { !$0.isFiled }
+        if !waiting.isEmpty {
+            Section {
+                ForEach(waiting) { report in
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(report.summary).lineLimit(2)
+                        Text("\(Format.relative(report.at)) · \(queue.status(of: report))")
+                            .font(.caption).foregroundStyle(.orange)
+                    }
+                    .swipeActions { Button("Delete", role: .destructive) { queue.remove(report) } }
+                }
+            } header: {
+                Text("Waiting to send")
+            } footer: {
+                Text("This phone's reports, sent as soon as it can. Swipe one to delete it.")
+            }
+        }
+        // Offline, or GitHub not answering: this phone's own filed reports, as last looked up.
+        let fallback = feed.issues.isEmpty && feed.issuesError != nil
+        Section {
+            if fallback {
+                ForEach(queue.reports.filter(\.isFiled)) { report in
+                    row(summary: report.summary, by: nil, at: report.at, status: queue.status(of: report),
+                        done: report.resolution == .fixed, url: report.issueURL, isNew: false)
+                }
+            } else {
+                ForEach(feed.issues) { issue in
+                    let mine = queue.reports.contains { $0.id == issue.reportID }
+                    row(summary: issue.summary, by: issue.reporter, at: issue.createdAt, status: issue.status,
+                        done: !issue.isOpen && issue.stateReason == "completed", url: issue.url,
+                        isNew: isNew(AlertFeedItem(at: issue.createdAt, isMine: mine)))
+                }
+            }
+        } header: {
+            HStack {
+                Text("Filed")
+                if feed.isListingIssues { ProgressView().controlSize(.mini) }
+            }
+        } footer: {
+            if let error = feed.issuesError {
+                Text("Couldn't list the family's reports: \(error). Showing this phone's. Pull down to try again.")
+            } else if !feed.hasTracker {
+                Text("Set up where reports go in Settings › Bug reports.")
+            } else if !feed.issues.isEmpty {
+                Text("Every family phone's reports. Tap one to open it on GitHub. Pull down to refresh.")
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func row(summary: String, by: String?, at: Date, status: String, done: Bool, url: URL?, isNew: Bool) -> some View {
+        let content = VStack(alignment: .leading, spacing: 2) {
+            NewCaption(text: [by, Format.relative(at)].compactMap { $0 }.joined(separator: " · "), isNew: isNew)
+            Text(summary).lineLimit(2).foregroundStyle(.primary)
+            Text(status).font(.caption).foregroundStyle(done ? .green : .secondary)
+        }
+        if let url {
+            Link(destination: url) { content }
+        } else {
+            content
+        }
+    }
+}
