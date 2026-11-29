@@ -57,6 +57,7 @@ struct ParentSettingsView: View {
                 } footer: {
                     Text("With ScreenThyme open on both phones and Wi-Fi on, a kid's phone nearby sends its usage and requests for more time straight to this one, and gets your answers back, with no internet needed.")
                 }
+                PhoneBuildsSection()
                 Section {
                     NavigationLink("Bug reports") { IssueTrackerView() }
                 } footer: {
@@ -76,6 +77,56 @@ struct ParentSettingsView: View {
             .sheet(item: Binding(get: { share.map(IdentifiedShare.init) }, set: { share = $0?.share })) { item in
                 CloudSharingView(share: item.share)
             }
+        }
+    }
+}
+
+/// Each family phone's ScreenThyme build, newest first (`BuildCheck`); the Kids screen says when one is behind.
+private struct PhoneBuildsSection: View {
+    @Environment(AppModel.self) private var model
+
+    var body: some View {
+        let check = model.buildCheck()
+        let phones = model.data.phoneBuilds.values.sorted {
+            ($0.build.mainDate ?? $0.build.builtAt, $0.name) > ($1.build.mainDate ?? $1.build.builtAt, $1.name)
+        }
+        Section {
+            ForEach(phones) { phone in
+                let behind = check.behind.contains(phone)
+                let name = model.phoneName(phone)
+                VStack(alignment: .leading, spacing: 2) {
+                    HStack {
+                        Text(name.prefix(1).uppercased() + name.dropFirst())
+                        Spacer()
+                        if behind {
+                            Text("Older build").font(.caption.bold()).foregroundStyle(.orange)
+                        }
+                    }
+                    Text(phone.build.summary)
+                        .font(.caption.monospacedDigit())
+                        .foregroundStyle(.secondary)
+                    if phone.build.mainCommit != nil {
+                        Text("Built \(phone.build.builtAt.formatted(date: .abbreviated, time: .shortened))"
+                             + (phone.build.commit.map { " · \($0)" } ?? ""))
+                            .font(.caption2.monospacedDigit())
+                            .foregroundStyle(.secondary)
+                    }
+                    Text("Seen \(Format.relative(phone.seenAt))")
+                        .font(.caption2)
+                        .foregroundStyle(.secondary)
+                }
+            }
+            ForEach(check.unknownKids.compactMap { model.data.kids[$0] }) { kid in
+                HStack {
+                    Text("\(kid.displayName)'s phone")
+                    Spacer()
+                    Text("Build unknown").font(.caption.bold()).foregroundStyle(.orange)
+                }
+            }
+        } header: {
+            Text("Phones")
+        } footer: {
+            Text("Which build of ScreenThyme each family phone runs, by the newest change to main it has. A phone not seen in two weeks is left out of the comparison.")
         }
     }
 }
@@ -131,7 +182,8 @@ struct KidSettingsView: View {
                     LabeledContent("Screen Time access", value: heartbeat.authStatus)
                     LabeledContent("Schedules", value: ScheduleStatus(active: heartbeat.activeActivities,
                                                                      expected: heartbeat.expectedActivities).label)
-                    LabeledContent("Waiting to upload", value: "\(heartbeat.backlogCount)")
+                    // The count is the phone's at its last heartbeat, not a live one, so say how old it is.
+                    LabeledContent("Waiting to upload", value: "\(heartbeat.backlogCount) · \(Format.relative(heartbeat.at))")
                     LabeledContent("App version", value: heartbeat.appVersion)
                     ForEach(DevicePermission.allCases, id: \.self) { permission in
                         if let state = permission.state(in: heartbeat) {

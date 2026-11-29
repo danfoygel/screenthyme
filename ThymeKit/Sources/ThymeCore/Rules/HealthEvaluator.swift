@@ -13,12 +13,21 @@ public enum HealthIssue: Sendable, Hashable {
     case permissionDenied(DevicePermission)
     /// Pauses Background App Refresh, so pings and heartbeats wait for the app to open.
     case lowPowerMode
+    /// The phone runs an older ScreenThyme build than another family phone (`BuildCheck`). Not notified: the Kids
+    /// screen's banner says it.
+    case outdatedBuild
 
     public var isUrgent: Bool {
         switch self {
         case .notAuthorized, .dataAccessLost, .activitiesMissing, .stale, .permissionDenied: true
-        case .neverReported, .backlog, .lowPowerMode: false
+        case .neverReported, .backlog, .lowPowerMode, .outdatedBuild: false
         }
+    }
+
+    /// Whether the kid's card shows the orange triangle for it: urgent issues, and an older build, which only a
+    /// parent can fix.
+    public var flagsCard: Bool {
+        isUrgent || self == .outdatedBuild
     }
 
     public var summary: String {
@@ -31,6 +40,7 @@ public enum HealthIssue: Sendable, Hashable {
         case let .backlog(count): "\(count) events waiting to upload"
         case let .permissionDenied(permission): permission.offSummary
         case .lowPowerMode: "Low Power Mode is on: updates may be late"
+        case .outdatedBuild: "ScreenThyme is an older build: install the latest"
         }
     }
 }
