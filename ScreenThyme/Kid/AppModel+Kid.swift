@@ -170,7 +170,7 @@ extension AppModel {
         return Heartbeat(id: Replay.stableUUID("heartbeat", kid.id.uuidString), kidID: kid.id, at: Date(),
                          source: source, authStatus: authorizationLabel,
                          activeActivities: DeviceActivityCenter().activities.map(\.rawValue),
-                         expectedActivities: (config.epoch?.activityNames ?? []) + Enforcer.registeredActivities(),
+                         expectedActivities: (config.epoch?.activityNames ?? []) + Enforcer.desiredActivities(),
                          appVersion: Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "?",
                          backlogCount: Uploader.backlogCount(),
                          lastFireAt: AppGroup.journal.lastThresholdAt(),

@@ -21,9 +21,10 @@ enum Enforcer {
     /// The Enforcer's activities, which the wake alarm's registration leaves alone.
     static func owns(_ activity: String) -> Bool { EnforcementActivity.owns(activity) }
 
-    /// The activities the last reconcile registered: the ones that should be running (for the heartbeat).
-    static func registeredActivities() -> [String] {
-        (AppGroup.load([String: String].self, from: AppGroup.enforcementActivitiesURL) ?? [:]).keys.sorted()
+    /// The activities the last reconcile wanted, registered or not: the ones that should be running (for the
+    /// heartbeat). A registration iOS rejected, or one past `maxActivities`, then shows as missing.
+    static func desiredActivities() -> [String] {
+        AppGroup.load([String].self, from: AppGroup.enforcementWantedURL) ?? []
     }
 
     // MARK: - Reconcile
@@ -477,6 +478,8 @@ enum Enforcer {
             try? AppGroup.journal.append(.note("enforcer: \(desired.count) activities wanted, \(maxActivities) allowed"))
         }
         if now != registered { AppGroup.save(now, to: AppGroup.enforcementActivitiesURL) }
+        let wanted = desired.keys.sorted()
+        if wanted != desiredActivities() { AppGroup.save(wanted, to: AppGroup.enforcementWantedURL) }
     }
 
     /// Schedules count whole minutes and last at least 15, so an alarm (one more minute's, a break's end) is an
