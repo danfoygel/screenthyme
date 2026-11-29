@@ -210,8 +210,8 @@ struct PolicyDraftToolbar: ViewModifier {
                     SavePolicySheet(kidName: kid.displayName,
                                     changes: PolicyEdit.between(stored, draft).map { $0.describe(name: name) }) { until in
                         Task {
-                            await model.save(draft, until: until)
-                            self.draft = nil
+                            // Kept when not saved (no Face ID match), to save again.
+                            if await model.save(draft, until: until) { self.draft = nil }
                         }
                     }
                 }

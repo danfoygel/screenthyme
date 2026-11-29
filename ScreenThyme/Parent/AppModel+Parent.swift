@@ -45,9 +45,18 @@ extension AppModel {
 
     /// Sends a kid's Screen Time policy; the kid's phone fetches it by name (`KidSync`) or gets it nearby. Notes the
     /// change, with who made it, in the kid's change history. With `until`, the change is temporary: the kid's phone
-    /// changes it back then by itself (`TemporaryChange`, PLAN.md §15.10).
-    func save(_ policy: Policy, until: Date? = nil) async {
-        guard !refuseWhileRebuilding() else { return }
+    /// changes it back then by itself (`TemporaryChange`, PLAN.md §15.10). Asks for Face ID first, once while the app
+    /// stays in the foreground (`unlockPolicyEdits`). False when nothing was saved: still syncing, or no match.
+    @discardableResult
+    func save(_ policy: Policy, until: Date? = nil) async -> Bool {
+        guard !refuseWhileRebuilding(),
+              await unlockPolicyEdits(kidName: data.kids[policy.kidID]?.displayName) else { return false }
+        await send(policy, until: until)
+        return true
+    }
+
+    /// Saves without asking for Face ID: for setting up what a newer build adds to a policy, which changes no rule.
+    private func send(_ policy: Policy, until: Date? = nil) async {
         let now = Date()
         var policy = policy.saving(at: now)
         policy.updatedAt = now
@@ -81,14 +90,14 @@ extension AppModel {
         let policy = data.policy(for: kid.id)
         let items = data.items(for: kid.id)
         let updated = policy.withCustomCategories(items: items).withFamilyMoves(data.categoryMoves, items: items)
-        if updated != policy { await save(updated) }
+        if updated != policy { await send(updated) }
     }
 
     /// Gives a kid's stored policy the default rulesets, Weekday, Weekend and Travel, each with the rules it had
     /// (`Policy.withDefaultRuleSets`, PLAN.md §15.15). Kids with no policy yet get them with their first save.
     func setUpRuleSets(for kid: Kid) async {
         guard !editsBlocked, data.storedPolicy(for: kid.id)?.ruleSets.isEmpty == true else { return }
-        await save(data.policy(for: kid.id).withDefaultRuleSets())
+        await send(data.policy(for: kid.id).withDefaultRuleSets())
     }
 
     /// Puts ruleset `id` in effect for `days` days counting today (1: today only), over each weekday's own; nil goes
@@ -106,7 +115,8 @@ extension AppModel {
     /// the same bundle ID or domain moves in each kid's policy (`FamilyCategoryMoves`), saved for each it changes. Kids
     /// with no policy yet get it at set-up.
     func move(_ itemID: UUID, to groupID: UUID?, kid: Kid) async {
-        guard !refuseWhileRebuilding(), let item = data.items(for: kid.id)[itemID] else { return }
+        guard !refuseWhileRebuilding(), let item = data.items(for: kid.id)[itemID],
+              await unlockPolicyEdits(kidName: nil) else { return }
         let category = groupID.flatMap { id in data.policy(for: kid.id).groups.first { $0.id == id } }?.category
         var moves = data.categoryMoves
         moves.move(item, to: category)
@@ -125,8 +135,7 @@ extension AppModel {
         let policy = data.policy(for: request.kidID)
         let allowing = policy.applying(grant)
         if allowing != policy {
-            guard !refuseWhileRebuilding() else { return }
-            await save(allowing)
+            guard await save(allowing) else { return }
         }
         data.ingest(IngestBatch(grants: [grant]))
         nearby.sendUpdates()

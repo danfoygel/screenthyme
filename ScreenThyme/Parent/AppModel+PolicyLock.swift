@@ -1,0 +1,64 @@
+import Foundation
+import LocalAuthentication
+import ThymeCore
+
+/// Face ID before a kid's policy changes on a parent's phone (`PolicyEditLock`, PLAN.md §15.16).
+extension AppModel {
+    /// Whether policy changes may be saved now: asks for Face ID, unless it matched since ScreenThyme came to the
+    /// foreground. A refusal says why in `message`; cancelling the prompt says nothing. `kidName`: whose policy, or
+    /// nil for every kid's.
+    func unlockPolicyEdits(kidName: String?) async -> Bool {
+        if policyEditsOpen { return true }
+        if let checking = policyEditsChecking { return await checking.value }
+        let reason = "Confirm it's you to change \(kidName.map { "\($0)'s" } ?? "your kids'") Screen Time."
+        let checking = Task { await checkOwner(reason: reason) }
+        policyEditsChecking = checking
+        let open = await checking.value
+        policyEditsChecking = nil
+        policyEditsOpen = open
+        return open
+    }
+
+    func lockPolicyEdits() {
+        policyEditsOpen = false
+    }
+
+    private func checkOwner(reason: String) async -> Bool {
+        let context = LAContext()
+        var error: NSError?
+        let biometry: PolicyEditLock.Biometry
+        if context.canEvaluatePolicy(.deviceOwnerAuthenticationWithBiometrics, error: &error) {
+            biometry = .available
+        } else {
+            biometry = error?.code == LAError.biometryLockout.rawValue ? .lockedOut : .unavailable
+        }
+        var passcodeError: NSError?
+        let hasPasscode = LAContext().canEvaluatePolicy(.deviceOwnerAuthentication, error: &passcodeError)
+            || passcodeError?.code != LAError.passcodeNotSet.rawValue
+        let policy: LAPolicy
+        switch PolicyEditLock.check(biometry: biometry, hasPasscode: hasPasscode) {
+        case .biometrics: policy = .deviceOwnerAuthenticationWithBiometrics
+        case .passcode: policy = .deviceOwnerAuthentication
+        case .skip: return true
+        case let .refused(why):
+            message = why
+            return false
+        }
+        // No "Enter Password" after a face that didn't match: a kid may know the passcode.
+        context.localizedFallbackTitle = ""
+        do {
+            return try await context.evaluatePolicy(policy, localizedReason: reason)
+        } catch let error as LAError {
+            switch error.code {
+            case .userCancel, .appCancel, .systemCancel: break
+            case .biometryLockout: message = PolicyEditLock.lockedOutMessage
+            case .authenticationFailed: message = "Face ID didn't match, so nothing was saved."
+            default: show(error)
+            }
+            return false
+        } catch {
+            show(error)
+            return false
+        }
+    }
+}
