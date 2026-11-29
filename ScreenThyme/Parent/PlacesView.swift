@@ -139,7 +139,8 @@ private struct ClusterRow: View {
     }
 }
 
-/// Names a spot, or renames, resizes or removes a place.
+/// Names a spot, or renames, moves, resizes or removes a place. Dragging the map moves the center (the pin stays in
+/// the middle); a new spot's name starts as the nearest named point on the map inside the fence.
 struct PlaceEditor: View {
     enum Subject: Identifiable {
         case cluster(VisitCluster)
@@ -159,6 +160,11 @@ struct PlaceEditor: View {
     @State private var name = ""
     @State private var radius = Place.defaultRadius
     @State private var address: String?
+    /// Where the fence's center is: nil until the map moves it from the subject's own.
+    @State private var center: CLLocationCoordinate2D?
+    @State private var camera = MapCameraPosition.automatic
+    /// The last name suggested from the map, replaced at the next suggestion unless the parent changed it.
+    @State private var suggestedName: String?
     @State private var confirmingDelete = false
     /// Every kid's visits over the map's days, read once rather than at each keystroke.
     @State private var allVisits: [PlaceEvent] = []
@@ -174,9 +180,7 @@ struct PlaceEditor: View {
         NavigationStack {
             Form {
                 Section {
-                    Map(initialPosition: .region(MKCoordinateRegion(center: place.coordinate,
-                                                                    latitudinalMeters: max(radius * 5, 600),
-                                                                    longitudinalMeters: max(radius * 5, 600)))) {
+                    Map(position: $camera) {
                         MapCircle(center: place.coordinate, radius: radius)
                             .foregroundStyle(.blue.opacity(0.18))
                             .stroke(.blue, lineWidth: 2)
@@ -188,10 +192,15 @@ struct PlaceEditor: View {
                             }
                         }
                     }
-                    .frame(height: 220)
+                    .overlay { CenterPin().allowsHitTesting(false) }
+                    .onMapCameraChange(frequency: .continuous) { context in moveCenter(to: context.region.center) }
+                    .frame(height: 260)
                     .listRowInsets(EdgeInsets())
                 } footer: {
-                    if let address { Text(address) }
+                    VStack(alignment: .leading, spacing: 4) {
+                        if let address { Text(address) }
+                        Text("Drag the map to move the center.")
+                    }
                 }
                 Section {
                     TextField("Name (like Home or School)", text: $name)
@@ -231,7 +240,39 @@ struct PlaceEditor: View {
             }
         }
         .onAppear(perform: load)
-        .task { address = await Addresses.lookUp(latitude: place.latitude, longitude: place.longitude) }
+        .task(id: String(format: "%.5f,%.5f", place.latitude, place.longitude)) { await lookUp(place) }
+    }
+
+    /// The address at the center and, for a new spot, a name; after the map stops for a moment.
+    private func lookUp(_ place: Place) async {
+        if center != nil {
+            try? await Task.sleep(for: .milliseconds(500))
+            guard !Task.isCancelled else { return }
+        }
+        address = await Addresses.lookUp(latitude: place.latitude, longitude: place.longitude)
+        guard isNew, !Task.isCancelled else { return }
+        let suggestion = await Addresses.nearestPointOfInterest(latitude: place.latitude, longitude: place.longitude,
+                                                                within: max(radius, Place.minimumRadius))
+        guard !Task.isCancelled else { return }
+        if name.isEmpty || name == suggestedName { name = suggestion ?? "" }
+        suggestedName = suggestion
+    }
+
+    /// Follows the map: moves of under a meter (the map settling on the first frame) keep the exact center.
+    private func moveCenter(to coordinate: CLLocationCoordinate2D) {
+        let original = origin
+        if center == nil,
+           Place.distance(original.latitude, original.longitude, coordinate.latitude, coordinate.longitude) < 1 {
+            return
+        }
+        center = coordinate
+    }
+
+    private var origin: CLLocationCoordinate2D {
+        switch subject {
+        case let .cluster(cluster): cluster.coordinate
+        case let .place(place): place.coordinate
+        }
     }
 
     private var isNew: Bool {
@@ -239,12 +280,8 @@ struct PlaceEditor: View {
     }
 
     private var draft: Place {
-        switch subject {
-        case let .cluster(cluster):
-            Place(id: cluster.id, name: name, latitude: cluster.latitude, longitude: cluster.longitude, radius: radius)
-        case let .place(place):
-            Place(id: place.id, name: name, latitude: place.latitude, longitude: place.longitude, radius: radius)
-        }
+        let at = center ?? origin
+        return Place(id: subject.id, name: name, latitude: at.latitude, longitude: at.longitude, radius: radius)
     }
 
     private func load() {
@@ -256,6 +293,8 @@ struct PlaceEditor: View {
             name = place.name
             radius = place.radius
         }
+        camera = .region(MKCoordinateRegion(center: origin, latitudinalMeters: max(radius * 5, 600),
+                                            longitudinalMeters: max(radius * 5, 600)))
     }
 
     private func save(_ place: Place) {
@@ -277,6 +316,20 @@ struct PlaceEditor: View {
         let places = model.data.places.filter { $0.id != place.id }
         Task { await model.save(places: places) }
         dismiss()
+    }
+}
+
+/// The fence's center, fixed in the middle of the editor's map: a pin whose point is the center.
+private struct CenterPin: View {
+    var body: some View {
+        ZStack {
+            Circle().fill(.blue).frame(width: 8, height: 8).overlay(Circle().stroke(.white, lineWidth: 1.5))
+            Image(systemName: "mappin")
+                .font(.title)
+                .foregroundStyle(.red)
+                .shadow(radius: 1)
+                .alignmentGuide(VerticalAlignment.center) { $0[.bottom] }
+        }
     }
 }
 

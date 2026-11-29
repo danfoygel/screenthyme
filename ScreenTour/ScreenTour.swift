@@ -265,7 +265,9 @@ final class ScreenTour: XCTestCase {
             name.tap()
             // The Simulator's first keyboard of a run takes a while to come up.
             appear(app.keyboards.firstMatch, 15)
-            name.typeText("Home")
+            // The editor may have filled in a nearby point's name.
+            let filled = (name.value as? String).map { $0 == name.placeholderValue ? 0 : $0.count } ?? 0
+            name.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: filled) + "Home")
         }
         snap("p-placeEditor")
         tap("Save")

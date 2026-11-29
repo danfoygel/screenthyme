@@ -83,4 +83,17 @@ extension Whereabouts {
         if let address { cache[key] = address }
         return address
     }
+
+    /// The nearest named point on the map (a school, a park, a shop) within `radius` meters, for a new place's name.
+    static func nearestPointOfInterest(latitude: Double, longitude: Double, within radius: Double) async -> String? {
+        let center = CLLocationCoordinate2D(latitude: latitude, longitude: longitude)
+        let request = MKLocalPointsOfInterestRequest(center: center, radius: radius)
+        guard let response = try? await MKLocalSearch(request: request).start() else { return nil }
+        let candidates = response.mapItems.compactMap { item -> PlaceNameSuggestion.Candidate? in
+            guard let name = item.name else { return nil }
+            let at = item.location.coordinate
+            return PlaceNameSuggestion.Candidate(name: name, latitude: at.latitude, longitude: at.longitude)
+        }
+        return PlaceNameSuggestion.nearest(candidates, latitude: latitude, longitude: longitude, within: radius)
+    }
 }

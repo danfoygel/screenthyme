@@ -411,8 +411,10 @@ extension ScreenHelp {
             ),
             topic(
                 "Places and spots",
-                "Tap a place to rename it, change its fence or remove it. Tap a spot under **Not named yet** to "
-                    + "name it.",
+                "Tap a place to rename it, move it, change its fence or remove it. Tap a spot under **Not named yet** "
+                    + "to name it: its name starts as the nearest named spot on the map inside the fence, if there is "
+                    + "one.",
+                "To move a place's center, drag the map under the pin; its address follows.",
                 "The **Fence** slider sets how far a place reaches: use during a visit inside it counts there. "
                     + "Kids' phones also note arriving and leaving, but iOS misses fences under 100 m.",
                 "Kids' phones watch 20 places at most."

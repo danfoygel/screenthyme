@@ -10,6 +10,19 @@ struct PlacesTests {
         UsageBlock(itemID: item, start: from, end: to, seconds: seconds)
     }
 
+    @Test func nameSuggestionIsTheNearestNamedPointInsideTheFence() {
+        let points = [
+            PlaceNameSuggestion.Candidate(name: "Park", latitude: 0.001, longitude: 0),      // ~111 m
+            PlaceNameSuggestion.Candidate(name: "  ", latitude: 0.0001, longitude: 0),       // nameless
+            PlaceNameSuggestion.Candidate(name: " Library ", latitude: 0, longitude: 0.0005),  // ~56 m
+            PlaceNameSuggestion.Candidate(name: "Station", latitude: 0.01, longitude: 0),    // ~1.1 km
+        ]
+        #expect(PlaceNameSuggestion.nearest(points, latitude: 0, longitude: 0, within: 150) == "Library")
+        #expect(PlaceNameSuggestion.nearest(points, latitude: 0.001, longitude: 0, within: 150) == "Park")
+        #expect(PlaceNameSuggestion.nearest(points, latitude: 0, longitude: 0, within: 40) == nil)
+        #expect(PlaceNameSuggestion.nearest([], latitude: 0, longitude: 0, within: 1000) == nil)
+    }
+
     @Test func distanceAndFence() {
         // 0.02° of latitude is about 2.2 km.
         #expect(abs(Place.distance(0, 0, 0.02, 0) - 2224) < 5)
