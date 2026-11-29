@@ -317,8 +317,14 @@ public enum EnforcementPlanner {
         plan.breakExceptions.formUnion(sites(plan.breakExceptions))
         // The Enforcer lets Always Allowed through every limit itself; its apps' sites go with the grants' here.
         plan.limitExceptions.formUnion(sites(plan.limitExceptions.union(plan.alwaysAllowed)))
+        // Not the sites a window names itself (Apple's item or a scanned one): it shields them, and the block page and
+        // details screens skip a window whose exceptions hold what they explain.
         for index in plan.scopedDowntime.indices {
-            plan.scopedDowntime[index].exceptions.formUnion(sites(plan.scopedDowntime[index].exceptions))
+            let named = plan.scopedDowntime[index].items
+            plan.scopedDowntime[index].exceptions.formUnion(sites(plan.scopedDowntime[index].exceptions).filter { site in
+                !named.contains(site) && items[site]?.match.map(named.contains) != true
+                    && !named.contains { items[$0]?.match == site }
+            })
         }
         return plan
     }

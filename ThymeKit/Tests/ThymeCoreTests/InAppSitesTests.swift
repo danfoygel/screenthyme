@@ -62,11 +62,14 @@ struct InAppSitesTests {
         let plan = plan(policy, usage: [amazonApp.id: 20 * 60.0])
         #expect(plan.alwaysAllowed == [scannedLibby.id])
         #expect(plan.downtimeExceptions == sites.union([scannedLibby.id]))
-        #expect(plan.scopedDowntime.first?.exceptions.isSuperset(of: sites) == true)
         #expect(plan.exhaustedLimits == [shop.id])
         #expect(plan.limitExceptions == sites)
         // Rules naming amazon.com itself still shield it, in Safari too: only the category shields let it through.
         #expect(plan.scopedDowntime.map(\.items) == [[shopping.id, amazon.id]])
+        // The window names amazon.com, so it isn't among its exceptions (as Apple's item or the scanned one); the rest
+        // of Libby's sites are.
+        #expect(plan.scopedDowntime.first?.exceptions.isDisjoint(with: [amazon.id, scannedAmazon.id]) == true)
+        #expect(plan.scopedDowntime.first?.exceptions.isSuperset(of: [reader.id, scannedReader.id]) == true)
         #expect(plan.limitedItems == [shopping.id, scannedAmazon.id])
     }
 
