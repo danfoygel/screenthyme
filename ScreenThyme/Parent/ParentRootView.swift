@@ -155,8 +155,7 @@ struct KidCard: View {
             }
             let mirrored = model.data.webMirrored(kid: kid.id, items: items, today: DayKey(Date()))
             let total = DayTotal(timeline, items: items, policy: model.data.policy(for: kid.id), mirrored: mirrored)
-            Text("Today: \(Format.minutes(total.minutes))"
-                 + (total.uncountedMinutes > 0 ? " · \(Format.minutes(total.uncountedMinutes)) uncounted" : ""))
+            Text("Today: \(Format.minutes(total.minutes))")
                 .font(.subheadline.monospacedDigit())
             let selfApproved = model.data.grants.values.filter {
                 $0.kidID == kid.id && $0.isSelfApproved && Calendar.current.isDateInToday($0.at)

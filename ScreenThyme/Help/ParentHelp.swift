@@ -29,7 +29,7 @@ extension ScreenHelp {
                 "Good to know",
                 "Kids' phones report within a minute or two of use. This screen refreshes itself every 30 seconds "
                     + "while it's open; pull down to refresh now.",
-                "**Uncounted** is time on apps you've chosen to leave out of the day's total.",
+                "The day's total leaves out apps you've marked **Uncounted**.",
                 "A kid appears once their phone joins the family. Invite them from **Settings**.",
                 "While **Syncing with iCloud** shows, kids or history may be missing, and changes wait until it ends."
             ),
