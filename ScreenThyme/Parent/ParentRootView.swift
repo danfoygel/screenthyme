@@ -192,6 +192,11 @@ struct KidCard: View {
             let selfApproved = model.data.grants.values.filter {
                 $0.kidID == kid.id && $0.isSelfApproved && Calendar.current.isDateInToday($0.at)
             }.count
+            if !model.delivery(for: kid.id).waiting(longerThan: AppModel.deliveryBadgeAfter, now: Date()).isEmpty {
+                Label("Waiting for \(kid.displayName)'s phone", systemImage: "hourglass")
+                    .font(.caption.bold())
+                    .foregroundStyle(.orange)
+            }
             if selfApproved > 0 {
                 Label(selfApproved == 1 ? "Self-approved more time today" : "Self-approved more time \(selfApproved) times today",
                       systemImage: "exclamationmark.triangle.fill")
@@ -285,7 +290,7 @@ struct KidDayView: View {
             } footer: {
                 Text("Apple counts each app's use between two of the phone's check-ins (every minute of use); each block puts that count on the minutes just before an on-time check-in. Fainter means the app was in use for only part of that time."
                      + (location == nil ? "" : " Colours show where the phone was: the day's five places with the most use, grey for the rest.")
-                     + " An app's use under 2 min is left out; turn off Hide short use in the Day timeline to show it. Tap a block for times.")
+                     + " An app's use under 2 min is left out; turn off Hide short use in the Day timeline to show it. Tap a block for times. Pinch to zoom.")
             }
             Section {
                 UsageHeatmapView(tint: kid.color, refresh: model.data.revision) { range in

@@ -199,7 +199,7 @@ struct UsageCalendar: View {
 
     /// "2:15" (or "14:15"): the locale's own hour pattern, without AM/PM. Formatting with the AM/PM omitted pads the
     /// hour to "02:15" on some phones.
-    private static let minuteFormat: DateFormatter = {
+    static let minuteFormat: DateFormatter = {
         let formatter = DateFormatter()
         let pattern = DateFormatter.dateFormat(fromTemplate: "jmm", options: 0, locale: .current) ?? "h:mm"
         formatter.dateFormat = pattern.replacingOccurrences(of: "a", with: "").trimmingCharacters(in: .whitespaces)
