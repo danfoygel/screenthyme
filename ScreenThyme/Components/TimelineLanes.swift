@@ -2,9 +2,11 @@ import SwiftUI
 import ThymeCore
 
 /// The day timeline (PLAN.md §4.8): the in-use strip from total fires, then one lane per app or website used that
-/// day, from Apple's samples. A block's opacity is the share of its stretch the app was in use. With where the phone
-/// was (a parent's view of a kid who shares location), the strip and blocks take the colour of the place they were
-/// used at (`PlaceColors`, the day's top places), changing colour where the phone moved, with a legend naming them.
+/// day, from Apple's samples. A block's opacity is the share of its stretch the app was in use. Like the Day timeline
+/// (`UsageCalendar`), it joins an app's blocks across short pauses and leaves out use under 2 min, by the same setting.
+/// With where the phone was (a parent's view of a kid who shares location), the strip and blocks take the colour of
+/// the place they were used at (`PlaceColors`, the day's top places), changing colour where the phone moved, with a
+/// legend naming them.
 struct TimelineLanes: View {
     let timeline: DayTimeline
     let items: [UUID: TrackedItem]
@@ -14,6 +16,8 @@ struct TimelineLanes: View {
     /// Names a place; given with `location`.
     var placeName: (Whereabouts) -> String = { _ in "" }
 
+    /// The Day timeline's "Hide short use" option.
+    @AppStorage("timelineHideShort") private var hideShort = true
     @State private var wholeDay = false
     @State private var selected: UsageBlock?
 
@@ -29,7 +33,7 @@ struct TimelineLanes: View {
                 .pickerStyle(.segmented)
                 .fixedSize()
             }
-            if timeline.inUse.isEmpty && timeline.blocks.isEmpty {
+            if timeline.inUse.isEmpty && shown.isEmpty {
                 Text("No use recorded.").foregroundStyle(.secondary)
             } else {
                 axis
@@ -50,7 +54,7 @@ struct TimelineLanes: View {
                 }
                 ForEach(lanes, id: \.self) { item in
                     lane(title: ItemName(item: items[item]), height: 14) { width in
-                        ForEach(timeline.blocks.filter { $0.itemID == item }) { block in
+                        ForEach(shown.filter { $0.itemID == item }) { block in
                             let opacity = 0.25 + 0.75 * block.intensity
                             Group {
                                 if let location {
@@ -67,6 +71,9 @@ struct TimelineLanes: View {
                             .onTapGesture { selected = block }
                         }
                     }
+                }
+                if lanes.isEmpty && !timeline.blocks.isEmpty {
+                    Text("Only short use (under 2 min).").font(.footnote).foregroundStyle(.secondary)
                 }
                 if location != nil, !legendPlaces.isEmpty {
                     placesLegend
@@ -89,7 +96,7 @@ struct TimelineLanes: View {
     private var legendPlaces: [(name: String, color: Color)] {
         guard let location else { return [] }
         let top = topPlaces
-        let stretches = timeline.inUse.map { ($0.start, $0.end) } + timeline.blocks.map { ($0.start, $0.end) }
+        let stretches = timeline.inUse.map { ($0.start, $0.end) } + shown.map { ($0.start, $0.end) }
         let others = stretches.contains { start, end in
             PlaceStays.segments(start: start, end: end, stays: location.stays).contains { !top.contains($0.whereabouts) }
         }
@@ -110,16 +117,21 @@ struct TimelineLanes: View {
         .accessibilityElement(children: .combine)
     }
 
-    /// Items used that day with blocks, most first (a website seen only inside an app has none).
+    /// The app blocks drawn: joined across short pauses, and without short use unless that's shown.
+    private var shown: [UsageBlock] {
+        CalendarLayout.visible(timeline.blocks, minimum: hideShort ? CalendarLayout.shortUse : 0)
+    }
+
+    /// Items with blocks drawn, most used first (a website seen only inside an app has none).
     private var lanes: [UUID] {
-        let drawn = Set(timeline.blocks.map(\.itemID))
+        let drawn = Set(shown.map(\.itemID))
         return timeline.items.filter { drawn.contains($0.key) }.sorted { $0.value.seconds > $1.value.seconds }.map(\.key)
     }
 
     private var span: DateInterval {
         let day = DateInterval(start: dayStart, duration: 86400)
-        let starts = timeline.inUse.map(\.start) + timeline.blocks.map(\.start)
-        let ends = timeline.inUse.map(\.end) + timeline.blocks.map(\.end)
+        let starts = timeline.inUse.map(\.start) + shown.map(\.start)
+        let ends = timeline.inUse.map(\.end) + shown.map(\.end)
         guard !wholeDay, let first = starts.min(), let last = ends.max() else { return day }
         let calendar = Calendar.current
         let start = calendar.dateInterval(of: .hour, for: first)?.start ?? first
