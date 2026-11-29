@@ -189,6 +189,7 @@ final class AppModel {
                     newAlerts.filter { Date().timeIntervalSince($0.at) < 3600 }.forEach(Notifier.post)
                 }
                 notifyHealthIssues()
+                await publishParentPhone()
             }
         } catch {
             isOffline = (error as? CKError)?.isOffline == true

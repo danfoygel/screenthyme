@@ -104,6 +104,38 @@ struct CalendarJoinTests {
         #expect(shown.count == 1 && shown.first?.itemID == youtube)
     }
 
+    @Test func aSiteItsBrowserIsNamedAfterIsDrawnOnce() {
+        let safari = UUID(), site = UUID(), other = UUID()
+        var browser = block(safari, at(16, 0), at(16, 20))
+        browser.site = site
+        let shown = CalendarLayout.visible([browser, block(site, at(16, 1), at(16, 19)), block(other, at(16, 5), at(16, 8)),
+                                            block(site, at(18, 0), at(18, 10))])
+        // The browser's block stays (drawn under the site's name), the site's own beside it doesn't; a site no
+        // browser block names, and a named site's use at another time, are kept.
+        #expect(shown.filter { $0.itemID == safari }.count == 1)
+        #expect(shown.filter { $0.itemID == site }.map(\.start) == [at(18, 0)])
+        #expect(shown.contains { $0.itemID == other })
+    }
+
+    @Test func aSiteStickingOutOfItsBrowsersBlockKeepsTheRest() {
+        let safari = UUID(), site = UUID()
+        var browser = block(safari, at(16, 0), at(16, 10))
+        browser.site = site
+        let shown = CalendarLayout.visible([browser, block(site, at(16, 5), at(16, 50))])
+        // Only 16:05–16:10 is drawn already, under the site's name: the rest of the site's use stays.
+        let rest = shown.filter { $0.itemID == site }
+        #expect(rest.count == 1)
+        #expect(rest.first?.start == at(16, 10) && rest.first?.end == at(16, 50) && rest.first?.seconds == 2400)
+    }
+
+    @Test func aSiteOnlyTouchingItsBrowsersBlockIsKept() {
+        let safari = UUID(), site = UUID()
+        var browser = block(safari, at(16, 0), at(16, 10))
+        browser.site = site
+        let shown = CalendarLayout.visible([browser, block(site, at(16, 10), at(16, 20)), block(site, at(15, 50), at(16, 0))])
+        #expect(shown.filter { $0.itemID == site }.map(\.seconds).reduce(0, +) == 1200)
+    }
+
     @Test func placedAndGuessedStayApart() {
         let blocks = [block(youtube, at(9, 40), at(9, 50), guessed: true), block(youtube, at(9, 50), at(9, 58))]
         #expect(CalendarLayout.visible(blocks).count == 2)
