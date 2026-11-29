@@ -1,0 +1,10 @@
+#!/bin/sh
+# Prints one extended regex matching what must never reach this public repo: the kids' names and every phone's UDID
+# from CLAUDE.local.md's device table, plus any extra patterns in the git directory's private-patterns file (one
+# regex per line). Both live outside the repo. Prints nothing when there's neither.
+common=$(cd "$(git rev-parse --git-common-dir)" && pwd)
+table="$(dirname "$common")/CLAUDE.local.md"
+{
+  [ -f "$table" ] && sed -nE "s/^\| *([A-Za-z]+)'s [^|]*\(kid[^|]*\| *\`([0-9A-F-]{20,})\`.*/\1|\2/p; s/^\| *[A-Za-z]+'s [^|]*\| *\`([0-9A-F-]{20,})\`.*/\1/p" "$table" | tr '|' '\n'
+  [ -f "$common/private-patterns" ] && grep -v '^\s*#' "$common/private-patterns" | grep .
+} | sort -u | paste -sd '|' -

@@ -1,0 +1,16 @@
+#!/bin/sh
+# Refuses a commit whose added lines hold a merge conflict's markers, or a family name or phone UDID (private-words).
+# A false alarm: git commit --no-verify.
+added=$(git diff --cached --no-color -U0 --diff-filter=AM | grep -E '^\+' | grep -vE '^\+\+\+ ')
+if printf '%s\n' "$added" | grep -qE '^\+(<<<<<<<|>>>>>>>) '; then
+  echo "pre-commit: conflict markers in the staged changes:" >&2
+  git diff --cached --name-only -G '^(<<<<<<<|>>>>>>>) ' >&2
+  exit 1
+fi
+words=$("$(dirname "$0")/private-words")
+if [ -n "$words" ] && printf '%s\n' "$added" | grep -qiwE "$words"; then
+  echo "pre-commit: private words (a family name or a UDID) in the staged changes; this repo is public:" >&2
+  git diff --cached --name-only -i -G "($words)" >&2
+  exit 1
+fi
+exit 0
