@@ -32,13 +32,16 @@ public enum MoreTime {
     }
 
     /// What was asked and what the parent answered: "Asked for 1 more hour · Mom gave 30 more minutes".
-    public static func outcome(of request: TimeRequest, answer: TimeGrant?) -> String {
+    /// A request with no answer says whether it's still waiting, or expired at the end of its day (`TimeRequest.State`).
+    public static func outcome(of request: TimeRequest, answer: TimeGrant?, now: Date,
+                               calendar: Calendar = .current) -> String {
+        let expired = request.state(answer: answer, now: now, calendar: calendar) == .expired
         if request.reason == .alwaysAllow {
-            guard let answer else { return "Not answered yet" }
+            guard let answer else { return expired ? "Expired, not answered" : "Not answered yet" }
             return answer.approved ? "\(answer.by) said yes" : "\(answer.by) said no"
         }
         let asked = "Asked for \(describe(minutes: request.minutes))"
-        guard let answer else { return asked + " · not answered yet" }
+        guard let answer else { return asked + (expired ? " · expired, not answered" : " · not answered yet") }
         let ended = answer.endedBy.map { " · \($0) ended it early" } ?? ""
         if answer.isSelfApproved { return asked + " · self-approved, no parent answered" + ended }
         guard answer.approved else { return asked + " · \(answer.by) said no" }
@@ -48,6 +51,19 @@ public enum MoreTime {
 }
 
 extension TimeRequest {
+    /// Where a request stands. One no one answered by the end of its day has expired: it's not declined, and an
+    /// answer would change nothing, since the kid's phone fetches answers only to today's requests
+    /// (`KidSync.openRequests`) and drops the rest at midnight. Nothing is saved when it expires, so no parent's
+    /// phone has to be open at midnight.
+    public enum State: Sendable, Hashable {
+        case open, answered, expired
+    }
+
+    public func state(answer: TimeGrant?, now: Date, calendar: Calendar = .current) -> State {
+        if answer != nil { return .answered }
+        return DayKey(at, calendar: calendar) < DayKey(now, calendar: calendar) ? .expired : .open
+    }
+
     /// The request `alert` was sent with: the kid's phone writes both at the same moment, for the same item.
     public static func sent(with alert: AlertRecord, from requests: some Sequence<TimeRequest>) -> TimeRequest? {
         guard alert.ruleID == nil else { return nil }

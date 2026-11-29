@@ -103,8 +103,9 @@ extension ScreenHelp {
                 "The four parts",
                 "**Edits**: every saved change to a kid's Screen Time, by any parent, newest first, and temporary "
                     + "changes changing back. Each kid's full **Change history** is still under Kids.",
-                "**Requests**: requests waiting for an answer, time running now, and requests already answered, "
-                    + "with how.",
+                "**Requests**: today's requests waiting for an answer, time running now, and requests already "
+                    + "answered, with how. A request no one answered expires at midnight (it isn't declined): the "
+                    + "kid's phone stops waiting for its answer.",
                 "**Alerts**: what the alerts you set flagged (Settings, then the kid, then **Alerts**), and your "
                     + "kid's phone losing Screen Time access.",
                 "**Bugs**: this phone's reports still waiting to be sent, then every family phone's reports with "

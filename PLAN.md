@@ -845,8 +845,11 @@ Kids' phones say what they've taken in, so parents can tell a change that's on i
 A parent's Alerts tab is in four parts, chosen with chips at the top (`AlertsView`, `ThymeCore/Alerts/AlertFeed`):
 - **Edits:** every kid's saved changes and temporary changes changing back, newest first (`FamilyData.familyHistory`).
   Answers are under Requests; each kid's Change history still has both.
-- **Requests:** open requests to answer, time running now, then answered requests with their outcome. Alerts sent with
-  a request, or with a kid's own approval, show only here (`AlertFeed.alerts`).
+- **Requests:** today's open requests to answer, time running now, then answered requests with their outcome. Alerts
+  sent with a request, or with a kid's own approval, show only here (`AlertFeed.alerts`). A request with no answer
+  by midnight has **expired** (`TimeRequest.state`): the kid's phone fetches answers only to today's requests, so an
+  answer would change nothing. It's listed with the answered ones as "Expired", not "Declined", and never counts as
+  new. Nothing is saved when it expires, so no parent's phone has to be open at midnight.
 - **Alerts:** every other `AlertRecord`.
 - **Bugs:** the family's bug reports (§18).
 - **What's new:** each part counts items newer than when this phone last showed that part (`AlertSeen`, in

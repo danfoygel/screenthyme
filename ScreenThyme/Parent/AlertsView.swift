@@ -139,7 +139,8 @@ struct AlertsView: View {
     }
 
     @ViewBuilder private var requests: some View {
-        let open = model.data.openRequests.filter { matches($0.kidID) }
+        let now = Date()
+        let open = model.data.openRequests(now: now).filter { matches($0.kidID) }
         if !open.isEmpty {
             Section("Asking for more time") {
                 ForEach(open) { RequestRow(request: $0) }
@@ -157,11 +158,19 @@ struct AlertsView: View {
                 Text("Time given today that may not have run out yet. End it and the kid's phone blocks again at its next minute of use, or at once when it's nearby.")
             }
         }
-        let answered = model.data.answeredRequests.filter { matches($0.kidID) }
-        if !answered.isEmpty {
-            Section("Answered") {
-                ForEach(answered) { request in
-                    AnsweredRequestRow(request: request, isNew: isNew(model.feedItem(for: request)))
+        let closed = model.data.closedRequests(now: now).filter { matches($0.kidID) }
+        let hasExpired = closed.contains { model.data.state(of: $0, now: now) == .expired }
+        if !closed.isEmpty {
+            Section {
+                ForEach(closed) { request in
+                    AnsweredRequestRow(request: request, now: now,
+                                       isNew: model.feedItem(for: request, now: now).map(isNew) ?? false)
+                }
+            } header: {
+                Text(hasExpired ? "Answered or expired" : "Answered")
+            } footer: {
+                if hasExpired {
+                    Text("A request no one answered expires at midnight: the kid's phone stops waiting for its answer.")
                 }
             }
         }
@@ -225,7 +234,7 @@ extension AppModel {
         case .edits:
             data.familyHistory().map { AlertFeedItem(at: $0.at, by: $0.by) }
         case .requests:
-            data.requests.values.map(feedItem(for:))
+            data.requests.values.compactMap { feedItem(for: $0, now: now) }
         case .alerts:
             AlertFeed.alerts(data.alerts.values, requests: Array(data.requests.values), grants: Array(data.grants.values))
                 .map { AlertFeedItem(at: $0.at) }
@@ -238,8 +247,9 @@ extension AppModel {
     }
 
     /// A request and its answer, one row under Requests: new when the later of the two is, and this parent's own
-    /// answer isn't.
-    func feedItem(for request: TimeRequest) -> AlertFeedItem {
+    /// answer isn't. Nil for one that expired unanswered: it's never new.
+    func feedItem(for request: TimeRequest, now: Date) -> AlertFeedItem? {
+        if data.state(of: request, now: now) == .expired { return nil }
         guard let grant = data.grants[request.id] else { return AlertFeedItem(at: request.at) }
         return AlertFeedItem(at: max(request.at, grant.at), by: grant.by)
     }
@@ -265,11 +275,12 @@ private struct NewCaption: View {
     }
 }
 
-/// A request someone answered: what was asked, the kid's words, and the answer, orange when the kid approved it
-/// themselves or got a different amount.
+/// A request someone answered, or that expired unanswered: what was asked, the kid's words, and the answer, orange
+/// when the kid approved it themselves or got a different amount.
 private struct AnsweredRequestRow: View {
     @Environment(AppModel.self) private var model
     let request: TimeRequest
+    let now: Date
     let isNew: Bool
 
     var body: some View {
@@ -288,7 +299,11 @@ private struct AnsweredRequestRow: View {
                                                       policy: model.data.policy(for: request.kidID)))
             if let note = request.note { Text("\u{201C}\(note)\u{201D}").italic() }
             if let why = answer?.selfApproval { Text("Why: \u{201C}\(why)\u{201D}").italic().font(.subheadline) }
-            Text(MoreTime.outcome(of: request, answer: answer))
+            if answer == nil {
+                Label("Expired", systemImage: "clock.badge.xmark")
+                    .font(.caption.bold()).foregroundStyle(.secondary)
+            }
+            Text(MoreTime.outcome(of: request, answer: answer, now: now))
                 .font(.subheadline)
                 .foregroundStyle(answer.map { $0.isSelfApproved || $0.approved && $0.minutes != request.minutes } == true
                                  ? .orange : .secondary)

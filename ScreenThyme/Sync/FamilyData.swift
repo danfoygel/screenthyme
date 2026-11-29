@@ -269,14 +269,21 @@ final class FamilyData {
             .sorted { ($0.at, $0.id.uuidString) > ($1.at, $1.id.uuidString) }
     }
 
-    /// Kids' requests a parent (or the kid, self-approving) has answered, newest first.
-    var answeredRequests: [TimeRequest] {
-        snapshot.requests.values.filter { snapshot.grants[$0.id] != nil }.sorted { $0.at > $1.at }
+    /// Where a kid's request stands at `now`: open, answered, or expired with no answer at the end of its day.
+    func state(of request: TimeRequest, now: Date = Date()) -> TimeRequest.State {
+        request.state(answer: snapshot.grants[request.id], now: now)
     }
 
-    /// Requests no parent has answered yet, newest first.
-    var openRequests: [TimeRequest] {
-        snapshot.requests.values.filter { snapshot.grants[$0.id] == nil }.sorted { $0.at > $1.at }
+    /// Kids' requests a parent (or the kid, self-approving) has answered, and those that expired unanswered, newest
+    /// first.
+    func closedRequests(now: Date = Date()) -> [TimeRequest] {
+        snapshot.requests.values.filter { state(of: $0, now: now) != .open }.sorted { $0.at > $1.at }
+    }
+
+    /// Today's requests no parent has answered yet, newest first. An earlier day's have expired: the kid's phone no
+    /// longer fetches their answers.
+    func openRequests(now: Date = Date()) -> [TimeRequest] {
+        snapshot.requests.values.filter { state(of: $0, now: now) == .open }.sorted { $0.at > $1.at }
     }
 
     /// Newest day first.
