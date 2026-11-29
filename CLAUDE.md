@@ -7,7 +7,7 @@ Family-only iPhone app: kids' phones capture per-app screen time (a Screen Time 
 ```
 project.yml          XcodeGen spec — source of truth for the Xcode project
 ThymeKit/            local Swift package, product ThymeCore: pure logic, no Apple Screen Time/CloudKit imports
-  Model/             records (Kid, TrackedItem, UsageFire, UsageSample, Heartbeat, AlertRecord, Rule, Ping, LadderEpoch), DayKey
+  Model/             records (Kid, TrackedItem, UsageFire, UsageSample, Heartbeat, AlertRecord, Rule, Ping, LadderEpoch, PhoneBuild), DayKey
   Ladder/            RollingLadder (the 1-minute wake alarm), EventName encoding
   Journal/           append-only JSONL with flock + fsync, upload ledger
   Reconstruction/    total fires + samples → in-use strip, per-app blocks and totals, live status
@@ -29,6 +29,7 @@ ThymeShieldAction/   ShieldAction extension: "Ask for more time" notes what was 
                      "One more minute" runs the Enforcer itself (PLAN.md §15.5)
 ScreenTour/          UI test, Simulator only: the screen map's screenshots
 Tools/ScreenMap/     the screen map (kid and parent screen flows, published to GitHub Pages); see its README
+Tools/OwnApps/       build phase: names and icons of the family's own apps (~/Dev/*/project.yml, not in the App Store)
 Tools/BugPush/       the bug repository's workflow that tells the reporter's phone an issue was closed, fixed or not; see its README
 ```
 
@@ -83,7 +84,8 @@ xcrun devicectl device process launch --device <udid> --terminate-existing com.d
 - **Never push more work to a merged PR's branch: a merged PR can't be updated.** Check first
   (`gh pr view <n> --json state`); once it's merged, branch from the latest `main` and open a new PR.
 - Claude reviews each PR when it's opened (`.github/workflows/claude-review.yml`): inline comments and a
-  "🤖 Review (Claude)" summary. Comment `/review` to have it review again after changes.
+  "🤖 Review (Claude)" summary. It reviews again two minutes after the last push (or on a `/review` comment), so
+  push the fixes for a review together; there's no need to ask for another.
 
 ## What runs where
 

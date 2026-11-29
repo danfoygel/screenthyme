@@ -447,6 +447,7 @@ the data back (§16). So ScreenThyme rebuilds the limits. Nothing usage-based st
 | Downtime windows | name, start/end minute (may wrap midnight), weekdays (of the day the window starts), and optionally items: none means the whole phone (§15.8) |
 | Always Allowed | apps, websites, categories or groups exempt from Downtime and limits |
 | Uncounted | some of Always Allowed whose use is left out of the day's total (below); leaving Always Allowed leaves it too |
+| Websites inside apps | an app and the websites it opens in its own browser, which follow the app's rules (§15.3) |
 | App limits | name, items (apps, websites, categories, groups) or **all apps**, minutes per day, optional per-weekday minutes |
 | Limit warnings | percentages of a limit's day, for every limit in the ruleset |
 | Blocked | items never allowed |
@@ -544,6 +545,14 @@ approves the amount asked or changes it, saved as `TimeGrant.<request id>`.
   apps used most recently today, and any other that's opened moves up at the next wake. The limit editor warns past
   50 apps. The overflow stores of older builds (`limits.2` …) are emptied once per phone (App Group
   `retired-stores-cleared.json`).
+- **Websites inside apps** (`Policy.inAppSites`, `InAppSites`): website shields go by the site, not the app showing
+  it, so Downtime's "every website but Always Allowed" blocked amazon.com inside Libby (its Kindle checkout) though
+  Libby was allowed. Parents list an app (scanned) and the websites it opens (scanned, from Apple's visited-websites
+  list; each with its subdomains, "www." dropped), on the Screen Time screen, for every ruleset. The planner adds
+  them to the "everything but" and category shields' exceptions wherever the app goes through: Always Allowed,
+  grants, one more minute. Only as exceptions: Blocked, a limit or a Downtime window naming the site itself still
+  shields its token, in every app and browser (it isn't made Always Allowed). Their use still counts. iOS can't scope a website exception to one app, so a browser that's let through too (Safari, if
+  Always Allowed) opens the site as well; a shielded browser doesn't.
 - **A rescan can re-issue every token.** A scan drops only tokens the last scan picked, and a token picked again goes
   back to its item, match and all (tokens picked in Ask for more time are kept). Items it didn't pick lose their
   token but keep their match, so they say what they were. Policies follow an app to its new token
@@ -778,6 +787,21 @@ policy's, the same in every ruleset.
   Blocked are only the ruleset in effect's and aren't compared. Temporary changes change rulesets back field by field.
 - Grants and limit fires go by window and limit id, so a ruleset change mid-day starts the new ruleset's limits from
   its own budgets (the use still counts) and a grant for the old ruleset's window doesn't carry over.
+
+### 15.16 Face ID for policy changes
+
+A kid's policy changes on a parent's phone only with the parent's face (`PolicyEditLock`, `AppModel.unlockPolicyEdits`):
+Save on the policy screen, choosing a ruleset, moving an app to a category, approving a request (more time, or always
+allowing an app) and unlocking a kid phone's parent controls (§17) ask for Face ID (Touch ID on a phone with a home
+button) first. Declining a request, ending more time early and locking parent controls don't. Once it matches, more changes need nothing more
+until ScreenThyme leaves the foreground, which locking the phone does too; it's kept in memory only.
+- **Not the passcode:** a kid may know a parent's passcode, so the prompt has no "Enter Password". When Face ID is
+  locked out after too many tries the save is refused until the phone is unlocked with its passcode, which turns
+  Face ID back on. Turning Face ID off for ScreenThyme in Settings asks nothing, so then it's refused too, until it's
+  turned back on. Only a phone with no Face ID or Touch ID set up asks for its passcode, and one with no passcode asks
+  nothing.
+- A refused or cancelled Save keeps the draft. Setting up what a newer build adds to a policy (custom categories,
+  rulesets, §15.14, §15.15) changes no rule and saves without asking. Alert rules and places don't ask.
 
 ## 16. Losing data access, and iOS's count restarting
 

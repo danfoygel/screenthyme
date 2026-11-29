@@ -273,9 +273,20 @@ public struct AlertRecord: Codable, Sendable, Hashable, Identifiable {
         return String(String.UnicodeScalarView(scalars).drop { $0 == " " })
     }
 
-    /// Whether the body already names this app or website, so a list needn't show its name again.
+    /// Whether the body already names this app or website, so a list needn't show its name again. Only the app's own
+    /// words count, before the kid's quoted note or reason (“…”), and only the whole name: "X" isn't in "exam".
     public func namesItem(_ name: String) -> Bool {
-        !name.isEmpty && body.localizedCaseInsensitiveContains(name)
+        guard !name.isEmpty else { return false }
+        let own = body.prefix { $0 != "\u{201C}" }
+        var from = own.startIndex
+        while let match = own.range(of: name, options: [.caseInsensitive], range: from..<own.endIndex) {
+            let before = match.lowerBound == own.startIndex ? nil : own[own.index(before: match.lowerBound)]
+            let after = match.upperBound == own.endIndex ? nil : own[match.upperBound]
+            if !(before?.isLetter ?? false || before?.isNumber ?? false)
+                && !(after?.isLetter ?? false || after?.isNumber ?? false) { return true }
+            from = own.index(after: match.lowerBound)
+        }
+        return false
     }
 }
 
@@ -389,8 +400,40 @@ public struct BatteryReading: Sendable, Hashable {
 }
 
 public enum BatteryCapacity {
-    /// Rated capacity in watt-hours by model identifier, for the family's kid phones. Others show energy alone.
+    /// Rated capacity in watt-hours by model identifier (`hw.machine`), for iPhones that run iOS 26.4+; unknown models
+    /// show energy alone. From the rated capacity printed on the cell (regulatory filings and EU energy labels, or
+    /// teardowns where Apple published none); where a model comes with and without a SIM tray, the eSIM-only (US) one.
     public static let wattHours: [String: Double] = [
-        "iPhone14,6": 7.82,  // iPhone SE (3rd generation): 2,018 mAh at 3.88 V
+        "iPhone12,1": 11.91,  // iPhone 11: 3,110 mAh at 3.83 V
+        "iPhone12,3": 11.67,  // iPhone 11 Pro: 3,046 mAh at 3.83 V
+        "iPhone12,5": 15.04,  // iPhone 11 Pro Max: 3,969 mAh at 3.79 V
+        "iPhone12,8": 6.96,   // iPhone SE (2nd generation): 1,821 mAh at 3.82 V
+        "iPhone13,1": 8.57,   // iPhone 12 mini: 2,227 mAh at 3.85 V
+        "iPhone13,2": 10.78,  // iPhone 12: 2,815 mAh at 3.83 V
+        "iPhone13,3": 10.78,  // iPhone 12 Pro: 2,815 mAh at 3.83 V
+        "iPhone13,4": 14.13,  // iPhone 12 Pro Max: 3,687 mAh at 3.83 V
+        "iPhone14,2": 11.97,  // iPhone 13 Pro: 3,095 mAh at 3.87 V
+        "iPhone14,3": 16.75,  // iPhone 13 Pro Max: 4,352 mAh at 3.85 V
+        "iPhone14,4": 9.34,   // iPhone 13 mini: 2,406 mAh at 3.88 V
+        "iPhone14,5": 12.41,  // iPhone 13: 3,227 mAh at 3.85 V
+        "iPhone14,6": 7.82,   // iPhone SE (3rd generation): 2,018 mAh at 3.88 V
+        "iPhone14,7": 12.68,  // iPhone 14: 3,279 mAh at 3.87 V
+        "iPhone14,8": 16.68,  // iPhone 14 Plus: 4,325 mAh at 3.86 V
+        "iPhone15,2": 12.38,  // iPhone 14 Pro: 3,200 mAh at 3.87 V
+        "iPhone15,3": 16.68,  // iPhone 14 Pro Max: 4,323 mAh at 3.86 V
+        "iPhone15,4": 12.98,  // iPhone 15: 3,349 mAh at 3.88 V
+        "iPhone15,5": 16.95,  // iPhone 15 Plus: 4,383 mAh at 3.87 V
+        "iPhone16,1": 12.70,  // iPhone 15 Pro: 3,274 mAh at 3.88 V
+        "iPhone16,2": 17.11,  // iPhone 15 Pro Max: 4,422 mAh at 3.87 V
+        "iPhone17,1": 13.94,  // iPhone 16 Pro: 3,582 mAh at 3.89 V
+        "iPhone17,2": 18.17,  // iPhone 16 Pro Max: 4,685 mAh at 3.88 V
+        "iPhone17,3": 13.85,  // iPhone 16: 3,561 mAh at 3.89 V
+        "iPhone17,4": 18.09,  // iPhone 16 Plus: 4,674 mAh at 3.87 V
+        "iPhone17,5": 15.50,  // iPhone 16e: 4,005 mAh at 3.87 V
+        "iPhone18,1": 16.56,  // iPhone 17 Pro: 4,252 mAh at 3.89 V (3,988 mAh with a SIM tray)
+        "iPhone18,2": 19.77,  // iPhone 17 Pro Max: 5,088 mAh at 3.89 V (4,823 mAh with a SIM tray)
+        "iPhone18,3": 14.35,  // iPhone 17: 3,692 mAh at 3.89 V
+        "iPhone18,4": 12.26,  // iPhone Air: 3,149 mAh at 3.89 V
+        "iPhone18,5": 15.56,  // iPhone 17e: 4,005 mAh at 3.89 V
     ]
 }

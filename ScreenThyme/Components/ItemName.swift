@@ -4,7 +4,7 @@ import SwiftUI
 import ThymeCore
 
 /// An app's or website's name: Apple's label for its token (icon and name), else a nickname, the App Store's name or a
-/// readable form of the bundle ID or domain, with the icon `AppCatalog` found.
+/// readable form of the bundle ID or domain, with the icon `AppCatalog` found (a gray tile until it finds one).
 ///
 /// Outside a `List`, rows of small text are shorter than an icon, and Apple's token labels draw theirs at a fixed size
 /// whatever the font: pass `iconSlot` to give every icon that square, and a name with no icon an empty one, so stacked
@@ -20,7 +20,7 @@ struct ItemName: View {
                 label
             } else {
                 let name = Self.plainName(for: item)
-                if showIcon, let icon = AppCatalog.shared.icon(for: item) {
+                if showIcon, let icon = AppCatalog.shared.icon(for: item) ?? .placeholder(for: item.kind) {
                     slotted(Label {
                         Text(name)
                     } icon: {
