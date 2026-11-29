@@ -12,6 +12,10 @@ struct PolicyEditLockTests {
             == .refused(PolicyEditLock.lockedOutMessage))
     }
 
+    @Test func refusesWhileFaceIDIsTurnedOffForTheApp() {
+        #expect(PolicyEditLock.check(biometry: .denied, hasPasscode: true) == .refused(PolicyEditLock.deniedMessage))
+    }
+
     @Test func fallsBackToThePasscodeOnlyWithoutFaceID() {
         #expect(PolicyEditLock.check(biometry: .unavailable, hasPasscode: true) == .passcode)
         #expect(PolicyEditLock.check(biometry: .unavailable, hasPasscode: false) == .skip)

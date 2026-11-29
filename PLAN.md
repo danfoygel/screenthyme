@@ -788,8 +788,9 @@ button) first. Declining a request, ending more time early and locking parent co
 until ScreenThyme leaves the foreground, which locking the phone does too; it's kept in memory only.
 - **Not the passcode:** a kid may know a parent's passcode, so the prompt has no "Enter Password". When Face ID is
   locked out after too many tries the save is refused until the phone is unlocked with its passcode, which turns
-  Face ID back on. Only a phone with no Face ID or Touch ID set up asks for its passcode, and one with no passcode
-  asks nothing.
+  Face ID back on. Turning Face ID off for ScreenThyme in Settings asks nothing, so then it's refused too, until it's
+  turned back on. Only a phone with no Face ID or Touch ID set up asks for its passcode, and one with no passcode asks
+  nothing.
 - A refused or cancelled Save keeps the draft. Setting up what a newer build adds to a policy (custom categories,
   rulesets, §15.14, §15.15) changes no rule and saves without asking. Alert rules and places don't ask.
 

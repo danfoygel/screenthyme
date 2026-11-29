@@ -10,6 +10,9 @@ public enum PolicyEditLock {
         case available
         /// Too many tries didn't match. Unlocking the phone with its passcode turns it back on.
         case lockedOut
+        /// The phone has it, but ScreenThyme may not use it (Settings › Apps › ScreenThyme › Face ID, which asks
+        /// nothing to turn off).
+        case denied
         /// None on this phone, or none set up.
         case unavailable
     }
@@ -27,10 +30,14 @@ public enum PolicyEditLock {
     public static let lockedOutMessage = "Face ID is locked after too many tries. Lock your phone and unlock it with "
         + "its passcode, then save again."
 
+    public static let deniedMessage = "Turn on Face ID for ScreenThyme in Settings › Apps › ScreenThyme, then try again."
+
     public static func check(biometry: Biometry, hasPasscode: Bool) -> Check {
         switch biometry {
         case .available: .biometrics
         case .lockedOut: .refused(lockedOutMessage)
+        // Not the passcode instead: turning Face ID off for the app would be a way around it.
+        case .denied: .refused(deniedMessage)
         case .unavailable: hasPasscode ? .passcode : .skip
         }
     }

@@ -31,7 +31,12 @@ extension AppModel {
         if context.canEvaluatePolicy(.deviceOwnerAuthenticationWithBiometrics, error: &error) {
             biometry = .available
         } else {
-            biometry = error?.code == LAError.biometryLockout.rawValue ? .lockedOut : .unavailable
+            switch error?.code {
+            case LAError.biometryLockout.rawValue: biometry = .lockedOut
+            // `biometryType` names the phone's even when the app may not use it.
+            case LAError.biometryNotAvailable.rawValue where context.biometryType != .none: biometry = .denied
+            default: biometry = .unavailable
+            }
         }
         var passcodeError: NSError?
         let hasPasscode = LAContext().canEvaluatePolicy(.deviceOwnerAuthentication, error: &passcodeError)
