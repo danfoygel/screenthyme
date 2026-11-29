@@ -275,7 +275,6 @@ struct UsageCalendar: View {
             if block.somewhereIn != nil {
                 shape.strokeBorder(color, style: StrokeStyle(lineWidth: 1, dash: [3, 2]))
             }
-            Rectangle().fill(color).frame(width: 3)
             if height >= 14 {
                 VStack(alignment: .leading, spacing: 1) {
                     // The icon when it leaves room for a short name beside it.
@@ -290,7 +289,7 @@ struct UsageCalendar: View {
                             .lineLimit(1)
                     }
                 }
-                .padding(.leading, 7)
+                .padding(.leading, 4)
                 .padding(.trailing, 3)
                 .padding(.vertical, height >= 32 ? 2 : 0)
             }
