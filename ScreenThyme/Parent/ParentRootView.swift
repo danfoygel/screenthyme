@@ -31,6 +31,7 @@ struct ParentHomeView: View {
             List {
                 RebuildingNotice()
                 OfflineNoticeView()
+                OutdatedBuildsNotice()
                 if model.config.family == nil {
                     Section {
                         Text("Set up your family in Settings, then send the invite to each kid's Apple Account.")
@@ -68,6 +69,35 @@ struct RebuildingNotice: View {
                 }
                 .font(.subheadline)
                 .foregroundStyle(.secondary)
+            }
+        }
+    }
+}
+
+/// Shown when a family phone runs an older ScreenThyme build than the newest one (`BuildCheck`), wherever that was
+/// installed first. Settings › Phones lists every phone's build.
+struct OutdatedBuildsNotice: View {
+    @Environment(AppModel.self) private var model
+
+    var body: some View {
+        let check = model.buildCheck()
+        if !check.isEmpty, let latest = check.latest {
+            let names = check.behind.map(model.phoneName)
+                + check.unknownKids.compactMap { model.data.kids[$0] }.map { "\($0.displayName)'s phone (build unknown, from before builds were reported)" }
+            let list = names.formatted(.list(type: .and))
+            Section {
+                Label {
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(list.prefix(1).uppercased() + list.dropFirst()
+                             + (names.count == 1 ? " is" : " are") + " on an older build of ScreenThyme.")
+                        Text("Newest: \(latest.build.summary), on \(model.phoneName(latest)).")
+                            .foregroundStyle(.secondary)
+                    }
+                } icon: {
+                    Image(systemName: "arrow.down.app")
+                }
+                .font(.subheadline)
+                .foregroundStyle(.orange)
             }
         }
     }
@@ -122,8 +152,8 @@ struct KidCard: View {
                     Label("Nearby", systemImage: "antenna.radiowaves.left.and.right")
                         .font(.caption).foregroundStyle(.secondary)
                 }
-                Image(systemName: issues.contains(where: \.isUrgent) ? "exclamationmark.triangle.fill" : "checkmark.circle.fill")
-                    .foregroundStyle(issues.contains(where: \.isUrgent) ? .orange : .green)
+                Image(systemName: issues.contains(where: \.flagsCard) ? "exclamationmark.triangle.fill" : "checkmark.circle.fill")
+                    .foregroundStyle(issues.contains(where: \.flagsCard) ? .orange : .green)
             }
             HStack(spacing: 4) {
                 if live.inUse {
