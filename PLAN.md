@@ -956,6 +956,9 @@ Goal: say where each app was used ("YouTube: 50 min at home, 12 at school") with
 - **Use by location:** a kid's day's Where section (`LocationDayView`), an app's Where in its details (today or the
   last 7 days), and Raw location (the day's visits on a map, stays, and every event with coordinates, accuracy, the
   place it matched and how late it came).
+- **Timeline by place:** a kid's day's Timeline colours the in-use strip and each block by where the phone was
+  (`PlaceStays.segments` cuts them at stay boundaries): the day's five locations with the most use
+  (`LocationDay.topPlaces`, other locations and while moving included) get fixed colours (`PlaceColors`), the rest grey.
 - **Parents are told when it stops:** while places are watched, heartbeats carry Location; anything short of Always
   with Precise Location is `denied` and raises the usual permission alert. A phone not watching places reports nil.
 - The replay tool's school day comes with visits (spots in a public park) for the Simulator and the screen map.
