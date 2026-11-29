@@ -7,8 +7,13 @@ import ThymeCore
 /// use in that hour, from a fixed palette for the top places and grey for the rest (or where the phone was isn't
 /// known), with a legend naming them and a line saying what the colours mean.
 /// A picker above chooses the span (`UsageHeatmap.Range`), the same on every screen and kept on the phone.
+/// It draws pickups and notifications too (`PickupHeatmap`), given how to say a square's average and what none is.
 struct UsageHeatmapView: View {
     var tint: Color = .accentColor
+    /// An hour's average above 0: "15 min" (use), "3.5 pickups".
+    var amount: (Double) -> String = Self.useAmount
+    /// "No use", "No pickups": nothing in the span, or in a square.
+    var none = "No use"
     /// Names a place; given with a heat map that has places.
     var placeName: ((Whereabouts) -> String)?
     /// Changes when the data does, so the heat map is built again; redraws don't rebuild it.
@@ -80,14 +85,14 @@ struct UsageHeatmapView: View {
 
     /// Before the first build there are no cells: hollow squares.
     private func cell(weekday: Int, hour: Int) -> UsageHeatmap.Cell {
-        heatmap.cells.isEmpty ? .init(weekday: weekday, hour: hour, seconds: nil, days: 0) : heatmap.cell(weekday: weekday, hour: hour)
+        heatmap.cells.isEmpty ? .init(weekday: weekday, hour: hour, value: nil, days: 0) : heatmap.cell(weekday: weekday, hour: hour)
     }
 
     private func square(_ cell: UsageHeatmap.Cell) -> some View {
         let shape = RoundedRectangle(cornerRadius: 2)
         return shape
             .fill(fill(cell))
-            .overlay { if cell.seconds == nil { shape.strokeBorder(.secondary.opacity(0.3), lineWidth: 0.5) } }
+            .overlay { if cell.value == nil { shape.strokeBorder(.secondary.opacity(0.3), lineWidth: 0.5) } }
             .overlay { if selected == cell { shape.strokeBorder(.primary, lineWidth: 1.5) } }
             .frame(width: side, height: side)
             .contentShape(Rectangle())
@@ -95,7 +100,7 @@ struct UsageHeatmapView: View {
     }
 
     private func fill(_ cell: UsageHeatmap.Cell) -> Color {
-        guard cell.seconds != nil else { return .clear }
+        guard cell.value != nil else { return .clear }
         return Self.fill(level: heatmap.level(cell), tint: hasPlaces ? placeColor(cell.whereabouts) : tint)
     }
 
@@ -121,7 +126,7 @@ struct UsageHeatmapView: View {
 
     /// What the grey squares are: other places, hours where the location isn't known, or both; nil when none are.
     private var greyName: String? {
-        let grey = heatmap.cells.joined().filter { $0.whereabouts == nil && ($0.seconds ?? 0) > 0 }
+        let grey = heatmap.cells.joined().filter { $0.whereabouts == nil && ($0.value ?? 0) > 0 }
         let other = grey.contains(where: \.isPlaced), unknown = grey.contains { !$0.isPlaced }
         return other && unknown ? "\(PlaceColors.otherName) or not known" : other ? PlaceColors.otherName
             : unknown ? Self.notKnownName : nil
@@ -161,19 +166,32 @@ struct UsageHeatmapView: View {
     static let placesFooter = "Each square's colour is where most of that hour's use was; grey when that's another place or isn't known."
 
     private var summary: String {
-        guard let busiest = heatmap.busiest else { return "No use \(range.period)." }
+        guard let busiest = heatmap.busiest else { return "\(none) \(range.period)." }
         return "Busiest: \(describe(busiest))"
     }
 
-    /// "Saturday 8 PM–9 PM: 15 min on average".
+    /// "Saturday 8 PM–9 PM: 15 min on average, over 4 days".
     private func describe(_ cell: UsageHeatmap.Cell) -> String {
         let day = Calendar.current.standaloneWeekdaySymbols[cell.weekday - 1]
         let hours = "\(Self.hourStart(cell.hour).formatted(.dateTime.hour()))–\(Self.hourStart(cell.hour + 1).formatted(.dateTime.hour()))"
-        guard let seconds = cell.seconds else { return "\(day) \(hours): not reported yet" }
-        let use = seconds == 0 ? "no use" : seconds < 30 ? "under 1 min" : Format.minutes(Int((seconds / 60).rounded()))
-        let place = !hasPlaces || seconds == 0 ? "" : !cell.isPlaced ? ", location not known"
+        guard let value = cell.value else { return "\(day) \(hours): not reported yet" }
+        let use = value == 0 ? none.lowercased() : amount(value)
+        let place = !hasPlaces || value == 0 ? "" : !cell.isPlaced ? ", location not known"
             : ", mostly at \(cell.whereabouts.map { placeName?($0) ?? "" } ?? "other places")"
         return "\(day) \(hours): \(use) on average, over \(cell.days) \(cell.days == 1 ? "day" : "days")\(place)"
+    }
+
+    nonisolated static func useAmount(_ seconds: Double) -> String {
+        seconds < 30 ? "under 1 min" : Format.minutes(Int((seconds / 60).rounded()))
+    }
+
+    /// "3.5 pickups", "1 notification": counts averaged to one decimal.
+    nonisolated static func countAmount(_ one: String, _ many: String) -> (Double) -> String {
+        { value in
+            let rounded = (value * 10).rounded() / 10
+            if rounded == 0 { return "under 0.1 \(many)" }
+            return "\(rounded.formatted(.number.precision(.fractionLength(0...1)))) \(rounded == 1 ? one : many)"
+        }
     }
 
     /// `hour` o'clock on a day without a clock change, for its label (24 is the next midnight).

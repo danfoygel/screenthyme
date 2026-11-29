@@ -6,13 +6,18 @@ import Foundation
 /// phone reported any use, up to now: a day without reports is unknown, not unused, and today's later hours haven't
 /// happened yet. Given where the phone was (`PlaceStay`s), each hour also names the place with the most use in it, when
 /// where the phone was is known for at least half of that use.
+/// The grid also counts other things by the hour, with their own level bands (`PickupHeatmap`).
 public struct UsageHeatmap: Sendable, Hashable {
     public struct Cell: Sendable, Hashable {
         /// `Calendar`'s weekday: 1 is Sunday.
         public var weekday: Int
         public var hour: Int
-        /// Average seconds of use in that hour; nil when no reported day covers it.
-        public var seconds: Double?
+        /// The hour's average: seconds of use, or the count a `PickupHeatmap` counts. Nil when no reported day covers it.
+        public var value: Double?
+        public var seconds: Double? {
+            get { value }
+            set { value = newValue }
+        }
         /// The reported days the average is over.
         public var days: Int
         /// Whether where the phone was is known for at least half of the hour's use, over the span. False with no
@@ -26,10 +31,14 @@ public struct UsageHeatmap: Sendable, Hashable {
                     whereabouts: Whereabouts? = nil) {
             self.weekday = weekday
             self.hour = hour
-            self.seconds = seconds
+            self.value = seconds
             self.days = days
             self.isPlaced = isPlaced || whereabouts != nil
             self.whereabouts = whereabouts
+        }
+
+        public init(weekday: Int, hour: Int, value: Double?, days: Int) {
+            self.init(weekday: weekday, hour: hour, seconds: value, days: days)
         }
     }
 
@@ -87,14 +96,19 @@ public struct UsageHeatmap: Sendable, Hashable {
     /// without stays.
     public var places: [Whereabouts]
 
+    /// Where each level from 2 to 4 starts, in the cells' units.
+    public var thresholds: [Double]
+
     public static let topPlaces = 5
 
-    public init(cells: [[Cell]], reportedDays: Int, spanDays: Int = Self.days, places: [Whereabouts] = []) {
+    public init(cells: [[Cell]], reportedDays: Int, spanDays: Int = Self.days, places: [Whereabouts] = [],
+                thresholds: [Double] = Self.levelMinutes.map { $0 * 60 }) {
         self.cells = cells
         self.reportedDays = reportedDays
         self.spanDays = spanDays
         self.places = places
-        max = cells.joined().compactMap(\.seconds).max() ?? 0
+        self.thresholds = thresholds
+        max = cells.joined().compactMap(\.value).max() ?? 0
     }
 
     public var isEmpty: Bool { max == 0 }
@@ -103,7 +117,18 @@ public struct UsageHeatmap: Sendable, Hashable {
 
     /// The busiest hour of the week; nil when nothing was used.
     public var busiest: Cell? {
-        cells.joined().filter { ($0.seconds ?? 0) > 0 }.max { ($0.seconds ?? 0) < ($1.seconds ?? 0) }
+        cells.joined().filter { ($0.value ?? 0) > 0 }.max { ($0.value ?? 0) < ($1.value ?? 0) }
+    }
+
+    /// Counts a reported day's hours before `until` as covered (`covered` by weekday, index 0 is Sunday, then hour):
+    /// later hours haven't happened yet, or weren't reported.
+    static func cover(_ covered: inout [[Int]], day: DayKey, until: Date, calendar: Calendar) {
+        let start = day.start(in: calendar)
+        let weekday = calendar.component(.weekday, from: start) - 1
+        for hour in 0..<24 {
+            guard let hourStart = calendar.date(byAdding: .hour, value: hour, to: start), hourStart < until else { break }
+            covered[weekday][hour] += 1
+        }
     }
 
     /// From each day's samples (all the kid's, any app) over the last `days` days, today too, counting the ones
@@ -129,11 +154,7 @@ public struct UsageHeatmap: Sendable, Hashable {
             guard !all.isEmpty else { continue }
             reportedDays += 1
             let start = day.start(in: calendar)
-            let weekday = calendar.component(.weekday, from: start) - 1
-            for hour in 0..<24 {
-                guard let hourStart = calendar.date(byAdding: .hour, value: hour, to: start), hourStart < now else { break }
-                covered[weekday][hour] += 1
-            }
+            cover(&covered, day: day, until: now, calendar: calendar)
             let dayStays = stays.map { PlaceStays.clip($0, to: DateInterval(start: start, end: day.end(in: calendar))) }
                 .flatMap { $0.isEmpty ? nil : $0 }
             var byHour = [Int: [Int: Double]]()
@@ -175,11 +196,12 @@ public struct UsageHeatmap: Sendable, Hashable {
     /// The minutes in an hour where each level from 2 to 4 starts.
     public static let levelMinutes = [5.0, 15, 30]
 
-    /// How dark a cell is drawn, GitHub's way: 0 for no use, then 1 to 4 by fixed bands of minutes in the hour (under
-    /// 5, 5 to 15, 15 to 30, 30 or more), so one busy hour doesn't make every other one look the same.
+    /// How dark a cell is drawn, GitHub's way: 0 for no use, then 1 to 4 by fixed bands (`thresholds`; for use,
+    /// minutes in the hour: under 5, 5 to 15, 15 to 30, 30 or more), so one busy hour doesn't make every other one look
+    /// the same.
     public func level(_ cell: Cell) -> Int {
-        guard let seconds = cell.seconds, seconds > 0 else { return 0 }
-        return 1 + Self.levelMinutes.filter { seconds >= $0 * 60 }.count
+        guard let value = cell.value, value > 0 else { return 0 }
+        return 1 + thresholds.filter { value >= $0 }.count
     }
 }
 

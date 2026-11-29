@@ -77,20 +77,25 @@ extension ScreenHelp {
 
     static let pickups = ScreenHelp(
         "Pickups",
-        summary: "How often the phone was picked up and how many notifications it got in one day, by app and by "
-            + "hour. These are Apple's own counts.",
+        summary: "How often the phone was picked up and how many notifications it got in one day, by app, and "
+            + "when in the week they usually happen. These are Apple's own counts.",
         [
             topic(
                 "What you see",
                 "The day's **Pickups**, **Notifications** and **First pickup**. **Without opening an app** counts "
                     + "pickups where no app was opened.",
                 "**Apps**: each app's pickups and notifications, in that order.",
-                "**By hour**: the same two numbers for each hour of the day."
+                "**Pickups by hour** and **Notifications by hour**: heat maps with the days of the week down and "
+                    + "the hours across. Darker squares mean more on average over the chosen period; hollow ones "
+                    + "are hours the phone hasn't reported yet."
             ),
             topic(
                 "What you can do",
                 "Tap an app for its details.",
-                "Use the arrows by the date to go back a day, or forward again up to today."
+                "Use the arrows by the date to go back a day, or forward again up to today.",
+                "Choose **Week**, **Month**, **Year** or **All time** above a heat map for the period it covers. "
+                    + "The choice is shared with the other heat maps.",
+                "Tap a square for that hour's average and how many days it's over."
             ),
             topic(
                 "Good to know",
