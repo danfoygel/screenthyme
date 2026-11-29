@@ -14,8 +14,11 @@ public struct HealthBadge: Sendable, Hashable {
 
     /// A parent's phone not heard from in this long is a problem.
     public static let parentStale: TimeInterval = 24 * 3600
-    /// A parent's phone that last synced this long ago is behind.
+    /// This phone is behind when its last fetch that worked is this old.
     public static let parentSyncBehind: TimeInterval = 3600
+    /// Another parent's phone saves its status only when it refreshes: with its app open, or in the background when iOS
+    /// allows (often hours apart). It's behind when its status is this old.
+    public static let otherParentSyncBehind: TimeInterval = 12 * 3600
 
     /// A kid's phone, from its health issues (`HealthEvaluator`), when it was last heard from (its heartbeat or last
     /// usage) and its battery. A phone never heard from is a problem, and so is a low battery heard lately.
@@ -37,7 +40,8 @@ public struct HealthBadge: Sendable, Hashable {
         let stale = !isThisPhone && now.timeIntervalSince(phone.at) > parentStale
         if stale { problems.append("Last seen \(relative(phone.at))") }
         let synced = isThisPhone ? phone.lastSyncAt : phone.at
-        let behind = synced.map { now.timeIntervalSince($0) > parentSyncBehind } ?? true
+        let limit = isThisPhone ? parentSyncBehind : otherParentSyncBehind
+        let behind = synced.map { now.timeIntervalSince($0) > limit } ?? true
         if let synced, behind, !stale { problems.append("Last synced \(relative(synced))") }
         if synced == nil { problems.append("Never synced") }
         if phone.notifications == .denied { problems.append("Notifications are off") }

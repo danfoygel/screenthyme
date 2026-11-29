@@ -108,8 +108,11 @@ struct SettingsSummaryTests {
 
     @Test func aParentPhoneBehindOnSyncIsAWarning() {
         // Another phone saves only after a fetch that worked: when it saved is when it synced.
-        let badge = HealthBadge.parent(phone(at: at(10, 0), synced: at(10, 0), pending: 3), now: now, relative: relative)
-        #expect(badge == HealthBadge(isWarning: true, caption: "Last synced 120 min ago · 3 changes waiting · battery 80%"))
+        // It refreshes only when iOS lets it, so a couple of hours is normal; half a day isn't.
+        #expect(!HealthBadge.parent(phone(at: at(10, 0), synced: at(10, 0)), now: now, relative: relative).isWarning)
+        let old = now.addingTimeInterval(-13 * 3600)
+        let badge = HealthBadge.parent(phone(at: old, synced: old, pending: 3), now: now, relative: relative)
+        #expect(badge == HealthBadge(isWarning: true, caption: "Last synced 780 min ago · 3 changes waiting · battery 80%"))
         let mine = HealthBadge.parent(phone(at: now, synced: at(10, 0)), isThisPhone: true, now: now, relative: relative)
         #expect(mine.caption == "Last synced 120 min ago · battery 80%")
         #expect(HealthBadge.parent(phone(at: now, synced: nil), isThisPhone: true, now: now, relative: relative)
