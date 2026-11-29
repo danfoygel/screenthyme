@@ -113,4 +113,26 @@ struct MoreTimeTests {
         #expect(!named.namesItem(""))
         #expect(!alert("Asked for 1 more hour for this app during Downtime.").namesItem("sound555"))
     }
+
+    @Test func alertsBodyNamesTheItemOnlyInItsOwnWords() {
+        func alert(_ body: String) -> AlertRecord {
+            AlertRecord(kidID: testKid.id, ruleID: nil, itemID: UUID(), at: at(16, 41), title: "", body: body)
+        }
+        // The kid's note or reason doesn't count: the body itself says only "this app".
+        let noted = alert("1 more hour for this app during Downtime. \u{201C}need my notes\u{201D}")
+        #expect(!noted.namesItem("Notes"))
+        let reasoned = alert("No parent answered. 1 more hour for this app during Downtime. Why: \u{201C}Maps homework\u{201D}")
+        #expect(!reasoned.namesItem("Maps"))
+        #expect(alert("Always allow Notes, even during Downtime and over limits. \u{201C}Notes for school\u{201D}")
+            .namesItem("Notes"))
+        // Only the whole name: a one-letter app isn't in "exam", nor "Map" in "Maps".
+        let short = alert("1 more hour for this app during Downtime, next exam.")
+        #expect(!short.namesItem("X"))
+        #expect(alert("1 more hour for X during Downtime.").namesItem("x"))
+        #expect(!alert("1 more hour for Maps during Downtime.").namesItem("Map"))
+        // A later whole match still counts after an earlier partial one, and names ending in punctuation match.
+        #expect(alert("Next, 1 more hour for X during Downtime.").namesItem("X"))
+        #expect(alert("1 more hour for Disney+ during Downtime.").namesItem("Disney+"))
+        #expect(alert("1 more hour for youtube.com, though it isn't allowed.").namesItem("youtube.com"))
+    }
 }
