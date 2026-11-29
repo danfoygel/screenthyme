@@ -7,10 +7,13 @@ import Foundation
 enum PendingSaves {
     private static let url = URL.applicationSupportDirectory.appending(path: "pending-saves.data")
 
-    /// Saves now, or keeps the records for later when there's no network. Other errors are thrown as before.
+    /// Saves now, or keeps the records for later when there's no network. Other errors are thrown as before. A save
+    /// that goes through drops kept copies of the same records: some have fixed names (`RuleSet.<kid id>`,
+    /// `FamilyPlaces`), and a retry of an older copy would overwrite the newer one.
     static func save(_ records: [CKRecord], to store: CloudStore) async throws {
         do {
             try await store.save(records: records)
+            forget(Set(records.map(\.recordID)))
         } catch let error as CKError where error.isOffline {
             keep(records)
         }
@@ -40,14 +43,39 @@ enum PendingSaves {
     private static func keep(_ records: [CKRecord]) {
         var kept = Dictionary(load().map { ($0.recordID, $0) }, uniquingKeysWith: { _, new in new })
         for record in records { kept[record.recordID] = record }
-        guard let data = try? NSKeyedArchiver.archivedData(withRootObject: Array(kept.values), requiringSecureCoding: true)
+        write(Array(kept.values))
+    }
+
+    private static func forget(_ ids: Set<CKRecord.ID>) {
+        let kept = load()
+        let left = kept.filter { !ids.contains($0.recordID) }
+        if left.count < kept.count { write(left) }
+    }
+
+    private static func write(_ records: [CKRecord]) {
+        guard !records.isEmpty else {
+            try? FileManager.default.removeItem(at: url)
+            return
+        }
+        guard let data = try? NSKeyedArchiver.archivedData(withRootObject: records, requiringSecureCoding: true)
         else { return }
         try? data.write(to: url, options: .atomic)
     }
 
     private static func load() -> [CKRecord] {
         guard let data = try? Data(contentsOf: url) else { return [] }
-        return (try? NSKeyedUnarchiver.unarchivedArrayOfObjects(ofClass: CKRecord.self, from: data)) ?? []
+        return unarchive(data)
+    }
+
+    /// The classes inside an archived record, its values' included. `unarchivedArrayOfObjects(ofClass: CKRecord.self)`
+    /// refuses the dictionary a record keeps its values in, so every load came back empty: nothing was retried, the
+    /// count read 0 and each offline save replaced the one before.
+    static let archivedClasses: [AnyClass] = [NSArray.self, NSDictionary.self, NSMutableDictionary.self, CKRecord.self,
+                                              CKRecord.ID.self, CKRecordZone.ID.self, NSString.self, NSData.self,
+                                              NSDate.self, NSNumber.self]
+
+    static func unarchive(_ data: Data) -> [CKRecord] {
+        (try? NSKeyedUnarchiver.unarchivedObject(ofClasses: archivedClasses, from: data)) as? [CKRecord] ?? []
     }
 }
 
