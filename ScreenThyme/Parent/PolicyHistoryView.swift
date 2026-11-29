@@ -10,6 +10,9 @@ struct PolicyHistoryView: View {
 
     var body: some View {
         let entries = model.data.policyHistory(for: kid.id)
+        let delivery = model.delivery(for: kid.id)
+        // Only the latest save can still be on its way; earlier ones were replaced by it.
+        let latestChange = entries.last { if case .change = $0 { true } else { false } }?.id
         let days = Dictionary(grouping: entries) { Calendar.current.startOfDay(for: $0.at) }
         // Opens on the latest change.
         ScrollViewReader { proxy in
@@ -17,7 +20,10 @@ struct PolicyHistoryView: View {
                 ForEach(days.keys.sorted(), id: \.self) { day in
                     let title = day.formatted(date: .complete, time: .omitted)
                     Section(day > Date() ? "\(title) · Coming up" : title) {
-                        ForEach(days[day] ?? []) { PolicyHistoryRow(entry: $0, kid: kid) }
+                        ForEach(days[day] ?? []) { entry in
+                            PolicyHistoryRow(entry: entry, kid: kid,
+                                             delivery: Self.delivery(of: entry, latestChange: latestChange, in: delivery))
+                        }
                     }
                 }
             }
@@ -33,12 +39,24 @@ struct PolicyHistoryView: View {
             }
         }
     }
+
+    /// Whether the entry reached the kid's phone, for the latest save and each parent's answer.
+    static func delivery(of entry: PolicyHistoryEntry, latestChange: UUID?, in status: PolicyDelivery.Status)
+        -> DeliveryStatus? {
+        switch entry {
+        case let .change(change): change.id == latestChange ? status.policy : nil
+        case .revert: nil
+        case let .grant(grant): status.grants[grant.requestID]
+        }
+    }
 }
 
 struct PolicyHistoryRow: View {
     @Environment(AppModel.self) private var model
     let entry: PolicyHistoryEntry
     let kid: Kid
+    /// Whether it reached the kid's phone; nil when there's nothing to say.
+    var delivery: DeliveryStatus?
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
@@ -74,6 +92,17 @@ struct PolicyHistoryRow: View {
                     Label("Ended early by \(grant.endedBy ?? "a parent") at \(Format.time(ended))", systemImage: "stop.circle")
                         .font(.caption).foregroundStyle(.secondary)
                 }
+            }
+            switch delivery {
+            case let .onPhone(at):
+                Label("On \(kid.displayName)'s phone\(at.map { " at \(Format.time($0))" } ?? "")",
+                      systemImage: "checkmark.icloud")
+                    .font(.caption).foregroundStyle(.secondary)
+            case .waiting:
+                Label("Not on \(kid.displayName)'s phone yet", systemImage: "hourglass")
+                    .font(.caption).foregroundStyle(.orange)
+            case .unknown, nil:
+                EmptyView()
             }
         }
         .padding(.vertical, 2)
