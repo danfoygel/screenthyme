@@ -9,6 +9,8 @@ struct AppDetailsView: View {
     let item: TrackedItem
     /// The kid's phone reads its App Group once per visit (its samples file holds every day).
     @State private var kidData: AppDetailsData?
+    /// Counts the kid's phone's loads, so the heat map is built again after each.
+    @State private var kidLoads = 0
 
     var body: some View {
         let data = model.isParent ? AppDetailsData.parent(model.data, kid: item.kidID) : kidData ?? .empty
@@ -34,8 +36,10 @@ struct AppDetailsView: View {
             }
             if usage.last30Days > 0 {
                 Section {
-                    UsageHeatmapView(heatmap: UsageHeatmap.build(today: today, now: Date(), samples: data.samples,
-                                                                 counts: { details.ids.contains($0.itemID) }))
+                    UsageHeatmapView(refresh: model.isParent ? model.data.revision : kidLoads) { range in
+                        UsageHeatmap.build(today: today, now: Date(), days: range.days(today: today, first: data.firstSampleDay()),
+                                           samples: data.samples, counts: { details.ids.contains($0.itemID) })
+                    }
                 } header: {
                     Text("When")
                 } footer: {
@@ -57,10 +61,15 @@ struct AppDetailsView: View {
         .navigationTitle(AppCatalog.shared.name(of: shown, in: data.items) ?? item.displayName)
         .navigationBarTitleDisplayMode(.inline)
         .bugButton(help: .appDetails(forParent: model.isParent))
-        .task { if model.isKid { kidData = .kid() } }
+        .task { if model.isKid { loadKid() } }
         .refreshable {
-            if model.isKid { kidData = .kid() } else { await model.refresh() }
+            if model.isKid { loadKid() } else { await model.refresh() }
         }
+    }
+
+    private func loadKid() {
+        kidData = .kid()
+        kidLoads += 1
     }
 
     // MARK: - Use
@@ -484,6 +493,8 @@ struct AppDetailsData {
     /// What's blocked now: the kid phone's applied plan, or on a parent's phone, worked out from what has synced.
     var plan: EnforcementPlan?
     var samples: (DayKey) -> [UsageSample] = { _ in [] }
+    /// The first day with samples, for a heat map of all time.
+    var firstSampleDay: () -> DayKey? = { nil }
     var requests: [TimeRequest] = []
     var grants: [TimeGrant] = []
     var extraMinutes: [ExtraMinuteUse] = []
@@ -501,6 +512,7 @@ struct AppDetailsData {
         let aliases = ItemAliases.build(items.values)
         return AppDetailsData(canEnd: true, items: items, policy: policy, hasPolicy: family.storedPolicy(for: kid) != nil, plan: plan,
                               samples: { ItemAliases.apply(aliases, to: family.samples(kid: kid, day: $0)) },
+                              firstSampleDay: { family.firstSampleDay(kid: kid) },
                               requests: family.requests.values.filter { $0.kidID == kid },
                               grants: family.grants.values.filter { $0.kidID == kid }, extraMinutes: Array(uses),
                               rules: family.rules(for: kid), alerts: family.alerts.values.filter { $0.kidID == kid })
@@ -541,7 +553,8 @@ struct AppDetailsData {
         let config = SharedConfig.load()
         return AppDetailsData(items: items, policy: stored ?? Policy(kidID: config.kid?.id ?? UUID(), enabled: false),
                               hasPolicy: stored != nil, plan: Enforcer.loadApplied()?.plan,
-                              samples: { samples[$0] ?? [] }, requests: AppGroup.requests.readAll(),
+                              samples: { samples[$0] ?? [] }, firstSampleDay: { samples.keys.min() },
+                              requests: AppGroup.requests.readAll(),
                               grants: Array(grants.values), extraMinutes: AppGroup.extraMinuteUses.readAll(),
                               rules: config.currentRules, alerts: AppGroup.outbox.readAll())
     }
