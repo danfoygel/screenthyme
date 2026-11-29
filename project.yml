@@ -53,7 +53,7 @@ targets:
     info:
       path: ScreenThyme/Info.plist
       properties:
-        UIBackgroundModes: [remote-notification, fetch]
+        UIBackgroundModes: [remote-notification, fetch, bluetooth-peripheral]
         BGTaskSchedulerPermittedIdentifiers: [com.danfoygel.screenthyme.refresh]
         CKSharingSupported: true
         # The nearby link: Bonjour over Wi-Fi and peer-to-peer Wi-Fi, no internet (PLAN.md §17).
