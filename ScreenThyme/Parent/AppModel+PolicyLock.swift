@@ -2,15 +2,16 @@ import Foundation
 import LocalAuthentication
 import ThymeCore
 
-/// Face ID before a kid's policy changes on a parent's phone (`PolicyEditLock`, PLAN.md §15.16).
+/// Face ID before a parent's phone changes a kid's policy, gives more time or unlocks a kid phone's parent controls
+/// (`PolicyEditLock`, PLAN.md §15.16).
 extension AppModel {
-    /// Whether policy changes may be saved now: asks for Face ID, unless it matched since ScreenThyme came to the
-    /// foreground. A refusal says why in `message`; cancelling the prompt says nothing. `kidName`: whose policy, or
-    /// nil for every kid's.
-    func unlockPolicyEdits(kidName: String?) async -> Bool {
+    /// Whether the change may go ahead now: asks for Face ID, unless it matched since ScreenThyme came to the
+    /// foreground. A refusal says why in `message`; cancelling the prompt says nothing. `kidName`: whose Screen Time,
+    /// or nil for every kid's; `reason` replaces the prompt's.
+    func unlockPolicyEdits(kidName: String?, reason: String? = nil) async -> Bool {
         if policyEditsOpen { return true }
         if let checking = policyEditsChecking { return await checking.value }
-        let reason = "Confirm it's you to change \(kidName.map { "\($0)'s" } ?? "your kids'") Screen Time."
+        let reason = reason ?? "Confirm it's you to change \(kidName.map { "\($0)'s" } ?? "your kids'") Screen Time."
         let checking = Task { await checkOwner(reason: reason) }
         policyEditsChecking = checking
         let open = await checking.value
@@ -52,7 +53,7 @@ extension AppModel {
             switch error.code {
             case .userCancel, .appCancel, .systemCancel: break
             case .biometryLockout: message = PolicyEditLock.lockedOutMessage
-            case .authenticationFailed: message = "Face ID didn't match, so nothing was saved."
+            case .authenticationFailed: message = "Face ID didn't match, so nothing changed."
             default: show(error)
             }
             return false

@@ -165,9 +165,11 @@ struct KidSettingsView: View {
                         .foregroundStyle(.secondary)
                 } else if let until = model.kidUnlocks[kid.id], until > Date() {
                     LabeledContent("Unlocked until", value: until.formatted(date: .omitted, time: .shortened))
-                    Button("Lock now") { model.setParentControls(unlocked: false, on: kid.id) }
+                    Button("Lock now") { Task { await model.setParentControls(unlocked: false, on: kid.id) } }
                 } else {
-                    Button("Unlock for \(ParentUnlock.minutes) minutes") { model.setParentControls(unlocked: true, on: kid.id) }
+                    Button("Unlock for \(ParentUnlock.minutes) minutes") {
+                        Task { await model.setParentControls(unlocked: true, on: kid.id) }
+                    }
                 }
                 if let unlock = heartbeat?.lastParentUnlock {
                     LabeledContent("Last unlocked", value: "\(unlock.by), \(Format.relative(unlock.at))")

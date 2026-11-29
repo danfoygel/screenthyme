@@ -35,7 +35,7 @@ extension ScreenHelp {
                 "Your edits, here and on a ruleset's screen, wait until you tap **Save** on either, which asks "
                     + "whether they're permanent or for some days. **Revert** throws them away.",
                 "Saving asks for Face ID, so no one else can change the rules on your phone. Once it matches, more "
-                    + "changes don't ask again until you leave ScreenThyme or your phone locks.",
+                    + "changes, approvals and unlocks don't ask again until you leave ScreenThyme or your phone locks.",
                 "Saved changes go to iCloud, and your kid's phone picks them up at its next check-in, usually within "
                     + "a minute or two of use; sooner when your phones are near each other with ScreenThyme open.",
                 "Temporary changes are listed under **Temporary changes** until they change back by themselves at "

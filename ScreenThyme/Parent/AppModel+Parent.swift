@@ -128,9 +128,12 @@ extension AppModel {
     }
 
     /// Answers a kid's request for more time; the kid's phone fetches the grant by name or gets it nearby. Offline,
-    /// the grant waits in `PendingSaves`. Approving a request to always allow an app saves the policy with it allowed
-    /// first.
+    /// the grant waits in `PendingSaves`. Approving asks for Face ID first (`unlockPolicyEdits`); declining doesn't.
+    /// Approving a request to always allow an app saves the policy with it allowed first.
     func answer(_ request: TimeRequest, approved: Bool, minutes: Int?) async {
+        if approved {
+            guard await unlockPolicyEdits(kidName: data.kids[request.kidID]?.displayName) else { return }
+        }
         let grant = TimeGrant(request: request, approved: approved, minutes: minutes, at: Date(), by: senderName)
         let policy = data.policy(for: request.kidID)
         let allowing = policy.applying(grant)

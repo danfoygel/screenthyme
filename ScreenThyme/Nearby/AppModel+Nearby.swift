@@ -165,8 +165,14 @@ extension AppModel {
         UserDefaults.standard.data(forKey: "lastParentUnlock").flatMap { try? JSONDecoder.thyme.decode(ParentUnlock.self, from: $0) }
     }
 
-    /// Parent: unlocks a kid phone's parent controls, or locks them again.
-    func setParentControls(unlocked: Bool, on kid: UUID) {
+    /// Parent: unlocks a kid phone's parent controls, after Face ID (`unlockPolicyEdits`), or locks them again.
+    func setParentControls(unlocked: Bool, on kid: UUID) async {
+        if unlocked {
+            let name = data.kids[kid]?.displayName ?? "your kid"
+            guard await unlockPolicyEdits(kidName: name,
+                                          reason: "Confirm it's you to unlock parent controls on \(name)'s phone.")
+            else { return }
+        }
         let message: LinkUnlock = unlocked ? .unlock(minutes: ParentUnlock.minutes, by: senderName) : .lock
         nearby.send([message]) { $0.role == .kid && $0.kidID == kid }
     }

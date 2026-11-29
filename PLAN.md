@@ -782,16 +782,16 @@ policy's, the same in every ruleset.
 ### 15.16 Face ID for policy changes
 
 A kid's policy changes on a parent's phone only with the parent's face (`PolicyEditLock`, `AppModel.unlockPolicyEdits`):
-Save on the policy screen, choosing a ruleset, moving an app to a category and approving a request to always allow an
-app ask for Face ID (Touch ID on a phone with a home button) first. Once it matches, more changes need nothing more
+Save on the policy screen, choosing a ruleset, moving an app to a category, approving a request (more time, or always
+allowing an app) and unlocking a kid phone's parent controls (§17) ask for Face ID (Touch ID on a phone with a home
+button) first. Declining a request, ending more time early and locking parent controls don't. Once it matches, more changes need nothing more
 until ScreenThyme leaves the foreground, which locking the phone does too; it's kept in memory only.
 - **Not the passcode:** a kid may know a parent's passcode, so the prompt has no "Enter Password". When Face ID is
   locked out after too many tries the save is refused until the phone is unlocked with its passcode, which turns
   Face ID back on. Only a phone with no Face ID or Touch ID set up asks for its passcode, and one with no passcode
   asks nothing.
 - A refused or cancelled Save keeps the draft. Setting up what a newer build adds to a policy (custom categories,
-  rulesets, §15.14, §15.15) changes no rule and saves without asking. Alert rules, answers giving more time, places
-  and kid phones' parent controls don't ask.
+  rulesets, §15.14, §15.15) changes no rule and saves without asking. Alert rules and places don't ask.
 
 ## 16. Losing data access, and iOS's count restarting
 
