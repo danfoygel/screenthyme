@@ -360,7 +360,7 @@ struct TrackedItemsView: View {
                 } header: {
                     Text("From the app scan · \(scanned.count)")
                 } footer: {
-                    Text("Each is the same app, website or category as one above, with the token Downtime and limits need.")
+                    Text("Each has the token Downtime and limits need. Most are the same app, website or category as one above; ones not matched yet are in the matches rows.")
                 }
             }
         }

@@ -162,8 +162,8 @@ extension ScreenHelp {
                 "**Seen**, **Raw usage** and **Raw location** show what the phone sent in detail. **Seen** counts "
                     + "each app, website and category in Apple's data once.",
                 "The matches rows count the apps, websites and categories from the app scan, and how many of them "
-                    + "are matched to one in Apple's data, which is what limits need. Each row's total is at most "
-                    + "that kind's **Seen** count."
+                    + "are matched to one in Apple's data, which is what limits need. The matched count is at most "
+                    + "that kind's **Seen** count; ones not matched yet may not be in Apple's data at all."
             ),
             topic(
                 "Parent controls on your kid's phone",
@@ -233,8 +233,9 @@ extension ScreenHelp {
             ),
             topic(
                 "From the app scan",
-                "The apps, websites and categories the app scan on your kid's phone found. Each is the same as "
-                    + "one above, with the token Downtime and limits need, so they aren't counted again.",
+                "The apps, websites and categories the app scan on your kid's phone found, with the token Downtime "
+                    + "and limits need. Most are the same as one above, so they aren't counted again; ones not "
+                    + "matched yet are in the matches rows.",
                 "Ones left over from an earlier scan aren't shown."
             ),
         ]
