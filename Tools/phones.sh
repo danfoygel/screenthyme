@@ -110,13 +110,18 @@ install() {
         rm -f "$log"
     fi
     [ -d "$APP" ] || die "no device build at $APP"
+    # The commit the build stamped (project.yml's "Stamp the build"): with --no-build, build/ may predate HEAD.
+    local stamped; stamped=$(/usr/libexec/PlistBuddy -c 'Print :STCommit' "$APP/Info.plist" 2>/dev/null)
+    if [ "${stamped%-dirty}" != "$(git rev-parse --short HEAD)" ]; then
+        die "build/ holds ${stamped:-an unstamped build}, not HEAD ($(git rev-parse --short HEAD)): run without --no-build"
+    fi
     lock
     local deadline=$(($(date +%s) + wait * 60)) dir; dir=$(mktemp -d)
     echo "Installing on $(echo "$targets" | awk '{print $1}' | xargs)…"
     while read -r name udid; do
         (
             if attempt "$deadline" "$dir/$name" device install app --device "$udid" "$APP"; then
-                echo "$(date '+%F %T') $name $(git rev-parse --abbrev-ref HEAD) $(git rev-parse --short HEAD)" >>"$HISTORY"
+                echo "$(date '+%F %T') $name $(git rev-parse --abbrev-ref HEAD) $stamped" >>"$HISTORY"
                 if [ $launch -eq 1 ]; then
                     if attempt "$deadline" "$dir/$name" device process launch --device "$udid" --terminate-existing "$BUNDLE"
                     then echo installed, launched; else echo "installed, not launched: $(reason "$dir/$name")"; fi
