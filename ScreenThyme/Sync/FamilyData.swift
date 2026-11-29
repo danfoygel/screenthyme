@@ -446,6 +446,12 @@ final class FamilyData {
         return sampleStore.days(kid: kid).min()
     }
 
+    /// The first day the kid's phone uploaded pickups, for an all-time heat map.
+    func firstPickupDay(kid: UUID) -> DayKey? {
+        _ = revision
+        return pickupStore.days(kid: kid).min()
+    }
+
     /// Apple's pickups and notifications on the kid's phone that day, as last uploaded.
     func pickups(kid: UUID, day: DayKey) -> PickupReport? {
         _ = revision

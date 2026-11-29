@@ -1,8 +1,8 @@
 import SwiftUI
 import ThymeCore
 
-/// A kid's pickups and notifications in one day, by app and by hour: Apple's counts from the kid's phone
-/// (`PickupReport`, PLAN.md §13).
+/// A kid's pickups and notifications in one day, by app, and when in the week they happen (`PickupHeatmap`): Apple's
+/// counts from the kid's phone (`PickupReport`, PLAN.md §13).
 struct PickupsView: View {
     @Environment(AppModel.self) private var model
     let kid: Kid
@@ -50,25 +50,44 @@ struct PickupsView: View {
                         Text("Pickups · Notifications")
                     }
                 }
-                Section {
-                    ForEach(report.hours, id: \.start) { hour in
-                        LabeledContent {
-                            Text("\(hour.pickups) · \(hour.notifications)").monospacedDigit()
-                        } label: { Text(hour.start.formatted(date: .omitted, time: .shortened)) }
-                    }
-                } header: {
-                    HStack {
-                        Text("By hour")
-                        Spacer()
-                        Text("Pickups · Notifications")
-                    }
-                }
             } else {
                 Section { Text("No pickups or notifications recorded.").foregroundStyle(.secondary) }
+            }
+            Section {
+                heatmap(\.pickups, amount: UsageHeatmapView.countAmount("pickup", "pickups"), none: "No pickups")
+            } header: {
+                Text("Pickups by hour")
+            } footer: {
+                Text(Self.footer("pickups", levels: PickupHeatmap.pickupLevels))
+            }
+            Section {
+                heatmap(\.notifications, amount: UsageHeatmapView.countAmount("notification", "notifications"),
+                        none: "No notifications")
+            } header: {
+                Text("Notifications by hour")
+            } footer: {
+                Text(Self.footer("notifications", levels: PickupHeatmap.notificationLevels))
             }
         }
         .navigationTitle("Pickups")
         .bugButton(help: .pickups)
+    }
+
+    /// One of the kid's `PickupHeatmap` grids, over the span its picker chooses.
+    private func heatmap(_ grid: KeyPath<PickupHeatmap, UsageHeatmap>, amount: @escaping (Double) -> String,
+                         none: String) -> some View {
+        UsageHeatmapView(tint: kid.color, amount: amount, none: none, refresh: model.data.revision) { range in
+            let today = DayKey(Date())
+            return PickupHeatmap.build(today: today, now: Date(),
+                                       days: range.days(today: today, first: model.data.firstPickupDay(kid: kid.id)),
+                                       reports: { model.data.pickups(kid: kid.id, day: $0) })[keyPath: grid]
+        }
+    }
+
+    private static func footer(_ what: String, levels: [Double]) -> String {
+        let bands = levels.map { Int($0) }
+        return "Average \(what) in each hour of the week over the chosen period, on the days the phone reported. "
+            + "Darker squares mean \(bands[0]), \(bands[1]) and \(bands[2]) or more. Tap a square for its numbers."
     }
 }
 
