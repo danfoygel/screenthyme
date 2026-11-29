@@ -22,8 +22,11 @@ public enum CalendarLayout {
 
     /// The blocks the calendar shows: each app's blocks joined across short pauses, then those under `minimum`
     /// left out. Two blocks join when they're under `joinGap` apart, both placed or both guessed, and no other app's
-    /// block that's shown lies in the pause between them (a short one that's left out doesn't count).
+    /// block that's shown lies in the pause between them (a short one that's left out doesn't count). A website's
+    /// use that a browser's or web app's block named after it (`site`) already covers is left out: it's the same
+    /// use, already drawn under the site's name (`withoutNamedSites`).
     public static func visible(_ blocks: [UsageBlock], minimum: TimeInterval = 0) -> [UsageBlock] {
+        let blocks = withoutNamedSites(blocks)
         // What's shown depends on the joining, and the joining on what's shown: judge the pauses by the blocks that
         // would be shown if every app were joined freely.
         let shownFreely = join(blocks) { _, _ in true }.filter { $0.seconds >= minimum }
@@ -31,6 +34,41 @@ public enum CalendarLayout {
             !shownFreely.contains { $0.itemID != before.itemID && $0.start < after.start && $0.end > before.end }
         }
         return joined.filter { $0.seconds >= minimum }
+    }
+
+    /// A website's block at least this share of which lies inside blocks named after it is left out whole.
+    static let namedCover = 0.8
+
+    /// The blocks without each website's use that blocks named after it already show (Apple counts that time
+    /// twice): a site's block mostly inside them (`namedCover`) is left out, and one sticking out of them is cut to
+    /// the parts outside, its seconds shared out by length. Blocks that only touch don't overlap.
+    static func withoutNamedSites(_ blocks: [UsageBlock]) -> [UsageBlock] {
+        let named = blocks.filter { $0.site != nil }
+        return blocks.flatMap { block -> [UsageBlock] in
+            let covers = named
+                .filter { $0.site == block.itemID && $0.start < block.end && block.start < $0.end }
+                .map { (max($0.start, block.start), min($0.end, block.end)) }
+                .sorted { $0.0 < $1.0 }
+            guard !covers.isEmpty else { return [block] }
+            // The parts of the block outside every named block.
+            var parts: [(Date, Date)] = []
+            var from = block.start
+            for (start, end) in covers {
+                if start > from { parts.append((from, start)) }
+                from = max(from, end)
+            }
+            if from < block.end { parts.append((from, block.end)) }
+            let span = block.end.timeIntervalSince(block.start)
+            let outside = parts.reduce(0) { $0 + $1.1.timeIntervalSince($1.0) }
+            guard span > 0, outside > span * (1 - namedCover) else { return [] }
+            return parts.map { start, end in
+                var part = block
+                part.start = start
+                part.end = end
+                part.seconds = block.seconds * end.timeIntervalSince(start) / span
+                return part
+            }
+        }
     }
 
     static func join(_ blocks: [UsageBlock], allowed: (UsageBlock, UsageBlock) -> Bool) -> [UsageBlock] {
