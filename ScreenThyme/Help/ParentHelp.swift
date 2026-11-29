@@ -22,6 +22,9 @@ extension ScreenHelp {
                     + "them instead of the usual schedule.",
                 "A moon with **Not used**: how long the phone rested overnight.",
                 "**Self-approved more time** (orange): your kid gave themselves more time when no parent answered.",
+                "**On an older build of ScreenThyme** (orange, at the top): a family phone, a kid's or a parent's, "
+                    + "this one included, runs an older build than the newest one on any of them. Install the latest "
+                    + "build on the phones it names. A kid whose phone is behind gets the orange triangle too.",
                 "**New apps to match** (orange): apps used since the last match, which limits don't count yet. "
                     + "Match them from the kid's day."
             ),
@@ -128,6 +131,13 @@ extension ScreenHelp {
             topic(
                 "Kids",
                 "Tap a kid for their Screen Time, phone health, parent controls and alert rules."
+            ),
+            topic(
+                "Phones",
+                "Each family phone's build of ScreenThyme, newest first: the date and commit of the newest change "
+                    + "to main it has, when it was built and when the phone last said. **Older build** marks those "
+                    + "behind the newest; **Build unknown** a kid's phone on a build from before builds were reported.",
+                "A phone not seen in two weeks is left out of the comparison."
             ),
             topic(
                 "Nearby",
