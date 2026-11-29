@@ -3,14 +3,48 @@ import SwiftUI
 import ThymeCore
 import UIKit
 
+/// Each kid's rules and phone health, then each parent's phone, then the family (PLAN.md §4.8). This phone's own
+/// settings are under its row (`MyPhoneSettingsView`).
 struct ParentSettingsView: View {
     @Environment(AppModel.self) private var model
     @State private var share: CKShare?
     @State private var preparingShare = false
+    @State private var notifications: PermissionState?
 
     var body: some View {
         NavigationStack {
             Form {
+                RebuildingNotice()
+                Section {
+                    ForEach(model.data.sortedKids) { kid in
+                        NavigationLink { KidSettingsView(kid: kid) } label: { KidSummaryRow(kid: kid) }
+                    }
+                    if model.data.kids.isEmpty {
+                        Text("Kids appear once their phone joins the family.").foregroundStyle(.secondary)
+                    }
+                } header: {
+                    Text("Kids")
+                }
+                Section {
+                    let now = Date()
+                    let mine = model.thisParentPhone(notifications: notifications, now: now)
+                    NavigationLink { MyPhoneSettingsView() } label: {
+                        HealthSummaryRow(title: "You", tag: mine.isTest ? "TEST" : nil,
+                                         detail: mine.name.isEmpty ? "Add your name" : mine.name,
+                                         badge: HealthBadge.parent(mine, isThisPhone: true, now: now, relative: Format.relative))
+                    }
+                    ForEach(otherParentPhones) { phone in
+                        NavigationLink { ParentPhoneView(phone: phone) } label: {
+                            HealthSummaryRow(title: phone.displayName, tag: phone.isTest ? "TEST" : nil,
+                                             detail: "Version \(phone.appVersion)",
+                                             badge: HealthBadge.parent(phone, now: now, relative: Format.relative))
+                        }
+                    }
+                } header: {
+                    Text("Parents")
+                } footer: {
+                    Text("Tap yours for this phone's settings. The other parent's phone shows up once it runs this version and has synced.")
+                }
                 Section {
                     if let family = model.config.family {
                         LabeledContent("Family", value: family.isOwner ? "You own it" : "Joined")
@@ -27,56 +61,25 @@ struct ParentSettingsView: View {
                         Button("Create family") { Task { await model.createFamily() } }
                         Text("Or open the invite link from the parent who created it.").foregroundStyle(.secondary)
                     }
+                    NavigationLink("Bug reports") { IssueTrackerView() }
+                    NavigationLink("CloudKit records") { CloudRecordsView() }
                 } header: {
                     Text("Family")
                 } footer: {
-                    Text("Invite the other parent and each kid's Apple Account with read/write permission. Kids open the link on their own phone.")
+                    Text("Invite the other parent and each kid's Apple Account with read/write permission. Kids open the link on their own phone. The bug at the top right of every screen reports a problem; Bug reports sets where it goes.")
                 }
-                Section {
-                    TextField("Your name", text: Binding(get: { model.config.parentName ?? "" },
-                                                         set: { name in model.update { $0.parentName = name } }))
-                        .textContentType(.givenName)
-                        .submitLabel(.done)
-                } header: {
-                    Text("You")
-                } footer: {
-                    Text("What your kids call you, like “Mom” or “Dad”. Their phone shows it when you answer a request for more time.")
-                }
-                Section("Kids") {
-                    ForEach(model.data.sortedKids) { kid in
-                        NavigationLink(kid.displayName) { KidSettingsView(kid: kid) }
-                    }
-                }
-                Section {
-                    LabeledContent("Kids' phones", value: model.nearby.summary)
-                    if PendingSaves.count > 0 {
-                        LabeledContent("Waiting for the internet", value: "\(PendingSaves.count) changes")
-                    }
-                } header: {
-                    Text("Nearby")
-                } footer: {
-                    Text("With ScreenThyme open on both phones and Wi-Fi on, a kid's phone nearby sends its usage and requests for more time straight to this one, and gets your answers back, with no internet needed.")
-                }
-                Section {
-                    NavigationLink("Bug reports") { IssueTrackerView() }
-                } footer: {
-                    Text("The bug at the top right of every screen reports a problem, on kids' phones and here. It becomes an issue on GitHub.")
-                }
-                Section {
-                    NavigationLink("Permissions") { PermissionsView() }
-                    NavigationLink("CloudKit records") { CloudRecordsView() }
-                    Button("Allow notifications") { Task { await Notifier.requestPermission() } }
-                    Button("Re-install push subscriptions") { Task { await model.reinstallSubscriptions() } }
-                }
-                TestModeSection()
             }
-            .scrollDismissesKeyboard(.interactively)
             .navigationTitle("Settings")
             .bugButton(help: .parentSettings)
+            .task { notifications = await DevicePermissions.notifications }
             .sheet(item: Binding(get: { share.map(IdentifiedShare.init) }, set: { share = $0?.share })) { item in
                 CloudSharingView(share: item.share)
             }
         }
+    }
+
+    private var otherParentPhones: [ParentPhone] {
+        ParentPhone.others(model.data.parentPhones.values, thisPhone: BugReportQueue.phoneID, now: Date())
     }
 }
 

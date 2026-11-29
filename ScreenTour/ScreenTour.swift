@@ -194,9 +194,11 @@ final class ScreenTour: XCTestCase {
         if !on() { print("TOUR test mode stayed off") }
     }
 
-    /// Opens Test mode from parent Settings, turning test mode on if it's off.
+    /// Opens Test mode from parent Settings › You, turning test mode on if it's off. Settings may still be on Your
+    /// phone from the last time.
     func openTestMode() {
         tab("Settings")
+        if !app.navigationBars["Your phone"].exists { tap("You") }
         if !tap("Test mode") {
             enableTestMode()
             tap("Test mode")
@@ -383,8 +385,11 @@ final class ScreenTour: XCTestCase {
         tap("Bug reports")
         snap("p-issues")
         back()
+        tap("You")
+        snap("p-myPhone")
         tap("Permissions")
         snap("p-perms")
+        back()
         back()
         tap("Report a problem")
         if appear(app.navigationBars["Report a problem"]) { snap("p-report") }

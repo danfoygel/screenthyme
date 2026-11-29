@@ -227,18 +227,20 @@ p.node("welcome", 0, 2, "Welcome", "RoleSelectionView", "first launch only", kin
 p.node("kids", 1, 2, "Kids", "ParentHomeView", "a card for each kid", kind="root", tag="TAB 1")
 p.node("alerts", 1, 3.25, "Alerts", "AlertsView", "requests: Approve, Change, Decline", kind="root", tag="TAB 2")
 p.node("places", 1, 4.5, "Places", "PlacesView", "map of visits; places, spots", kind="root", tag="TAB 3")
-p.node("settings", 1, 6, "Settings", "ParentSettingsView", "family, you, kids, nearby", kind="root", tag="TAB 4")
+p.node("settings", 1, 6, "Settings", "ParentSettingsView", "kids, parents, family", kind="root", tag="TAB 4")
 p.frame(["kids", "alerts", "places", "settings"], "Tab bar")
 p.node("changeTime", 2, 3.25, "Change the time", "ChangeTimeSheet", "Cancel / Approve", kind="sheet")
 p.node("placeEditor", 2, 4.5, "Name this place", "PlaceEditor", "name, fence, visits; Remove", kind="sheet")
 
 p.node("kidDay", 2, 2, "‹kid›", "KidDayView", "one day: totals, apps, sites")
 p.node("sharing", 2, 7, "Share the family", "UICloudSharingController", "family owner only", kind="apple")
-p.node("notif", 2, 8, "Notifications prompt", "Apple's permission alert", kind="apple")
-p.node("test", 2, 9, "Test mode", "TestModeView", "only with test mode on")
-p.node("issues", 2, 10, "Bug reports", "IssueTrackerView", "GitHub repository and token")
+p.node("issues", 2, 8, "Bug reports", "IssueTrackerView", "GitHub repository and token")
+p.node("myPhone", 2, 9, "Your phone", "MyPhoneSettingsView", "name, nearby, notifications")
+p.node("parentPhone", 2, 10, "‹parent›", "ParentPhoneView", "the other parent's phone")
 p.node("report", 2, 11, "Report a problem", "BugReportView", "the bug, top right of\nevery screen", kind="sheet", h=72)
-p.node("perms", 2, 12.25, "Permissions", "PermissionsView", "this phone's, each kid's")
+p.node("notif", 3, 9, "Notifications prompt", "Apple's permission alert", kind="apple")
+p.node("test", 3, 10, "Test mode", "TestModeView", "only with test mode on")
+p.node("perms", 3, 11, "Permissions", "PermissionsView", "this phone's, each kid's")
 
 p.node("timeline", 3, 0, "Timeline", "KidTimelineView", "zoom, Options menu")
 p.node("categories", 3, 1, "Categories", "CategoryTimeView", "the day by Apple's category")
@@ -247,8 +249,8 @@ p.node("pickups", 3, 5.1, "Pickups", "PickupsView", "pickups, notifications by a
 p.node("locationDay", 3, 3.1, "‹place›", "LocationDayView", "apps used there, times there")
 p.node("kidSettings", 3, 6, "‹kid›", "KidSettingsView", "rules and health")
 p.node("rawLocation", 3, 7.5, "Raw location", "RawLocationView", "visits, fences; also a day's Where")
-p.node("replay", 3, 9, "Replay", "ReplayView")
-p.node("toKid", 3, 10, "Kid mode  ›", kind="mode")
+p.node("replay", 4, 10, "Replay", "ReplayView")
+p.node("toKid", 4, 11, "Kid mode  ›", kind="mode")
 
 p.node("popover", 4, 0, "Block details", "UsageCalendar popover", kind="popover")
 p.node("ruleSetView", 4, 0.95, "‹ruleset›", "RuleSetView", "its days, Downtime, limits,\nBlocked, warnings, breaks", h=72)
@@ -279,10 +281,12 @@ p.node("appDetails", 6, 7.5, "‹app›", "AppDetailsView", "groups, limits, use
 p.edge("welcome", "kids", "Set up as parent", kind="mode")
 p.edge("kids", "kidDay", "tap a kid's card")
 p.edge("settings", "sharing", "Invite parent or kid", kind="apple")
-p.edge("settings", "notif", "Allow notifications", kind="apple")
-p.edge("settings", "test", "Test mode")
 p.edge("settings", "issues", "Bug reports")
-p.edge("settings", "perms", "Permissions")
+p.edge("settings", "myPhone", "Parents › You")
+p.edge("settings", "parentPhone", "Parents › ‹parent›")
+p.edge("myPhone", "notif", "Allow notifications", kind="apple")
+p.edge("myPhone", "test", "Test mode")
+p.edge("myPhone", "perms", "Permissions")
 p.edge("settings", "kidSettings", "Kids › ‹kid›", sp=12, dp=12, lpos=None)
 p.edge("kidDay", "timeline", "Day timeline")
 p.edge("kidDay", "categories", "Time by category")
@@ -358,6 +362,7 @@ WHY.update({
     ("k", "apple"): "Apple's report extension draws nothing in the Simulator.",
     ("k", "appDetails"): "The kid's Apps list is empty in the Simulator (no Screen Time data), so there's no app to open. The parent's ‹app› box shows the same screen.",
     ("p", "sharing"): "Apple's iCloud sharing sheet. It needs an iCloud family, which the Simulator doesn't have.",
+    ("p", "parentPhone"): "Lists the other parent's phone once it has synced its status, which needs an iCloud family.",
     ("p", "matches"): "Appears once apps have been scanned and matched on the kid's phone.",
     ("p", "battery"): "Appears once the kid's phone has sent its battery numbers.",
 })

@@ -7,7 +7,8 @@ Family-only iPhone app: kids' phones capture per-app screen time (a Screen Time 
 ```
 project.yml          XcodeGen spec — source of truth for the Xcode project
 ThymeKit/            local Swift package, product ThymeCore: pure logic, no Apple Screen Time/CloudKit imports
-  Model/             records (Kid, TrackedItem, UsageFire, UsageSample, Heartbeat, AlertRecord, Rule, Ping, LadderEpoch), DayKey
+  Model/             records (Kid, TrackedItem, UsageFire, UsageSample, Heartbeat, AlertRecord, Rule, Ping, LadderEpoch,
+                     ParentPhone), DayKey
   Ladder/            RollingLadder (the 1-minute wake alarm), EventName encoding
   Journal/           append-only JSONL with flock + fsync, upload ledger
   Reconstruction/    total fires + samples → in-use strip, per-app blocks and totals, live status
