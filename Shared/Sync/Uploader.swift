@@ -2,8 +2,9 @@ import Foundation
 import ThymeCore
 
 /// Sends journaled fires, samples, new items and queued alerts to CloudKit, then marks them uploaded. Energy and pickup
-/// reports ride along in the same request as the fires, so they cost no extra network round trip. Safe to run from the app
-/// and the extension at once: record names are the entry ids, so a double upload overwrites.
+/// reports, and a changed `PolicyReceipt`, ride along in the same request as the fires, so they cost no extra network
+/// round trip. Safe to run from the app and the extension at once: record names are the entry ids, so a double upload
+/// overwrites.
 enum Uploader {
     struct Result: Sendable {
         var fires = 0
@@ -20,9 +21,13 @@ enum Uploader {
         let fires = fires(from: pending, kid: kid, epochID: config.epoch?.id, calendar: journal.calendar)
         let energy = EnergyMeter.pendingReports(kid: kid)
         let pickups = AppGroup.load(PickupOutbox.self, from: AppGroup.pickupsURL)?.pending ?? []
+        // Also catches up a receipt whose upload failed, or that changed in the app.
+        let receipt = KidSync.pendingReceipt(kid: kid.id)
         try await store.save(records: fires.map { try $0.record(in: store.zoneID) }
-            + energy.map { try $0.record(in: store.zoneID) } + pickups.map { try $0.record(in: store.zoneID) })
+            + energy.map { try $0.record(in: store.zoneID) } + pickups.map { try $0.record(in: store.zoneID) }
+            + (receipt.map { [try $0.record(in: store.zoneID)] } ?? []))
         EnergyMeter.markUploaded(energy)
+        if let receipt { KidSync.markReceiptUploaded(receipt) }
         if !pickups.isEmpty {
             AppGroup.withLock("pickups") {
                 var outbox = AppGroup.load(PickupOutbox.self, from: AppGroup.pickupsURL) ?? PickupOutbox()

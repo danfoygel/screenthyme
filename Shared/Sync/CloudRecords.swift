@@ -132,6 +132,13 @@ extension Policy: CloudRecordable {
     var ownerKidID: UUID { kidID }
 }
 
+/// One per kid, overwritten: what the kid's phone has taken in, for parents to tell what hasn't arrived.
+extension PolicyReceipt: CloudRecordable {
+    static let recordType = "PolicyReceipt"
+    var recordUUID: UUID { kidID }
+    var ownerKidID: UUID { kidID }
+}
+
 /// The change history (`PolicyChange`); only parents' phones read it.
 extension PolicyChange: CloudRecordable {
     static let recordType = "PolicyChange"

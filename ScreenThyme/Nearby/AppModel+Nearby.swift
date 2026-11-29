@@ -124,6 +124,7 @@ extension AppModel {
         bundle.limitsReached = AppGroup.limitsReached.readAll().filter { recent($0.at) }
         bundle.grants = AppGroup.selfGrants.readAll().filter { recent($0.at) }
         bundle.unlock = [unlockState]
+        bundle.receipts = KidSync.currentReceipt().map { [$0] }
         bundle.phoneBuilds = phoneBuild.map { [$0] }
         return bundle
     }
@@ -156,6 +157,7 @@ extension AppModel {
                                                     grants: usage.grants.filter(\.isSelfApproved),
                                                     extraMinutes: usage.extraMinutes ?? [],
                                                     limitsReached: usage.limitsReached ?? [],
+                                                    receipts: usage.receipts ?? [],
                                                     phoneBuilds: usage.phoneBuilds ?? []))
             // Offline there's no CloudKit push; "asks for more time" is one of these. Once ingested, a later fetch
             // doesn't notify again (the owner's CloudKit push may still come when the kid's phone uploads).
@@ -170,6 +172,8 @@ extension AppModel {
                     for set in answers.ruleSets { KidSync.saveRules(set) }
                     for policy in answers.policies { KidSync.savePolicy(policy) }
                     for grant in answers.grants { Enforcer.apply(grant) }
+                    // Noted now, so the next bundle tells the parent's phone it arrived.
+                    _ = KidSync.pendingReceipt(kid: kid.id)
                 }
             }
         default:
