@@ -243,3 +243,54 @@ extension PlacesTests {
         #expect(week.map(\.seconds) == [120, 90])
     }
 }
+
+extension PlacesTests {
+    var schoolDay: [PlaceStay] {
+        [
+            PlaceStay(whereabouts: .place(home.id), start: at(7, 0), end: at(8, 0), isOpen: false),
+            PlaceStay(whereabouts: .place(school.id), start: at(8, 30), end: at(15, 0), isOpen: false),
+            PlaceStay(whereabouts: .elsewhere, start: at(15, 0), end: at(16, 0), isOpen: false),
+        ]
+    }
+
+    @Test func aBlockAcrossAStayBoundarySplitsThere() {
+        let segments = PlaceStays.segments(start: at(14, 50), end: at(15, 10), stays: schoolDay)
+        #expect(segments == [
+            PlaceSegment(whereabouts: .place(school.id), start: at(14, 50), end: at(15, 0)),
+            PlaceSegment(whereabouts: .elsewhere, start: at(15, 0), end: at(15, 10)),
+        ])
+    }
+
+    @Test func aGapBetweenStaysIsWhileMoving() {
+        let segments = PlaceStays.segments(start: at(7, 50), end: at(8, 40), stays: schoolDay)
+        #expect(segments.map(\.whereabouts) == [.place(home.id), .unknown, .place(school.id)])
+        #expect(segments.map(\.start) == [at(7, 50), at(8, 0), at(8, 30)])
+        #expect(segments.last?.end == at(8, 40))
+        // Past every stay, and before the first.
+        #expect(PlaceStays.segments(start: at(16, 30), end: at(17, 0), stays: schoolDay)
+            == [PlaceSegment(whereabouts: .unknown, start: at(16, 30), end: at(17, 0))])
+        #expect(PlaceStays.segments(start: at(6, 50), end: at(7, 10), stays: schoolDay).map(\.whereabouts)
+            == [.unknown, .place(home.id)])
+    }
+
+    @Test func aBlockInOneStayIsOneSegment() {
+        #expect(PlaceStays.segments(start: at(9, 0), end: at(9, 20), stays: schoolDay)
+            == [PlaceSegment(whereabouts: .place(school.id), start: at(9, 0), end: at(9, 20))])
+        // An instant takes the stay it falls in.
+        #expect(PlaceStays.segments(start: at(7, 30), end: at(7, 30), stays: schoolDay).map(\.whereabouts)
+            == [.place(home.id)])
+    }
+
+    @Test func topPlacesRankByUseAndStopAtFive() {
+        let video = UUID()
+        let named = (0..<6).map { _ in Whereabouts.place(UUID()) }
+        var day = LocationDay(events: [], places: [], blocks: [], day: DateInterval(start: at(0, 0), end: at(24, 0)),
+                              now: at(24, 0))
+        day.usage = Dictionary(uniqueKeysWithValues: named.enumerated().map { ($1, [video: Double(100 * ($0 + 1))]) })
+        day.usage[.unknown] = [video: 650]
+        day.usage[.elsewhere] = [video: 0]
+        // While moving has the most; the place with the least use and the one with none are left out.
+        #expect(day.topPlaces() == [.unknown] + named.reversed().prefix(4))
+        #expect(day.topPlaces(2) == [.unknown, named[5]])
+    }
+}

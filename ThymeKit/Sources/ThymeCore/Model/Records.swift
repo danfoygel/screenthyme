@@ -82,6 +82,30 @@ public struct TrackedItem: Codable, Sendable, Hashable, Identifiable {
     /// an earlier scan (`Policy.followingNewTokens`).
     public var liveMatch: UUID? { isScanned && tokenData != nil ? match : nil }
 
+    /// How many apps, websites and categories a kid's phone has reported, each once: only the items from Apple's data
+    /// count. A scanned item is the other half of its match, and one with no token is left over from an earlier scan.
+    public static func seenCounts(_ items: some Sequence<TrackedItem>) -> [ItemKind: Int] {
+        var counts: [ItemKind: Int] = [:]
+        for item in items where !item.isScanned { counts[item.kind, default: 0] += 1 }
+        return counts
+    }
+
+    /// `seenCounts` in words, for the parent's "Seen" row: "12 apps · 3 sites · 1 category", leaving out kinds with
+    /// none.
+    public static func seenSummary(_ items: some Sequence<TrackedItem>) -> String {
+        let counts = seenCounts(items)
+        let parts = ItemKind.allCases.compactMap { kind -> String? in
+            guard let count = counts[kind], count > 0 else { return nil }
+            let noun = switch kind {
+            case .app: count == 1 ? "app" : "apps"
+            case .domain: count == 1 ? "site" : "sites"
+            case .category: count == 1 ? "category" : "categories"
+            }
+            return "\(count) \(noun)"
+        }
+        return parts.isEmpty ? "none yet" : parts.joined(separator: " · ")
+    }
+
     public static func id(kid: UUID, kind: ItemKind, identifier: String) -> UUID {
         Replay.stableUUID("item", kid.uuidString, kind.rawValue, identifier)
     }

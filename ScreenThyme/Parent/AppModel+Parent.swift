@@ -329,6 +329,34 @@ extension AppModel {
                      forKey: Self.scheduledDeliveryKey)
     }
 
+    /// This phone's status for the family (`ParentPhone`), as it is now.
+    func thisParentPhone(notifications: PermissionState?, now: Date = Date()) -> ParentPhone {
+        ParentPhone(id: BugReportQueue.phoneID, name: config.parentName ?? "", deviceModel: EnergyMeter.deviceModel,
+                    appVersion: Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "?",
+                    at: now, batteryLevel: EnergyMeter.batteryLevel(), lowPowerMode: DevicePermissions.lowPowerMode,
+                    lastSyncAt: lastSyncAt, pendingSaves: PendingSaves.count,
+                    nearbyKids: nearby.peers.compactMap(\.hello.kidID), notifications: notifications,
+                    isTest: config.testMode)
+    }
+
+    /// Saves this phone's status for the other parent's Settings, after a refresh, when something shown changed or
+    /// every 10 minutes (`ParentPhone.needsSave`). Not through `PendingSaves`: offline, the next refresh tries again
+    /// with a newer one.
+    func publishParentPhone() async {
+        guard isParent, let store else { return }
+        let key = "savedParentPhone"
+        let phone = thisParentPhone(notifications: await DevicePermissions.notifications)
+        let saved = UserDefaults.standard.data(forKey: key).flatMap { try? JSONDecoder.thyme.decode(ParentPhone.self, from: $0) }
+        guard phone.needsSave(after: saved) else { return }
+        do {
+            try await store.save([phone])
+            UserDefaults.standard.set(try? JSONEncoder.thyme.encode(phone), forKey: key)
+            data.ingest(IngestBatch(parentPhones: [phone]))
+        } catch {
+            // Offline or iCloud busy: tried again at the next refresh, 30 s later while the app is open.
+        }
+    }
+
     func timeline(kid: UUID, day: DayKey) -> (input: DayInput, timeline: DayTimeline) {
         var input = DayInput(fires: data.fires(kid: kid, day: day), samples: data.samples(kid: kid, day: day),
                              dayStart: day.start())

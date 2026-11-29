@@ -26,6 +26,7 @@ struct IngestBatch: Sendable {
     var placeEvents: [PlaceEvent] = []
     var familyPlaces: [FamilyPlaces] = []
     var receipts: [PolicyReceipt] = []
+    var parentPhones: [ParentPhone] = []
     var phoneBuilds: [PhoneBuild] = []
     var deletedRecordNames: [String] = []
     /// The fetched records as CloudKit sent them, for the mirror's `RawRecordLog`.
@@ -67,6 +68,7 @@ struct IngestBatch: Sendable {
         case PlaceEvent.recordType: PlaceEvent.decode(payload: payload).map { placeEvents.append($0) }
         case FamilyPlaces.recordType: FamilyPlaces.decode(payload: payload).map { familyPlaces.append($0) }
         case PolicyReceipt.recordType: PolicyReceipt.decode(payload: payload).map { receipts.append($0) }
+        case ParentPhone.recordType: ParentPhone.decode(payload: payload).map { parentPhones.append($0) }
         case PhoneBuild.recordType: PhoneBuild.decode(payload: payload).map { phoneBuilds.append($0) }
         default: break
         }
@@ -104,6 +106,7 @@ struct IngestBatch: Sendable {
         placeEvents += other.placeEvents
         familyPlaces += other.familyPlaces
         receipts += other.receipts
+        parentPhones += other.parentPhones
         phoneBuilds += other.phoneBuilds
         deletedRecordNames += other.deletedRecordNames
         raw += other.raw
@@ -114,7 +117,9 @@ struct IngestBatch: Sendable {
             && alerts.isEmpty
             && rules.isEmpty && pings.isEmpty && energy.isEmpty && pickups.isEmpty && policies.isEmpty && policyChanges.isEmpty && requests.isEmpty && grants.isEmpty
             && extraMinutes.isEmpty && limitsReached.isEmpty && linkKeys.isEmpty && placeEvents.isEmpty && familyPlaces.isEmpty
-            && receipts.isEmpty && phoneBuilds.isEmpty
+            && receipts.isEmpty
+            && parentPhones.isEmpty
+            && phoneBuilds.isEmpty
             && deletedRecordNames.isEmpty && raw.isEmpty
     }
 }
@@ -127,7 +132,7 @@ final class FamilyData {
     private struct Snapshot: Codable {
         /// Bump when stored types change: a snapshot of another version (or an unreadable one) is rebuilt from the
         /// raw records (`rebuildLocally`), or when those aren't whole, fetched again from scratch, shown meanwhile.
-        static let currentVersion = 18
+        static let currentVersion = 19
         var version = currentVersion
         var kids: [UUID: Kid] = [:]
         var items: [UUID: TrackedItem] = [:]
@@ -147,6 +152,8 @@ final class FamilyData {
         var familyPlaces: FamilyPlaces?
         /// What each kid's phone has taken in (`PolicyReceipt`), by kid.
         var receipts: [UUID: PolicyReceipt] = [:]
+        /// Each parent's phone, by its id (`ParentPhone`); optional so that a snapshot from before them still loads.
+        var parentPhones: [UUID: ParentPhone]?
         /// Each family phone's build, by phone id (`BuildCheck`). Optional, so an older snapshot still opens.
         var phoneBuilds: [UUID: PhoneBuild]?
         /// Where builds before link-key.json kept the nearby link's secret; read once, to move it.
@@ -193,6 +200,8 @@ final class FamilyData {
     /// The family's named places (PLAN.md §19).
     var places: [Place] { snapshot.familyPlaces?.places ?? [] }
     var familyPlaces: FamilyPlaces? { snapshot.familyPlaces }
+    /// Each parent's phone as it last said, this one's included once it has saved.
+    var parentPhones: [UUID: ParentPhone] { snapshot.parentPhones ?? [:] }
     /// Each family phone's build, by phone id, this phone's own included.
     var phoneBuilds: [UUID: PhoneBuild] { snapshot.phoneBuilds ?? [:] }
     /// "One more minute" taken on kids' block pages.
@@ -345,6 +354,9 @@ final class FamilyData {
         }
         for receipt in batch.receipts where receipt.at >= (snapshot.receipts[receipt.kidID]?.at ?? .distantPast) {
             snapshot.receipts[receipt.kidID] = receipt
+        }
+        for phone in batch.parentPhones where phone.at >= (parentPhones[phone.id]?.at ?? .distantPast) {
+            snapshot.parentPhones = parentPhones.merging([phone.id: phone]) { _, new in new }
         }
         for build in batch.phoneBuilds where build.seenAt >= (snapshot.phoneBuilds?[build.id]?.seenAt ?? .distantPast) {
             snapshot.phoneBuilds = (snapshot.phoneBuilds ?? [:]).merging([build.id: build]) { _, new in new }
