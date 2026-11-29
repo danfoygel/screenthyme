@@ -126,23 +126,31 @@ public enum PlaceStays {
     public static func usage(_ blocks: [UsageBlock], stays: [PlaceStay]) -> [Whereabouts: [UUID: Double]] {
         var result: [Whereabouts: [UUID: Double]] = [:]
         for block in blocks where block.ownSeconds > 0 {
-            let length = block.end.timeIntervalSince(block.start)
-            var placed = 0.0
-            for stay in stays {
-                let share: Double
-                if length > 0 {
-                    share = max(0, min(block.end, stay.end).timeIntervalSince(max(block.start, stay.start))) / length
-                } else {
-                    share = stay.start <= block.start && block.start < stay.end ? 1 : 0
-                }
-                guard share > 0 else { continue }
-                result[stay.whereabouts, default: [:]][block.itemID, default: 0] += block.ownSeconds * share
-                placed += share
-            }
-            if placed < 0.999 {
-                result[.unknown, default: [:]][block.itemID, default: 0] += block.ownSeconds * (1 - placed)
+            for (whereabouts, share) in shares(start: block.start, end: block.end, stays: stays) {
+                result[whereabouts, default: [:]][block.itemID, default: 0] += block.ownSeconds * share
             }
         }
+        return result
+    }
+
+    /// How much of the time from `start` to `end` each stay covers, as fractions adding up to 1: what no stay covers
+    /// is while moving. An instant goes to the stay it falls in.
+    public static func shares(start: Date, end: Date, stays: [PlaceStay]) -> [Whereabouts: Double] {
+        let length = end.timeIntervalSince(start)
+        var result: [Whereabouts: Double] = [:]
+        var placed = 0.0
+        for stay in stays {
+            let share: Double
+            if length > 0 {
+                share = max(0, min(end, stay.end).timeIntervalSince(max(start, stay.start))) / length
+            } else {
+                share = stay.start <= start && start < stay.end ? 1 : 0
+            }
+            guard share > 0 else { continue }
+            result[stay.whereabouts, default: 0] += share
+            placed += share
+        }
+        if placed < 0.999 { result[.unknown, default: 0] += 1 - placed }
         return result
     }
 }

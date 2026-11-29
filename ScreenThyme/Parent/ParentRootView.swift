@@ -248,15 +248,17 @@ struct KidDayView: View {
             } footer: {
                 Text("Apple counts each app's use between two of the phone's check-ins (every minute of use); each block puts that count on the minutes just before an on-time check-in. Fainter means the app was in use for only part of that time. Tap a block for times.")
             }
+            let heatmapStays = model.heatmapStays(kid: kid.id)
             Section {
                 UsageHeatmapView(heatmap: UsageHeatmap.build(today: DayKey(Date()), now: Date(),
+                                                             stays: heatmapStays,
                                                              samples: { model.data.samples(kid: kid.id, day: $0) },
                                                              counts: { items[$0.itemID].map { $0.kind != .domain && !$0.isOverlay } ?? true }),
-                                 tint: kid.color)
+                                 tint: kid.color, placeName: model.name(of:))
             } header: {
                 Text("When")
             } footer: {
-                Text("All apps. " + UsageHeatmapView.footer)
+                Text("All apps. " + UsageHeatmapView.footer + (heatmapStays == nil ? "" : " " + UsageHeatmapView.placesFooter))
             }
             DayLocationsSection(kid: kid, day: day, timeline: timeline)
             Section("Apps and websites") {

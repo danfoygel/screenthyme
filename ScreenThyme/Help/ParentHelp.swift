@@ -54,7 +54,10 @@ extension ScreenHelp {
                     + "block means the app was in use for only part of that time. Tap a block for its times.",
                 "Switch the timeline between **Active hours** and **Whole day**.",
                 "**When** shows the average use in each hour of the week over the last 4 weeks. Darker squares "
-                    + "mean 5, 15 and 30 minutes or more in the hour. Tap a square for its numbers.",
+                    + "mean 5, 15 and 30 minutes or more in the hour. When your kid's phone shares its location, "
+                    + "each square takes the colour of where most of that hour's use was: the five places with the "
+                    + "most use (other locations and while moving count too) get colours, named below it, and the "
+                    + "rest are grey. Tap a square for its numbers.",
                 "**Where** splits the day's use by place, when your kid's phone shares its location. Name places in "
                     + "the **Places** tab."
             ),

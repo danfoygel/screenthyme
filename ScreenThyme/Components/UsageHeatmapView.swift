@@ -3,9 +3,13 @@ import ThymeCore
 
 /// When in the week use happens (`UsageHeatmap`), GitHub's way: weekdays down, hours across, darker for more use on
 /// average (fixed bands of minutes, `UsageHeatmap.level`). Hollow squares are hours no reported day covers yet. Tap a square for its numbers.
+/// With places (a parent's view of a kid who shares location), each square takes the colour of the place with the most
+/// use in that hour, from a fixed palette for the top places and grey for the rest, with a legend naming them.
 struct UsageHeatmapView: View {
     let heatmap: UsageHeatmap
     var tint: Color = .accentColor
+    /// Names a place; given with a heat map that has places.
+    var placeName: ((Whereabouts) -> String)?
     @State private var selected: UsageHeatmap.Cell?
     /// The grid's width, measured: squares sized to fit it.
     @State private var width: CGFloat = 0
@@ -53,6 +57,7 @@ struct UsageHeatmapView: View {
                 Spacer(minLength: 8)
                 legend
             }
+            if hasPlaces { placesLegend }
         }
         .padding(.vertical, 4)
     }
@@ -70,7 +75,39 @@ struct UsageHeatmapView: View {
 
     private func fill(_ cell: UsageHeatmap.Cell) -> Color {
         guard cell.seconds != nil else { return .clear }
-        return Self.fill(level: heatmap.level(cell), tint: tint)
+        return Self.fill(level: heatmap.level(cell), tint: hasPlaces ? placeColor(cell.whereabouts) : tint)
+    }
+
+    private var hasPlaces: Bool { placeName != nil && !heatmap.places.isEmpty }
+
+    /// Distinct from each other and from the grey of other places; not the kid's colour, which could match one.
+    static let placeColors: [Color] = [.blue, .orange, .purple, .teal, .pink]
+
+    /// A top place's colour; grey for any other.
+    private func placeColor(_ whereabouts: Whereabouts?) -> Color {
+        guard let whereabouts, let index = heatmap.places.firstIndex(of: whereabouts) else { return .gray }
+        return Self.placeColors[index % Self.placeColors.count]
+    }
+
+    private var placesLegend: some View {
+        LazyVGrid(columns: [GridItem(.adaptive(minimum: 110), alignment: .leading)], alignment: .leading, spacing: 4) {
+            ForEach(heatmap.places, id: \.self) { whereabouts in
+                legendItem(placeName?(whereabouts) ?? "", color: placeColor(whereabouts))
+            }
+            if heatmap.cells.joined().contains(where: { $0.whereabouts == nil && ($0.seconds ?? 0) > 0 }) {
+                legendItem("Other places", color: .gray)
+            }
+        }
+        .font(.caption2)
+        .foregroundStyle(.secondary)
+        .accessibilityElement(children: .combine)
+    }
+
+    private func legendItem(_ name: String, color: Color) -> some View {
+        HStack(spacing: 4) {
+            Circle().fill(color).frame(width: 8, height: 8)
+            Text(name).lineLimit(1)
+        }
     }
 
     static func fill(level: Int, tint: Color) -> Color {
@@ -81,7 +118,8 @@ struct UsageHeatmapView: View {
         HStack(spacing: spacing) {
             Text("Less").padding(.trailing, 2)
             ForEach(0..<5, id: \.self) { level in
-                RoundedRectangle(cornerRadius: 2).fill(Self.fill(level: level, tint: tint)).frame(width: 10, height: 10)
+                RoundedRectangle(cornerRadius: 2).fill(Self.fill(level: level, tint: hasPlaces ? .gray : tint))
+                    .frame(width: 10, height: 10)
             }
             Text("More").padding(.leading, 2)
         }
@@ -94,6 +132,8 @@ struct UsageHeatmapView: View {
 
     static let footer = "Average use in each hour of the week over the last 4 weeks, on the days the phone reported use. Darker squares mean 5, 15 and 30 min or more. Tap a square for its numbers."
 
+    static let placesFooter = "Each square's colour is where most of that hour's use was."
+
     private var summary: String {
         guard let busiest = heatmap.busiest else { return "No use in the last 4 weeks." }
         return "Busiest: \(describe(busiest))"
@@ -105,7 +145,9 @@ struct UsageHeatmapView: View {
         let hours = "\(Self.hourStart(cell.hour).formatted(.dateTime.hour()))–\(Self.hourStart(cell.hour + 1).formatted(.dateTime.hour()))"
         guard let seconds = cell.seconds else { return "\(day) \(hours): not reported yet" }
         let use = seconds == 0 ? "no use" : seconds < 30 ? "under 1 min" : Format.minutes(Int((seconds / 60).rounded()))
-        return "\(day) \(hours): \(use) on average, over \(cell.days) \(cell.days == 1 ? "day" : "days")"
+        let place = !hasPlaces || seconds == 0 ? ""
+            : ", mostly at \(cell.whereabouts.map { placeName?($0) ?? "" } ?? "other places")"
+        return "\(day) \(hours): \(use) on average, over \(cell.days) \(cell.days == 1 ? "day" : "days")\(place)"
     }
 
     /// `hour` o'clock on a day without a clock change, for its label (24 is the next midnight).
