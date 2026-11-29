@@ -203,6 +203,24 @@ public struct UsageHeatmap: Sendable, Hashable {
         guard let value = cell.value, value > 0 else { return 0 }
         return 1 + thresholds.filter { value >= $0 }.count
     }
+
+    /// One level's range of an hour's average, in the cells' units, for the legend: level 0 is none, level 1 is above
+    /// 0 and under the first threshold, and the last has no upper end.
+    public struct Band: Sendable, Equatable {
+        public var level: Int
+        /// Where it starts (0 for levels 0 and 1).
+        public var from: Double
+        /// Where the next level starts; nil for level 0 and the last level.
+        public var to: Double?
+    }
+
+    /// Every level `level(_:)` can give, lowest first.
+    public var bands: [Band] {
+        let starts = [0.0] + thresholds
+        return [Band(level: 0, from: 0, to: nil)] + starts.indices.map { index in
+            Band(level: index + 1, from: starts[index], to: index + 1 < starts.count ? starts[index + 1] : nil)
+        }
+    }
 }
 
 extension Whereabouts {
