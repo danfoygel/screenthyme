@@ -39,6 +39,31 @@ public struct Place: Codable, Sendable, Hashable, Identifiable {
     }
 }
 
+/// A name for a new place, from the map's named points (a school, a park, a shop): the nearest one inside the fence,
+/// or nil without one.
+public enum PlaceNameSuggestion {
+    public struct Candidate: Sendable, Hashable {
+        public var name: String
+        public var latitude: Double
+        public var longitude: Double
+
+        public init(name: String, latitude: Double, longitude: Double) {
+            self.name = name
+            self.latitude = latitude
+            self.longitude = longitude
+        }
+    }
+
+    public static func nearest(_ candidates: [Candidate], latitude: Double, longitude: Double, within radius: Double) -> String? {
+        candidates
+            .map { (name: $0.name.trimmingCharacters(in: .whitespacesAndNewlines),
+                    distance: Place.distance(latitude, longitude, $0.latitude, $0.longitude)) }
+            .filter { !$0.name.isEmpty && $0.distance <= radius }
+            .min { $0.distance < $1.distance }?
+            .name
+    }
+}
+
 /// The family's places, one record for all of them under a fixed name: parents save it, kids' phones fetch it by name
 /// and watch each place with a fence (PLAN.md §19).
 public struct FamilyPlaces: Codable, Sendable, Hashable, Identifiable {
