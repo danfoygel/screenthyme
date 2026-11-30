@@ -142,6 +142,7 @@ extension ScreenHelp {
                 forParent
                     ? topic(
                         "What you can do",
+                        "The **pencil** beside its name edits its name and icon.",
                         "**Name** gives it a shorter name than Apple's (\"Gmail\" for \"Gmail - Email by Google\"): "
                             + "it starts as Apple's name, to edit. Every phone shows it, for every kid, the block page "
                             + "included. **Use Apple's name** (or clearing the field) takes it back.",

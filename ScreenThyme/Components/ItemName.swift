@@ -15,19 +15,22 @@ struct ItemName: View {
     let item: TrackedItem?
     var showIcon = true
     var iconSlot: CGFloat?
+    /// The name as text, instead of Apple's token label (which can draw nothing for an app this phone lacks).
+    var name: String?
 
     var body: some View {
         if let item {
             if showIcon, let custom = AppCatalog.shared.customIcon(for: item) {
                 slotted(Label {
-                    if item.nickname == nil, let title = tokenTitle(item) { title } else { Text(Self.plainName(for: item)) }
+                    if let name { Text(name) }
+                    else if item.nickname == nil, let title = tokenTitle(item) { title } else { Text(Self.plainName(for: item)) }
                 } icon: {
                     iconView(.image(custom))
                 })
-            } else if item.nickname == nil, let label = tokenLabel(item) {
+            } else if name == nil, item.nickname == nil, let label = tokenLabel(item) {
                 label
             } else {
-                let name = Self.plainName(for: item)
+                let name = name ?? Self.plainName(for: item)
                 if showIcon,
                    let icon = AppCatalog.shared.icon(for: item) ?? tokenIcon(item) ?? .placeholder(for: item.kind) {
                     slotted(Label {
