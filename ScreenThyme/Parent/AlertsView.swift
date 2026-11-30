@@ -466,20 +466,19 @@ private struct AlertsBugsList: View {
             if fallback {
                 ForEach(queue.reports.filter(\.isFiled)) { report in
                     row(summary: filer.summary(of: report), by: nil, at: report.at, status: filer.status(of: report),
-                        done: report.resolution == .fixed, url: report.issueURL, isNew: false)
+                        done: filer.isDone(report), url: report.issueURL, isNew: false)
                 }
             } else {
                 // Filed from this phone since the list was fetched: here at once, until the list has them.
                 ForEach(BugReports.unlisted(queue.reports, in: filer.issues)) { report in
                     row(summary: filer.summary(of: report), by: model.bugReporter.name, at: report.at,
-                        status: filer.status(of: report), done: report.resolution == .fixed, url: report.issueURL,
+                        status: filer.status(of: report), done: filer.isDone(report), url: report.issueURL,
                         isNew: false)
                 }
                 ForEach(filer.issues) { issue in
                     let mine = queue.reports.contains { $0.id == issue.reportID }
                     row(summary: issue.summary, by: issue.reporter, at: issue.createdAt,
-                        status: issue.status(in: filer.configuration),
-                        done: !issue.isOpen && issue.stateReason == "completed", url: issue.url,
+                        status: filer.status(of: issue), done: filer.isDone(issue), url: issue.url,
                         isNew: isNew(AlertFeedItem(at: issue.createdAt, isMine: mine)))
                 }
             }

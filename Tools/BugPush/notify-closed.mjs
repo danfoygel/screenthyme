@@ -103,7 +103,8 @@ export function push({ target, payload, token, id }) {
   })
 }
 
-/** Older apps (screenthyme's) kept each device's token in `phones/<id>.json` in the repository instead. */
+/** Issues filed before an app moved to BugFiler (screenthyme's) name only the phone: their builds kept each device's
+ * token in `phones/<id>.json` in the repository instead. */
 async function phoneFile(repository, phoneID, githubToken) {
   const response = await fetch(`https://api.github.com/repos/${repository}/contents/phones/${phoneID.toLowerCase()}.json`, {
     headers: {

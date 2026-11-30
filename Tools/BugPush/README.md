@@ -1,9 +1,10 @@
 # Bug closed pushes
 
 When an issue in the family's bug repository is closed, the phone that filed it gets a notification, even when
-ScreenThyme isn't running (PLAN.md §18): "A problem you reported is fixed" when it's closed as completed, "A problem
-you reported was closed … without a fix" for any other reason (not planned, a duplicate), and the same for ideas and
-questions in their own words. GitHub sends it straight to Apple's push service; there's no server.
+ScreenThyme isn't running (PLAN.md §18): "A fix is on the way … It will be fixed in the next update" when it's closed
+as completed, "A problem you reported was closed … without a fix" for any other reason (not planned, a duplicate),
+and the same for ideas and questions in their own words. (Issues filed before BugFiler 0.4.0 say "A problem you
+reported is fixed".) The phone itself says when a build with the fix is on it. GitHub sends it straight to Apple's push service; there's no server.
 
 These are BugFiler's `Workflow/notify-closed.*` (github.com/danfoygel/bugfiler), with ScreenThyme's marker and
 bundle ID set in the YAML. Copy them again when BugFiler's change.
