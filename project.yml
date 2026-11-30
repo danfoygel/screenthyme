@@ -21,10 +21,10 @@ packages:
     path: ThymeKit
   ThymeBugs:
     path: ThymeBugs
-  # Bug reports as GitHub issues (PLAN.md §18): private, at the same commit as ThymeBugs/Package.swift's.
+  # Bug reports as GitHub issues (PLAN.md §18): private, the same version as ThymeBugs/Package.swift's.
   BugFiler:
     url: https://github.com/danfoygel/bugfiler
-    revision: 4ac17546f3508461875c6c0cbccf95516557cbbb
+    minorVersion: 0.1.0
 
 targets:
   # One app, two roles (kid / parent), chosen at first launch. PLAN.md §5.

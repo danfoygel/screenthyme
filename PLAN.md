@@ -982,7 +982,7 @@ This repository is public, so issues go to a **private** repository: a kid's wor
 published.
 
 **BugFiler.** The filing, the screens above and the push workflow are the BugFiler package (private,
-github.com/danfoygel/bugfiler, pinned to a commit in `project.yml` and `ThymeBugs/Package.swift`), extracted from
+github.com/danfoygel/bugfiler, version 0.1 in `project.yml` and `ThymeBugs/Package.swift`), extracted from
 ScreenThyme's own. `AppModel` owns one `BugFiler` (`AppModel+BugReports`), in its `.dedicated` mode: the family's
 repository holds only its reports. ScreenThyme's settings for it (`BugReports`: its marker name, the triage labels and the Feature kind's prompt)
 are in the `ThymeBugs` package, apart from ThymeKit, which stays free of BugFiler.
