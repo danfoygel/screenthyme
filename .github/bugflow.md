@@ -48,6 +48,12 @@ Rate it high if a mistake in it could plausibly:
   reports, anything leaving the phone), or personal data in this public repo.
 Otherwise low: for example wording, layout, colours, how a screen shows data it already has, or help text.
 
+Read these closely: they don't make a fix high risk by themselves, but a mistake there can still lose data or
+weaken a control. `AppModel` and `ScreenThyme/Sync/` (what parents' phones save, and the parent's mirror);
+`ThymeCore/Model/` and other Codable types (stored and synced formats: a renamed, removed or retyped stored field, or
+a changed enum case, breaks decoding of what's already saved); `ThymeCore/Rules/` (alerts, evaluated on the kid's
+phone, where a crash stops capture). A change there that only adds or adjusts helpers a parent's screen reads is low.
+
 ## Fix
 
 - Follow CLAUDE.md: XcodeGen, logic in ThymeKit with Swift Testing tests, its Gotchas; read the parts of PLAN.md the
