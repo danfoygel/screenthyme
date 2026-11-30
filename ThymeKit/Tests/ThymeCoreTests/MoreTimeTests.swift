@@ -146,6 +146,11 @@ struct MoreTimeTests {
         // Not in the kid's quoted words, and nil when the body names it by none of them.
         #expect(alert("First time using this. \u{201C}example.com\u{201D}").rangeNaming(["example.com"]) == nil)
         #expect(body.rangeNaming(["", "other.org"]) == nil)
+        // Only a whole name: not "art" inside "Started", but the name later in the sentence.
+        let started = alert("Started art over its limit.")
+        let whole = started.rangeNaming(["art"])
+        #expect(whole.map { started.body.distance(from: started.body.startIndex, to: $0.lowerBound) } == 8)
+        #expect(alert("Started over its limit.").rangeNaming(["art"]) == nil)
     }
 
     @Test func onlyWebsitesWithAPlainHostHaveAnAddress() {

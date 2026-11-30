@@ -310,27 +310,29 @@ public struct AlertRecord: Codable, Sendable, Hashable, Identifiable {
     /// Where the body names this app or website, the first of `names` found (case aside) in the app's own words,
     /// before the kid's quoted note or reason: the part a list can make a link. Nil when it names none of them.
     public func rangeNaming(_ names: [String]) -> Range<String.Index>? {
-        let own = body.prefix { $0 != "\u{201C}" }
-        for name in names where !name.isEmpty {
-            if let range = own.range(of: name, options: [.caseInsensitive]) { return range }
-        }
-        return nil
+        names.lazy.compactMap { wholeRange(of: $0) }.first
     }
 
     /// Whether the body already names this app or website, so a list needn't show its name again. Only the app's own
     /// words count, before the kid's quoted note or reason (“…”), and only the whole name: "X" isn't in "exam".
     public func namesItem(_ name: String) -> Bool {
-        guard !name.isEmpty else { return false }
+        wholeRange(of: name) != nil
+    }
+
+    /// The first place the body's own words (before the kid's quoted note or reason) hold `name` as a whole name, case
+    /// aside: not inside a longer word ("art" isn't in "Started").
+    private func wholeRange(of name: String) -> Range<String.Index>? {
+        guard !name.isEmpty else { return nil }
         let own = body.prefix { $0 != "\u{201C}" }
         var from = own.startIndex
         while let match = own.range(of: name, options: [.caseInsensitive], range: from..<own.endIndex) {
             let before = match.lowerBound == own.startIndex ? nil : own[own.index(before: match.lowerBound)]
             let after = match.upperBound == own.endIndex ? nil : own[match.upperBound]
             if !(before?.isLetter ?? false || before?.isNumber ?? false)
-                && !(after?.isLetter ?? false || after?.isNumber ?? false) { return true }
+                && !(after?.isLetter ?? false || after?.isNumber ?? false) { return match }
             from = own.index(after: match.lowerBound)
         }
-        return false
+        return nil
     }
 }
 
