@@ -415,7 +415,7 @@ private struct AppNameSection: View {
                 .disabled(model.editsBlocked)
             if saved != nil {
                 Button("Use Apple's name") {
-                    text = ""
+                    text = appleName
                     save()
                 }
             }
@@ -424,7 +424,7 @@ private struct AppNameSection: View {
         } footer: {
             Text("A shorter name to show instead of Apple's, on every phone and for every kid.")
         }
-        .onAppear { text = saved ?? "" }
+        .onAppear { text = AppNames.fieldText(saved: saved, apple: appleName) }
         .onChange(of: focused) { _, isFocused in if !isFocused { save() } }
     }
 
@@ -436,8 +436,9 @@ private struct AppNameSection: View {
     }
 
     private func save() {
-        let name = text.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard (name.isEmpty ? nil : name) != model.data.appNames.name(for: item, in: items) else { return }
+        let name = AppNames.nameToSave(text, apple: appleName)
+        if text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { text = appleName }
+        guard name != model.data.appNames.name(for: item, in: items) else { return }
         Task { await model.save(name: name, for: item) }
     }
 }

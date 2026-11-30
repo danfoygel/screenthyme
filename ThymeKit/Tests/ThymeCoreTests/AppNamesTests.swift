@@ -54,4 +54,17 @@ struct AppNamesTests {
         #expect(decoded == names)
         #expect(decoded.id == AppNames.fixedID)
     }
+
+    @Test func nameFieldStartsFromApplesName() {
+        let apple = "Gmail - Email by Google"
+        #expect(AppNames.fieldText(saved: nil, apple: apple) == apple)
+        #expect(AppNames.fieldText(saved: "  ", apple: apple) == apple)
+        #expect(AppNames.fieldText(saved: "Gmail", apple: apple) == "Gmail")
+        // Apple's name, left as it was or cleared, saves as no name; anything else saves trimmed.
+        #expect(AppNames.nameToSave(apple, apple: apple) == nil)
+        #expect(AppNames.nameToSave(" \(apple) ", apple: apple) == nil)
+        #expect(AppNames.nameToSave("", apple: apple) == nil)
+        #expect(AppNames.nameToSave("   ", apple: apple) == nil)
+        #expect(AppNames.nameToSave(" Gmail ", apple: apple) == "Gmail")
+    }
 }

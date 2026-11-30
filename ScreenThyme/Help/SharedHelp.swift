@@ -142,9 +142,9 @@ extension ScreenHelp {
                 forParent
                     ? topic(
                         "What you can do",
-                        "**Name** gives it a shorter name than Apple's (\"Gmail\" for \"Gmail - Email by Google\"). "
-                            + "Every phone shows it, for every kid, the block page included. **Use Apple's name** "
-                            + "takes it back.",
+                        "**Name** gives it a shorter name than Apple's (\"Gmail\" for \"Gmail - Email by Google\"): "
+                            + "it starts as Apple's name, to edit. Every phone shows it, for every kid, the block page "
+                            + "included. **Use Apple's name** (or clearing the field) takes it back.",
                         "**Icon** shows a picture from Photos instead of Apple's icon, cropped to a square, on every "
                             + "phone and for every kid. **Use Apple's icon** takes it back.",
                         "**Where**, when the kid's location is shared, shows where it was used, today or over the "

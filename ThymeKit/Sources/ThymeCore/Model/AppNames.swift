@@ -64,6 +64,18 @@ public struct AppNames: Codable, Sendable, Hashable, Identifiable {
         }
     }
 
+    /// The Name field's starting text: the parent's name, or Apple's to edit from when there's none.
+    public static func fieldText(saved: String?, apple: String) -> String {
+        cleaned(saved) ?? apple
+    }
+
+    /// The name to save from the Name field's text: nil (Apple's name) when it's empty or Apple's own, so the field's
+    /// starting text never saves as a copy of Apple's name.
+    public static func nameToSave(_ text: String, apple: String) -> String? {
+        guard let name = cleaned(text), name != apple.trimmingCharacters(in: .whitespacesAndNewlines) else { return nil }
+        return name
+    }
+
     private static func cleaned(_ name: String?) -> String? {
         guard let trimmed = name?.trimmingCharacters(in: .whitespacesAndNewlines), !trimmed.isEmpty else { return nil }
         return trimmed
