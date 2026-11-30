@@ -13,6 +13,8 @@ struct AppDetailsView: View {
     @State private var kidData: AppDetailsData?
     /// Counts the kid's phone's loads, so the heat map is built again after each.
     @State private var kidLoads = 0
+    /// Parents' phones: the sheet for the app's name and icon, from the pencil beside its name.
+    @State private var editingName = false
 
     var body: some View {
         let data = model.isParent ? AppDetailsData.parent(model.data, kid: item.kidID) : kidData ?? .empty
@@ -22,7 +24,18 @@ struct AppDetailsView: View {
         let shown = details.tokenItem ?? item
         List {
             Section {
-                ItemName(item: shown).font(.title3.weight(.semibold))
+                HStack {
+                    // A kid's token label can draw nothing on a parent's phone: there, the name as text.
+                    ItemName(item: shown, name: model.isParent ? AppCatalog.shared.name(of: shown, in: data.items) ?? item.displayName : nil)
+                        .font(.title3.weight(.semibold))
+                    if model.isParent {
+                        Spacer()
+                        Button { editingName = true } label: {
+                            Image(systemName: "pencil").accessibilityLabel("Edit name and icon")
+                        }
+                        .buttonStyle(.borderless)
+                    }
+                }
                 StatusRow(status: data.hasPolicy ? data.plan.map { details.status(in: $0, policy: data.policy) } : nil,
                           hasPolicy: data.hasPolicy)
             } footer: {
@@ -31,10 +44,6 @@ struct AppDetailsView: View {
                 } else if details.tokenItem == nil {
                     Text("Not matched to the app scan yet, so ScreenThyme can block it only through its category or Downtime for the whole phone.")
                 }
-            }
-            if model.isParent {
-                AppNameSection(item: shown, items: data.items)
-                AppIconSection(item: shown, items: data.items)
             }
             usageSection(usage, details: details, data: data, name: AppCatalog.shared.name(of: shown, in: data.items))
             if model.isParent {
@@ -67,6 +76,9 @@ struct AppDetailsView: View {
         .navigationTitle(AppCatalog.shared.name(of: shown, in: data.items) ?? item.displayName)
         .navigationBarTitleDisplayMode(.inline)
         .bugButton(help: .appDetails(forParent: model.isParent))
+        .sheet(isPresented: $editingName) {
+            AppLookSheet(item: shown, items: data.items)
+        }
         .task { if model.isKid { loadKid() } }
         .task(id: shown.id) { if model.isParent { await model.summarize(details.usageItem ?? shown) } }
         .refreshable {
@@ -352,6 +364,28 @@ struct AppDetailsView: View {
     }
 }
 
+/// A parent's name and icon for the app or website, from the pencil beside its name on the details screen.
+private struct AppLookSheet: View {
+    @Environment(\.dismiss) private var dismiss
+    let item: TrackedItem
+    let items: [UUID: TrackedItem]
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                AppNameSection(item: item, items: items)
+                AppIconSection(item: item, items: items)
+            }
+            .navigationTitle("Name and icon")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } }
+            }
+        }
+        .presentationDetents([.medium, .large])
+    }
+}
+
 /// The icon parents chose for the app or website, for every kid and on every phone (`AppIcon`); parents' phones only.
 private struct AppIconSection: View {
     @Environment(AppModel.self) private var model
@@ -437,6 +471,8 @@ private struct AppNameSection: View {
         }
         .onAppear { text = AppNames.fieldText(saved: saved, apple: appleName) }
         .onChange(of: focused) { _, isFocused in if !isFocused { save() } }
+        // Done, or a swipe down, closes the sheet with the field still focused.
+        .onDisappear { save() }
     }
 
     /// The App Store's name or the item's own, without a parent's (a scanned app's is its match's).

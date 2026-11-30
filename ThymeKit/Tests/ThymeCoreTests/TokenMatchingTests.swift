@@ -92,6 +92,13 @@ struct TokenMatchingTests {
         let afterScan = TokenMatching.unmatched(items + [rescanned], lastImport: lastImport)
         #expect(afterScan.toMatch.map(\.identifier) == ["com.old", "com.new"])
         #expect(afterScan.toScan.isEmpty)
+
+        // A website or category listed since (the websites import runs after the apps one) lists no app: unchanged.
+        var newSite = scanned("w", .domain)
+        newSite.firstSeen = lastImport.addingTimeInterval(120)
+        var newCategory = scanned("c", .category)
+        newCategory.firstSeen = lastImport.addingTimeInterval(120)
+        #expect(TokenMatching.unmatched(items + [newSite, newCategory], lastImport: lastImport) == unmatched)
     }
 
     @Test func systemProcessesAreTold() {

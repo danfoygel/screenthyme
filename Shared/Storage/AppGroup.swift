@@ -82,6 +82,12 @@ enum AppGroup {
     static var snapshotURL: URL { container.appending(path: "sampler-snapshot.json") }
     /// Apps whose use is Safari's on their website (`WebMirror`): the `Sampler` adds to it, the `Enforcer` reads it.
     static var webMirrorURL: URL { container.appending(path: "web-mirror.json") }
+    /// When Apple's apps list was last imported (the kid app's `InventoryRefresh` writes it).
+    static var inventoryURL: URL { container.appending(path: "inventory.json") }
+    static var lastAppsImport: Date? {
+        struct Imported: Decodable { var appsAt: Date? }
+        return load(Imported.self, from: inventoryURL)?.appsAt
+    }
     /// What this phone has taken in (`PolicyReceiptFile`), under the "receipt" lock: written by `KidSync`.
     static var policyReceiptURL: URL { container.appending(path: "policy-receipt.json") }
     /// Pickup reports waiting to go up (`PickupOutbox`), under the "pickups" lock.

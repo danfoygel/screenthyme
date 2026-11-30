@@ -119,7 +119,7 @@ Nothing here is built yet. Section numbers like §15.4 refer to `PLAN.md`.
   reconstruction.
 - Alerts arrive as FCM notifications, and requests are answered in place. Zone changes are polled every 30 s while the
   app is open, and by WorkManager in the background.
-- For Android kids, scan, matching, "Not installed" and website limits are hidden, and a Chrome filter list replaces
+- For Android kids, scan, matching and website limits are hidden, and a Chrome filter list replaces
   Apple's web filter.
 - Nearby: dials over Bonjour and Bluetooth L2CAP, and unlocks parent controls.
 - Places map: MapLibre (no Google key needed) or the Google Maps SDK.
