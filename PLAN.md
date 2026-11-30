@@ -608,8 +608,9 @@ used, the button asks straight away. Never for Blocked apps.
   category shield lets the category through; Downtime's shield names no app, so Downtime pauses for the whole phone.
   Once a day per app, or for Downtime once per window (`EnforcementDayState.canTakeExtraMinute`). The block page
   computes the menu for what its press will name (`ShieldContext.pressed`). A window that runs past midnight counts
-  as one: the new day's state keeps the night before's Downtime ones (`EnforcementDayState.current`), and those count
-  from the start of the window's occurrence (`Policy.downtimeStart`), so one taken before midnight still counts the next morning.
+  as one: the new day's state keeps the night before's Downtime ones (`EnforcementDayState.current`), and a window's
+  count runs from the start of its occurrence (`Policy.downtimeStart`), not midnight: one taken before midnight still
+  counts the next morning, and one from the morning end of last night's window leaves tonight's free.
 - The ShieldAction extension records an `ExtraMinute` in `enforcement-state.json`, runs the `Enforcer` (it compiles
   the Enforcer and `UsageSnapshot`, without Apple's data or SwiftUI), and answers `.defer`, so iOS re-evaluates the
   shield and opens the app.

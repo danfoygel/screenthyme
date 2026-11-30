@@ -77,16 +77,17 @@ public struct EnforcementDayState: Codable, Sendable, Hashable {
     /// One more minute is once a day per app, or with no app (a Downtime or all-apps limit shield, which names only a
     /// category) once per Downtime window or limit. A break's count starts again with each break.
     /// Never for apps that aren't allowed at all.
-    /// - Parameter windowStart: for Downtime, the start of the window's occurrence that's on: one taken in it before
-    ///   midnight (kept by `current`) still counts, so a window past midnight gives one, not one on each side.
+    /// - Parameter windowStart: for Downtime, the start of the window's occurrence that's on. One for the same window
+    ///   counts from there, not from midnight: one taken before midnight (kept by `current`) still counts, and one from
+    ///   the morning end of the night before doesn't, so each occurrence gives exactly one.
     public func canTakeExtraMinute(itemID: UUID?, reason: BlockReason, windowStart: Date? = nil,
                                    calendar: Calendar = .current) -> Bool {
         guard reason != .blocked else { return false }
         let dayStart = day.start(in: calendar)
         let since = reason == .breakTime ? breaks.breakStart ?? .distantPast : .distantPast
         return !extraMinutes.contains { taken in
-            guard taken.at >= dayStart || (taken.reason == reason && windowStart.map { taken.at >= $0 } == true)
-            else { return false }
+            let from = taken.reason == reason ? windowStart ?? dayStart : dayStart
+            guard taken.at >= from else { return false }
             guard taken.reason != .breakTime || taken.at >= since else { return false }
             return if let itemID { taken.itemID == itemID } else { taken.itemID == nil && taken.reason == reason }
         }

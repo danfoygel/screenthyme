@@ -521,6 +521,22 @@ struct EnforcementTests {
         #expect(EnforcementDayState.current(nil, day: testDay, calendar: utc) == EnforcementDayState(day: testDay))
     }
 
+    @Test func oneMoreMinuteInTheMorningEndOfLastNightLeavesTonightsWindow() {
+        let bedtime = DowntimeWindow(name: "Bedtime", startMinute: 21 * 60, endMinute: 8 * 60)
+        let policy = Policy(kidID: kid, downtime: [bedtime])
+        var state = EnforcementDayState(day: testDay)
+        state.extraMinutes = [ExtraMinute(itemID: nil, reason: .downtime(bedtime.id), at: at(6, 30))]
+        let lastNight = policy.downtimeStart(.downtime(bedtime.id), at: at(6, 31), calendar: utc)
+        #expect(lastNight == at(-3, 0))
+        #expect(!state.canTakeExtraMinute(itemID: nil, reason: .downtime(bedtime.id), windowStart: lastNight, calendar: utc))
+        let tonight = policy.downtimeStart(.downtime(bedtime.id), at: at(21, 30), calendar: utc)
+        #expect(state.canTakeExtraMinute(itemID: nil, reason: .downtime(bedtime.id), windowStart: tonight, calendar: utc))
+        // Taken tonight, it still counts the next morning.
+        state.extraMinutes.append(ExtraMinute(itemID: nil, reason: .downtime(bedtime.id), at: at(21, 30)))
+        let morning = EnforcementDayState.current(state, day: testDay.adding(days: 1, calendar: utc), calendar: utc)
+        #expect(!morning.canTakeExtraMinute(itemID: nil, reason: .downtime(bedtime.id), windowStart: tonight, calendar: utc))
+    }
+
     @Test func oneMoreMinuteForDowntimeRunsPastMidnight() {
         let bedtime = DowntimeWindow(name: "Bedtime", startMinute: 21 * 60, endMinute: 8 * 60)
         let policy = Policy(kidID: kid, downtime: [bedtime])
