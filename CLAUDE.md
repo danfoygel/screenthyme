@@ -134,14 +134,17 @@ xcrun devicectl device process launch --device <udid> --terminate-existing com.d
 
 - **Never push more work to a merged PR's branch: a merged PR can't be updated.** Check first
   (`gh pr view <n> --json state`); once it's merged, branch from the latest `main` and open a new PR.
-- Claude reviews each PR when it's opened (`.github/workflows/claude-review.yml`): inline comments and a
-  "🤖 Review (Claude)" summary. It reviews again two minutes after the last push (or on a `/review` comment), so
+- Claude reviews each PR when it's opened (`.github/workflows/claude-review.yml`, which calls
+  [bugflow](https://github.com/danfoygel/bugflow)'s review): inline comments and a "🤖 Review (Claude)" summary. It reviews again two minutes after the last push (or on a `/review` comment), so
   push the fixes for a review together; there's no need to ask for another.
 - Each review sets the "Claude review" status on the PR's head commit: success only for "looks good to merge". main's
   ruleset requires it, so auto-merge (`gh pr merge --auto --merge`, only when Dan asks) waits for a clean review.
 - The bug fixer's PRs carry the `fixer` label. After each review the workflow rates their risk (`risk-high` for
   anything that touches security, stored or synced data, or privacy, by path or Claude's reading; else `risk-low`)
   and merges a low-risk one whose review looks good. The `hold` label stops that. Other PRs never merge by themselves.
+- bugflow's triage, fixer and review read `.github/bugflow.json` (the fixer's verify commands, the high-risk paths
+  and names) and `.github/bugflow.md` (notes for each prompt) from main. A change to the app's build, tests or
+  hazards changes them too.
 - The git hooks (`core.hooksPath` is `Tools/githooks`) refuse family names, UDIDs and conflict markers in commits,
   and a push to a merged PR. Fix the text; don't `--no-verify` past them.
 - Parallel sessions collide on counters. Bump `FamilyData.Snapshot.currentVersion` only after merging the latest
