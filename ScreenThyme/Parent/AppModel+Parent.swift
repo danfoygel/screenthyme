@@ -89,13 +89,19 @@ extension AppModel {
     }
 
     /// One at a time, each saved as soon as it's written. Not while the mirror is re-fetched: it can lack summaries
-    /// another phone wrote.
+    /// another phone wrote. Offline, it stops without putting the rest off.
     private func summarize(_ targets: [AppSummaries.Target]) async {
         guard let store, AppSummarizer.isAvailable else { return }
         for target in targets {
             guard !Task.isCancelled, !editsBlocked else { return }
-            guard data.appSummaries[target.id] == nil, let summary = await AppSummarizer.shared.summarize(target),
-                  data.appSummaries[target.id] == nil else { continue }
+            guard data.appSummaries[target.id] == nil else { continue }
+            let summary: AppSummary
+            switch await AppSummarizer.shared.summarize(target) {
+            case let .written(written): summary = written
+            case .skipped: continue
+            case .stopped: return
+            }
+            guard data.appSummaries[target.id] == nil else { continue }
             data.ingest(IngestBatch(appSummaries: [summary]))
             try? await PendingSaves.save([summary], to: store)
         }
