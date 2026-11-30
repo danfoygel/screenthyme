@@ -142,12 +142,16 @@ extension ScreenHelp {
                 ),
                 topic(
                     "About",
-                    "A sentence or two on what it is, written by Apple Intelligence on a parent's phone from the App "
-                        + "Store's description or the website's home page. It's written once and every phone in the "
-                        + "family shows it. It's missing until a parent's phone with Apple Intelligence writes it, and "
-                        + "for an app or website with nothing to go on.",
-                    "Below it: what kind it is, its bundle ID or web address, its category, when it was first seen, "
-                        + "and whether it's matched to the app scan."
+                    "First, a sentence or two on what it is, written by Apple Intelligence on a parent's phone from "
+                        + "the App Store's description or the website's home page. It's written once and every phone in "
+                        + "the family shows it. It's missing until a parent's phone with Apple Intelligence writes it, "
+                        + "and for an app or website with nothing to go on.",
+                    "Its kind, bundle ID or website, category, when it was first seen and whether it's matched to the "
+                        + "app scan.",
+                    "For an app in the App Store, its **age rating**, **price** and **developer** from the store, and "
+                        + "**Open in App Store** for its page there. The store's lookup doesn't say whether an app has "
+                        + "ads or in-app purchases; its page does. Websites, Apple's apps the store doesn't list and "
+                        + "the family's own apps have none of these."
                 ),
                 forParent
                     ? topic(
