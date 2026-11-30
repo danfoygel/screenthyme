@@ -315,7 +315,9 @@ struct AppDetailsView: View {
 
     @ViewBuilder
     private func aboutSection(_ details: AppDetails, data: AppDetailsData) -> some View {
-        Section("About") {
+        // Apps the App Store lists; not websites, Apple's apps it lacks, or the family's own.
+        let listing = details.usageItem.flatMap { $0.kind == .app ? AppCatalog.shared.listing(forBundle: $0.identifier) : nil }
+        Section {
             LabeledContent("Kind", value: item.kind.title)
             if let usageItem = details.usageItem {
                 LabeledContent(usageItem.kind == .domain ? "Website" : "Bundle ID") {
@@ -325,9 +327,25 @@ struct AppDetailsView: View {
             if let category = details.categoryName {
                 LabeledContent("Category", value: category)
             }
+            if let listing {
+                ForEach(listing.rows, id: \.label) { row in
+                    LabeledContent(row.label, value: row.value)
+                }
+            }
             let firstSeen = details.ids.compactMap { data.items[$0]?.firstSeen }.min() ?? item.firstSeen
             LabeledContent("First seen", value: firstSeen.formatted(date: .abbreviated, time: .omitted))
             LabeledContent("Matched to app scan", value: details.tokenItem != nil && details.usageItem != nil ? "Yes" : "No")
+            if let url = listing?.url {
+                Link(destination: url) {
+                    Label("Open in App Store", systemImage: "arrow.up.forward.app")
+                }
+            }
+        } header: {
+            Text("About")
+        } footer: {
+            if listing != nil {
+                Text("Age rating, price and developer are the App Store's. It doesn't say whether an app shows ads or sells in-app purchases: its page in the App Store does.")
+            }
         }
     }
 

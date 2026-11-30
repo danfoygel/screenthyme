@@ -1,0 +1,45 @@
+import Foundation
+import Testing
+@testable import ThymeCore
+
+struct AppStoreListingTests {
+    @Test func aLookupGivesTheNameIconAndListing() throws {
+        let json = """
+        {"resultCount": 1, "results": [{"trackName": "Example Puzzles", "bundleId": "com.example.puzzles",
+          "artworkUrl60": "https://is1-ssl.mzstatic.com/image/thumb/a/60x60bb.jpg",
+          "trackViewUrl": "https://apps.apple.com/us/app/example-puzzles/id123456789?uo=4",
+          "contentAdvisoryRating": "9+", "formattedPrice": "$2.99", "price": 2.99, "artistName": "Example Games Inc.",
+          "primaryGenreName": "Games"}]}
+        """
+        let app = try #require(AppStoreLookup.firstApp(in: Data(json.utf8)))
+        #expect(app.trackName == "Example Puzzles")
+        #expect(app.icon?.absoluteString == "https://is1-ssl.mzstatic.com/image/thumb/a/60x60bb.jpg")
+        #expect(app.listing == AppStoreListing(url: URL(string: "https://apps.apple.com/us/app/example-puzzles/id123456789"),
+                                               ageRating: "9+", price: "$2.99", developer: "Example Games Inc."))
+        #expect(app.listing.rows == [
+            .init(label: "Age rating", value: "9+"),
+            .init(label: "Price", value: "$2.99"),
+            .init(label: "Developer", value: "Example Games Inc."),
+        ])
+    }
+
+    @Test func missingAndBlankFieldsLeaveTheirRowsOut() throws {
+        let json = """
+        {"results": [{"trackName": "Bare", "contentAdvisoryRating": " ", "price": 0, "trackViewUrl": "not a url"}]}
+        """
+        let listing = try #require(AppStoreLookup.firstApp(in: Data(json.utf8))).listing
+        #expect(listing.url == nil)
+        #expect(listing.rows == [.init(label: "Price", value: "Free")])
+    }
+
+    @Test func anUnknownBundleOrABadResponseHasNoApp() {
+        #expect(AppStoreLookup.firstApp(in: Data(#"{"resultCount": 0, "results": []}"#.utf8)) == nil)
+        #expect(AppStoreLookup.firstApp(in: Data("<html>busy</html>".utf8)) == nil)
+    }
+
+    @Test func aCachedListingRoundTrips() throws {
+        let listing = AppStoreListing(url: URL(string: "https://apps.apple.com/us/app/x/id1"), ageRating: "4+", price: "Free")
+        let decoded = try JSONDecoder().decode(AppStoreListing.self, from: JSONEncoder().encode(listing))
+        #expect(decoded == listing)
+    }
+}

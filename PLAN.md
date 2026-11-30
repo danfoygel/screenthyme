@@ -181,7 +181,9 @@ Apple's Screen Time.
 
 - Items from Apple's data have bundle IDs or domains. Parents' and kids' phones name apps from the App Store's public
   lookup (`itunes.apple.com/lookup?bundleId=`, cached in `app-catalog.json`) or `BuiltInApps`, with icons; websites
-  get their site icons. Nicknames override.
+  get their site icons. Nicknames override. The cache also keeps each app's listing (`AppStoreListing`: age rating,
+  price, developer, store link) for its details screen's About section; an entry cached without one is looked up
+  again. The lookup has no field for ads or in-app purchases.
 - **Parents' names** (`AppNames`, one record per family, set on an app's details screen) override Apple's everywhere:
   parents' and kids' screens, alert text and the block page. They're keyed by kind and identifier, so one name covers
   that app for every kid; a scanned item goes by its match's. Phones apply them to items as nicknames when they read
