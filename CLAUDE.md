@@ -241,7 +241,7 @@ xcrun devicectl device process launch --device <udid> --terminate-existing com.d
   `.bugButton(help:)` beside its `navigationTitle` (`import BugFilerUI`), with its help (a `ScreenHelp` static in
   `ScreenThyme/Help/`) for the question mark beside the bug; a change to a screen's controls changes its help too.
 - **BugFiler** is a private package (github.com/danfoygel/bugfiler, its own repository at `~/Dev/bugfiler`), at one
-  version (up to the next minor, `0.1.x`) in both `project.yml` and `ThymeBugs/Package.swift`: change both together.
+  version (up to the next minor, `0.3.x`) in both `project.yml` and `ThymeBugs/Package.swift`: change both together.
   SwiftPM fetches it with this Mac's git credentials. A change to BugFiler is released there as a tagged version, then
   both move to it.
 - A parent's mirror (`FamilyData`) carries a snapshot version: bump it when stored types change. Phones then decode
