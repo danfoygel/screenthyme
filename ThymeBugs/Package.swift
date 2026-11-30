@@ -13,7 +13,7 @@ let package = Package(
     dependencies: [
         .package(path: "../ThymeKit"),
         // Private. Fixes within 0.3 only, so every build and worktree gets the same API; project.yml asks the same.
-        .package(url: "https://github.com/danfoygel/bugfiler", .upToNextMinor(from: "0.3.0")),
+        .package(url: "https://github.com/danfoygel/bugfiler", .upToNextMinor(from: "0.4.0")),
     ],
     targets: [
         .target(name: "ThymeBugs", dependencies: [.product(name: "ThymeCore", package: "ThymeKit"),

@@ -1042,14 +1042,19 @@ are in the `ThymeBugs` package, apart from ThymeKit, which stays free of BugFile
     reporter, screenshots, log, uploads (as their `?raw=true` addresses), issue, error and fix carry over; the kid's
     id goes in `userInfo` and the phone's id is kept as `deviceID`.
 - **Closed:** when an issue is closed, the phone that filed it gets a push quoting the reporter's first line and
-  saying whether it was fixed (closed as completed; for an idea "done", for a question "answered") or closed without
-  a fix (not planned, a duplicate). A workflow in the bug repository sends it to APNs (`Tools/BugPush`, BugFiler's
+  saying whether a fix is on the way (closed as completed: "It will be fixed in the next update"; for an idea "on the
+  way", for a question "answered") or it was closed without a fix (not planned, a duplicate). A workflow in the bug repository sends it to APNs (`Tools/BugPush`, BugFiler's
   `notify-closed`, with the family's APNs key as secrets).
   - **The push target** (device token, topic, environment) is in each issue's marker. When the phone's token
     changes, BugFiler rewrites its open issues' markers.
   - **Older issues** name only the phone: the workflow reads its token from `phones/<id>.json`, where older builds
     saved it. The phone's id (`bugReportPhoneID`) is unchanged, so those still match.
-  - The phone also looks its issues up (at most every 30 minutes, or on pull to refresh) to show "Fixed" or "Closed".
+  - The phone also looks its issues up (at most every 30 minutes, or on pull to refresh) to show "Fix coming",
+    "Fixed" or "Closed".
+  - **On the phone:** a fixed report says "Fix coming" until the phone runs a build containing the fix, then "Fixed",
+    with a "Fixed in this update" banner (BugFiler 0.4.0). The build's newest main commit date (`AppBuild.mainDate`,
+    from "Stamp the build") is compared with when the fix reached main: bugflow's "✅ Fixed" comment says, else the
+    issue's closing time. The parent's Alerts › Bugs compares the family's issues with the parent's own build.
 - **The family's list:** a parent's Alerts › Bugs (§15.18) lists every family phone's issues (`BugFiler.issues`, pull
   requests left out), with the triage labels as a status ("Triaged: fix planned", "Being fixed", "Fix ready for
   review"), and this phone's reports still waiting. A kid's phone lists only its own, under Report a problem.

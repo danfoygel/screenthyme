@@ -8,7 +8,8 @@ import UIKit
 /// This phone's bug reports, a kid's or a parent's (PLAN.md §18), filed by BugFiler as issues in the family's private
 /// GitHub repository (`IssueTracker`). Reports wait in Application Support until then, and are sent again at every
 /// launch and background refresh. When one is closed, the repository's workflow (`Tools/BugPush`) pushes a
-/// notification to this phone, named in the issue's marker.
+/// notification to this phone, named in the issue's marker. A fixed one says "Fix coming" until this phone runs a
+/// build with the fix, then "Fixed", with a banner.
 extension AppModel {
     /// Names this phone in its bug reports, its build (`PhoneBuild`) and, on a parent's phone, `ParentPhone`. Kept
     /// under the bug reports' old key, so the push workflow still finds older issues' `phones/<id>.json`.
@@ -51,6 +52,9 @@ extension AppModel {
     func setUpBugFiler() {
         let filer = bugFiler
         filer.notifiesWhenClosed = true
+        // The newest commit of main this build has (project.yml's "Stamp the build"), for whether a fix is on it.
+        let stamp = ThymeCore.AppBuild.current
+        filer.build = stamp.mainDate.map { BugFilerCore.AppBuild(mainCommit: stamp.mainCommit, mainCommitDate: $0) }
         filer.notSetUp = "Waiting for a parent to set up bug reports"
         filer.reporter = { [unowned self] in bugReporter.name }
         filer.userInfo = { [unowned self] in bugReporter.kidID.map { [BugReports.kidIDKey: $0.uuidString] } ?? [:] }
@@ -77,6 +81,8 @@ extension AppModel {
             case let .resolved(report):
                 let how = report.resolution == .fixed ? "fixed" : "closed"
                 try? AppGroup.journal.append(.note("bug report \(how): issue \(report.issueURL?.lastPathComponent ?? "?")"))
+            case let .installed(report):
+                try? AppGroup.journal.append(.note("bug report's fix on this build: issue \(report.issueURL?.lastPathComponent ?? "?")"))
             }
         }
     }
@@ -115,7 +121,7 @@ extension AppModel {
             .init("Phone's role", config.role.rawValue + (config.testMode ? " (test mode)" : "")),
         ]
         // The version never changes between development builds; the build stamp tells them apart.
-        let build = AppBuild.current
+        let build = ThymeCore.AppBuild.current
         if build.builtAt > .distantPast { details.append(.init("Built", build.builtAt.formatted(format))) }
         if let commit = build.commit {
             // A branch's build names the newest commit of main it has too.
