@@ -31,6 +31,7 @@ struct IngestBatch: Sendable {
     var appLookChanges: [AppLookChange] = []
     var parentPhones: [ParentPhone] = []
     var phoneBuilds: [PhoneBuild] = []
+    var appSummaries: [AppSummary] = []
     var deletedRecordNames: [String] = []
     /// The fetched records as CloudKit sent them, for the mirror's `RawRecordLog`.
     var raw: [RawRecord] = []
@@ -76,6 +77,7 @@ struct IngestBatch: Sendable {
         case AppLookChange.recordType: AppLookChange.decode(payload: payload).map { appLookChanges.append($0) }
         case ParentPhone.recordType: ParentPhone.decode(payload: payload).map { parentPhones.append($0) }
         case PhoneBuild.recordType: PhoneBuild.decode(payload: payload).map { phoneBuilds.append($0) }
+        case AppSummary.recordType: AppSummary.decode(payload: payload).map { appSummaries.append($0) }
         default: break
         }
     }
@@ -117,6 +119,7 @@ struct IngestBatch: Sendable {
         appLookChanges += other.appLookChanges
         parentPhones += other.parentPhones
         phoneBuilds += other.phoneBuilds
+        appSummaries += other.appSummaries
         deletedRecordNames += other.deletedRecordNames
         raw += other.raw
     }
@@ -128,7 +131,7 @@ struct IngestBatch: Sendable {
             && extraMinutes.isEmpty && limitsReached.isEmpty && linkKeys.isEmpty && placeEvents.isEmpty && familyPlaces.isEmpty
             && appIcons.isEmpty && receipts.isEmpty
             && appNames.isEmpty && appLookChanges.isEmpty && parentPhones.isEmpty
-            && phoneBuilds.isEmpty
+            && phoneBuilds.isEmpty && appSummaries.isEmpty
             && deletedRecordNames.isEmpty && raw.isEmpty
     }
 }
@@ -141,7 +144,7 @@ final class FamilyData {
     private struct Snapshot: Codable {
         /// Bump when stored types change: a snapshot of another version (or an unreadable one) is rebuilt from the
         /// raw records (`rebuildLocally`), or when those aren't whole, fetched again from scratch, shown meanwhile.
-        static let currentVersion = 22
+        static let currentVersion = 23
         var version = currentVersion
         var kids: [UUID: Kid] = [:]
         var items: [UUID: TrackedItem] = [:]
@@ -170,6 +173,9 @@ final class FamilyData {
         var parentPhones: [UUID: ParentPhone]?
         /// Each family phone's build, by phone id (`BuildCheck`). Optional, so an older snapshot still opens.
         var phoneBuilds: [UUID: PhoneBuild]?
+        /// What each app and website is, written by Apple Intelligence (`AppSummary`), by record id. Optional, so an
+        /// older snapshot still opens.
+        var appSummaries: [UUID: AppSummary]?
         /// Where builds before link-key.json kept the nearby link's secret; read once, to move it.
         var linkKey: LinkKey?
         /// A full re-fetch under way (`isRebuilding`), kept so that a relaunch resumes it.
@@ -227,6 +233,8 @@ final class FamilyData {
     var parentPhones: [UUID: ParentPhone] { snapshot.parentPhones ?? [:] }
     /// Each family phone's build, by phone id, this phone's own included.
     var phoneBuilds: [UUID: PhoneBuild] { snapshot.phoneBuilds ?? [:] }
+    /// What each app and website is, for every kid, by record id (`AppSummary.id(for:items:)`).
+    var appSummaries: [UUID: AppSummary] { snapshot.appSummaries ?? [:] }
     /// "One more minute" taken on kids' block pages.
     var extraMinutes: [UUID: ExtraMinuteUse] { snapshot.extraMinutes }
     /// Limits used up on kids' phones.
@@ -420,6 +428,9 @@ final class FamilyData {
         }
         for build in batch.phoneBuilds where build.seenAt >= (snapshot.phoneBuilds?[build.id]?.seenAt ?? .distantPast) {
             snapshot.phoneBuilds = (snapshot.phoneBuilds ?? [:]).merging([build.id: build]) { _, new in new }
+        }
+        for summary in batch.appSummaries where summary.madeAt >= (appSummaries[summary.id]?.madeAt ?? .distantPast) {
+            snapshot.appSummaries = appSummaries.merging([summary.id: summary]) { _, new in new }
         }
         for heartbeat in batch.heartbeats where heartbeat.at > (snapshot.heartbeats[heartbeat.kidID]?.at ?? .distantPast) {
             snapshot.heartbeats[heartbeat.kidID] = heartbeat

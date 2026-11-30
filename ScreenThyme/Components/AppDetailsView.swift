@@ -80,6 +80,7 @@ struct AppDetailsView: View {
             AppLookSheet(item: shown, items: data.items)
         }
         .task { if model.isKid { loadKid() } }
+        .task(id: shown.id) { if model.isParent { await model.summarize(details.usageItem ?? shown) } }
         .refreshable {
             if model.isKid { loadKid() } else { await model.refresh() }
         }
@@ -315,9 +316,14 @@ struct AppDetailsView: View {
 
     @ViewBuilder
     private func aboutSection(_ details: AppDetails, data: AppDetailsData) -> some View {
+        let summary = AppSummary.id(for: details.usageItem ?? details.tokenItem ?? item, items: data.items)
+            .flatMap { model.data.appSummaries[$0] }
         // Apps the App Store lists; not websites, Apple's apps it lacks, or the family's own.
         let listing = details.usageItem.flatMap { $0.kind == .app ? AppCatalog.shared.listing(forBundle: $0.identifier) : nil }
         Section {
+            if let text = summary?.text {
+                Text(text)
+            }
             LabeledContent("Kind", value: item.kind.title)
             if let usageItem = details.usageItem {
                 LabeledContent(usageItem.kind == .domain ? "Website" : "Bundle ID") {
@@ -343,8 +349,17 @@ struct AppDetailsView: View {
         } header: {
             Text("About")
         } footer: {
-            if listing != nil {
-                Text("Age rating, price and developer are the App Store's. It doesn't say whether an app shows ads or sells in-app purchases: its page in the App Store does.")
+            let summarized = summary?.text != nil
+            if summarized || listing != nil {
+                VStack(alignment: .leading, spacing: 4) {
+                    if let summary, summarized {
+                        Text(summary.origin == .appStore ? "Summary written by Apple Intelligence from the App Store's description."
+                             : "Summary written by Apple Intelligence from the website's home page.")
+                    }
+                    if listing != nil {
+                        Text("Age rating, price and developer are the App Store's. It doesn't say whether an app shows ads or sells in-app purchases: its page in the App Store does.")
+                    }
+                }
             }
         }
     }

@@ -24,10 +24,13 @@ public struct ParentPhone: Codable, Sendable, Hashable, Identifiable {
     public var notifications: PermissionState?
     /// Saved in single-phone test mode.
     public var isTest: Bool
+    /// Apple Intelligence is on, so it can write the family's app and website summaries (`AppSummaries.isWriter`).
+    public var writesSummaries: Bool
 
     public init(id: UUID, name: String, deviceModel: String, appVersion: String, at: Date, batteryLevel: Double? = nil,
                 lowPowerMode: Bool? = nil, lastSyncAt: Date? = nil, pendingSaves: Int = 0,
-                nearbyKids: [UUID] = [], notifications: PermissionState? = nil, isTest: Bool = false) {
+                nearbyKids: [UUID] = [], notifications: PermissionState? = nil, isTest: Bool = false,
+                writesSummaries: Bool = false) {
         self.id = id
         self.name = name
         self.deviceModel = deviceModel
@@ -40,6 +43,7 @@ public struct ParentPhone: Codable, Sendable, Hashable, Identifiable {
         self.nearbyKids = nearbyKids
         self.notifications = notifications
         self.isTest = isTest
+        self.writesSummaries = writesSummaries
     }
 
     /// Fields added later still decode when missing.
@@ -57,6 +61,7 @@ public struct ParentPhone: Codable, Sendable, Hashable, Identifiable {
         nearbyKids = try container.decodeIfPresent([UUID].self, forKey: .nearbyKids) ?? []
         notifications = try container.decodeIfPresent(PermissionState.self, forKey: .notifications)
         isTest = try container.decodeIfPresent(Bool.self, forKey: .isTest) ?? false
+        writesSummaries = try container.decodeIfPresent(Bool.self, forKey: .writesSummaries) ?? false
     }
 
     /// Its name, or "A parent" when none was set.
@@ -91,6 +96,7 @@ public struct ParentPhone: Codable, Sendable, Hashable, Identifiable {
             || step(batteryLevel) != step(saved.batteryLevel) || lowPowerMode != saved.lowPowerMode
             || pendingSaves != saved.pendingSaves
             || Set(nearbyKids) != Set(saved.nearbyKids) || notifications != saved.notifications || isTest != saved.isTest
+            || writesSummaries != saved.writesSummaries
             || (lastSyncAt == nil) != (saved.lastSyncAt == nil)
     }
 }
