@@ -71,6 +71,42 @@ extension AppModel {
         } catch { show(error) }
     }
 
+    // MARK: - Summaries
+
+    /// Writes the family's summary of the item's app or website when it has none (its details screen is open), on a
+    /// parent's phone with Apple Intelligence.
+    func summarize(_ item: TrackedItem) async {
+        guard isParent, let target = AppSummaries.Target(item, items: data.items) else { return }
+        await summarize([target])
+    }
+
+    /// Writes summaries for the apps and websites that have none, newest first, when this is the parent's phone that
+    /// writes them (`AppSummaries.isWriter`): one phone does it, and every phone shows what it wrote.
+    func summarizeNewApps() async {
+        guard isParent, AppSummarizer.isAvailable,
+              AppSummaries.isWriter(thisPhone: AppModel.phoneID, phones: data.parentPhones.values, now: Date()) else { return }
+        await summarize(AppSummaries.needed(data.items.values, have: { data.appSummaries[$0] != nil }))
+    }
+
+    /// One at a time, each saved as soon as it's written. Not while the mirror is re-fetched: it can lack summaries
+    /// another phone wrote. Offline, it stops without putting the rest off.
+    private func summarize(_ targets: [AppSummaries.Target]) async {
+        guard let store, AppSummarizer.isAvailable else { return }
+        for target in targets {
+            guard !Task.isCancelled, !editsBlocked else { return }
+            guard data.appSummaries[target.id] == nil else { continue }
+            let summary: AppSummary
+            switch await AppSummarizer.shared.summarize(target) {
+            case let .written(written): summary = written
+            case .skipped: continue
+            case .stopped: return
+            }
+            guard data.appSummaries[target.id] == nil else { continue }
+            data.ingest(IngestBatch(appSummaries: [summary]))
+            try? await PendingSaves.save([summary], to: store)
+        }
+    }
+
     func save(_ rule: Rule) async {
         guard !refuseWhileRebuilding() else { return }
         data.ingest(IngestBatch(rules: [rule]))
@@ -278,22 +314,6 @@ extension AppModel {
         do { try await publishRuleSet(for: rule.kidID) } catch { show(error) }
     }
 
-    /// Apps used on the kid's phone lately that no scanned app is matched to (`TokenMatching.unmatched`), newest first:
-    /// those the next import of Apple's lists may match, and those not installed. None before the phone's first import
-    /// (its latest heartbeat says when).
-    func unmatchedApps(for kid: Kid) -> TokenMatching.Unmatched {
-        guard let last = data.heartbeats[kid.id]?.lastTokenPairing else { return TokenMatching.Unmatched() }
-        let today = DayKey(Date())
-        let items = data.items(for: kid.id)
-        // Not those whose use is Safari's on their website: they aren't installed, so no scan lists them.
-        let used = Set((0..<TokenMatching.days).flatMap { data.samples(kid: kid.id, day: today.adding(days: -$0)) }.map(\.itemID))
-            .subtracting(data.webMirrored(kid: kid.id, items: items, today: today))
-        var unmatched = TokenMatching.unmatched(Array(items.values), lastImport: last, used: used)
-        unmatched.toMatch.sort { $0.firstSeen > $1.firstSeen }
-        unmatched.toScan.sort { $0.firstSeen > $1.firstSeen }
-        return unmatched
-    }
-
     /// The kid phone's charge from its heartbeat or its energy reports, whichever came last.
     func battery(for kid: Kid) -> BatteryReading? {
         BatteryReading.latest(heartbeat: data.heartbeats[kid.id], reports: data.energyReports(for: kid.id))
@@ -385,7 +405,7 @@ extension AppModel {
                     at: now, batteryLevel: EnergyMeter.batteryLevel(), lowPowerMode: DevicePermissions.lowPowerMode,
                     lastSyncAt: lastSyncAt, pendingSaves: PendingSaves.count,
                     nearbyKids: nearby.peers.compactMap(\.hello.kidID), notifications: notifications,
-                    isTest: config.testMode)
+                    isTest: config.testMode, writesSummaries: AppSummarizer.isAvailable)
     }
 
     /// Saves this phone's status for the other parent's Settings, after a refresh, when something shown changed or
@@ -447,10 +467,11 @@ extension FamilyData {
         return storedPolicy(for: kid, at: day.end().addingTimeInterval(-1)) ?? policy(for: kid)
     }
 
-    /// A kid's apps whose use in the week to `today` was Safari's on their website (`WebMirror`), from the kid's samples.
+    /// A kid's apps whose use in the week to `today` was their website's (`WebMirror`), from the kid's samples and the
+    /// last import of Apple's apps list its heartbeat gives.
     func webMirrored(kid: UUID, items: [UUID: TrackedItem], today: DayKey) -> Set<UUID> {
         var mirror = WebMirror()
         for days in 0..<WebMirror.days { mirror.add(samples(kid: kid, day: today.adding(days: -days)), items: items) }
-        return mirror.mirrored(items: items, today: today)
+        return mirror.mirrored(items: items, today: today, lastImport: heartbeats[kid]?.lastTokenPairing)
     }
 }

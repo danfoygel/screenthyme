@@ -88,8 +88,6 @@ extension ScreenHelp {
                 "More",
                 "**Day timeline**, **Time by category** and **Pickups and notifications** show the day other ways. "
                     + "**Change history** lists every change to this kid's Screen Time.",
-                "**Not installed** lists apps Apple counted time for that aren't on the phone, usually because the "
-                    + "time was on their website. Limit or block the website instead.",
                 "**Rules and health** opens this kid's Screen Time, phone health and alert rules."
             ),
         ]

@@ -22,6 +22,15 @@ struct ParentRootView: View {
                 try? await Task.sleep(for: .seconds(30))
             }
         }
+        // Summaries of the apps and websites that have none (`AppSummary`), when this phone writes them; apart from
+        // the poll above, which a summary's page load and Apple Intelligence would hold up.
+        .task {
+            while !Task.isCancelled {
+                try? await Task.sleep(for: .seconds(15))
+                await model.summarizeNewApps()
+                try? await Task.sleep(for: .seconds(45))
+            }
+        }
     }
 }
 
@@ -256,16 +265,6 @@ struct KidDayView: View {
                     Text("Uncounted apps are left out of the day's total. Their time still shows under each one.")
                 }
             }
-            let unmatched = model.unmatchedApps(for: kid)
-            if !unmatched.toScan.isEmpty {
-                Section {
-                    UnmatchedNames(items: unmatched.toScan)
-                } header: {
-                    Text("Not installed")
-                } footer: {
-                    Text("Apple counted time under these apps this week, but they aren't installed on \(kid.displayName)'s phone: Apple also files time on an app's website under the app. Limit or block the website instead. Downtime and limits on their category or on all apps cover them too.")
-                }
-            }
             Section {
                 NavigationLink { KidTimelineView(source: .family(kid), day: day) } label: {
                     Label("Day timeline", systemImage: "calendar.day.timeline.left")
@@ -369,18 +368,6 @@ struct KidDayView: View {
     }
 }
 
-/// The first few of a kid's unmatched apps, then how many more.
-private struct UnmatchedNames: View {
-    let items: [TrackedItem]
-
-    var body: some View {
-        ForEach(items.prefix(5)) { item in ItemName(item: item).font(.subheadline) }
-        if items.count > 5 {
-            Text("and \(items.count - 5) more").font(.subheadline).foregroundStyle(.secondary)
-        }
-    }
-}
-
 /// How parents' phones mark a kid's approval of their own request (PLAN.md §15.11).
 enum SelfApproval {
     static let background = Color.orange.opacity(0.15)
@@ -452,6 +439,10 @@ struct RequestRow: View {
                 Text("\(kid) asks for this app to be Always Allowed: it would work during Downtime and over limits.")
             } else {
                 Text("\(kid) asks for \(ShieldContext.describe(minutes: request.minutes)) \(reason)\(forItemOnly(item)).")
+                if let apps = Self.limitApps(request.reason, itemID: request.itemID,
+                                             policy: model.data.policy(for: request.kidID), items: model.data.items) {
+                    Text("Limit covers: \(apps)").font(.subheadline).foregroundStyle(.secondary)
+                }
             }
             if let note = request.note {
                 Text("\u{201C}\(note)\u{201D}").italic()
@@ -495,13 +486,22 @@ struct RequestRow: View {
     static func describe(_ reason: BlockReason, itemID: UUID?, policy: Policy) -> String {
         switch reason {
         case let .downtime(id):
-            let name = policy.downtime.first { $0.id == id }?.name ?? "Downtime"
+            let name = policy.anyDowntime(id)?.name ?? "Downtime"
             return itemID == nil ? "during \(name), for the whole phone" : "during \(name)"
-        case let .limit(id): return "over the \(policy.limits.first { $0.id == id }?.name ?? "time") limit"
+        case let .limit(id): return policy.anyLimit(id).map { "over the \($0.name) limit" } ?? "over a deleted limit"
         case .blocked: return "for a blocked app"
         case .breakTime: return itemID == nil ? "during a break, for the whole phone" : "during a break"
         case .alwaysAllow: return "to always allow it"
         }
+    }
+
+    /// For more time on a whole limit (no app named): what the limit covers, "Games, YouTube and 2 more". Nil for
+    /// anything else, or a limit deleted since.
+    static func limitApps(_ reason: BlockReason, itemID: UUID?, policy: Policy, items: [UUID: TrackedItem]) -> String? {
+        guard itemID == nil, case let .limit(id) = reason, let limit = policy.anyLimit(id) else { return nil }
+        if limit.allApps { return "All apps and websites" }
+        let names = PolicyView.names(limit.items, items: items, groups: policy.groups)
+        return names.isEmpty ? nil : names
     }
 
     private func answer(_ approved: Bool, _ minutes: Int?) {

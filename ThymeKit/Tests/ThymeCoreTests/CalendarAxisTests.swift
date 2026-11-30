@@ -33,6 +33,11 @@ struct CalendarAxisTests {
         let keep = [kept(at(9, 0), at(9, 10)), kept(at(10, 0), at(10, 10))]
         #expect(CalendarAxis(day: day, scale: 120, keep: keep).breaks.count == 2)
         #expect(CalendarAxis(day: day, scale: 960, keep: keep).breaks.count == 3)
+        // At the closest zoom the margins stay 5 minutes and a cut at least 20, so the tape cuts the same.
+        let closest = CalendarAxis(day: day, scale: 3840, keep: keep)
+        #expect(closest.breaks.map(\.interval) == [DateInterval(start: at(0, 0), end: at(8, 55)),
+                                                   DateInterval(start: at(9, 15), end: at(9, 55)),
+                                                   DateInterval(start: at(10, 15), end: at(24, 0))])
     }
 
     @Test func nothingKeptIsTheWholeDay() {
@@ -58,6 +63,10 @@ struct CalendarAxisTests {
         let whole = CalendarAxis(day: day, scale: 30, keep: [])
         #expect(whole.ticks(spacing: 24).count == 25)
         let close = CalendarAxis(day: day, scale: 960, keep: [])
-        #expect(close.ticks(spacing: 24).count == 24 * 12 + 1)
+        #expect(close.ticks(spacing: 24).count == 24 * 30 + 1)
+        // Zoomed all the way in, every minute is labelled.
+        let closest = CalendarAxis(day: day, scale: 3840, keep: [kept(at(7, 20), at(7, 25))])
+        #expect(closest.ticks(spacing: 24).filter { $0 >= at(7, 20) && $0 <= at(7, 25) }
+            == (20...25).map { at(7, $0) })
     }
 }

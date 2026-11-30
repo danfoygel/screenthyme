@@ -19,7 +19,8 @@ struct UsageCalendar: View {
     /// Points per hour; pinching changes it.
     @Binding var scale: Double
 
-    static let scales: ClosedRange<Double> = 30...960
+    /// Up to 64 points a minute, so a minute's lanes are tall enough to read.
+    static let scales: ClosedRange<Double> = 30...3840
     static let shortUse = CalendarLayout.shortUse
 
     @State private var selected: CalendarPiece?

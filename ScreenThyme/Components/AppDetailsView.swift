@@ -13,6 +13,8 @@ struct AppDetailsView: View {
     @State private var kidData: AppDetailsData?
     /// Counts the kid's phone's loads, so the heat map is built again after each.
     @State private var kidLoads = 0
+    /// Parents' phones: the sheet for the app's name and icon, from the pencil beside its name.
+    @State private var editingName = false
 
     var body: some View {
         let data = model.isParent ? AppDetailsData.parent(model.data, kid: item.kidID) : kidData ?? .empty
@@ -22,7 +24,18 @@ struct AppDetailsView: View {
         let shown = details.tokenItem ?? item
         List {
             Section {
-                ItemName(item: shown).font(.title3.weight(.semibold))
+                HStack {
+                    // A kid's token label can draw nothing on a parent's phone: there, the name as text.
+                    ItemName(item: shown, name: model.isParent ? AppCatalog.shared.name(of: shown, in: data.items) ?? item.displayName : nil)
+                        .font(.title3.weight(.semibold))
+                    if model.isParent {
+                        Spacer()
+                        Button { editingName = true } label: {
+                            Image(systemName: "pencil").accessibilityLabel("Edit name and icon")
+                        }
+                        .buttonStyle(.borderless)
+                    }
+                }
                 StatusRow(status: data.hasPolicy ? data.plan.map { details.status(in: $0, policy: data.policy) } : nil,
                           hasPolicy: data.hasPolicy)
             } footer: {
@@ -31,10 +44,6 @@ struct AppDetailsView: View {
                 } else if details.tokenItem == nil {
                     Text("Not matched to the app scan yet, so ScreenThyme can block it only through its category or Downtime for the whole phone.")
                 }
-            }
-            if model.isParent {
-                AppNameSection(item: shown, items: data.items)
-                AppIconSection(item: shown, items: data.items)
             }
             usageSection(usage, details: details, data: data, name: AppCatalog.shared.name(of: shown, in: data.items))
             if model.isParent {
@@ -67,7 +76,11 @@ struct AppDetailsView: View {
         .navigationTitle(AppCatalog.shared.name(of: shown, in: data.items) ?? item.displayName)
         .navigationBarTitleDisplayMode(.inline)
         .bugButton(help: .appDetails(forParent: model.isParent))
+        .sheet(isPresented: $editingName) {
+            AppLookSheet(item: shown, items: data.items)
+        }
         .task { if model.isKid { loadKid() } }
+        .task(id: shown.id) { if model.isParent { await model.summarize(details.usageItem ?? shown) } }
         .refreshable {
             if model.isKid { loadKid() } else { await model.refresh() }
         }
@@ -303,7 +316,14 @@ struct AppDetailsView: View {
 
     @ViewBuilder
     private func aboutSection(_ details: AppDetails, data: AppDetailsData) -> some View {
-        Section("About") {
+        let summary = AppSummary.id(for: details.usageItem ?? details.tokenItem ?? item, items: data.items)
+            .flatMap { model.data.appSummaries[$0] }
+        // Apps the App Store lists; not websites, Apple's apps it lacks, or the family's own.
+        let listing = details.usageItem.flatMap { $0.kind == .app ? AppCatalog.shared.listing(forBundle: $0.identifier) : nil }
+        Section {
+            if let text = summary?.text {
+                Text(text)
+            }
             LabeledContent("Kind", value: item.kind.title)
             if let usageItem = details.usageItem {
                 LabeledContent(usageItem.kind == .domain ? "Website" : "Bundle ID") {
@@ -313,9 +333,34 @@ struct AppDetailsView: View {
             if let category = details.categoryName {
                 LabeledContent("Category", value: category)
             }
+            if let listing {
+                ForEach(listing.rows, id: \.label) { row in
+                    LabeledContent(row.label, value: row.value)
+                }
+            }
             let firstSeen = details.ids.compactMap { data.items[$0]?.firstSeen }.min() ?? item.firstSeen
             LabeledContent("First seen", value: firstSeen.formatted(date: .abbreviated, time: .omitted))
             LabeledContent("Matched to app scan", value: details.tokenItem != nil && details.usageItem != nil ? "Yes" : "No")
+            if let url = listing?.url {
+                Link(destination: url) {
+                    Label("Open in App Store", systemImage: "arrow.up.forward.app")
+                }
+            }
+        } header: {
+            Text("About")
+        } footer: {
+            let summarized = summary?.text != nil
+            if summarized || listing != nil {
+                VStack(alignment: .leading, spacing: 4) {
+                    if let summary, summarized {
+                        Text(summary.origin == .appStore ? "Summary written by Apple Intelligence from the App Store's description."
+                             : "Summary written by Apple Intelligence from the website's home page.")
+                    }
+                    if listing != nil {
+                        Text("Age rating, price and developer are the App Store's. It doesn't say whether an app shows ads or sells in-app purchases: its page in the App Store does.")
+                    }
+                }
+            }
         }
     }
 
@@ -325,7 +370,7 @@ struct AppDetailsView: View {
         Format.minutes(Int((seconds / 60).rounded()))
     }
 
-    /// "Through Games", "Through Fun and Games"; nil when it names the app itself only.
+    /// "Through Games", "Through Fun and Games", each name once; nil when it names the app itself only.
     static func describe(_ via: [AppDetails.Via], details: AppDetails, data: AppDetailsData) -> String? {
         let names = via.compactMap { via -> String? in
             switch via {
@@ -335,9 +380,29 @@ struct AppDetailsView: View {
             case .everything: "everything"
             }
         }
-        guard !names.isEmpty else { return nil }
-        let list = names.count == 1 ? names[0] : names.dropLast().joined(separator: ", ") + " and " + names.last!
-        return via.contains(.item) ? "Itself and through \(list)" : "Through \(list)"
+        return AppDetails.through(names, itself: via.contains(.item))
+    }
+}
+
+/// A parent's name and icon for the app or website, from the pencil beside its name on the details screen.
+private struct AppLookSheet: View {
+    @Environment(\.dismiss) private var dismiss
+    let item: TrackedItem
+    let items: [UUID: TrackedItem]
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                AppNameSection(item: item, items: items)
+                AppIconSection(item: item, items: items)
+            }
+            .navigationTitle("Name and icon")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } }
+            }
+        }
+        .presentationDetents([.medium, .large])
     }
 }
 
@@ -426,6 +491,8 @@ private struct AppNameSection: View {
         }
         .onAppear { text = AppNames.fieldText(saved: saved, apple: appleName) }
         .onChange(of: focused) { _, isFocused in if !isFocused { save() } }
+        // Done, or a swipe down, closes the sheet with the field still focused.
+        .onDisappear { save() }
     }
 
     /// The App Store's name or the item's own, without a parent's (a scanned app's is its match's).

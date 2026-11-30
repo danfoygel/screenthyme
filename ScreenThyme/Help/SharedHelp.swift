@@ -131,7 +131,8 @@ extension ScreenHelp {
                 ),
                 topic(
                     "Rules",
-                    "**Groups** shows the groups and lists it's in: **Always Allowed**, **Uncounted**, **Blocked**. "
+                    "**Groups** shows the groups you made that hold it, and the lists it's in: **Always Allowed**, "
+                        + "**Uncounted**, **Blocked**. Its category is under **About**. "
                         + "\"Through…\" means it's in because of a group or its category.",
                     "**Downtime** and **Limits** list what covers it. Each limit shows the time used today across "
                         + "everything it counts, out of the limit plus any extra time given today.",
@@ -139,9 +140,23 @@ extension ScreenHelp {
                         + "their answers. Orange means it was self-approved, with no parent's answer. A request no "
                         + "one answered by midnight shows as expired."
                 ),
+                topic(
+                    "About",
+                    "First, a sentence or two on what it is, written by Apple Intelligence on a parent's phone from "
+                        + "the App Store's description or the website's home page. It's written once and every phone in "
+                        + "the family shows it. It's missing until a parent's phone with Apple Intelligence writes it, "
+                        + "and for an app or website with nothing to go on.",
+                    "Its kind, bundle ID or website, category, when it was first seen and whether it's matched to the "
+                        + "app scan.",
+                    "For an app in the App Store, its **age rating**, **price** and **developer** from the store, and "
+                        + "**Open in App Store** for its page there. The store's lookup doesn't say whether an app has "
+                        + "ads or in-app purchases; its page does. Websites, Apple's apps the store doesn't list and "
+                        + "the family's own apps have none of these."
+                ),
                 forParent
                     ? topic(
                         "What you can do",
+                        "The **pencil** beside its name edits its name and icon.",
                         "**Name** gives it a shorter name than Apple's (\"Gmail\" for \"Gmail - Email by Google\"): "
                             + "it starts as Apple's name, to edit. Every phone shows it, for every kid, the block page "
                             + "included. **Use Apple's name** (or clearing the field) takes it back.",

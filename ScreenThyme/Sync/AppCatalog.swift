@@ -18,6 +18,9 @@ final class AppCatalog {
     struct Entry: Codable {
         var name: String
         var icon: URL?
+        /// The app's App Store listing, for its details screen; nil for an entry not from the store, or one cached
+        /// before listings were kept (looked up again).
+        var store: AppStoreListing?
     }
 
     enum Icon {
@@ -86,6 +89,11 @@ final class AppCatalog {
         AppNames.shown(name(of: item, in: items), apple: appleName(of: item, in: items))
     }
 
+    /// The App Store listing of the app with this bundle ID; none for the family's own apps or one the store lacks.
+    func listing(forBundle bundle: String) -> AppStoreListing? {
+        Self.ownApps[bundle] == nil ? entries[bundle]?.store : nil
+    }
+
     func icon(for item: TrackedItem) -> Icon? {
         if let custom = customIcon(for: item) { return .image(custom) }
         switch item.kind {
@@ -131,7 +139,12 @@ final class AppCatalog {
     }
 
     private func lookUpApps(_ bundles: Set<String>) async {
-        let bundles = bundles.filter { entries[$0] == nil && !unknown.contains($0) }
+        // An entry cached before listings were kept is looked up again; ScreenThyme and the family's own apps aren't
+        // in the store.
+        let bundles = bundles.filter { bundle in
+            if bundle == Bundle.main.bundleIdentifier || Self.ownApps[bundle] != nil { return entries[bundle] == nil }
+            return entries[bundle]?.store == nil && !unknown.contains(bundle)
+        }
         guard !bundles.isEmpty else { return }
         for bundle in bundles {
             if bundle == Bundle.main.bundleIdentifier {
@@ -140,14 +153,14 @@ final class AppCatalog {
             }
             var components = URLComponents(string: "https://itunes.apple.com/lookup")!
             components.queryItems = [URLQueryItem(name: "bundleId", value: bundle)]
+            // A failed lookup keeps the entry already cached.
             guard let (data, _) = try? await URLSession.shared.data(from: components.url!),
-                  let found = (try? JSONDecoder().decode(Lookup.self, from: data))?.results.first else {
+                  let found = AppStoreLookup.firstApp(in: data) else {
                 unknown.insert(bundle)
                 continue
             }
             // The store says "Apple Music"; the phone says "Music".
-            entries[bundle] = Entry(name: BuiltInApps.names[bundle] ?? found.trackName,
-                                    icon: found.artworkUrl60.flatMap(URL.init(string:)))
+            entries[bundle] = Entry(name: BuiltInApps.names[bundle] ?? found.trackName, icon: found.icon, store: found.listing)
         }
         try? JSONEncoder().encode(entries.filter { Self.ownApps[$0.key] == nil }).write(to: url, options: .atomic)
     }
@@ -217,12 +230,4 @@ final class AppCatalog {
             (app.name, app.icon.flatMap { UIImage(contentsOfFile: folder.appending(path: $0).path) })
         }
     }()
-
-    private struct Lookup: Decodable {
-        struct App: Decodable {
-            var trackName: String
-            var artworkUrl60: String?
-        }
-        var results: [App]
-    }
 }

@@ -1,5 +1,6 @@
 import BugFilerUI
 import SwiftUI
+import ThymeBugs
 import ThymeCore
 
 /// The parent's Alerts tab in four parts (PLAN.md §15.18): Edits (every kid's change history), Requests (open ones to
@@ -220,8 +221,10 @@ struct AlertsView: View {
     @ViewBuilder private var alerts: some View {
         ForEach(alertRecords) { alert in
             VStack(alignment: .leading, spacing: 2) {
-                NewCaption(text: model.data.kids[alert.kidID]?.displayName ?? "", isNew: isNew(AlertFeedItem(at: alert.at)))
-                Text(alert.title).font(.headline)
+                let kidName = model.data.kids[alert.kidID]?.displayName
+                NewCaption(text: kidName ?? "", isNew: isNew(AlertFeedItem(at: alert.at)))
+                // The caption names the kid: the title needn't again ("New app", not "Kid: new app").
+                Text(DayEvents.alertTitle(alert.title, kidName: kidName)).font(.headline)
                 let item = alert.itemID.flatMap { model.data.items[$0] }
                 if let item, !alert.namesItem(ItemName.plainName(for: item)) {
                     ItemName(item: item)
@@ -410,6 +413,10 @@ private struct AnsweredRequestRow: View {
             Text(request.reason == .alwaysAllow ? "To always allow it"
                  : "More time " + RequestRow.describe(request.reason, itemID: request.itemID,
                                                       policy: model.data.policy(for: request.kidID)))
+            if let apps = RequestRow.limitApps(request.reason, itemID: request.itemID,
+                                               policy: model.data.policy(for: request.kidID), items: model.data.items) {
+                Text("Limit covers: \(apps)").font(.subheadline).foregroundStyle(.secondary)
+            }
             if let note = request.note { Text("\u{201C}\(note)\u{201D}").italic() }
             if let why = answer?.selfApproval { Text("Why: \u{201C}\(why)\u{201D}").italic().font(.subheadline) }
             if answer == nil {
@@ -462,6 +469,12 @@ private struct AlertsBugsList: View {
                         done: report.resolution == .fixed, url: report.issueURL, isNew: false)
                 }
             } else {
+                // Filed from this phone since the list was fetched: here at once, until the list has them.
+                ForEach(BugReports.unlisted(queue.reports, in: filer.issues)) { report in
+                    row(summary: filer.summary(of: report), by: model.bugReporter.name, at: report.at,
+                        status: filer.status(of: report), done: report.resolution == .fixed, url: report.issueURL,
+                        isNew: false)
+                }
                 ForEach(filer.issues) { issue in
                     let mine = queue.reports.contains { $0.id == issue.reportID }
                     row(summary: issue.summary, by: issue.reporter, at: issue.createdAt,

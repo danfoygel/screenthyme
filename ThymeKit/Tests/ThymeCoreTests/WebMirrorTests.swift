@@ -92,6 +92,43 @@ struct WebMirrorTests {
         #expect(decoded == mirror)
     }
 
+    /// Apple's apps list has every installed app: one with use, seen before the last import and still unmatched, isn't
+    /// installed, so its time was its website's even when little of it fell inside Safari's.
+    @Test func appsNoImportMatchedAreWebsites() {
+        let safari = app(WebMirror.browser)
+        let shop = app("com.example.shop")
+        let reddit = app("com.reddit.Reddit")
+        let photos = app("com.apple.mobileslideshow")
+        var scannedPhotos = TrackedItem(kidID: kid, kind: .app, identifier: TrackedItem.scannedPrefix + "p",
+                                        tokenData: Data([1]), firstSeen: today.start())
+        scannedPhotos.match = photos.id
+        var scannedSafari = TrackedItem(kidID: kid, kind: .app, identifier: TrackedItem.scannedPrefix + "s",
+                                        tokenData: Data([2]), firstSeen: today.start())
+        scannedSafari.match = safari.id
+        let lastImport = today.start().addingTimeInterval(3600)
+        var newApp = app("com.example.new")
+        newApp.firstSeen = lastImport.addingTimeInterval(60)
+        let items = Dictionary(uniqueKeysWithValues: [safari, shop, reddit, photos, scannedPhotos, scannedSafari, newApp]
+            .map { ($0.id, $0) })
+        var mirror = WebMirror()
+        // Every app's time is its own, outside Safari's: the overlap test finds none.
+        mirror.add([sample(shop, 100, minute: 0), sample(reddit, 100, minute: 2), sample(photos, 100, minute: 4),
+                    sample(newApp, 100, minute: 6), sample(safari, 100, minute: 8)], items: items)
+        #expect(mirror.mirrored(items: items, today: today).isEmpty)
+        // Shop and Reddit were seen before the import and nothing matches them; Photos is matched; the new app turned
+        // up since, so the next import may match it.
+        #expect(mirror.mirrored(items: items, today: today, lastImport: lastImport) == [shop.id, reddit.id])
+        #expect(mirror.used(today: today, items: items, lastImport: lastImport) == [photos.id, newApp.id])
+
+        // The app scan added an app since the import: wait for the next one.
+        var scannedLater = TrackedItem(kidID: kid, kind: .app, identifier: TrackedItem.scannedPrefix + "l",
+                                       tokenData: Data([3]), firstSeen: lastImport.addingTimeInterval(120))
+        scannedLater.match = nil
+        var rescanned = items
+        rescanned[scannedLater.id] = scannedLater
+        #expect(mirror.mirrored(items: rescanned, today: today, lastImport: lastImport).isEmpty)
+    }
+
     /// Exempt from all-apps limits, like ScreenThyme: Safari already counts the time.
     @Test func allAppsTotalsLeaveMirroredAppsOut() {
         let safari = app(WebMirror.browser)

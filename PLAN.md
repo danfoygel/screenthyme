@@ -97,8 +97,10 @@ exactly), and tracking starts (minute-0 fires uploaded at each registration).
 - **Blocks and runs:** an item's back-to-back pieces merge into one block; gaps of more than 2 minutes end a run.
   Use under 2 minutes is hidden by default.
 - **Websites inside apps** (`WebMirror`): Apple reports a website's time under its App Store app's bundle ID too, even
-  when the app isn't installed, and under an in-app browser's host app. Apps whose time falls inside Safari's (95% of
-  the week) or another app's are left out of all-apps totals and limits. A browser's or Home Screen web app's block is
+  when the app isn't installed, and under an in-app browser's host app. An app with use that was seen before the last
+  import of Apple's apps list and that no import matched isn't installed (the list has every installed app), so its
+  time is its website's; apps seen since, or before any import, count as websites when their time falls inside
+  Safari's (95% of the week) or another app's. Both are left out of all-apps totals and limits. A browser's or Home Screen web app's block is
   named after the website whose time matches its own (Apple counts a browser's use under the site's domain too), and
   lists of use (a kid's day, by place, the kid's own apps) give that time to the site, not the browser (`BrowserSites`).
   Apple also counts a web view inside any other app under its site: ads (googleads.g.doubleclick.net,
@@ -172,6 +174,7 @@ Apple's Screen Time.
 | `PlaceEvent`, `FamilyPlaces` | where the kid's phone was, and the family's named places (§19) |
 | `AppNames` | one per family: names parents gave apps, websites and categories, by kind and identifier (§4.5) |
 | `AppIcon` | one per app or website: the icon parents chose for it, a 128 px JPEG, for every kid (§4.5) |
+| `AppSummary` | one per app or website: a sentence or two on what it is, by Apple Intelligence on one parent's phone, for every phone (§4.5) |
 | `AppLookChange` | one per parent's change to an app's name or icon: who, when, old → new, Apple's name; parents only (§4.5) |
 | `ParentPhone` | one per parent phone (`ParentPhone.<phone id>`): name, model, app version, battery, Low Power Mode, last sync, offline, changes waiting, kids nearby, notifications; saved after a refresh when something shown changes, else every 10 min (§4.8) |
 
@@ -179,7 +182,9 @@ Apple's Screen Time.
 
 - Items from Apple's data have bundle IDs or domains. Parents' and kids' phones name apps from the App Store's public
   lookup (`itunes.apple.com/lookup?bundleId=`, cached in `app-catalog.json`) or `BuiltInApps`, with icons; websites
-  get their site icons. Nicknames override.
+  get their site icons. Nicknames override. The cache also keeps each app's listing (`AppStoreListing`: age rating,
+  price, developer, store link) for its details screen's About section; an entry cached without one is looked up
+  again. The lookup has no field for ads or in-app purchases.
 - **Parents' names** (`AppNames`, one record per family, set on an app's details screen) override Apple's everywhere:
   parents' and kids' screens, alert text and the block page. They're keyed by kind and identifier, so one name covers
   that app for every kid; a scanned item goes by its match's. Phones apply them to items as nicknames when they read
@@ -196,6 +201,20 @@ Apple's Screen Time.
   One record per app or website, id from its kind and identifier, so one icon covers it for every kid; a scanned item
   shows its match's. "Use Apple's icon" saves the record with no image instead of deleting it. Phones get them with
   the zone's changes (`FamilyData`, which hands them to `AppCatalog`); the block page and the extensions don't show them.
+- **Summaries** (`AppSummary`, ThymeCore's `AppSummaries`): a sentence or two on what each app or website is, first
+  under About on its details screen, on parents' and kids' phones. Apple Intelligence's on-phone model
+  (FoundationModels, permissive guardrails for summarizing given text) writes it on a parent's phone from the App
+  Store lookup's description, category and developer, or the site's home page (title, `og:site_name`, meta
+  description and visible text, read in one pass over the bytes; the domain's parent domain when the domain has no
+  page). It's written once for the family: one record per app or website, id from its kind and identifier, saved
+  through `PendingSaves`, and every phone gets it with the zone's changes. One parent phone writes the backlog: each
+  says in its `ParentPhone` whether Apple Intelligence is on (`writesSummaries`), and among those heard from in the
+  last day the smallest id writes (`AppSummaries.isWriter`), newest first, one at a time while ScreenThyme is open.
+  Any parent's phone with Apple Intelligence also writes the one whose details it opens, when none exists. A record
+  without text (not in the App Store, a bot-check or error page, a host with no page, the model declining) means no
+  phone tries again; a page timing out (20 s for the whole fetch; at most 600 KB is read) or dropping the connection,
+  or the model failing on one, waits for the next launch; being offline or the model unavailable stops the backlog until its next pass (each
+  minute), putting nothing off.
 
 ### 4.6 Alerts
 
@@ -607,7 +626,10 @@ used, the button asks straight away. Never for Blocked apps.
 - The press decides what is lifted (`ShieldContext.requestScope`): an app shielded by itself lets that app through; a
   category shield lets the category through; Downtime's shield names no app, so Downtime pauses for the whole phone.
   Once a day per app, or for Downtime once per window (`EnforcementDayState.canTakeExtraMinute`). The block page
-  computes the menu for what its press will name (`ShieldContext.pressed`).
+  computes the menu for what its press will name (`ShieldContext.pressed`). A window that runs past midnight counts
+  as one: the new day's state keeps the night before's Downtime ones (`EnforcementDayState.current`), and a window's
+  count runs from the start of its occurrence (`Policy.downtimeStart`), not midnight: one taken before midnight still
+  counts the next morning, and one from the morning end of last night's window leaves tonight's free.
 - The ShieldAction extension records an `ExtraMinute` in `enforcement-state.json`, runs the `Enforcer` (it compiles
   the Enforcer and `UsageSnapshot`, without Apple's data or SwiftUI), and answers `.defer`, so iOS re-evaluates the
   shield and opens the app.
@@ -624,10 +646,10 @@ item matched elsewhere before loses that match.
 - Only scanned items with a token count as matched (`TokenMatching.matchedIDs`): a scan can re-issue every token, and
   a tokenless item's match only says its app needs matching again, to the new token.
 - Kid heartbeats carry the last import of Apple's apps list (`Heartbeat.lastTokenPairing`, named for the matching it
-  replaced). Parents' phones list the apps used lately that no scanned item matches and that an import since didn't
-  match (`TokenMatching.unmatched`) as **Not installed**: Apple files a website's time under its App Store app too.
-  Apps nothing blocks (`BuiltInApps.unblockable`: Phone, Settings, Compass, the Screen Time unlock screen) and apps
-  that are websites (`WebMirror`) are left out.
+  replaced). Apps used lately that no scanned item matches and that an import since didn't match
+  (`TokenMatching.unmatched`'s `toScan`) aren't installed: Apple files a website's time under its App Store app too, so
+  both phones count their time as the website's (`WebMirror.mirrored`), and parents no longer see them listed. Apps
+  nothing blocks (`BuiltInApps.unblockable`: Phone, Settings, Compass, the Screen Time unlock screen) are left out.
 - Before Apple's lists, a kid's phone matched tokens itself: one report per bit of each scanned item's number,
   filtered by the scan's tokens, drew QR codes of what it saw, read back from screenshots or by a parent's camera
   over the nearby link. Apple's lists made that unneeded and it was removed, with the minute-of-use matcher before it
@@ -661,7 +683,7 @@ One screen per app or website (`AppDetailsView`, logic in ThymeCore's `AppDetail
 the kid's: whether it's blocked now and why; its use (today, yesterday, 7 and 30 days, a daily average, a 30-day
 chart and a heatmap); the groups, Always Allowed and Blocked lists it's in; the Downtime windows and limits that cover
 it (itself, a group, its category, or the whole phone); the last 30 days' requests and one more minutes for it or its
-category; its alert rules; its bundle ID, category and match; and Where it was used (§19). Raw usage opens the raw
+category; its alert rules; its summary (§4.5), bundle ID, category and match; and Where it was used (§19). Raw usage opens the raw
 list narrowed to the app.
 - A matched app is two items, Apple's (usage) and the scan's (the token the policy names); the details cover both and
   every category item for its category.

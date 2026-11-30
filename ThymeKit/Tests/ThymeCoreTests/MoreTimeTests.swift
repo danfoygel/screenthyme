@@ -136,6 +136,20 @@ struct MoreTimeTests {
         #expect(alert("1 more hour for youtube.com, though it isn't allowed.").namesItem("youtube.com"))
     }
 
+    @Test func alertsBodyNamesTheItemSpelledDifferently() {
+        func alert(_ body: String) -> AlertRecord {
+            AlertRecord(kidID: testKid.id, ruleID: nil, itemID: UUID(), at: at(16, 41), title: "", body: body)
+        }
+        // Apple's list and the alert can spell one app with different spaces or punctuation.
+        #expect(alert("First time using Digi-Key.").namesItem("DigiKey"))
+        #expect(alert("First time using DigiKey.").namesItem("Digi-Key"))
+        #expect(alert("First time using Digi Key.").namesItem("digikey"))
+        // Still only whole words: not a name that's part of a longer one, nor one made only of punctuation.
+        #expect(!alert("First time using Digi-Keyboard.").namesItem("DigiKey"))
+        #expect(!alert("First time using SuperDigi-Key.").namesItem("DigiKey"))
+        #expect(!alert("First time using -.").namesItem("-"))
+    }
+
     @Test func alertsBodyFindsAWebsitesNameForItsLink() {
         func alert(_ body: String) -> AlertRecord {
             AlertRecord(kidID: testKid.id, ruleID: nil, itemID: UUID(), at: at(16, 41), title: "", body: body)
@@ -151,6 +165,9 @@ struct MoreTimeTests {
         let whole = started.rangeNaming(["art"])
         #expect(whole.map { started.body.distance(from: started.body.startIndex, to: $0.lowerBound) } == 8)
         #expect(alert("Started over its limit.").rangeNaming(["art"]) == nil)
+        // Spelled differently, the range covers the body's own spelling.
+        let spelled = alert("First time using Digi-Key.")
+        #expect(spelled.rangeNaming(["DigiKey"]).map { String(spelled.body[$0]) } == "Digi-Key")
     }
 
     @Test func onlyWebsitesWithAPlainHostHaveAnAddress() {
