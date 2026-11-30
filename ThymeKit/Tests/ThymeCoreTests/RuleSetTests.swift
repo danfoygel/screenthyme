@@ -19,6 +19,22 @@ struct RuleSetTests {
             .filter { $0.daily.occurrence(containing: date, calendar: utc) != nil }.map(\.name)
     }
 
+    @Test func limitsAndDowntimeAreFoundInAnyRuleset() {
+        var policy = legacy.withDefaultRuleSets()
+        let weekend = policy.ruleSets[1]
+        let weekendLimit = AppLimit(name: "Weekend games", items: [roblox], minutes: 90)
+        policy.ruleSets[1].limits.append(weekendLimit)
+        // On a weekday, the weekday ruleset is in effect; a request made on the weekend still finds its rules.
+        let today = policy.current(at: day(2), calendar: utc)
+        #expect(today.limits.map(\.name) == ["Games"])
+        #expect(today.anyLimit(weekendLimit.id)?.name == "Weekend games")
+        #expect(today.anyDowntime(weekend.downtime[0].id)?.name == "Bedtime")
+        #expect(today.anyLimit(games.id)?.name == "Games")
+        // Deleted from every ruleset: nothing.
+        #expect(today.anyLimit(UUID()) == nil)
+        #expect(today.anyDowntime(UUID()) == nil)
+    }
+
     @Test func defaultsHoldTheRulesThePolicyHad() throws {
         let policy = legacy.withDefaultRuleSets()
         #expect(policy.ruleSets.map(\.name) == ["Weekday", "Weekend", "Travel"])

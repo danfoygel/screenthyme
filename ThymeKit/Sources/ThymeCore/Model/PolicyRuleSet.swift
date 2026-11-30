@@ -282,3 +282,16 @@ extension RuleSetChoice {
         return "Through \(format.string(from: last))"
     }
 }
+
+extension Policy {
+    /// A limit by id: the one in effect first, else any ruleset's, for a request or answer made on a day another
+    /// ruleset was in effect. Nil once it's deleted from all of them.
+    public func anyLimit(_ id: UUID) -> AppLimit? {
+        limits.first { $0.id == id } ?? ruleSets.lazy.flatMap(\.limits).first { $0.id == id }
+    }
+
+    /// A Downtime window by id, like `anyLimit`.
+    public func anyDowntime(_ id: UUID) -> DowntimeWindow? {
+        downtime.first { $0.id == id } ?? ruleSets.lazy.flatMap(\.downtime).first { $0.id == id }
+    }
+}

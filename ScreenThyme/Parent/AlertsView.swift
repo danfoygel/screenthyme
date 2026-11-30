@@ -385,6 +385,10 @@ private struct AnsweredRequestRow: View {
             Text(request.reason == .alwaysAllow ? "To always allow it"
                  : "More time " + RequestRow.describe(request.reason, itemID: request.itemID,
                                                       policy: model.data.policy(for: request.kidID)))
+            if let apps = RequestRow.limitApps(request.reason, itemID: request.itemID,
+                                               policy: model.data.policy(for: request.kidID), items: model.data.items) {
+                Text("Limit covers: \(apps)").font(.subheadline).foregroundStyle(.secondary)
+            }
             if let note = request.note { Text("\u{201C}\(note)\u{201D}").italic() }
             if let why = answer?.selfApproval { Text("Why: \u{201C}\(why)\u{201D}").italic().font(.subheadline) }
             if answer == nil {

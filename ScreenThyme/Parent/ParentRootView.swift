@@ -430,6 +430,10 @@ struct RequestRow: View {
                 Text("\(kid) asks for this app to be Always Allowed: it would work during Downtime and over limits.")
             } else {
                 Text("\(kid) asks for \(ShieldContext.describe(minutes: request.minutes)) \(reason)\(forItemOnly(item)).")
+                if let apps = Self.limitApps(request.reason, itemID: request.itemID,
+                                             policy: model.data.policy(for: request.kidID), items: model.data.items) {
+                    Text("Limit covers: \(apps)").font(.subheadline).foregroundStyle(.secondary)
+                }
             }
             if let note = request.note {
                 Text("\u{201C}\(note)\u{201D}").italic()
@@ -473,13 +477,22 @@ struct RequestRow: View {
     static func describe(_ reason: BlockReason, itemID: UUID?, policy: Policy) -> String {
         switch reason {
         case let .downtime(id):
-            let name = policy.downtime.first { $0.id == id }?.name ?? "Downtime"
+            let name = policy.anyDowntime(id)?.name ?? "Downtime"
             return itemID == nil ? "during \(name), for the whole phone" : "during \(name)"
-        case let .limit(id): return "over the \(policy.limits.first { $0.id == id }?.name ?? "time") limit"
+        case let .limit(id): return policy.anyLimit(id).map { "over the \($0.name) limit" } ?? "over a deleted limit"
         case .blocked: return "for a blocked app"
         case .breakTime: return itemID == nil ? "during a break, for the whole phone" : "during a break"
         case .alwaysAllow: return "to always allow it"
         }
+    }
+
+    /// For more time on a whole limit (no app named): what the limit covers, "Games, YouTube and 2 more". Nil for
+    /// anything else, or a limit deleted since.
+    static func limitApps(_ reason: BlockReason, itemID: UUID?, policy: Policy, items: [UUID: TrackedItem]) -> String? {
+        guard itemID == nil, case let .limit(id) = reason, let limit = policy.anyLimit(id) else { return nil }
+        if limit.allApps { return "All apps and websites" }
+        let names = PolicyView.names(limit.items, items: items, groups: policy.groups)
+        return names.isEmpty ? nil : names
     }
 
     private func answer(_ approved: Bool, _ minutes: Int?) {
