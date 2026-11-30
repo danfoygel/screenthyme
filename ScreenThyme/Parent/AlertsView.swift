@@ -225,10 +225,11 @@ struct AlertsView: View {
                 NewCaption(text: kidName ?? "", isNew: isNew(AlertFeedItem(at: alert.at)))
                 // The caption names the kid: the title needn't again ("New app", not "Kid: new app").
                 Text(DayEvents.alertTitle(alert.title, kidName: kidName)).font(.headline)
-                if let item = alert.itemID.flatMap({ model.data.items[$0] }), !alert.namesItem(ItemName.plainName(for: item)) {
+                let item = alert.itemID.flatMap { model.data.items[$0] }
+                if let item, !alert.namesItem(ItemName.plainName(for: item)) {
                     ItemName(item: item)
                 }
-                Text(alert.body)
+                AlertBody(alert: alert, item: item)
                 Text(alert.at.formatted(date: .abbreviated, time: .shortened))
                     .font(.caption).foregroundStyle(.secondary)
             }
@@ -262,6 +263,33 @@ struct AlertsView: View {
                                    description: Text(model.bugFiler.isSetUp == false ? "Set up where reports go in Settings › Bug reports."
                                                      : "Reports from the bug button on every family phone show here."))
         }
+    }
+}
+
+/// An alert's body, with a website's name in it a link that opens the site in Safari ("First time using
+/// example.com."). The address comes from the item, not the body, which may show a nickname; when the body names
+/// the site by neither, the address follows as its own link.
+private struct AlertBody: View {
+    let alert: AlertRecord
+    let item: TrackedItem?
+
+    var body: some View {
+        if let item, let url = item.webURL {
+            if let range = alert.rangeNaming([ItemName.plainName(for: item), item.identifier, item.displayName]) {
+                Text(Self.linked(alert.body, range, to: url))
+            } else {
+                Text(alert.body)
+                Link(item.identifier, destination: url)
+            }
+        } else {
+            Text(alert.body)
+        }
+    }
+
+    private static func linked(_ text: String, _ range: Range<String.Index>, to url: URL) -> AttributedString {
+        var link = AttributedString(text[range])
+        link.link = url
+        return AttributedString(text[..<range.lowerBound]) + link + AttributedString(text[range.upperBound...])
     }
 }
 

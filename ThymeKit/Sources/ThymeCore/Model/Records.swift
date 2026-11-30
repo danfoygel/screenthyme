@@ -121,6 +121,14 @@ public struct TrackedItem: Codable, Sendable, Hashable, Identifiable {
         case .category: return identifier
         }
     }
+
+    /// A website's address, to open in Safari: nil for apps and categories, and for an identifier that isn't a bare
+    /// host name.
+    public var webURL: URL? {
+        guard kind == .domain, !identifier.isEmpty,
+              identifier.allSatisfy({ $0.isLetter || $0.isNumber || $0 == "." || $0 == "-" }) else { return nil }
+        return URL(string: "https://\(identifier)")
+    }
 }
 
 /// One monitoring registration (start, re-register, midnight). Heartbeats compare its activities with iOS's.
@@ -299,26 +307,42 @@ public struct AlertRecord: Codable, Sendable, Hashable, Identifiable {
         return String(String.UnicodeScalarView(scalars).drop { $0 == " " })
     }
 
+    /// Where the body names this app or website, the first of `names` found (as `namesItem` finds it) in the app's own
+    /// words, before the kid's quoted note or reason: the part a list can make a link. Nil when it names none of them.
+    public func rangeNaming(_ names: [String]) -> Range<String.Index>? {
+        names.lazy.compactMap { wholeRange(of: $0) }.first
+    }
+
     /// Whether the body already names this app or website, so a list needn't show its name again. Only the app's own
     /// words count, before the kid's quoted note or reason (“…”), and only the whole name: "X" isn't in "exam".
     /// Case, spaces and punctuation inside the name don't matter: "DigiKey" is named by "Digi-Key", since Apple's
     /// lists and the alert can spell one app differently.
     public func namesItem(_ name: String) -> Bool {
+        wholeRange(of: name) != nil
+    }
+
+    /// The first place the body's own words (before the kid's quoted note or reason) hold `name` as whole words: not
+    /// inside a longer word ("art" isn't in "Started"). Case, spaces and punctuation inside the name don't matter, so
+    /// "DigiKey" is found as "Digi-Key"; the range covers the body's own spelling.
+    private func wholeRange(of name: String) -> Range<String.Index>? {
         let wanted = name.filter { $0.isLetter || $0.isNumber }.map { String($0).lowercased() }
-        guard !wanted.isEmpty else { return false }
-        // The body's letters and digits, each with whether a word starts before it and ends after it.
-        let own = Array(body.prefix { $0 != "\u{201C}" })
-        var letters: [(char: String, starts: Bool, ends: Bool)] = []
-        for (index, char) in own.enumerated() where char.isLetter || char.isNumber {
-            func isWord(_ at: Int) -> Bool { own.indices.contains(at) && (own[at].isLetter || own[at].isNumber) }
-            letters.append((String(char).lowercased(), !isWord(index - 1), !isWord(index + 1)))
+        guard !wanted.isEmpty else { return nil }
+        let own = body.prefix { $0 != "\u{201C}" }
+        let at = Array(own.indices)
+        func isWord(_ offset: Int) -> Bool { at.indices.contains(offset) && (own[at[offset]].isLetter || own[at[offset]].isNumber) }
+        // The body's letters and digits, each with its offset and whether a word starts before it and ends after it.
+        var letters: [(char: String, offset: Int, starts: Bool, ends: Bool)] = []
+        for offset in at.indices where isWord(offset) {
+            letters.append((String(own[at[offset]]).lowercased(), offset, !isWord(offset - 1), !isWord(offset + 1)))
         }
-        guard letters.count >= wanted.count else { return false }
+        guard letters.count >= wanted.count else { return nil }
         for start in 0...(letters.count - wanted.count) where letters[start].starts {
             let end = start + wanted.count - 1
-            if letters[end].ends && zip(letters[start...end], wanted).allSatisfy({ $0.char == $1 }) { return true }
+            if letters[end].ends && zip(letters[start...end], wanted).allSatisfy({ $0.char == $1 }) {
+                return at[letters[start].offset]..<own.index(after: at[letters[end].offset])
+            }
         }
-        return false
+        return nil
     }
 }
 
