@@ -359,10 +359,12 @@ jobs:
           echo "sha=$sha" >> "$GITHUB_OUTPUT"
 
   # The bug fixer's low-risk fixes, once the review looks good. Its own job: the only one that can write to the
-  # repo, and it runs no Claude and checks out no code.
+  # repo, and it runs no Claude and checks out no code. `!cancelled()` and the review's own result, because a plain
+  # `if` also needs every job above it to have succeeded, and `wait` is skipped for anything but a push.
   merge:
     needs: review
     if: >-
+      !cancelled() && needs.review.result == 'success' &&
       needs.review.outputs.fixer == 'true' && needs.review.outputs.risk == 'low' &&
       needs.review.outputs.verdict == 'success'
     runs-on: ubuntu-latest
