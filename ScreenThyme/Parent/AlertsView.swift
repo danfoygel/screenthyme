@@ -90,11 +90,14 @@ struct AlertsView: View {
 
     /// The four chips in one row. Not in a horizontal `ScrollView`: on iOS 27 that drew only a moment after the screen
     /// opened, leaving an empty band under the title. A tighter row takes over where the roomy one doesn't fit (a
-    /// small phone with every chip's count showing).
+    /// small phone with every chip's count showing), and a scrolling one where neither does (large text), so no chip is
+    /// ever out of reach.
     private var chips: some View {
         ViewThatFits(in: .horizontal) {
             chipRow(spacing: 8, padding: 12)
             chipRow(spacing: 4, padding: 8)
+            ScrollView(.horizontal) { chipRow(spacing: 4, padding: 8) }
+                .scrollIndicators(.hidden)
         }
         .padding(.horizontal)
         .padding(.bottom, 8)
