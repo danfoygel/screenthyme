@@ -111,6 +111,25 @@ struct AppDetailsTests {
             .limitReached(in: plan(61 * 60), policy: policy) == nil)
     }
 
+    @Test func anAlwaysAllowedAppIsNeverOverALimitOnItsCategory() {
+        let limit = AppLimit(name: "Games", items: [scannedGames.id], minutes: 30)
+        let policy = Policy(kidID: kid, alwaysAllowed: [scannedRoblox.id], limits: [limit])
+        let minecraft = TrackedItem(kidID: kid, kind: .app, identifier: "com.mojang.minecraftpe", category: "Games",
+                                    firstSeen: dayStart)
+        var items = items
+        items[minecraft.id] = minecraft
+        let details = AppDetails(item: roblox, items: items, policy: policy)
+        // Another game runs the category's limit out; the app itself keeps going, today and on an earlier day.
+        let usage = [minecraft.id: 40.0 * 60, roblox.id: 10.0 * 60, scannedRoblox.id: 10.0 * 60]
+        for now in [at(12, 0), at(23, 59, 59)] {
+            let plan = EnforcementPlanner.plan(policy: policy, items: items, usage: usage,
+                                               state: EnforcementDayState(day: testDay), now: now, calendar: utc)
+            #expect(plan.exhaustedLimits.contains(limit.id))
+            #expect(details.limitReached(in: plan, policy: policy) == nil)
+            #expect(details.status(in: plan, policy: policy) == .open)
+        }
+    }
+
     @Test func usageAddsUpDaysAndAveragesReportedDaysBeforeToday() {
         let details = AppDetails(item: scannedRoblox, items: items, policy: Policy(kidID: kid))
         func sample(_ item: TrackedItem, _ day: DayKey, _ seconds: Double) -> UsageSample {

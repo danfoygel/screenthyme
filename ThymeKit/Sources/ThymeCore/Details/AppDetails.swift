@@ -147,13 +147,14 @@ public struct AppDetails: Sendable {
     }
 
     /// The first used-up limit in `plan` that shields the app, whatever Downtime does. A plan for the last moment of an
-    /// earlier day gives the limit the app went over that day.
+    /// earlier day gives the limit the app went over that day. Never one for an Always Allowed app, which every limit
+    /// lets through, even one that names its category or group.
     public func limitReached(in plan: EnforcementPlan, policy: Policy) -> AppLimit? {
-        guard policy.enabled, !isExempt else { return nil }
+        guard policy.enabled, !isAlwaysAllowed else { return nil }
         let reach = ids.union(categoryIDs)
         return policy.resolved.limits.first { limit in
             plan.exhaustedLimits.contains(limit.id) && (plan.limitPasses[limit.id] ?? []).isDisjoint(with: reach)
-                && (limit.allApps ? plan.allAppsLimited && !isAlwaysAllowed : !plan.limitedItems.isDisjoint(with: reach))
+                && (limit.allApps ? plan.allAppsLimited : !plan.limitedItems.isDisjoint(with: reach))
         }
     }
 
