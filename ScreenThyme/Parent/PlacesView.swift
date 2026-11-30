@@ -11,11 +11,21 @@ struct PlacesView: View {
     @State private var kidFilter: UUID?
     @State private var editing: PlaceEditor.Subject?
     @State private var position = MapCameraPosition.automatic
+    @State private var spotOrder = SpotOrder.mostVisits
+
+    private enum SpotOrder: String, CaseIterable {
+        case mostVisits = "Most visits"
+        case mostRecent = "Most recent"
+    }
 
     var body: some View {
         let places = model.data.places
         let visits = model.visits(kid: kidFilter)
         let clusters = VisitClusters.build(visits, excluding: places)
+        // The list only; the map keeps the clusters as built.
+        let listed = spotOrder == .mostVisits ? clusters : clusters.sorted {
+            ($0.lastVisit ?? .distantPast, $0.visits.count) > ($1.lastVisit ?? .distantPast, $1.visits.count)
+        }
         let counts = Dictionary(grouping: visits.compactMap { VisitClusters.place(of: $0, in: places)?.id }, by: { $0 })
             .mapValues(\.count)
         NavigationStack {
@@ -96,7 +106,7 @@ struct PlacesView: View {
                     Text("Use at a place counts there when a visit was inside its fence, or the phone's own fence said it was inside. Kids' phones watch \(FamilyPlaces.limit) places at most.")
                 }
                 Section {
-                    ForEach(clusters) { cluster in
+                    ForEach(listed) { cluster in
                         Button { editing = .cluster(cluster) } label: { ClusterRow(cluster: cluster) }
                             .tint(.primary)
                     }
@@ -105,7 +115,14 @@ struct PlacesView: View {
                             .foregroundStyle(.secondary)
                     }
                 } header: {
-                    Text("Not named yet")
+                    HStack {
+                        Text("Not named yet")
+                        Spacer()
+                        Picker("Sort", selection: $spotOrder) {
+                            ForEach(SpotOrder.allCases, id: \.self) { Text($0.rawValue) }
+                        }
+                        .textCase(nil)
+                    }
                 } footer: {
                     Text("Visits whose centers are within their accuracy of each other count as one spot. Use during these visits shows as \u{201C}Other locations\u{201D}; use outside any visit as \u{201C}While moving\u{201D}.")
                 }
