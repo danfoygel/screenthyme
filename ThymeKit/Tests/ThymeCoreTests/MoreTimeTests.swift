@@ -136,3 +136,45 @@ struct MoreTimeTests {
         #expect(alert("1 more hour for youtube.com, though it isn't allowed.").namesItem("youtube.com"))
     }
 }
+
+/// A request that has no answer by the end of its day expires: it's neither open nor declined.
+struct ExpiredRequestTests {
+    let request = TimeRequest(kidID: testKid.id, itemID: UUID(), reason: .limit(UUID()), minutes: 60, at: at(16, 41))
+
+    @Test func anUnansweredRequestStaysOpenUntilMidnight() {
+        #expect(request.state(answer: nil, now: at(16, 41), calendar: utc) == .open)
+        #expect(request.state(answer: nil, now: at(23, 59, 59), calendar: utc) == .open)
+        #expect(request.state(answer: nil, now: at(24, 0), calendar: utc) == .expired)
+        #expect(request.state(answer: nil, now: at(24 * 5, 0), calendar: utc) == .expired)
+    }
+
+    @Test func anAnswerIsKeptAfterItsDay() {
+        let no = TimeGrant(request: request, approved: false, minutes: nil, at: at(16, 45), by: "Mom")
+        #expect(request.state(answer: no, now: at(30, 0), calendar: utc) == .answered)
+        #expect(MoreTime.outcome(of: request, answer: no, now: at(30, 0), calendar: utc) == "Asked for 1 more hour · Mom said no")
+    }
+
+    @Test func theDayEndsAtMidnightWhereThePhoneIs() {
+        // 23:30 UTC is already the next day two hours east.
+        var east = utc
+        east.timeZone = TimeZone(secondsFromGMT: 2 * 3600)!
+        let late = TimeRequest(kidID: testKid.id, itemID: nil, reason: .breakTime, minutes: 10, at: at(21, 30))
+        #expect(late.state(answer: nil, now: at(23, 30), calendar: utc) == .open)
+        #expect(late.state(answer: nil, now: at(23, 30), calendar: east) == .expired)
+    }
+
+    @Test func anExpiredRequestSaysSoNotDeclined() {
+        #expect(MoreTime.outcome(of: request, answer: nil, now: at(24, 1), calendar: utc)
+            == "Asked for 1 more hour · expired, not answered")
+        let always = TimeRequest(kidID: testKid.id, itemID: UUID(), reason: .alwaysAllow, minutes: nil, at: at(9, 0))
+        #expect(MoreTime.outcome(of: always, answer: nil, now: at(20, 0), calendar: utc) == "Not answered yet")
+        #expect(MoreTime.outcome(of: always, answer: nil, now: at(33, 0), calendar: utc) == "Expired, not answered")
+    }
+}
+
+private extension MoreTime {
+    /// The same afternoon as the requests in `MoreTimeTests`.
+    static func outcome(of request: TimeRequest, answer: TimeGrant?) -> String {
+        outcome(of: request, answer: answer, now: at(17, 0), calendar: utc)
+    }
+}

@@ -520,6 +520,8 @@ private struct RequestHistoryRow: View {
                 } icon: {
                     if grant?.isSelfApproved == true {
                         Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.orange)
+                    } else if asked.state(answer: grant, now: Date()) == .expired {
+                        Image(systemName: "clock.badge.xmark").foregroundStyle(.secondary)
                     } else {
                         Image(systemName: grant == nil ? "hourglass" : grant!.approved ? "checkmark.circle" : "xmark.circle")
                             .foregroundStyle(grant == nil ? Color.secondary : grant!.approved ? Color.green : Color.red)
@@ -527,7 +529,7 @@ private struct RequestHistoryRow: View {
                 }
                 otherItem(asked.itemID)
                 if let note = asked.note { Text("\u{201C}\(note)\u{201D}").italic().font(.subheadline) }
-                Text(answer(grant)).font(.subheadline)
+                Text(answer(grant, to: asked)).font(.subheadline)
                     .foregroundStyle(grant?.isSelfApproved == true ? AnyShapeStyle(.orange) : AnyShapeStyle(.secondary))
                 if let reason = grant?.selfApproval {
                     Text("Why: \u{201C}\(reason)\u{201D}").italic().font(.subheadline)
@@ -575,8 +577,10 @@ private struct RequestHistoryRow: View {
         return "for \(categoryName(category, in: data.items)) \(text)"
     }
 
-    private func answer(_ grant: TimeGrant?) -> String {
-        guard let grant else { return "Waiting for an answer" }
+    private func answer(_ grant: TimeGrant?, to request: TimeRequest) -> String {
+        guard let grant else {
+            return request.state(answer: nil, now: Date()) == .expired ? "Expired, not answered" : "Waiting for an answer"
+        }
         let when = grant.at.formatted(date: .omitted, time: .shortened)
         if grant.reason == .alwaysAllow {
             return grant.approved ? "\(grant.by) allowed it always at \(when)" : "\(grant.by) said no at \(when)"
