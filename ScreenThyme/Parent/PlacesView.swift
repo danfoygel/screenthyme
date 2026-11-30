@@ -33,6 +33,9 @@ struct PlacesView: View {
                                         .font(.title2)
                                         .foregroundStyle(.white, .blue)
                                 }
+                                // A List row with default-style buttons fires them on a tap anywhere in the row, so a tap on
+                                // empty map opened some other spot. Borderless buttons take only their own taps.
+                                .buttonStyle(.borderless)
                             }
                         }
                         ForEach(clusters) { cluster in
@@ -47,6 +50,7 @@ struct PlacesView: View {
                                         .frame(minWidth: 24, minHeight: 24)
                                         .background(Circle().fill(.orange))
                                 }
+                                .buttonStyle(.borderless)
                             }
                         }
                     }
