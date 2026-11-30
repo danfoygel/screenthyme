@@ -16,7 +16,7 @@ public struct CalendarAxis: Sendable, Hashable {
     /// Break edges fall on these (from the start of the day), so they read as round times.
     static let rounding: TimeInterval = 300
     /// The tick steps the axis picks from, finest first.
-    static let tickSteps: [TimeInterval] = [300, 600, 900, 1800, 3600]
+    static let tickSteps: [TimeInterval] = [60, 120, 300, 600, 900, 1800, 3600]
 
     public let day: DateInterval
     /// Points per hour outside the breaks.
