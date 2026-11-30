@@ -143,12 +143,13 @@ struct PolicyHistoryRow: View {
         return "at the end of \(last.formatted(.dateTime.weekday(.wide).month().day()))"
     }
 
-    /// Names items as matched apps and groups by `groups`; for edits and answers.
+    /// Names items as matched apps and groups by `groups`; for edits and answers. A renamed app has Apple's name after
+    /// the parent's ("Calculator (Gmail)"), so a name can't hide what an edit let through.
     static func namer(groups: [ItemGroup], items: [UUID: TrackedItem]) -> (UUID) -> String {
         { id in
             if let group = groups.first(where: { $0.id == id }) { return "group \u{201C}\(group.name)\u{201D}" }
             guard let item = items[id] else { return "a removed item" }
-            return AppCatalog.shared.name(of: item, in: items) ?? item.displayName
+            return AppCatalog.shared.nameWithApple(of: item, in: items)
         }
     }
 

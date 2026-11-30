@@ -103,7 +103,9 @@ extension ScreenHelp {
             topic(
                 "The four parts",
                 "**Edits**: every saved change to a kid's Screen Time, by any parent, newest first, and temporary "
-                    + "changes changing back. Each kid's full **Change history** is still under Kids.",
+                    + "changes changing back. Under **All**, also each new name or icon a parent gave an app, which "
+                    + "covers every kid. A renamed app shows Apple's name after the new one, \"Calculator (Gmail)\". "
+                    + "Each kid's full **Change history** is still under Kids.",
                 "**Requests**: today's requests waiting for an answer, time running now, and requests already "
                     + "answered, with how. A request no one answered expires at midnight (it isn't declined): the "
                     + "kid's phone stops waiting for its answer.",

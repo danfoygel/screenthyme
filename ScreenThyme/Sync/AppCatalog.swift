@@ -73,6 +73,19 @@ final class AppCatalog {
         return item.kind == .app ? entries[item.identifier]?.name ?? item.displayName : item.displayName
     }
 
+    /// The App Store's name or the item's own, without a parent's (a scanned item's is its match's).
+    func appleName(of item: TrackedItem, in items: [UUID: TrackedItem]) -> String {
+        var named = AppNames.named(item, in: items)
+        named.nickname = nil
+        return name(of: named, in: [:]) ?? named.displayName
+    }
+
+    /// The name to show where a parent's name could mislead (Edits): "Calculator (Gmail)" when a parent renamed it,
+    /// else Apple's.
+    func nameWithApple(of item: TrackedItem, in items: [UUID: TrackedItem]) -> String {
+        AppNames.shown(name(of: item, in: items), apple: appleName(of: item, in: items))
+    }
+
     func icon(for item: TrackedItem) -> Icon? {
         if let custom = customIcon(for: item) { return .image(custom) }
         switch item.kind {

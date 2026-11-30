@@ -22,6 +22,13 @@ public struct AppNames: Codable, Sendable, Hashable, Identifiable {
         "\(kind.rawValue):\(identifier)"
     }
 
+    /// A parent's name with Apple's after it, "Calculator (Gmail)", so a name can't hide what an app is; Apple's alone
+    /// when there's no other name.
+    public static func shown(_ name: String?, apple: String) -> String {
+        guard let name = cleaned(name), name != apple.trimmingCharacters(in: .whitespacesAndNewlines) else { return apple }
+        return "\(name) (\(apple))"
+    }
+
     /// The item a name is kept under: a scanned item goes by its match, from Apple's data.
     public static func named(_ item: TrackedItem, in items: [UUID: TrackedItem]) -> TrackedItem {
         if item.isScanned, let match = item.match.flatMap({ items[$0] }) { return match }

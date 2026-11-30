@@ -28,6 +28,7 @@ struct IngestBatch: Sendable {
     var appIcons: [AppIcon] = []
     var receipts: [PolicyReceipt] = []
     var appNames: [AppNames] = []
+    var appLookChanges: [AppLookChange] = []
     var parentPhones: [ParentPhone] = []
     var phoneBuilds: [PhoneBuild] = []
     var deletedRecordNames: [String] = []
@@ -72,6 +73,7 @@ struct IngestBatch: Sendable {
         case AppIcon.recordType: AppIcon.decode(payload: payload).map { appIcons.append($0) }
         case PolicyReceipt.recordType: PolicyReceipt.decode(payload: payload).map { receipts.append($0) }
         case AppNames.recordType: AppNames.decode(payload: payload).map { appNames.append($0) }
+        case AppLookChange.recordType: AppLookChange.decode(payload: payload).map { appLookChanges.append($0) }
         case ParentPhone.recordType: ParentPhone.decode(payload: payload).map { parentPhones.append($0) }
         case PhoneBuild.recordType: PhoneBuild.decode(payload: payload).map { phoneBuilds.append($0) }
         default: break
@@ -112,6 +114,7 @@ struct IngestBatch: Sendable {
         appIcons += other.appIcons
         receipts += other.receipts
         appNames += other.appNames
+        appLookChanges += other.appLookChanges
         parentPhones += other.parentPhones
         phoneBuilds += other.phoneBuilds
         deletedRecordNames += other.deletedRecordNames
@@ -124,7 +127,7 @@ struct IngestBatch: Sendable {
             && rules.isEmpty && pings.isEmpty && energy.isEmpty && pickups.isEmpty && policies.isEmpty && policyChanges.isEmpty && requests.isEmpty && grants.isEmpty
             && extraMinutes.isEmpty && limitsReached.isEmpty && linkKeys.isEmpty && placeEvents.isEmpty && familyPlaces.isEmpty
             && appIcons.isEmpty && receipts.isEmpty
-            && appNames.isEmpty && parentPhones.isEmpty
+            && appNames.isEmpty && appLookChanges.isEmpty && parentPhones.isEmpty
             && phoneBuilds.isEmpty
             && deletedRecordNames.isEmpty && raw.isEmpty
     }
@@ -138,7 +141,7 @@ final class FamilyData {
     private struct Snapshot: Codable {
         /// Bump when stored types change: a snapshot of another version (or an unreadable one) is rebuilt from the
         /// raw records (`rebuildLocally`), or when those aren't whole, fetched again from scratch, shown meanwhile.
-        static let currentVersion = 21
+        static let currentVersion = 22
         var version = currentVersion
         var kids: [UUID: Kid] = [:]
         var items: [UUID: TrackedItem] = [:]
@@ -161,6 +164,8 @@ final class FamilyData {
         /// What each kid's phone has taken in (`PolicyReceipt`), by kid.
         var receipts: [UUID: PolicyReceipt] = [:]
         var appNames: AppNames?
+        /// Parents' changes to apps' names and icons (`AppLookChange`), by id; optional, so an older snapshot still opens.
+        var appLookChanges: [UUID: AppLookChange]?
         /// Each parent's phone, by its id (`ParentPhone`); optional so that a snapshot from before them still loads.
         var parentPhones: [UUID: ParentPhone]?
         /// Each family phone's build, by phone id (`BuildCheck`). Optional, so an older snapshot still opens.
@@ -214,6 +219,10 @@ final class FamilyData {
     var appIcons: [UUID: AppIcon] { snapshot.appIcons }
     /// Names parents gave apps, websites and categories, for every kid.
     var appNames: AppNames { snapshot.appNames ?? AppNames() }
+    /// Parents' changes to apps' names and icons, newest first: under the Alerts screen's Edits, for every kid.
+    var appLookChanges: [AppLookChange] {
+        (snapshot.appLookChanges ?? [:]).values.sorted { ($0.at, $0.id.uuidString) > ($1.at, $1.id.uuidString) }
+    }
     /// Each parent's phone as it last said, this one's included once it has saved.
     var parentPhones: [UUID: ParentPhone] { snapshot.parentPhones ?? [:] }
     /// Each family phone's build, by phone id, this phone's own included.
@@ -402,6 +411,9 @@ final class FamilyData {
         }
         for names in batch.appNames where names.updatedAt >= (snapshot.appNames?.updatedAt ?? .distantPast) {
             snapshot.appNames = names
+        }
+        for change in batch.appLookChanges {
+            snapshot.appLookChanges = (snapshot.appLookChanges ?? [:]).merging([change.id: change]) { _, new in new }
         }
         for phone in batch.parentPhones where phone.at >= (parentPhones[phone.id]?.at ?? .distantPast) {
             snapshot.parentPhones = parentPhones.merging([phone.id: phone]) { _, new in new }
