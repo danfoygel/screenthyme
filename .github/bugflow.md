@@ -1,0 +1,64 @@
+# ScreenThyme's notes for bugflow
+
+bugflow (github.com/danfoygel/bugflow) triages bug reports, fixes approved ones and reviews PRs. Each `##` section
+below goes into one of its prompts, read from main; `.github/bugflow.json` has the values. CLAUDE.md and PLAN.md stay
+the source for how the app works: these notes only say what each step should look at.
+
+## About
+
+ScreenThyme is a family-only iPhone app (Swift 6, iOS 26.4+) with two roles, kid and parent: kids' phones capture
+per-app screen time and parents' phones show it and set rules. Bug reports are filed automatically by the app on
+family phones. Most PRs are written by Claude Code sessions and merged by Dan, the only developer.
+
+## Triage
+
+- A report's table names who sent it, the phone's role (kid or parent), the screen as `File.swift:line`, the app
+  version, the build time, iOS and the monitoring state; the log below it is that phone's recent log.
+- Read `code/PLAN.md` for capture, the wake alarm, reconstruction, rules and enforcement.
+- No Xcode or phones here: reason from the code and the report.
+- Some reports are requests (a kid asking to always allow an app), not code bugs: say so, and what a parent or the
+  app would need to do.
+- If device data would settle it (the kid's App Group journal, a parent's mirror, device logs), say in one line what
+  to pull; `code/CLAUDE.md`'s Commands show how.
+
+## Review
+
+- Read the parts of `PLAN.md` the change touches, especially for capture, the wake alarm, reconstruction, rules and
+  enforcement. No Xcode, phones or Swift toolchain here.
+- Correctness: midnight, day boundaries, time zones, empty data, relaunch mid-operation, races, Swift 6 concurrency.
+- CLAUDE.md's Gotchas, for example: registering many DeviceActivity events, `stopMonitoring([])` outside
+  `Roller.registerAll`, the monitor extension writing `SharedConfig` or growing large, waiting on
+  `FamilyActivityData` without a timeout or during launch, editing a policy's own fields instead of its rulesets,
+  stored types changing without a snapshot version bump, a shield list over 50 tokens.
+- Conventions: logic belongs in ThymeKit with Swift Testing tests (say when new logic has none); files added or
+  removed need `project.yml`/`xcodegen generate`, never the generated project; a new screen gets `.bugButton(help:)`
+  and a `ScreenHelp`; a change to a screen's controls updates its help; a navigation change updates
+  `Tools/ScreenMap/build.py`; new kid-side setup or debug controls sit behind `parentControlsOpen`.
+
+## Risk
+
+Rate it high if a mistake in it could plausibly:
+- raise a security concern: authentication, Face ID or parent unlock, the family link key or other crypto, tokens or
+  secrets, entitlements or permissions, anything a kid could use to get around a rule, block or parent control,
+  workflows or build settings;
+- corrupt or lose data: what's stored or synced and its format (Codable types, App Group files, the journal,
+  uploads, CloudKit records, the parent's mirror, migrations), deleting anything, or stopping capture (the wake
+  alarm, registration, the monitor extension);
+- affect privacy: what's collected, stored, logged, uploaded or shown, and to whom (location and places, bug
+  reports, anything leaving the phone), or personal data in this public repo.
+Otherwise low: for example wording, layout, colours, how a screen shows data it already has, or help text.
+
+## Fix
+
+- Follow CLAUDE.md: XcodeGen, logic in ThymeKit with Swift Testing tests, its Gotchas; read the parts of PLAN.md the
+  change touches.
+- Run the Simulator build in the background if it's slow. Not `name=iPhone 17 Pro`: that Simulator is iOS 26.3,
+  below the target.
+- Don't install anything on a phone or run `xcrun devicectl` against phones: Dan does device testing.
+- In the "Fix ready" comment, **To try it** says which phone (kid or parent), what to do and what to see.
+
+## Privacy
+
+No names of kids or other family members, usage figures, device UDIDs, phone numbers, emails or locations, and no
+screenshots, quotes or log lines from a report. Describe problems in neutral terms ("on a kid's phone", "the
+parent's day view").
