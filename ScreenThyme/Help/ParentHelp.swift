@@ -57,7 +57,7 @@ extension ScreenHelp {
             ),
             topic(
                 "Timeline and charts",
-                "The **Timeline**'s first row, **In use**, shows when the phone was in use (faint where its exact "
+                "The **Timeline**'s first row, **Phone in use**, shows when the phone was in use (faint where its exact "
                     + "minutes are estimated), then a row for each app. A fainter block means the app was in use for "
                     + "only part of that time. An app's use under 2 minutes is left out, as in the **Day timeline**; "
                     + "its **Hide short use** option shows it here too. Tap a block for its times.",

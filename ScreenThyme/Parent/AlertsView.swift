@@ -32,9 +32,10 @@ struct AlertsView: View {
                 case .bugs: AlertsBugsList(isNew: isNew)
                 }
             }
-            // A bar under the inline title: the list scrolls under both, behind one edge effect, with no band
-            // between them (a large title left an empty one).
-            .safeAreaBar(edge: .top) { chips }
+            // Pinned under the inline title. Not a `safeAreaBar`: on iOS 27 that reserved a tall band at once but drew
+            // the chips only a moment later, so the screen opened with an empty band.
+            .safeAreaInset(edge: .top, spacing: 0) { chips }
+            .contentMargins(.top, 4, for: .scrollContent)
             .navigationTitle("Alerts")
             .navigationBarTitleDisplayMode(.inline)
             .bugButton(help: .alerts)
@@ -87,35 +88,49 @@ struct AlertsView: View {
 
     // MARK: - Chips
 
+    /// The four chips in one row. Not in a horizontal `ScrollView`: on iOS 27 that drew only a moment after the screen
+    /// opened, leaving an empty band under the title. A tighter row takes over where the roomy one doesn't fit (a
+    /// small phone with every chip's count showing), and a scrolling one where neither does (large text), so no chip is
+    /// ever out of reach.
     private var chips: some View {
-        ScrollView(.horizontal) {
-            HStack(spacing: 8) {
-                ForEach(AlertFeedKind.allCases, id: \.self) { kind in
-                    let count = kind == part ? 0 : model.unseen(kind)
-                    Button { part = kind } label: {
-                        HStack(spacing: 4) {
-                            Text(kind.title)
-                            if count > 0 {
-                                Text("\(count)").font(.caption2.bold()).monospacedDigit()
-                                    .padding(.horizontal, 6).padding(.vertical, 1)
-                                    .background(Capsule().fill(.red))
-                                    .foregroundStyle(.white)
-                            }
-                        }
-                        .font(.subheadline.weight(kind == part ? .semibold : .regular))
-                        .padding(.horizontal, 12).padding(.vertical, 6)
-                        .background(Capsule().fill(kind == part ? Color.accentColor : Color(.secondarySystemFill)))
-                        .foregroundStyle(kind == part ? .white : .primary)
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityAddTraits(kind == part ? .isSelected : [])
-                    .accessibilityValue(count > 0 ? "\(count) new" : "")
-                }
-            }
-            .padding(.horizontal)
-            .padding(.vertical, 6)
+        ViewThatFits(in: .horizontal) {
+            chipRow(spacing: 8, padding: 12)
+            chipRow(spacing: 4, padding: 8)
+            ScrollView(.horizontal) { chipRow(spacing: 4, padding: 8) }
+                .scrollIndicators(.hidden)
         }
-        .scrollIndicators(.hidden)
+        .padding(.horizontal)
+        .padding(.bottom, 8)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Color(.systemGroupedBackground))
+    }
+
+    private func chipRow(spacing: CGFloat, padding: CGFloat) -> some View {
+        HStack(spacing: spacing) {
+            ForEach(AlertFeedKind.allCases, id: \.self) { kind in
+                let count = kind == part ? 0 : model.unseen(kind)
+                Button { part = kind } label: {
+                    HStack(spacing: 4) {
+                        Text(kind.title)
+                        if count > 0 {
+                            Text("\(count)").font(.caption2.bold()).monospacedDigit()
+                                .padding(.horizontal, 6).padding(.vertical, 1)
+                                .background(Capsule().fill(.red))
+                                .foregroundStyle(.white)
+                        }
+                    }
+                    .font(.subheadline.weight(kind == part ? .semibold : .regular))
+                    .lineLimit(1)
+                    .padding(.horizontal, padding).padding(.vertical, 6)
+                    .background(Capsule().fill(kind == part ? Color.accentColor : Color(.secondarySystemFill)))
+                    .foregroundStyle(kind == part ? .white : .primary)
+                }
+                .buttonStyle(.plain)
+                .accessibilityAddTraits(kind == part ? .isSelected : [])
+                .accessibilityValue(count > 0 ? "\(count) new" : "")
+            }
+        }
+        .fixedSize()
     }
 
     // MARK: - Parts
