@@ -94,8 +94,8 @@ public enum TokenMatching {
         public var toMatch: [TrackedItem] = []
         /// An import since they turned up didn't match them, and the scan has added nothing since: the scan doesn't
         /// list them. Apple's lists (`FamilyInventory`) list every installed app, so they aren't installed: Apple
-        /// files a website's time under its App Store app too (`WebMirror` catches most). Limits count them only
-        /// through their category or all apps.
+        /// files a website's time under its App Store app too, so their time is their website's (`WebMirror.mirrored`).
+        /// Limits count them only through their category.
         public var toScan: [TrackedItem] = []
 
         public init() {}

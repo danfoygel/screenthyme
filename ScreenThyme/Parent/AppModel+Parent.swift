@@ -278,22 +278,6 @@ extension AppModel {
         do { try await publishRuleSet(for: rule.kidID) } catch { show(error) }
     }
 
-    /// Apps used on the kid's phone lately that no scanned app is matched to (`TokenMatching.unmatched`), newest first:
-    /// those the next import of Apple's lists may match, and those not installed. None before the phone's first import
-    /// (its latest heartbeat says when).
-    func unmatchedApps(for kid: Kid) -> TokenMatching.Unmatched {
-        guard let last = data.heartbeats[kid.id]?.lastTokenPairing else { return TokenMatching.Unmatched() }
-        let today = DayKey(Date())
-        let items = data.items(for: kid.id)
-        // Not those whose use is Safari's on their website: they aren't installed, so no scan lists them.
-        let used = Set((0..<TokenMatching.days).flatMap { data.samples(kid: kid.id, day: today.adding(days: -$0)) }.map(\.itemID))
-            .subtracting(data.webMirrored(kid: kid.id, items: items, today: today))
-        var unmatched = TokenMatching.unmatched(Array(items.values), lastImport: last, used: used)
-        unmatched.toMatch.sort { $0.firstSeen > $1.firstSeen }
-        unmatched.toScan.sort { $0.firstSeen > $1.firstSeen }
-        return unmatched
-    }
-
     /// The kid phone's charge from its heartbeat or its energy reports, whichever came last.
     func battery(for kid: Kid) -> BatteryReading? {
         BatteryReading.latest(heartbeat: data.heartbeats[kid.id], reports: data.energyReports(for: kid.id))
@@ -447,10 +431,11 @@ extension FamilyData {
         return storedPolicy(for: kid, at: day.end().addingTimeInterval(-1)) ?? policy(for: kid)
     }
 
-    /// A kid's apps whose use in the week to `today` was Safari's on their website (`WebMirror`), from the kid's samples.
+    /// A kid's apps whose use in the week to `today` was their website's (`WebMirror`), from the kid's samples and the
+    /// last import of Apple's apps list its heartbeat gives.
     func webMirrored(kid: UUID, items: [UUID: TrackedItem], today: DayKey) -> Set<UUID> {
         var mirror = WebMirror()
         for days in 0..<WebMirror.days { mirror.add(samples(kid: kid, day: today.adding(days: -days)), items: items) }
-        return mirror.mirrored(items: items, today: today)
+        return mirror.mirrored(items: items, today: today, lastImport: heartbeats[kid]?.lastTokenPairing)
     }
 }

@@ -182,9 +182,10 @@ enum Enforcer {
     /// time and see the answer), Phone and the call screen (shown as Phone's, `ItemAliases`).
     static let exemptBundleIDs: Set<String> = ["com.danfoygel.screenthyme", BuiltInApps.phone, BuiltInApps.callScreen]
 
-    /// Apps whose use is Safari's on their website (`WebMirror`): all-apps limits count that time as Safari's.
+    /// Apps whose use is their website's (`WebMirror`): all-apps limits count that time as the browser's.
     static func webMirrored(_ items: [UUID: TrackedItem], now: Date = Date()) -> Set<UUID> {
-        AppGroup.load(WebMirror.self, from: AppGroup.webMirrorURL)?.mirrored(items: items, today: DayKey(now)) ?? []
+        AppGroup.load(WebMirror.self, from: AppGroup.webMirrorURL)?
+            .mirrored(items: items, today: DayKey(now), lastImport: AppGroup.lastAppsImport) ?? []
     }
 
     static func exemptItems(_ items: [UUID: TrackedItem]) -> Set<UUID> {
