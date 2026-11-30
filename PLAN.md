@@ -1003,14 +1003,14 @@ Every screen has a bug at the top right (`.bugButton(help:)` beside each `naviga
 links to it. It opens **Report a problem** with a picture of the screen already attached (removable) and that
 screen's source file and line. The reporter must choose Bug, Feature or Question, writes what happened (or the idea,
 or the question) and adds up to five pictures from Photos (`PhotosPicker`, no photo-library permission). Tapping a
-picture opens it to draw on with a red pen (Undo, Cancel, Done); the marks are drawn into the picture that's sent. The phone files a GitHub issue itself; nobody needs a GitHub account.
+picture opens it to draw on with a pen in one of six colors (red first) and to crop it (Undo, Reset, Cancel, Done); the marks and the crop are applied to the picture that's sent. The phone files a GitHub issue itself; nobody needs a GitHub account.
 Beside the bug, a question mark opens that screen's help: what it shows and what can be done there (`ScreenHelp`
 statics in `ScreenThyme/Help/`).
 This repository is public, so issues go to a **private** repository: a kid's words and screenshots must not be
 published.
 
 **BugFiler.** The filing, the screens above and the push workflow are the BugFiler package (private,
-github.com/danfoygel/bugfiler, version 0.1 in `project.yml` and `ThymeBugs/Package.swift`), extracted from
+github.com/danfoygel/bugfiler, version 0.3 in `project.yml` and `ThymeBugs/Package.swift`), extracted from
 ScreenThyme's own. `AppModel` owns one `BugFiler` (`AppModel+BugReports`), in its `.dedicated` mode: the family's
 repository holds only its reports. ScreenThyme's settings for it (`BugReports`: its marker name, the triage labels and the Feature kind's prompt)
 are in the `ThymeBugs` package, apart from ThymeKit, which stays free of BugFiler.
