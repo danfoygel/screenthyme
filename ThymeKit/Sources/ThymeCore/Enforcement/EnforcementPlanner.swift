@@ -77,13 +77,34 @@ public struct EnforcementDayState: Codable, Sendable, Hashable {
     /// One more minute is once a day per app, or with no app (a Downtime or all-apps limit shield, which names only a
     /// category) once per Downtime window or limit. A break's count starts again with each break.
     /// Never for apps that aren't allowed at all.
-    public func canTakeExtraMinute(itemID: UUID?, reason: BlockReason) -> Bool {
+    /// - Parameter windowStart: for Downtime, the start of the window's occurrence that's on: one taken in it before
+    ///   midnight (kept by `current`) still counts, so a window past midnight gives one, not one on each side.
+    public func canTakeExtraMinute(itemID: UUID?, reason: BlockReason, windowStart: Date? = nil,
+                                   calendar: Calendar = .current) -> Bool {
         guard reason != .blocked else { return false }
+        let dayStart = day.start(in: calendar)
         let since = reason == .breakTime ? breaks.breakStart ?? .distantPast : .distantPast
         return !extraMinutes.contains { taken in
+            guard taken.at >= dayStart || (taken.reason == reason && windowStart.map { taken.at >= $0 } == true)
+            else { return false }
             guard taken.reason != .breakTime || taken.at >= since else { return false }
             return if let itemID { taken.itemID == itemID } else { taken.itemID == nil && taken.reason == reason }
         }
+    }
+
+    /// The state for `day`: `stored` when it's that day's, else a new day's. A new day keeps the day before's one more
+    /// minute for Downtime (a window can run past midnight: `canTakeExtraMinute`, and one still running stays on).
+    public static func current(_ stored: EnforcementDayState?, day: DayKey, calendar: Calendar = .current)
+        -> EnforcementDayState {
+        if let stored, stored.day == day { return stored }
+        var state = EnforcementDayState(day: day)
+        if let stored, stored.day == day.adding(days: -1, calendar: calendar) {
+            state.extraMinutes = stored.extraMinutes.filter { minute in
+                guard case .downtime = minute.reason else { return false }
+                return DayKey(minute.at, calendar: calendar) == stored.day
+            }
+        }
+        return state
     }
 }
 

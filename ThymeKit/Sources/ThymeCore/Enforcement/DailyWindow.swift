@@ -43,3 +43,11 @@ public struct DailyWindow: Sendable, Hashable {
 extension DowntimeWindow {
     public var daily: DailyWindow { DailyWindow(startMinute: startMinute, endMinute: endMinute, weekdays: weekdays) }
 }
+
+extension Policy {
+    /// For a Downtime reason: the start of that window's occurrence containing `date` (nil when it's off).
+    public func downtimeStart(_ reason: BlockReason, at date: Date, calendar: Calendar = .current) -> Date? {
+        guard case let .downtime(id) = reason else { return nil }
+        return downtime.first { $0.id == id }?.daily.occurrence(containing: date, calendar: calendar)?.start
+    }
+}

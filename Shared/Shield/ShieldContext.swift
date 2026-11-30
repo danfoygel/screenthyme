@@ -168,8 +168,10 @@ struct ShieldContext {
     /// unused. Never for apps that aren't allowed.
     func extraMinuteScope(for target: Target) -> (itemID: UUID?, reason: BlockReason)? {
         guard let scope = requestScope(for: target) else { return nil }
-        let today = state.flatMap { $0.day == DayKey(Date()) ? $0 : nil } ?? EnforcementDayState(day: DayKey(Date()))
-        return today.canTakeExtraMinute(itemID: scope.itemID, reason: scope.reason) ? scope : nil
+        let now = Date()
+        let today = EnforcementDayState.current(state, day: DayKey(now))
+        let windowStart = policy?.downtimeStart(scope.reason, at: now)
+        return today.canTakeExtraMinute(itemID: scope.itemID, reason: scope.reason, windowStart: windowStart) ? scope : nil
     }
 
     // MARK: - Requests
