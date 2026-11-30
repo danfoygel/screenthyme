@@ -513,6 +513,11 @@ final class FamilyData {
         return events.sorted { ($0.at, $0.observedAt) < ($1.at, $1.observedAt) }
     }
 
+    /// The first day a kid's phone reported a place event on, nil without any.
+    func earliestPlaceEventDay(kid: UUID) -> DayKey? {
+        placeEventStore.days(kid: kid).min()
+    }
+
     func items(for kid: UUID) -> [UUID: TrackedItem] {
         items.filter { $0.value.kidID == kid }
     }

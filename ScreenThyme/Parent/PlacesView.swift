@@ -3,24 +3,30 @@ import MapKit
 import SwiftUI
 import ThymeCore
 
-/// The family's places (PLAN.md §19): a map of where kids' phones stayed over the last 60 days, the places named so
+/// The family's places (PLAN.md §19): a map of where kids' phones stayed over a range you choose, the places named so
 /// far, and the spots not named yet. Visits to one spot are one circle (`VisitClusters`); a parent names it, and kids'
 /// phones then watch it with a fence.
 struct PlacesView: View {
     @Environment(AppModel.self) private var model
     @State private var kidFilter: UUID?
+    @AppStorage("placesRange") private var range: PlacesRange = .month
     @State private var editing: PlaceEditor.Subject?
     @State private var position = MapCameraPosition.automatic
 
     var body: some View {
         let places = model.data.places
-        let visits = model.visits(kid: kidFilter)
+        let visits = model.visits(kid: kidFilter, range: range)
         let clusters = VisitClusters.build(visits, excluding: places)
         let counts = Dictionary(grouping: visits.compactMap { VisitClusters.place(of: $0, in: places)?.id }, by: { $0 })
             .mapValues(\.count)
         NavigationStack {
             List {
                 RebuildingNotice()
+                Section {
+                    RangeChips(range: $range)
+                }
+                .listRowInsets(EdgeInsets())
+                .listRowBackground(Color.clear)
                 Section {
                     Map(position: $position) {
                         ForEach(places) { place in
@@ -101,7 +107,7 @@ struct PlacesView: View {
                             .tint(.primary)
                     }
                     if clusters.isEmpty {
-                        Text(visits.isEmpty ? "No visits reported in the last \(AppModel.placesMapDays) days." : "Every visit is at a named place.")
+                        Text(visits.isEmpty ? "No visits reported \(range.period)." : "Every visit is at a named place.")
                             .foregroundStyle(.secondary)
                     }
                 } header: {
@@ -116,6 +122,31 @@ struct PlacesView: View {
             .sheet(item: $editing) { subject in
                 PlaceEditor(subject: subject)
             }
+        }
+    }
+}
+
+/// The Places range as chips above the map.
+private struct RangeChips: View {
+    @Binding var range: PlacesRange
+
+    var body: some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 8) {
+                ForEach(PlacesRange.allCases, id: \.self) { option in
+                    Button { range = option } label: {
+                        Text(option.title)
+                            .font(.subheadline)
+                            .padding(.horizontal, 12)
+                            .padding(.vertical, 6)
+                            .background(Capsule().fill(range == option ? Color.accentColor : Color(.secondarySystemFill)))
+                            .foregroundStyle(range == option ? Color.white : Color.primary)
+                    }
+                    .buttonStyle(.borderless)
+                    .accessibilityAddTraits(range == option ? .isSelected : [])
+                }
+            }
+            .padding(.horizontal, 16)
         }
     }
 }
@@ -290,7 +321,7 @@ struct PlaceEditor: View {
     }
 
     private func load() {
-        allVisits = model.visits(kid: nil).sorted { $0.at > $1.at }
+        allVisits = model.visits(kid: nil, range: .allTime).sorted { $0.at > $1.at }
         switch subject {
         case let .cluster(cluster):
             radius = cluster.suggestedRadius

@@ -5,9 +5,6 @@ import ThymeCore
 
 /// The family's places and where kids' phones were, on parents' phones (PLAN.md §19).
 extension AppModel {
-    /// Days of visits the Places map shows.
-    static let placesMapDays = 60
-
     /// Saves the family's places; kids' phones fetch them by name (`KidSync`) and fence them.
     func save(places: [Place]) async {
         // The whole list is saved: one built from a mirror still re-fetching could drop places.
@@ -18,12 +15,13 @@ extension AppModel {
         do { try await PendingSaves.save([record], to: store) } catch { show(error) }
     }
 
-    /// The visits of one kid's phone (or every kid's) over the map's days, one event per visit.
-    func visits(kid: UUID?, now: Date = Date()) -> [PlaceEvent] {
+    /// The visits of one kid's phone (or every kid's) over a range, one event per visit.
+    func visits(kid: UUID?, range: PlacesRange, now: Date = Date()) -> [PlaceEvent] {
         let today = DayKey(now)
         let kids = kid.map { [$0] } ?? data.sortedKids.map(\.id)
         return PlaceStays.visits(kids.flatMap {
-            data.placeEvents(kid: $0, from: today.adding(days: -Self.placesMapDays), through: today)
+            data.placeEvents(kid: $0, from: range.first(today: today, earliest: data.earliestPlaceEventDay(kid: $0)),
+                             through: today)
         })
     }
 

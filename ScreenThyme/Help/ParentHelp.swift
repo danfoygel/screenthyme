@@ -406,11 +406,13 @@ extension ScreenHelp {
 
     static let places = ScreenHelp(
         "Places",
-        summary: "A map of where your kids' phones stayed over the last 60 days. Name the spots that matter, like "
+        summary: "A map of where your kids' phones stayed. Name the spots that matter, like "
             + "Home or School, to see how much each app is used there.",
         [
             topic(
                 "The map",
+                "Choose **Day**, **Week**, **Month**, **Year** or **All time** above the map for the visits it, the "
+                    + "counts and **Not named yet** cover.",
                 "Blue circles are your family's places. Orange circles are spots where a phone stayed that no place "
                     + "covers, with the number of visits; tap one to name it.",
                 "A circle's width shows how unsure iOS was of where the phone was."
