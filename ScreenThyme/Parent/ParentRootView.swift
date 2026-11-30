@@ -1,3 +1,4 @@
+import BugFilerUI
 import SwiftUI
 import ThymeCore
 
@@ -8,6 +9,7 @@ struct ParentRootView: View {
         TabView {
             Tab("Kids", systemImage: "person.2") { ParentHomeView() }
             Tab("Alerts", systemImage: "bell") { AlertsView() }
+                .badge(model.unseenAlerts)
             Tab("Places", systemImage: "map") { PlacesView() }
             Tab("Settings", systemImage: "gear") { ParentSettingsView() }
         }
@@ -16,6 +18,7 @@ struct ParentRootView: View {
             while !Task.isCancelled {
                 await model.refresh()
                 await AppCatalog.shared.lookUp(model.data.kids.keys.flatMap { model.data.items(for: $0).values })
+                await model.alertFeed.listIssues(with: model.bugFiler, store: model.store)
                 try? await Task.sleep(for: .seconds(30))
             }
         }
@@ -374,75 +377,6 @@ private struct UnmatchedNames: View {
         ForEach(items.prefix(5)) { item in ItemName(item: item).font(.subheadline) }
         if items.count > 5 {
             Text("and \(items.count - 5) more").font(.subheadline).foregroundStyle(.secondary)
-        }
-    }
-}
-
-struct AlertsView: View {
-    @Environment(AppModel.self) private var model
-    @State private var kidFilter: UUID?
-
-    var body: some View {
-        let alerts = model.data.alerts.values
-            .filter { kidFilter == nil || $0.kidID == kidFilter }
-            .sorted { $0.at > $1.at }
-        NavigationStack {
-            List {
-                Picker("Kid", selection: $kidFilter) {
-                    Text("All").tag(UUID?.none)
-                    ForEach(model.data.sortedKids) { Text($0.displayName).tag(UUID?.some($0.id)) }
-                }
-                let requests = model.data.openRequests.filter { kidFilter == nil || $0.kidID == kidFilter }
-                if !requests.isEmpty {
-                    Section("Asking for more time") {
-                        ForEach(requests) { RequestRow(request: $0) }
-                    }
-                }
-                let running = model.data.grants.values
-                    .filter { (kidFilter == nil || $0.kidID == kidFilter) && $0.mightBeRunning(at: Date()) }
-                    .sorted { $0.at > $1.at }
-                if !running.isEmpty {
-                    Section {
-                        ForEach(running) { RunningGrantRow(grant: $0) }
-                    } header: {
-                        Text("More time running now")
-                    } footer: {
-                        Text("Time given today that may not have run out yet. End it and the kid's phone blocks again at its next minute of use, or at once when it's nearby.")
-                    }
-                }
-                ForEach(alerts) { alert in
-                    let selfApproved = TimeGrant.selfApproved(with: alert, from: model.data.grants.values)
-                    VStack(alignment: .leading, spacing: 2) {
-                        if selfApproved != nil {
-                            Label("Self-approved, no parent answered", systemImage: "exclamationmark.triangle.fill")
-                                .font(.caption.bold()).foregroundStyle(.orange)
-                        }
-                        // The caption above already marks a self-approval, so its title's ⚠️ isn't shown twice.
-                        Text(selfApproved == nil ? alert.title : alert.listTitle).font(.headline)
-                        // What it's about: older kid builds' requests name only the limit, not what the time is for.
-                        if let item = alert.itemID.flatMap({ model.data.items[$0] }), !alert.namesItem(ItemName.plainName(for: item)) {
-                            ItemName(item: item)
-                        }
-                        Text(alert.body)
-                        if let request = TimeRequest.sent(with: alert, from: model.data.requests.values) {
-                            let answer = model.data.grants[request.id]
-                            Text(MoreTime.outcome(of: request, answer: answer))
-                                .font(.subheadline)
-                                .foregroundStyle(answer.map { $0.isSelfApproved || $0.approved && $0.minutes != request.minutes } == true
-                                                 ? .orange : .secondary)
-                        }
-                        Text(alert.at.formatted(date: .abbreviated, time: .shortened))
-                            .font(.caption).foregroundStyle(.secondary)
-                    }
-                    .listRowBackground(selfApproved == nil ? nil : SelfApproval.background)
-                }
-            }
-            .navigationTitle("Alerts")
-            .bugButton(help: .alerts)
-            .refreshable { await model.refresh() }
-            .overlay {
-                if alerts.isEmpty { ContentUnavailableView("No alerts", systemImage: "bell.slash") }
-            }
         }
     }
 }

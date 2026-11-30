@@ -28,3 +28,8 @@ CLAUDE.local.md
 
 # Claude Code session worktrees
 .claude/worktrees/
+
+ThymeBugs/.build/
+ThymeBugs/.swiftpm/
+# SwiftPM writes it; BugFiler's pin is in project.yml and ThymeBugs/Package.swift
+ThymeBugs/Package.resolved

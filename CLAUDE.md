@@ -13,14 +13,17 @@ ThymeKit/            local Swift package, product ThymeCore: pure logic, no Appl
   Journal/           append-only JSONL with flock + fsync, upload ledger
   Reconstruction/    total fires + samples → in-use strip, per-app blocks and totals, live status
   Rules/             RuleEngine (kid-side alerts), HealthEvaluator (parent-side)
+  Alerts/            AlertFeed: the parent's Alerts screen's four parts and what's new in each (AlertSeen)
   Details/           AppDetails: one app's groups, lists, Downtime, limits, use and requests (its details screen)
   Link/              nearby link protocol: LinkKey (family secret), LinkSession (hello, AES-GCM frames), LinkBundle
   Energy/            EnergyLedger: our processes' daily energy from kernel counters (sampled by Shared/Energy)
   Places/            Place, FamilyPlaces, PlaceEvent, PlaceStays, LocationDay, VisitClusters: geofences and visits →
                      stays → use by place; visits → spots to name (PLAN.md §19)
   Mac/               MacUsage: a Mac's front-app spans → samples and fires (the Mac spike, PLAN.md §20)
-  BugReport/         a kid's bug report, the family's GitHub repo and token (IssueTracker), filing it (GitHubIssues)
+  BugReport/         the family's GitHub repo and token for bug reports (IssueTracker)
   Replay/            Trace, retarget/schedule, synthetic traces and scenarios
+ThymeBugs/           local Swift package, app only: ScreenThyme's BugFiler settings (BugReports), the old queue's migration.
+                     Apart from ThymeKit so ThymeKit never needs the private BugFiler
 Shared/              compiled into the app AND the monitor extension: App Group files, SharedConfig, CloudKit records, Uploader
 ScreenThyme/         app target: App/ (model, delegates), Sync/ (zone, share, fetch, local mirror), Nearby/ (local link), Kid/, Parent/, Components/, Debug/
 ThymeMonitor/        DeviceActivityMonitor extension: journal → sample (≤3 s) → rules → roll → ≤3 s upload. Keep it small (~6 MB limit)
@@ -33,7 +36,8 @@ ThymeMac/            Spike (PLAN.md §20): macOS menu bar app tracking the front
 ScreenTour/          UI test, Simulator only: the screen map's screenshots
 Tools/ScreenMap/     the screen map (kid and parent screen flows, published to GitHub Pages); see its README
 Tools/OwnApps/       build phase: names and icons of the family's own apps (~/Dev/*/project.yml, not in the App Store)
-Tools/BugPush/       the bug repository's workflow that tells the reporter's phone an issue was closed, fixed or not; see its README
+Tools/BugPush/       BugFiler's workflow for the bug repository: tells the reporter's phone an issue was closed, fixed or not; see its README
+Tools/MirrorSwipe/   Mac helper app: scrolls a real phone through iPhone Mirroring (below)
 Tools/phones.sh      the family's phones: install, pull, launch, logs, status (below)
 Tools/githooks/      git hooks (core.hooksPath): no conflict markers, family names or UDIDs in commits; no push to a merged PR
 Tools/claude/        Claude Code's SessionStart hook (.claude/settings.json); `/ship` is .claude/skills/ship
@@ -60,6 +64,7 @@ Tools/claude/        Claude Code's SessionStart hook (.claude/settings.json); `/
 ```bash
 xcodegen generate
 (cd ThymeKit && swift test)                       # unit tests, run on the Mac
+(cd ThymeBugs && swift test)                      # bug reports' settings and migration (fetches the private BugFiler)
 
 # Compile check. Not `name=iPhone 17 Pro`: that Simulator is iOS 26.3, below the target. For a Simulator to run,
 # use "iPhone 18 Pro" (iOS 27.2 only); "iPhone Air" and "iPhone 17" exist on 26.3 too.
@@ -117,6 +122,15 @@ xcrun devicectl device process launch --device <udid> --terminate-existing com.d
   something to happen on a phone, poll it yourself (Monitor, an until-loop of `phones.sh pull` and `thyme-inspect`)
   instead of asking Dan to say "check again".
 - **Look at UI with `shot.sh` or a ScreenTour subset** (Tools/ScreenMap/README.md), not by tapping the Simulator by hand.
+- **A real phone through iPhone Mirroring** (the Mac app): computer-use taps work in the background, but its scroll
+  and drags don't (it sends plain mouse-wheel lines, which iPhone Mirroring ignores; a drag reads as a tap). To scroll,
+  run `Tools/MirrorSwipe/mirror-swipe <dy> [x y]` (dy in points, negative scrolls down; x, y from the window's
+  top-left, default its middle). It brings iPhone Mirroring to the front, sends a two-finger trackpad drag (phases,
+  pixel deltas, trackpad fields, ≤ 140 pt/s, after mirroir-mcp), and puts the front app back. It runs
+  `~/Applications/MirrorSwipe.app`, which has its own Accessibility grant: Claude Code's shell has none, so events it
+  posts are dropped. `Tools/MirrorSwipe/build.sh` builds and installs the app, signed with the Mac's Apple Development
+  certificate so the grant survives rebuilds. A locked Mac ends mirroring, and so does using the phone ("Try Again"
+  reconnects).
 
 ## Pull requests
 
@@ -127,6 +141,9 @@ xcrun devicectl device process launch --device <udid> --terminate-existing com.d
   push the fixes for a review together; there's no need to ask for another.
 - Each review sets the "Claude review" status on the PR's head commit: success only for "looks good to merge". main's
   ruleset requires it, so auto-merge (`gh pr merge --auto --merge`, only when Dan asks) waits for a clean review.
+- The bug fixer's PRs carry the `fixer` label. After each review the workflow rates their risk (`risk-high` for
+  anything that touches security, stored or synced data, or privacy, by path or Claude's reading; else `risk-low`)
+  and merges a low-risk one whose review looks good. The `hold` label stops that. Other PRs never merge by themselves.
 - The git hooks (`core.hooksPath` is `Tools/githooks`) refuse family names, UDIDs and conflict markers in commits,
   and a push to a merged PR. Fix the text; don't `--no-verify` past them.
 - Parallel sessions collide on counters. Bump `FamilyData.Snapshot.currentVersion` only after merging the latest
@@ -212,10 +229,13 @@ xcrun devicectl device process launch --device <udid> --terminate-existing com.d
   record, fetched once with the internet. Records sent nearby keep their CloudKit ids. Its events go to Application
   Support/nearby-diagnostics.txt, kept across launches.
 - **Bug reports go to a private GitHub repo, never this public one** (PLAN.md §18). Each phone files its own with the
-  token in the family zone's `IssueTracker` record (Settings › Bug reports on a parent's phone); screenshots are
-  committed under `reports/` in that repo, since GitHub's API can't attach images to issues. A new screen gets
-  `.bugButton(help:)` beside its `navigationTitle`, with its help (a `ScreenHelp` static in `ScreenThyme/Help/`) for
-  the question mark beside the bug; a change to a screen's controls changes its help too.
+  token in the family zone's `IssueTracker` record (Settings › Bug reports on a parent's phone), through the BugFiler
+  package (`AppModel+BugReports`); screenshots are attached with GitHub's user-attachments upload. A new screen gets
+  `.bugButton(help:)` beside its `navigationTitle` (`import BugFilerUI`), with its help (a `ScreenHelp` static in
+  `ScreenThyme/Help/`) for the question mark beside the bug; a change to a screen's controls changes its help too.
+- **BugFiler** is a private package (github.com/danfoygel/bugfiler, its own repository at `~/Dev/bugfiler`), pinned to
+  one commit in both `project.yml` and `ThymeBugs/Package.swift`: change both together. SwiftPM fetches it with this
+  Mac's git credentials. A change to BugFiler goes on a branch there, pushed, then the pin moves.
 - A parent's mirror (`FamilyData`) carries a snapshot version: bump it when stored types change. Phones then decode
   again the records they kept as fetched (`RawRecordLog`), and fetch the whole zone only when that log isn't whole.
 - Record names are `<Type>.<uuid>`, saved with `.allKeys`, so every upload is idempotent. Except `Policy`: parents'

@@ -1,3 +1,4 @@
+import BugFilerUI
 import FamilyControls
 import SwiftUI
 import ThymeCore
@@ -35,7 +36,7 @@ struct KidHomeView: View {
                     Text("How long you've used each app, and the Downtime and limits for it. The timeline shows when, as your parents see it, and Time by category adds up games, social apps and the rest.")
                 }
                 Section {
-                    NavigationLink("Report a problem") { BugReportView() }
+                    NavigationLink("Report a problem") { ReportForm() }
                 } footer: {
                     Text("Something not working right? Tell us, and add screenshots if they help.")
                 }

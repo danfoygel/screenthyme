@@ -1,3 +1,4 @@
+import BugFilerUI
 import CloudKit
 import SwiftUI
 import ThymeCore
@@ -80,7 +81,7 @@ struct ParentSettingsView: View {
     }
 
     private var otherParentPhones: [ParentPhone] {
-        ParentPhone.others(model.data.parentPhones.values, thisPhone: BugReportQueue.phoneID, now: Date())
+        ParentPhone.others(model.data.parentPhones.values, thisPhone: AppModel.phoneID, now: Date())
     }
 }
 

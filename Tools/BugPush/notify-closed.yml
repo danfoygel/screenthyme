@@ -1,5 +1,5 @@
-# Goes in the family's private bug repository as .github/workflows/notify-fixed.yml, beside
-# .github/scripts/notify-fixed.mjs (see README.md).
+# BugFiler's Workflow/notify-closed.yml, set for ScreenThyme. Goes in the family's private bug repository as
+# .github/workflows/notify-closed.yml, beside .github/scripts/notify-closed.mjs (see README.md).
 name: Tell the reporter it's closed
 
 on:
@@ -13,7 +13,7 @@ jobs:
   push:
     runs-on: ubuntu-latest
     steps:
-      # Only the script: the repository also holds every report's screenshots.
+      # Only the script: the repository may hold code or committed screenshots.
       - uses: actions/checkout@v4
         with:
           sparse-checkout: .github/scripts
@@ -21,9 +21,13 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - run: node .github/scripts/notify-fixed.mjs
+      - run: node .github/scripts/notify-closed.mjs
         env:
           GITHUB_TOKEN: ${{ github.token }}
+          # The app's Configuration.markerName.
+          BUGFILER_MARKER: screenthyme-fixed
+          # The app's bundle IDs, comma separated: a marker naming any other is refused.
+          APNS_TOPICS: com.danfoygel.screenthyme
           APNS_KEY: ${{ secrets.APNS_KEY }}
           APNS_KEY_ID: ${{ secrets.APNS_KEY_ID }}
           APNS_TEAM_ID: ${{ secrets.APNS_TEAM_ID }}

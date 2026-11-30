@@ -1,4 +1,5 @@
 import BackgroundTasks
+import BugFilerUI
 import CloudKit
 import SwiftUI
 import UIKit
@@ -13,6 +14,7 @@ struct ScreenThymeApp: App {
         WindowGroup {
             RootView()
                 .environment(AppModel.shared)
+                .bugFiler(AppModel.shared.bugFiler)
                 .task { await AppModel.shared.launched() }
         }
         .onChange(of: scenePhase) { _, phase in
@@ -60,9 +62,9 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
         return configuration
     }
 
-    /// The same token serves CloudKit's pushes and bug fixes' (`BugReportQueue.pushToken`).
+    /// The same token serves CloudKit's pushes and bug reports' (`AppModel.setBugReportPush`).
     func application(_ application: UIApplication, didRegisterForRemoteNotificationsWithDeviceToken deviceToken: Data) {
-        AppModel.shared.bugReports.pushToken = deviceToken.map { String(format: "%02x", $0) }.joined()
+        AppModel.shared.setBugReportPush(deviceToken: deviceToken)
     }
 
     func application(_ application: UIApplication,

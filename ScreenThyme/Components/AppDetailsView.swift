@@ -1,3 +1,4 @@
+import BugFilerUI
 import Charts
 import PhotosUI
 import SwiftUI

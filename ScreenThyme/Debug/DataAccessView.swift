@@ -1,3 +1,4 @@
+import BugFilerUI
 import DeviceActivity
 import FamilyControls
 import ManagedSettings

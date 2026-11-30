@@ -1,3 +1,4 @@
+import BugFilerUI
 import SwiftUI
 
 struct RootView: View {

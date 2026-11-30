@@ -1,3 +1,4 @@
+import BugFilerUI
 import CloudKit
 import DeviceActivity
 import FamilyControls
@@ -15,8 +16,10 @@ final class AppModel {
     let data = FamilyData()
     /// Family phones nearby, for when there's no internet (PLAN.md §17).
     let nearby = NearbyLink()
-    /// This phone's reports of problems, until filed on GitHub (PLAN.md §18).
-    let bugReports = BugReportQueue()
+    /// This phone's reports of problems, and the family's as GitHub lists them (PLAN.md §18, `AppModel+BugReports`).
+    let bugFiler = AppModel.makeBugFiler()
+    /// The parent's Alerts screen: what this phone has shown, and the family's bug reports.
+    let alertFeed = AlertFeedState()
     @ObservationIgnored var nearbyTicker: Task<Void, Never>?
     /// Kid, in the background: the time a parent's phone woke this app for (`AppModel+Nearby`).
     @ObservationIgnored var nearbyWake: (task: UIBackgroundTaskIdentifier, end: Task<Void, Never>)?
@@ -45,6 +48,7 @@ final class AppModel {
         config = SharedConfig.load()
         // Rewrites the extension's slim copy, which older installs don't have yet.
         try? config.save()
+        setUpBugFiler()
     }
 
     var store: CloudStore? { config.family.map { CloudStore(family: $0) } }
@@ -110,7 +114,7 @@ final class AppModel {
             break
         }
         await publishBuild()
-        await bugReports.sync(store: store)
+        await bugFiler.sync()
     }
 
     func handlePush() async {
@@ -129,7 +133,7 @@ final class AppModel {
             await publishBuild()
         }
         await refresh()
-        await bugReports.sync(store: store)
+        await bugFiler.sync()
     }
 
     /// Fetches zone changes and reacts: kids pick up rules and answer pings; parents notify and check health.

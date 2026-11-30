@@ -1,3 +1,4 @@
+import BugFilerUI
 import Foundation
 
 /// Help for the parent's screens: the four tabs, a kid's day and settings, places, matching and history.
@@ -67,8 +68,8 @@ extension ScreenHelp {
                     + "colours, named under the timeline, and the rest are grey. A block changes colour where the "
                     + "phone moved, and tapping it says where it was used.",
                 "**When** shows the average use in each hour of the week over the last **Week**, **Month** (4 weeks), "
-                    + "**Year**, or **All time**: pick one above it, and every screen's heat map uses it. Darker "
-                    + "squares mean 5, 15 and 30 minutes or more in the hour. When your kid's phone shares its location, "
+                    + "**Year**, or **All time**: pick one above it, and every screen's heat map uses it. Tap the "
+                    + "legend to see what each shade means. When your kid's phone shares its location, "
                     + "each square takes the colour of where most of that hour's use was: the five places with the "
                     + "most use (other locations and while moving count too) get colours, named below it. The rest are "
                     + "grey, and so is an hour whose use is mostly from before the phone shared its location or from "
@@ -96,9 +97,27 @@ extension ScreenHelp {
 
     static let alerts = ScreenHelp(
         "Alerts",
-        summary: "Everything your kids' phones flagged for you, newest first, and their requests for more time, "
-            + "which you can answer right here.",
+        summary: "What's happened in the family, in four parts: parents' edits, kids' requests for more time, the "
+            + "alerts kids' phones sent, and bug reports. A number on a part counts what's new for you.",
         [
+            topic(
+                "The four parts",
+                "**Edits**: every saved change to a kid's Screen Time, by any parent, newest first, and temporary "
+                    + "changes changing back. Each kid's full **Change history** is still under Kids.",
+                "**Requests**: requests waiting for an answer, time running now, and requests already answered, "
+                    + "with how.",
+                "**Alerts**: what the alerts you set flagged (Settings, then the kid, then **Alerts**), and your "
+                    + "kid's phone losing Screen Time access.",
+                "**Bugs**: this phone's reports still waiting to be sent, then every family phone's reports with "
+                    + "where each stands. Tap one to read it and any replies."
+            ),
+            topic(
+                "What's new",
+                "A part's number counts what came in since you last opened that part on this phone. What you did "
+                    + "yourself (your edits, your answers, this phone's reports) never counts.",
+                "The Alerts tab's badge adds up all four. New rows have a blue dot until you leave the part.",
+                "Each parent's phone keeps its own count."
+            ),
             topic(
                 "Requests for more time",
                 "**Approve** gives the time asked for, **Change** lets you give more or less, and **Decline** says "
@@ -106,25 +125,16 @@ extension ScreenHelp {
                 "Approving asks for Face ID, unless it matched since you opened ScreenThyme, so no one else can "
                     + "give time on your phone. Declining doesn't ask.",
                 "Your answer reaches your kid's phone through iCloud within a minute or two, or at once when the "
-                    + "phones are near each other with ScreenThyme open."
-            ),
-            topic(
-                "More time running now",
-                "Time given today that may not have run out yet, by a parent or by your kid.",
-                "**End now** blocks it again at your kid's next minute of use, or at once when the phone is nearby. "
-                    + "The change history keeps both."
-            ),
-            topic(
-                "The alerts",
-                "Alerts come from the ones you set (Settings, then the kid, then **Alerts**), from each request for "
-                    + "more time, and from your kid's phone when it loses Screen Time access.",
-                "Under a request's alert you see how it was answered.",
+                    + "phones are near each other with ScreenThyme open.",
+                "**More time running now**: time given today that may not have run out yet, by a parent or by your "
+                    + "kid. **End now** blocks it again at your kid's next minute of use, or at once when the phone "
+                    + "is nearby. The change history keeps both.",
                 "Orange with **Self-approved, no parent answered**: your kid gave themselves more time because no "
                     + "parent answered."
             ),
             topic(
                 "Good to know",
-                "Use the **Kid** picker to see one kid only. Pull down to refresh.",
+                "Use the **Kid** picker to see one kid only, in every part but Bugs. Pull down to refresh.",
                 "To get alerts as banners, tap **Allow notifications** in Settings › You."
             ),
         ]
@@ -327,14 +337,18 @@ extension ScreenHelp {
             topic(
                 "Setting it up",
                 "Enter the repository as **owner/repository** and a GitHub token, then tap **Save**.",
-                "Use a private repository, and a fine-grained token for that repository only, with Issues and "
-                    + "Contents set to Read and write.",
+                "Use a private repository, and a fine-grained token for that repository only, with **Issues** set "
+                    + "to Read and write.",
+                "Also give it **Contents**, Read and write, while any family phone still runs an older ScreenThyme: "
+                    + "those builds commit their screenshots under reports/. **On an older build of ScreenThyme**, on "
+                    + "the Kids screen, names them.",
                 "To change only the repository, leave the token field empty: the saved token is kept."
             ),
             topic(
                 "How reports work",
                 "The bug at the top right of every screen, on kids' phones and here, files a report with a picture "
-                    + "of the screen. It becomes an issue in this repository, with its screenshots under reports/.",
+                    + "of the screen. It becomes an issue in this repository, with its screenshots attached: only people "
+                    + "who can see the repository can see them.",
                 "Until this is set up, reports wait on each phone.",
                 "Every phone in the family can read the token, so give it access to nothing else."
             ),
