@@ -18,6 +18,9 @@
     "names": "parentControlsOpen|ParentUnlock|PolicyEditLock|LAContext|LinkKey|Keychain|SecItem|ManagedSettingsStore|DeviceActivityCenter|stopMonitoring|startMonitoring|publishPolicy|saveRules|editRuleSet|editAllRules|removeItem|URLSession|CKDatabase|snapshotVersion|isScanned|scannedPrefix|liveMatch|tokenData|id\\(kid:|LadderEpoch|epochID",
     "names_skip": ["ThymeKit/Tests"]
   },
+  "review": {
+    "local": true
+  },
   "fixer": {
     "model": "opus",
     "budget_usd": 80
