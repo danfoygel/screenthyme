@@ -108,8 +108,9 @@ public enum TokenMatching {
     public static func unmatched(_ items: [TrackedItem], lastImport: Date?, used: Set<UUID>? = nil) -> Unmatched {
         let matched = matchedIDs(items)
         let reissued = Set(items.compactMap { $0.isScanned && $0.tokenData == nil ? $0.match : nil })
-        // When the scan last added an app: a scanned item keeps the date it was first picked.
-        let lastScan = items.filter { $0.isScanned && $0.tokenData != nil }.map(\.firstSeen).max()
+        // When the scan last added an app: a scanned item keeps the date it was first picked. Only apps: a website or
+        // category picked or listed later (the websites import runs after the apps one) lists no app.
+        let lastScan = items.filter { $0.kind == .app && $0.isScanned && $0.tokenData != nil }.map(\.firstSeen).max()
         var result = Unmatched()
         for item in items where item.kind == .app && !item.isScanned && !matched.contains(item.id)
             && !BuiltInApps.isSystemProcess(item.identifier) && !BuiltInApps.unblockable.contains(item.identifier)
