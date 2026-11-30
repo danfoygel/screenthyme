@@ -307,3 +307,26 @@ extension PlacesTests {
         #expect(day.topPlaces(2) == [.unknown, named[5]])
     }
 }
+
+@Suite struct PlacesRangeTests {
+    let today = DayKey(string: "2026-06-15")!
+
+    @Test func fixedRangesEndToday() {
+        #expect(PlacesRange.day.first(today: today, earliest: nil) == today)
+        #expect(PlacesRange.week.first(today: today, earliest: nil) == today.adding(days: -6))
+        #expect(PlacesRange.month.first(today: today, earliest: nil) == today.adding(days: -29))
+        #expect(PlacesRange.year.first(today: today, earliest: nil) == today.adding(days: -364))
+    }
+
+    @Test func allTimeStartsAtTheEarliestStoredDay() {
+        let earliest = today.adding(days: -200)
+        #expect(PlacesRange.allTime.first(today: today, earliest: earliest) == earliest)
+        #expect(PlacesRange.allTime.first(today: today, earliest: nil) == today)
+        #expect(PlacesRange.allTime.first(today: today, earliest: today.adding(days: 3)) == today)
+    }
+
+    @Test func allTimeIsCapped() {
+        let first = PlacesRange.allTime.first(today: today, earliest: today.adding(days: -5000))
+        #expect(first == today.adding(days: -(PlacesRange.maxDays - 1)))
+    }
+}

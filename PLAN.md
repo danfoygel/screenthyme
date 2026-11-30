@@ -1083,7 +1083,7 @@ Goal: say where each app was used ("YouTube: 50 min at home, 12 at school") with
   wins over a visit; a visit inside a fence counts as that place; a visit outside a fence ends that fence's stay).
   `LocationDay` shares each timeline block's seconds out among a family place, other locations (a visit no place
   covers) or moving (outside every visit).
-- **Parents' Places tab:** a map of the last 60 days' visits. Visits no place covers are grouped into spots
+- **Parents' Places tab:** a map of visits over a range the parent picks (Day to All time). Visits no place covers are grouped into spots
   (`VisitClusters`: within the larger of their accuracies, 50 m at least, the most precise seeding spots). Tapping a
   spot names it: the place is centered on the spot, weighted by precision, with a fence of its median accuracy or
   spread (100 m to 1 km, adjustable). The family's places are one record, `FamilyPlaces.<fixed id>`, last writer wins.
