@@ -35,6 +35,7 @@ ScreenTour/          UI test, Simulator only: the screen map's screenshots
 Tools/ScreenMap/     the screen map (kid and parent screen flows, published to GitHub Pages); see its README
 Tools/OwnApps/       build phase: names and icons of the family's own apps (~/Dev/*/project.yml, not in the App Store)
 Tools/BugPush/       BugFiler's workflow for the bug repository: tells the reporter's phone an issue was closed, fixed or not; see its README
+Tools/BugPictures/   one-off: re-uploads pictures old reports committed under reports/ as user-attachments, so the app shows them
 Tools/MirrorSwipe/   Mac helper app: scrolls a real phone through iPhone Mirroring (below)
 Tools/phones.sh      the family's phones: install, pull, launch, logs, status (below)
 Tools/githooks/      git hooks (core.hooksPath): no conflict markers, family names or UDIDs in commits; no push to a merged PR
