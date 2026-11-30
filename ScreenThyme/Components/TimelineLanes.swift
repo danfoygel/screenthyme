@@ -233,18 +233,9 @@ struct TimelineLanes: View {
     /// Every lane's height, the in-use strip's too.
     private let laneHeight: CGFloat = 14
 
-    /// The in-use strip's title, shaped like an app's (`ItemName`: a 22 pt icon, then the name) so the names line up.
+    /// The in-use strip's title: plain text at the bar's leading edge (no icon, unlike an app's row).
     private var inUseTitle: some View {
-        Label {
-            Text("In use")
-        } icon: {
-            Image(systemName: "iphone")
-                .font(.system(size: 15))
-                .foregroundStyle(Color(white: 0.35))
-                .frame(width: 22, height: 22)
-                .background(LinearGradient(colors: [Color(white: 0.9), Color(white: 0.7)], startPoint: .top, endPoint: .bottom),
-                            in: .rect(cornerRadius: 5))
-        }
+        Text("Phone in use")
     }
 
     /// The lane's title stays at the screen's leading edge while the bars scroll under it (a visual effect, so
