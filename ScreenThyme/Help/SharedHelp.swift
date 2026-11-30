@@ -140,6 +140,15 @@ extension ScreenHelp {
                         + "their answers. Orange means it was self-approved, with no parent's answer. A request no "
                         + "one answered by midnight shows as expired."
                 ),
+                topic(
+                    "About",
+                    "A sentence or two on what it is, written by Apple Intelligence on a parent's phone from the App "
+                        + "Store's description or the website's home page. It's written once and every phone in the "
+                        + "family shows it. It's missing until a parent's phone with Apple Intelligence writes it, and "
+                        + "for an app or website with nothing to go on.",
+                    "Below it: what kind it is, its bundle ID or web address, its category, when it was first seen, "
+                        + "and whether it's matched to the app scan."
+                ),
                 forParent
                     ? topic(
                         "What you can do",

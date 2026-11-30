@@ -71,6 +71,36 @@ extension AppModel {
         } catch { show(error) }
     }
 
+    // MARK: - Summaries
+
+    /// Writes the family's summary of the item's app or website when it has none (its details screen is open), on a
+    /// parent's phone with Apple Intelligence.
+    func summarize(_ item: TrackedItem) async {
+        guard isParent, let target = AppSummaries.Target(item, items: data.items) else { return }
+        await summarize([target])
+    }
+
+    /// Writes summaries for the apps and websites that have none, newest first, when this is the parent's phone that
+    /// writes them (`AppSummaries.isWriter`): one phone does it, and every phone shows what it wrote.
+    func summarizeNewApps() async {
+        guard isParent, AppSummarizer.isAvailable,
+              AppSummaries.isWriter(thisPhone: AppModel.phoneID, phones: data.parentPhones.values, now: Date()) else { return }
+        await summarize(AppSummaries.needed(data.items.values, have: { data.appSummaries[$0] != nil }))
+    }
+
+    /// One at a time, each saved as soon as it's written. Not while the mirror is re-fetched: it can lack summaries
+    /// another phone wrote.
+    private func summarize(_ targets: [AppSummaries.Target]) async {
+        guard let store, AppSummarizer.isAvailable else { return }
+        for target in targets {
+            guard !Task.isCancelled, !editsBlocked else { return }
+            guard data.appSummaries[target.id] == nil, let summary = await AppSummarizer.shared.summarize(target),
+                  data.appSummaries[target.id] == nil else { continue }
+            data.ingest(IngestBatch(appSummaries: [summary]))
+            try? await PendingSaves.save([summary], to: store)
+        }
+    }
+
     func save(_ rule: Rule) async {
         guard !refuseWhileRebuilding() else { return }
         data.ingest(IngestBatch(rules: [rule]))
@@ -385,7 +415,7 @@ extension AppModel {
                     at: now, batteryLevel: EnergyMeter.batteryLevel(), lowPowerMode: DevicePermissions.lowPowerMode,
                     lastSyncAt: lastSyncAt, pendingSaves: PendingSaves.count,
                     nearbyKids: nearby.peers.compactMap(\.hello.kidID), notifications: notifications,
-                    isTest: config.testMode)
+                    isTest: config.testMode, writesSummaries: AppSummarizer.isAvailable)
     }
 
     /// Saves this phone's status for the other parent's Settings, after a refresh, when something shown changed or

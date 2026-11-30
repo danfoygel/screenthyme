@@ -117,7 +117,7 @@ struct CloudRecordsView: View {
 enum CloudRecordScan {
     /// Records that belong to the family rather than a kid: their `kidID` field is their own id, or missing.
     private static let familyTypes: Set<String> = [LinkKey.recordType, IssueTracker.recordType, FamilyPlaces.recordType,
-                                                   AppIcon.recordType, AppNames.recordType, AppLookChange.recordType,
+                                                   AppIcon.recordType, AppSummary.recordType, AppNames.recordType, AppLookChange.recordType,
                                                    ParentPhone.recordType,
                                                    PhoneBuild.recordType, CKRecord.SystemType.share]
 

@@ -22,6 +22,15 @@ struct ParentRootView: View {
                 try? await Task.sleep(for: .seconds(30))
             }
         }
+        // Summaries of the apps and websites that have none (`AppSummary`), when this phone writes them; apart from
+        // the poll above, which a summary's page load and Apple Intelligence would hold up.
+        .task {
+            while !Task.isCancelled {
+                try? await Task.sleep(for: .seconds(15))
+                await model.summarizeNewApps()
+                try? await Task.sleep(for: .seconds(45))
+            }
+        }
     }
 }
 

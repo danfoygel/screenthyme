@@ -68,6 +68,7 @@ struct AppDetailsView: View {
         .navigationBarTitleDisplayMode(.inline)
         .bugButton(help: .appDetails(forParent: model.isParent))
         .task { if model.isKid { loadKid() } }
+        .task(id: shown.id) { if model.isParent { await model.summarize(details.usageItem ?? shown) } }
         .refreshable {
             if model.isKid { loadKid() } else { await model.refresh() }
         }
@@ -303,7 +304,12 @@ struct AppDetailsView: View {
 
     @ViewBuilder
     private func aboutSection(_ details: AppDetails, data: AppDetailsData) -> some View {
-        Section("About") {
+        let summary = AppSummary.id(for: details.usageItem ?? details.tokenItem ?? item, items: data.items)
+            .flatMap { model.data.appSummaries[$0] }
+        Section {
+            if let text = summary?.text {
+                Text(text)
+            }
             LabeledContent("Kind", value: item.kind.title)
             if let usageItem = details.usageItem {
                 LabeledContent(usageItem.kind == .domain ? "Website" : "Bundle ID") {
@@ -316,6 +322,13 @@ struct AppDetailsView: View {
             let firstSeen = details.ids.compactMap { data.items[$0]?.firstSeen }.min() ?? item.firstSeen
             LabeledContent("First seen", value: firstSeen.formatted(date: .abbreviated, time: .omitted))
             LabeledContent("Matched to app scan", value: details.tokenItem != nil && details.usageItem != nil ? "Yes" : "No")
+        } header: {
+            Text("About")
+        } footer: {
+            if let summary, summary.text != nil {
+                Text(summary.origin == .appStore ? "Summary written by Apple Intelligence from the App Store's description."
+                     : "Summary written by Apple Intelligence from the website's home page.")
+            }
         }
     }
 

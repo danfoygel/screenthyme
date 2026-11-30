@@ -172,6 +172,7 @@ Apple's Screen Time.
 | `PlaceEvent`, `FamilyPlaces` | where the kid's phone was, and the family's named places (§19) |
 | `AppNames` | one per family: names parents gave apps, websites and categories, by kind and identifier (§4.5) |
 | `AppIcon` | one per app or website: the icon parents chose for it, a 128 px JPEG, for every kid (§4.5) |
+| `AppSummary` | one per app or website: a sentence or two on what it is, by Apple Intelligence on one parent's phone, for every phone (§4.5) |
 | `AppLookChange` | one per parent's change to an app's name or icon: who, when, old → new, Apple's name; parents only (§4.5) |
 | `ParentPhone` | one per parent phone (`ParentPhone.<phone id>`): name, model, app version, battery, Low Power Mode, last sync, offline, changes waiting, kids nearby, notifications; saved after a refresh when something shown changes, else every 10 min (§4.8) |
 
@@ -196,6 +197,18 @@ Apple's Screen Time.
   One record per app or website, id from its kind and identifier, so one icon covers it for every kid; a scanned item
   shows its match's. "Use Apple's icon" saves the record with no image instead of deleting it. Phones get them with
   the zone's changes (`FamilyData`, which hands them to `AppCatalog`); the block page and the extensions don't show them.
+- **Summaries** (`AppSummary`, ThymeCore's `AppSummaries`): a sentence or two on what each app or website is, first
+  under About on its details screen, on parents' and kids' phones. Apple Intelligence's on-phone model
+  (FoundationModels, permissive guardrails for summarizing given text) writes it on a parent's phone from the App
+  Store lookup's description, category and developer, or the site's home page (title, `og:site_name`, meta
+  description and visible text, read in one pass over the bytes; the domain's parent domain when the domain has no
+  page). It's written once for the family: one record per app or website, id from its kind and identifier, saved
+  through `PendingSaves`, and every phone gets it with the zone's changes. One parent phone writes the backlog: each
+  says in its `ParentPhone` whether Apple Intelligence is on (`writesSummaries`), and among those heard from in the
+  last day the smallest id writes (`AppSummaries.isWriter`), newest first, one at a time while ScreenThyme is open.
+  Any parent's phone with Apple Intelligence also writes the one whose details it opens, when none exists. A record
+  without text (not in the App Store, a bot-check or error page, a host with no page, the model declining) means no
+  phone tries again; being offline, a page timing out or the model busy waits for the next launch.
 
 ### 4.6 Alerts
 
@@ -664,7 +677,7 @@ One screen per app or website (`AppDetailsView`, logic in ThymeCore's `AppDetail
 the kid's: whether it's blocked now and why; its use (today, yesterday, 7 and 30 days, a daily average, a 30-day
 chart and a heatmap); the groups, Always Allowed and Blocked lists it's in; the Downtime windows and limits that cover
 it (itself, a group, its category, or the whole phone); the last 30 days' requests and one more minutes for it or its
-category; its alert rules; its bundle ID, category and match; and Where it was used (§19). Raw usage opens the raw
+category; its alert rules; its summary (§4.5), bundle ID, category and match; and Where it was used (§19). Raw usage opens the raw
 list narrowed to the app.
 - A matched app is two items, Apple's (usage) and the scan's (the token the policy names); the details cover both and
   every category item for its category.
