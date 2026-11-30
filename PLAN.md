@@ -172,6 +172,7 @@ Apple's Screen Time.
 | `PlaceEvent`, `FamilyPlaces` | where the kid's phone was, and the family's named places (§19) |
 | `AppNames` | one per family: names parents gave apps, websites and categories, by kind and identifier (§4.5) |
 | `AppIcon` | one per app or website: the icon parents chose for it, a 128 px JPEG, for every kid (§4.5) |
+| `AppLookChange` | one per parent's change to an app's name or icon: who, when, old → new, Apple's name; parents only (§4.5) |
 | `ParentPhone` | one per parent phone (`ParentPhone.<phone id>`): name, model, app version, battery, Low Power Mode, last sync, offline, changes waiting, kids nearby, notifications; saved after a refresh when something shown changes, else every 10 min (§4.8) |
 
 ### 4.5 App names
@@ -184,6 +185,10 @@ Apple's Screen Time.
   that app for every kid; a scanned item goes by its match's. Phones apply them to items as nicknames when they read
   items to show (`FamilyData.items`, `AppGroup.loadNamedItems`), never to the items they save, which the kid's phone
   owns and rewrites.
+- A name or icon could hide what an app is ("Calculator" for a mail app), so each change is kept as an
+  `AppLookChange` (who, when, the name before and after, Apple's name) and shown under Alerts › Edits with "All"
+  chosen, since it covers every kid. Edits, the change history and the save sheet name a renamed app with Apple's name
+  after the parent's: "Calculator (Gmail)".
 - Scanned items (tokens, §15.3) render by `Label(token)`. A matched scanned item is named, sorted and searched by its
   match; a matched app takes its token's icon before the store's.
 - **Parents' icons** (`AppIcon`, chosen from Photos on an app's details screen, cropped to a centered square and scaled
@@ -843,7 +848,8 @@ Kids' phones say what they've taken in, so parents can tell a change that's on i
 ### 15.18 The Alerts screen's four parts
 
 A parent's Alerts tab is in four parts, chosen with chips at the top (`AlertsView`, `ThymeCore/Alerts/AlertFeed`):
-- **Edits:** every kid's saved changes and temporary changes changing back, newest first (`FamilyData.familyHistory`).
+- **Edits:** every kid's saved changes and temporary changes changing back, newest first (`FamilyData.familyHistory`);
+  under "All", also parents' changes to apps' names and icons (`FamilyData.appLookChanges`, §4.5).
   Answers are under Requests; each kid's Change history still has both.
 - **Requests:** today's open requests to answer, time running now, then answered requests with their outcome. Alerts
   sent with a request, or with a kid's own approval, show only here (`AlertFeed.alerts`). A request with no answer

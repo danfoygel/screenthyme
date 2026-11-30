@@ -135,8 +135,13 @@ struct AlertsView: View {
 
     // MARK: - Parts
 
-    private var editEntries: [PolicyHistoryEntry] {
-        model.data.familyHistory().filter { entry in kid(of: entry).map { matches($0) } ?? false }
+    /// Each kid's edits, and under "All" parents' changes to apps' names and icons, which cover every kid.
+    private var editEntries: [EditEntry] {
+        let policy = model.data.familyHistory().filter { entry in kid(of: entry).map { matches($0) } ?? false }
+            .map(EditEntry.policy)
+        guard kidFilter == nil else { return policy }
+        return (policy + model.data.appLookChanges.map(EditEntry.look))
+            .sorted { ($0.at, $0.id.uuidString) > ($1.at, $1.id.uuidString) }
     }
 
     private func kid(of entry: PolicyHistoryEntry) -> UUID? {
@@ -149,11 +154,20 @@ struct AlertsView: View {
 
     @ViewBuilder private var edits: some View {
         ForEach(editEntries) { entry in
-            if let kid = kid(of: entry).flatMap({ model.data.kids[$0] }) {
+            let day = entry.at.formatted(.dateTime.weekday(.abbreviated).month().day())
+            let fresh = isNew(AlertFeedItem(at: entry.at, by: entry.by))
+            switch entry {
+            case let .policy(entry):
+                if let kid = kid(of: entry).flatMap({ model.data.kids[$0] }) {
+                    VStack(alignment: .leading, spacing: 4) {
+                        NewCaption(text: "\(kid.displayName) · \(day)", isNew: fresh)
+                        PolicyHistoryRow(entry: entry, kid: kid)
+                    }
+                }
+            case let .look(change):
                 VStack(alignment: .leading, spacing: 4) {
-                    NewCaption(text: "\(kid.displayName) · \(entry.at.formatted(.dateTime.weekday(.abbreviated).month().day()))",
-                               isNew: isNew(AlertFeedItem(at: entry.at, by: entry.by)))
-                    PolicyHistoryRow(entry: entry, kid: kid)
+                    NewCaption(text: "All kids · \(day)", isNew: fresh)
+                    AppLookChangeRow(change: change)
                 }
             }
         }
@@ -254,6 +268,7 @@ extension AppModel {
         let items: [AlertFeedItem] = switch kind {
         case .edits:
             data.familyHistory().map { AlertFeedItem(at: $0.at, by: $0.by) }
+                + data.appLookChanges.map { AlertFeedItem(at: $0.at, by: $0.by) }
         case .requests:
             data.requests.values.compactMap { feedItem(for: $0, now: now) }
         case .alerts:
@@ -278,6 +293,55 @@ extension AppModel {
     /// The Alerts tab's badge.
     var unseenAlerts: Int {
         AlertFeedKind.allCases.reduce(0) { $0 + unseen($1) }
+    }
+}
+
+/// One row of Edits: a kid's policy history, or a parent's change to an app's name or icon (for every kid).
+private enum EditEntry: Identifiable {
+    case policy(PolicyHistoryEntry)
+    case look(AppLookChange)
+
+    var id: UUID {
+        switch self {
+        case let .policy(entry): entry.id
+        case let .look(change): change.id
+        }
+    }
+
+    var at: Date {
+        switch self {
+        case let .policy(entry): entry.at
+        case let .look(change): change.at
+        }
+    }
+
+    var by: String {
+        switch self {
+        case let .policy(entry): entry.by
+        case let .look(change): change.by
+        }
+    }
+}
+
+/// A parent's change to an app's name or icon, as `PolicyHistoryRow` shows a policy's.
+private struct AppLookChangeRow: View {
+    let change: AppLookChange
+
+    var body: some View {
+        let line = change.describe()
+        VStack(alignment: .leading, spacing: 6) {
+            HStack {
+                Label(change.by, systemImage: { if case .icon = change.what { "photo" } else { "character.cursor.ibeam" } }())
+                    .font(.subheadline.bold())
+                Spacer()
+                Text(Format.time(change.at)).font(.caption).foregroundStyle(.secondary)
+            }
+            VStack(alignment: .leading, spacing: 2) {
+                Text(line.title)
+                ForEach(line.details, id: \.self) { Text($0).font(.caption).foregroundStyle(.secondary) }
+            }
+        }
+        .padding(.vertical, 2)
     }
 }
 

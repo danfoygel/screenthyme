@@ -430,9 +430,7 @@ private struct AppNameSection: View {
 
     /// The App Store's name or the item's own, without a parent's (a scanned app's is its match's).
     private var appleName: String {
-        var named = AppNames.named(item, in: items)
-        named.nickname = nil
-        return AppCatalog.shared.name(of: named, in: [:]) ?? named.displayName
+        AppCatalog.shared.appleName(of: item, in: items)
     }
 
     private func save() {

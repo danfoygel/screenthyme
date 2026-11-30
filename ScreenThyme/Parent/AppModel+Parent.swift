@@ -38,9 +38,18 @@ extension AppModel {
         guard !refuseWhileRebuilding() else { return }
         guard let target = AppIcons.target(for: item, items: data.items) else { return }
         let icon = AppIcon(kind: target.kind, identifier: target.identifier, image: image)
-        data.ingest(IngestBatch(appIcons: [icon]))
+        // Noted for Edits (an icon could hide what an app is), unless it's Apple's icon kept as it was.
+        let hadImage = data.appIcons[icon.id]?.image != nil
+        let change = image == nil && !hadImage ? nil
+            : AppLookChange(at: icon.updatedAt, by: senderName, kind: target.kind, identifier: target.identifier,
+                            appleName: AppCatalog.shared.appleName(of: item, in: data.items),
+                            what: .icon(chosen: image != nil, name: data.appNames.name(for: item, in: data.items)))
+        data.ingest(IngestBatch(appIcons: [icon], appLookChanges: change.map { [$0] } ?? []))
         guard let store else { return }
-        do { try await PendingSaves.save([icon], to: store) } catch { show(error) }
+        do {
+            try await PendingSaves.save([icon.record(in: store.zoneID)] + (change.map { [try $0.record(in: store.zoneID)] } ?? []),
+                                        to: store)
+        } catch { show(error) }
     }
 
     /// Names an app, website or category for every kid; nil or blank goes back to Apple's name. The whole record is
@@ -48,9 +57,18 @@ extension AppModel {
     func save(name: String?, for item: TrackedItem) async {
         guard !refuseWhileRebuilding() else { return }
         let names = data.appNames.setting(name, for: item, in: data.items)
-        data.ingest(IngestBatch(appNames: [names]))
+        // Noted for Edits, with Apple's name: a name could hide what an app is.
+        let named = AppNames.named(item, in: data.items)
+        let change = AppLookChange.rename(from: data.appNames.name(for: item, in: data.items), to: name,
+                                          at: names.updatedAt, by: senderName, kind: named.kind,
+                                          identifier: named.identifier,
+                                          appleName: AppCatalog.shared.appleName(of: item, in: data.items))
+        data.ingest(IngestBatch(appNames: [names], appLookChanges: change.map { [$0] } ?? []))
         guard let store else { return }
-        do { try await PendingSaves.save([names], to: store) } catch { show(error) }
+        do {
+            try await PendingSaves.save([names.record(in: store.zoneID)] + (change.map { [try $0.record(in: store.zoneID)] } ?? []),
+                                        to: store)
+        } catch { show(error) }
     }
 
     func save(_ rule: Rule) async {

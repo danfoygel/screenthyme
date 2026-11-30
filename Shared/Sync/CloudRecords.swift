@@ -236,6 +236,13 @@ extension AppNames: CloudRecordable {
     var ownerKidID: UUID { id }
 }
 
+/// A parent's change to an app's name or icon, for Edits; belongs to no kid. Only parents' phones read them.
+extension AppLookChange: CloudRecordable {
+    static let recordType = "AppLookChange"
+    var recordUUID: UUID { id }
+    var ownerKidID: UUID { id }
+}
+
 /// One per phone, kid's or parent's, saved by the phone itself (`BuildCheck`); only parents' phones read them.
 extension PhoneBuild: CloudRecordable {
     static let recordType = "PhoneBuild"
