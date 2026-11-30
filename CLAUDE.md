@@ -77,6 +77,10 @@ Tools/phones.sh install all [--launch]           # not --launch on a kid's phone
 Tools/phones.sh pull <phone> [group|mirror|app]  # prints the copy's directory (private: delete it when done)
 Tools/phones.sh launch <phone> -- -addTestRules <kid name>
 Tools/phones.sh logs <phone> [minutes]           # sudo log collect: needs a cable and Dan's password, so run it in a terminal tab
+# autoupdate (launchd, every 10 min) puts each new main on the kids' phones when they're on Wi-Fi, after ThymeKit's
+# tests pass; a phone last installed from a branch is held until that branch is in main or its PR closes
+Tools/phones.sh autoupdate status                # each phone: current, update or held, and why; the last events
+Tools/phones.sh hold <phone> | release <phone>   # keep autoupdate off a phone / give it back
 
 # Read what pull copied, with the app's own types (no throwaway Python): ids get their names
 (cd ThymeKit && swift run thyme-inspect <group>/Journal/journal-YYYY-MM-DD.jsonl <group>/Outbox/samples.jsonl <group>/items.json [<group>/Places])
@@ -191,7 +195,8 @@ xcrun devicectl device process launch --device <udid> --terminate-existing com.d
   re-registers when the state is from an earlier day. The journal notes each restart ("wake alarm: new day").
 - Several sessions install builds on the kid's phone. A build from a branch behind `main` silently undoes `main`'s
   work there (it once dropped `tm`): install only with `Tools/phones.sh`, which refuses such a branch. Which build a
-  phone runs: `thyme-inspect mirror` (each phone's commit).
+  phone runs: `thyme-inspect mirror` (each phone's commit). A branch install holds that phone against autoupdate
+  until the branch's PR merges or closes: finish or `release` it, or the kid stays on the branch's build.
 - **`DeviceActivityCenter.stopMonitoring([])` stops every activity.** Only `Roller.registerAll` does that, on purpose.
 - Every registration replays today's already-passed thresholds (counted from midnight), in random order, sometimes ~2/s.
   A first registration late in the day becomes a chain of rolls for a few minutes, each journalled as an

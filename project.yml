@@ -78,7 +78,8 @@ targets:
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
     # Which build this is, for comparing family phones' builds (`AppBuild`, `BuildCheck`): every development build is
-    # "0.1.0 (1)". Written into the built Info.plist, before signing.
+    # "0.1.0", numbered "1" from Xcode or by commit count from Tools/phones.sh (which logs it, to tell its installs
+    # from Xcode's). Written into the built Info.plist, before signing.
     postBuildScripts:
       - name: Stamp the build
         basedOnDependencyAnalysis: false
