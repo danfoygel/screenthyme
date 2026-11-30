@@ -59,6 +59,26 @@ struct AppDetailsTests {
         #expect(details.limits.map(\.via) == [[.item], [.everything]])
     }
 
+    @Test func aCustomCategoryIsNotAGroupButStillReachesTheApp() {
+        let custom = ItemGroup(name: "Games", items: [games.id, scannedGames.id], category: "Games")
+        let fun = ItemGroup(name: "Fun", items: [scannedRoblox.id])
+        let limit = AppLimit(name: "Games", items: [custom.id], minutes: 30)
+        let details = AppDetails(item: roblox, items: items,
+                                 policy: Policy(kidID: kid, limits: [limit], groups: [custom, fun]))
+        #expect(details.groups == [fun])
+        #expect(details.limits.map(\.via) == [[.group(custom.id)]])
+        let alone = AppDetails(item: roblox, items: items, policy: Policy(kidID: kid, groups: [custom]))
+        #expect(alone.groups.isEmpty)
+    }
+
+    @Test func throughNamesEachNameOnce() {
+        // Apple's category and the scan's share a name.
+        #expect(AppDetails.through(["Games", "Games"], itself: false) == "Through Games")
+        #expect(AppDetails.through(["Fun", "Games", "Games"], itself: true) == "Itself and through Fun and Games")
+        #expect(AppDetails.through(["A", "B", "C"], itself: false) == "Through A, B and C")
+        #expect(AppDetails.through([], itself: true) == nil)
+    }
+
     @Test func alwaysAllowedLeavesOutWholePhoneDowntimeAndAllAppsLimits() {
         let bedtime = DowntimeWindow(name: "Bedtime", startMinute: 21 * 60, endMinute: 7 * 60)
         let all = AppLimit(name: "All", items: [], allApps: true, minutes: 120)
