@@ -135,6 +135,26 @@ struct MoreTimeTests {
         #expect(alert("1 more hour for Disney+ during Downtime.").namesItem("Disney+"))
         #expect(alert("1 more hour for youtube.com, though it isn't allowed.").namesItem("youtube.com"))
     }
+
+    @Test func alertsBodyFindsAWebsitesNameForItsLink() {
+        func alert(_ body: String) -> AlertRecord {
+            AlertRecord(kidID: testKid.id, ruleID: nil, itemID: UUID(), at: at(16, 41), title: "", body: body)
+        }
+        let body = alert("First time using Example.com.")
+        let range = body.rangeNaming(["Nickname", "example.com"])
+        #expect(range.map { String(body.body[$0]) } == "Example.com")
+        // Not in the kid's quoted words, and nil when the body names it by none of them.
+        #expect(alert("First time using this. \u{201C}example.com\u{201D}").rangeNaming(["example.com"]) == nil)
+        #expect(body.rangeNaming(["", "other.org"]) == nil)
+    }
+
+    @Test func onlyWebsitesWithAPlainHostHaveAnAddress() {
+        let site = TrackedItem(kidID: testKid.id, kind: .domain, identifier: "tickets.example-site.com", firstSeen: at(9, 0))
+        #expect(site.webURL?.absoluteString == "https://tickets.example-site.com")
+        #expect(TrackedItem(kidID: testKid.id, kind: .app, identifier: "com.example.app", firstSeen: at(9, 0)).webURL == nil)
+        #expect(TrackedItem(kidID: testKid.id, kind: .domain, identifier: "example.com/path?x", firstSeen: at(9, 0)).webURL == nil)
+        #expect(TrackedItem(kidID: testKid.id, kind: .domain, identifier: "", firstSeen: at(9, 0)).webURL == nil)
+    }
 }
 
 /// A request that has no answer by the end of its day expires: it's neither open nor declined.

@@ -144,7 +144,8 @@ public struct RuleEngine: Sendable {
 
         case .newApp:
             return wake.newItems.map { item in
-                alert(rule, item: item, at: at, title: "\(kidName): new app",
+                alert(rule, item: item, at: at,
+                      title: "\(kidName): new \(items[item]?.kind == .domain ? "website" : "app")",
                       body: "First time using \(name(of: item)).")
             }
 

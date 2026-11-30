@@ -110,7 +110,7 @@ extension ScreenHelp {
                     + "answered, with how. A request no one answered expires at midnight (it isn't declined): the "
                     + "kid's phone stops waiting for its answer.",
                 "**Alerts**: what the alerts you set flagged (Settings, then the kid, then **Alerts**), and your "
-                    + "kid's phone losing Screen Time access.",
+                    + "kid's phone losing Screen Time access. Tap a website's name in an alert to open it in Safari.",
                 "**Bugs**: this phone's reports still waiting to be sent, then every family phone's reports with "
                     + "where each stands. Tap one to read it and any replies."
             ),

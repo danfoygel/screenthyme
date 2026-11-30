@@ -83,6 +83,17 @@ struct RuleEngineTests {
         let alerts = run(trace, rules: [Rule(kidID: kid.id, condition: .newApp)], newItemsAt: [firstTikTokWake: [tiktok]])
         #expect(alerts.map(\.itemID) == [tiktok])
         #expect(alerts.first?.body == "First time using TikTok.")
+        #expect(alerts.first?.title == "\(kid.displayName): new app")
+    }
+
+    @Test func newWebsiteAlertsSayWebsite() {
+        let site = TrackedItem(kidID: kid.id, kind: .domain, identifier: "example.com", firstSeen: at(9, 0))
+        let engine = RuleEngine(kidID: kid.id, kidName: "Emma", items: [site.id: site], calendar: utc)
+        var state = MonitorDayState(day: testDay)
+        let wake = WakeObservation(at: at(16, 0), totalMinute: 5, newItems: [site.id])
+        let alerts = engine.process(wake, state: &state, rules: [Rule(kidID: kid.id, condition: .newApp)])
+        #expect(alerts.map(\.title) == ["Emma: new website"])
+        #expect(alerts.map(\.itemID) == [site.id])
     }
 }
 
