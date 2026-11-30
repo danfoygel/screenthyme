@@ -30,6 +30,20 @@ public enum BugReports {
         .init("recommend-investigate", "Triaged: needs a look"),
         .init("recommend-close", "Triaged: suggests closing"),
     ]
+
+    /// This phone's filed reports that the family's list from GitHub doesn't have yet, newest first: filed since it
+    /// was fetched, so the list shows them before the next one comes back. Only issues newer than every listed one
+    /// count, so an old report whose issue the list leaves out (deleted, or past its pages) doesn't come back.
+    public static func unlisted(_ reports: [Report], in issues: [FiledIssue]) -> [Report] {
+        let listed = Set(issues.compactMap(\.reportID))
+        let newest = issues.map(\.number).max() ?? 0
+        return reports
+            .filter { report in
+                guard let number = report.issueURL.flatMap({ Int($0.lastPathComponent) }) else { return false }
+                return !listed.contains(report.id) && number > newest
+            }
+            .sorted { $0.at > $1.at }
+    }
 }
 
 extension IssueTracker {
