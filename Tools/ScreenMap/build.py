@@ -280,7 +280,7 @@ p.node("select", 6, 0, "‹list name›", "ItemSelectionView",
        "Search and tick categories,\napps, websites and groups.\n\nTitled after what it edits:\nDowntime, Limit, the group's\nname, Always Allowed,\nUncounted, Blocked, an app's\nwebsites or Choose an app.",
        rows=(1, 5))
 p.node("domains", 6, 6, "‹website list›", "DomainListView", "Always allow, Never allow\nor Allowed websites", h=72)
-p.node("appDetails", 6, 7.5, "‹app›", "AppDetailsView", "name, groups, limits, use, requests;\nEdit Screen Time › PolicyView", h=72)
+p.node("appDetails", 6, 7.5, "‹app›", "AppDetailsView", "✎ name and icon; groups, limits, use,\nrequests; Edit Screen Time › PolicyView", h=72)
 
 p.edge("welcome", "kids", "Set up as parent", kind="mode")
 p.edge("kids", "kidDay", "tap a kid's card")
