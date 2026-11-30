@@ -220,8 +220,10 @@ struct AlertsView: View {
     @ViewBuilder private var alerts: some View {
         ForEach(alertRecords) { alert in
             VStack(alignment: .leading, spacing: 2) {
-                NewCaption(text: model.data.kids[alert.kidID]?.displayName ?? "", isNew: isNew(AlertFeedItem(at: alert.at)))
-                Text(alert.title).font(.headline)
+                let kidName = model.data.kids[alert.kidID]?.displayName
+                NewCaption(text: kidName ?? "", isNew: isNew(AlertFeedItem(at: alert.at)))
+                // The caption names the kid: the title needn't again ("New app", not "Kid: new app").
+                Text(DayEvents.alertTitle(alert.title, kidName: kidName)).font(.headline)
                 if let item = alert.itemID.flatMap({ model.data.items[$0] }), !alert.namesItem(ItemName.plainName(for: item)) {
                     ItemName(item: item)
                 }

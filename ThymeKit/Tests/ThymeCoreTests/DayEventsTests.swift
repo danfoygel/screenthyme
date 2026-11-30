@@ -66,6 +66,15 @@ struct DayEventsTests {
         #expect(events.map(\.title) == ["Asked for 30 more minutes", "Phone over 120 min", "ScreenThyme lost usage data"])
     }
 
+    @Test func alertTitleDropsOnlyTheKidsOwnPrefix() {
+        #expect(DayEvents.alertTitle("Kid: new app", kidName: "Kid") == "New app")
+        // Renamed since, or a title that doesn't start with "name: ", stays as it is.
+        #expect(DayEvents.alertTitle("Kid: new app", kidName: "Other") == "Kid: new app")
+        #expect(DayEvents.alertTitle("\u{26A0}\u{FE0F} Kid self-approved more time", kidName: "Kid")
+            == "\u{26A0}\u{FE0F} Kid self-approved more time")
+        #expect(DayEvents.alertTitle("Kid: new app", kidName: nil) == "Kid: new app")
+    }
+
     @Test func labelsTooCloseArePushedDown() {
         #expect(DayEvents.spread([10, 12, 50, 55, 90], spacing: 20) == [10, 30, 50, 70, 90])
         #expect(DayEvents.spread([], spacing: 20) == [])

@@ -301,16 +301,22 @@ public struct AlertRecord: Codable, Sendable, Hashable, Identifiable {
 
     /// Whether the body already names this app or website, so a list needn't show its name again. Only the app's own
     /// words count, before the kid's quoted note or reason (“…”), and only the whole name: "X" isn't in "exam".
+    /// Case, spaces and punctuation inside the name don't matter: "DigiKey" is named by "Digi-Key", since Apple's
+    /// lists and the alert can spell one app differently.
     public func namesItem(_ name: String) -> Bool {
-        guard !name.isEmpty else { return false }
-        let own = body.prefix { $0 != "\u{201C}" }
-        var from = own.startIndex
-        while let match = own.range(of: name, options: [.caseInsensitive], range: from..<own.endIndex) {
-            let before = match.lowerBound == own.startIndex ? nil : own[own.index(before: match.lowerBound)]
-            let after = match.upperBound == own.endIndex ? nil : own[match.upperBound]
-            if !(before?.isLetter ?? false || before?.isNumber ?? false)
-                && !(after?.isLetter ?? false || after?.isNumber ?? false) { return true }
-            from = own.index(after: match.lowerBound)
+        let wanted = name.filter { $0.isLetter || $0.isNumber }.map { String($0).lowercased() }
+        guard !wanted.isEmpty else { return false }
+        // The body's letters and digits, each with whether a word starts before it and ends after it.
+        let own = Array(body.prefix { $0 != "\u{201C}" })
+        var letters: [(char: String, starts: Bool, ends: Bool)] = []
+        for (index, char) in own.enumerated() where char.isLetter || char.isNumber {
+            func isWord(_ at: Int) -> Bool { own.indices.contains(at) && (own[at].isLetter || own[at].isNumber) }
+            letters.append((String(char).lowercased(), !isWord(index - 1), !isWord(index + 1)))
+        }
+        guard letters.count >= wanted.count else { return false }
+        for start in 0...(letters.count - wanted.count) where letters[start].starts {
+            let end = start + wanted.count - 1
+            if letters[end].ends && zip(letters[start...end], wanted).allSatisfy({ $0.char == $1 }) { return true }
         }
         return false
     }
