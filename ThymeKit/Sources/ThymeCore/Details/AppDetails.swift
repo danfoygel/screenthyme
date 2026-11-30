@@ -39,7 +39,8 @@ public struct AppDetails: Sendable {
     public var categoryName: String?
     /// Category items for `categoryName`: Apple's and scanned ones matched to it.
     public var categoryIDs: Set<UUID>
-    /// The parents' groups that hold the app or its category.
+    /// The parents' groups that hold the app or its category. Not custom categories (`ItemGroup.isCategory`), which the
+    /// app sets up itself and the screen shows as its category.
     public var groups: [ItemGroup]
     public var alwaysAllowed: [Via]
     /// How Uncounted reaches it: its use is left out of the day's total (`DayTotal`).
@@ -66,11 +67,12 @@ public struct AppDetails: Sendable {
                 candidate.kind == .category && (candidate.match.flatMap { items[$0] }?.identifier ?? candidate.identifier) == name
             }.map(\.id))
         } ?? []
-        let groups = policy.groups.filter { !$0.members.isDisjoint(with: ids.union(categoryIDs)) }
+        // Every group that reaches it, custom categories included: a limit or list can name one.
+        let reaching = policy.groups.filter { !$0.members.isDisjoint(with: ids.union(categoryIDs)) }
         func via(_ targets: Set<UUID>) -> [Via] {
             var result: [Via] = []
             if !targets.isDisjoint(with: ids) { result.append(.item) }
-            for group in groups where targets.contains(group.id) { result.append(.group(group.id)) }
+            for group in reaching where targets.contains(group.id) { result.append(.group(group.id)) }
             for id in categoryIDs.sorted(by: { $0.uuidString < $1.uuidString }) where targets.contains(id) {
                 result.append(.category(id))
             }
@@ -86,7 +88,7 @@ public struct AppDetails: Sendable {
             : scanned.filter { $0.tokenData != nil }.min { $0.id.uuidString < $1.id.uuidString }
         self.categoryName = categoryName
         self.categoryIDs = categoryIDs
-        self.groups = groups
+        groups = reaching.filter { !$0.isCategory }
         self.isExempt = isExempt
         self.alwaysAllowed = alwaysAllowed
         uncounted = via(policy.uncounted)
@@ -107,6 +109,16 @@ public struct AppDetails: Sendable {
     public func via(_ group: ItemGroup) -> [Via] {
         (group.members.isDisjoint(with: ids) ? [] : [Via.item])
             + categoryIDs.filter(group.items.contains).sorted { $0.uuidString < $1.uuidString }.map(Via.category)
+    }
+
+    /// "Through Games", "Through Fun and Games", "Itself and through Games": the names a `Via` list gives, each once
+    /// (an app's category is two items, Apple's and the scan's, with one name). Nil when it names nothing but the app.
+    public static func through(_ names: [String], itself: Bool) -> String? {
+        var seen = Set<String>()
+        let names = names.filter { seen.insert($0).inserted }
+        guard let last = names.last else { return nil }
+        let list = names.count == 1 ? last : names.dropLast().joined(separator: ", ") + " and " + last
+        return itself ? "Itself and through \(list)" : "Through \(list)"
     }
 
     /// Always Allowed (or ScreenThyme or Phone): Downtime and limits let it through.

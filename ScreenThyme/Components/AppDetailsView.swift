@@ -325,7 +325,7 @@ struct AppDetailsView: View {
         Format.minutes(Int((seconds / 60).rounded()))
     }
 
-    /// "Through Games", "Through Fun and Games"; nil when it names the app itself only.
+    /// "Through Games", "Through Fun and Games", each name once; nil when it names the app itself only.
     static func describe(_ via: [AppDetails.Via], details: AppDetails, data: AppDetailsData) -> String? {
         let names = via.compactMap { via -> String? in
             switch via {
@@ -335,9 +335,7 @@ struct AppDetailsView: View {
             case .everything: "everything"
             }
         }
-        guard !names.isEmpty else { return nil }
-        let list = names.count == 1 ? names[0] : names.dropLast().joined(separator: ", ") + " and " + names.last!
-        return via.contains(.item) ? "Itself and through \(list)" : "Through \(list)"
+        return AppDetails.through(names, itself: via.contains(.item))
     }
 }
 

@@ -131,7 +131,8 @@ extension ScreenHelp {
                 ),
                 topic(
                     "Rules",
-                    "**Groups** shows the groups and lists it's in: **Always Allowed**, **Uncounted**, **Blocked**. "
+                    "**Groups** shows the groups you made that hold it, and the lists it's in: **Always Allowed**, "
+                        + "**Uncounted**, **Blocked**. Its category is under **About**. "
                         + "\"Through…\" means it's in because of a group or its category.",
                     "**Downtime** and **Limits** list what covers it. Each limit shows the time used today across "
                         + "everything it counts, out of the limit plus any extra time given today.",
