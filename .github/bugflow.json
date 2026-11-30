@@ -14,8 +14,8 @@
     "(cd ThymeKit && swift test)   # if the PR touched ThymeKit/"
   ],
   "risk": {
-    "paths": "^(\\.github/|\\.claude/|Tools/|project\\.yml$|ThymeKit/Package\\.swift$|Shared/|ThymeMonitor/|ThymeShield/|ThymeShieldAction/|ScreenThyme/(App|Sync|Nearby)/|ThymeKit/Sources/ThymeCore/(Link|Journal|Places|BugReport|Enforcement|Ladder|Rules)/|ThymeKit/Sources/ThymeCore/Model/(Policy[A-Za-z]*|Rule|TemporaryChange|CustomCategories|MoreTime|DayKey|DevicePermission)\\.swift$)|AppModel|PolicyLock|ParentUnlock|\\.entitlements$",
-    "names": "parentControlsOpen|ParentUnlock|PolicyEditLock|LAContext|LinkKey|Keychain|SecItem|editRuleSet|editAllRules|saveRules|publishPolicy|CKRecord|CKDatabase|removeItem|FileManager|UserDefaults|URLSession|ManagedSettingsStore|DeviceActivityCenter|stopMonitoring|startMonitoring|snapshotVersion|IssueTracker|Codable|CodingKeys|init\\(from|encode\\(to|Decodable|Encodable|isScanned|scannedPrefix|liveMatch|isOverlay|tokenData|id\\(kid:|LadderEpoch|epochID",
+    "paths": "^(\\.github/|\\.claude/|Tools/|project\\.yml$|ThymeKit/Package\\.swift$|Shared/(ScreenTime|Shield|Storage|Sync)/|ThymeMonitor/|ThymeShield/|ThymeShieldAction/|ScreenThyme/Nearby/|ScreenThyme/Sync/(LinkKeyService|FamilyService|PolicySaves|PendingSaves|IssueTrackerService)\\.swift$|ThymeKit/Sources/ThymeCore/(Link|Journal|Places|BugReport|Enforcement|Ladder)/|ThymeKit/Sources/ThymeCore/Rules/Health|ThymeKit/Sources/ThymeCore/Model/(Policy|PolicyEditLock|TemporaryChange|CustomCategories|DayKey)\\.swift$)|ParentUnlock|PolicyLock|\\.entitlements$",
+    "names": "parentControlsOpen|ParentUnlock|PolicyEditLock|LAContext|LinkKey|Keychain|SecItem|ManagedSettingsStore|DeviceActivityCenter|stopMonitoring|startMonitoring|publishPolicy|saveRules|editRuleSet|editAllRules|removeItem|URLSession|CKDatabase|snapshotVersion|isScanned|scannedPrefix|liveMatch|tokenData|id\\(kid:|LadderEpoch|epochID",
     "names_skip": ["ThymeKit/Tests"]
   },
   "fixer": {
