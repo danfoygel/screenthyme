@@ -86,9 +86,8 @@ enum Enforcer {
 
     static func loadState(now: Date = Date()) -> EnforcementDayState {
         let today = DayKey(now)
-        guard let state = AppGroup.load(EnforcementDayState.self, from: AppGroup.enforcementStateURL), state.day == today
-        else { return EnforcementDayState(day: today) }
-        return state
+        return EnforcementDayState.current(AppGroup.load(EnforcementDayState.self, from: AppGroup.enforcementStateURL),
+                                           day: today)
     }
 
     static func loadApplied() -> AppliedPlan? {
@@ -110,10 +109,7 @@ enum Enforcer {
         let usage = UsageSnapshot.todayUsage(kid: kid, now: now)
         let policy = AppGroup.loadPolicy(now: now)
         // The occurrence of the window it answers, even while Downtime is paused.
-        var windowStart: Date?
-        if case let .downtime(windowID) = grant.reason, let window = policy?.downtime.first(where: { $0.id == windowID }) {
-            windowStart = window.daily.occurrence(containing: now)?.start
-        }
+        let windowStart = policy?.downtimeStart(grant.reason, at: now)
         // The use it counts from: the item's, or with none, the limit's (counted as `reconcile` counts it).
         var baseline = grant.itemID.flatMap { usage[$0] } ?? 0
         if grant.itemID == nil, case .limit = grant.reason, let policy {
@@ -147,9 +143,10 @@ enum Enforcer {
     static func takeExtraMinute(itemID: UUID?, reason: BlockReason, now: Date = Date()) -> Bool {
         let config = SharedConfig.load()
         let minutes = config.extraMinuteLength
+        let windowStart = AppGroup.loadPolicy(now: now)?.downtimeStart(reason, at: now)
         var taken = false
         reconcile(now: now) { state in
-            guard state.canTakeExtraMinute(itemID: itemID, reason: reason) else { return }
+            guard state.canTakeExtraMinute(itemID: itemID, reason: reason, windowStart: windowStart) else { return }
             state.extraMinutes.append(ExtraMinute(itemID: itemID, reason: reason, at: now, minutes: minutes))
             taken = true
         }
