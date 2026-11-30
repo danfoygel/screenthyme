@@ -29,5 +29,5 @@ CLAUDE.local.md
 
 ThymeBugs/.build/
 ThymeBugs/.swiftpm/
-# SwiftPM writes it; BugFiler's pin is in project.yml and ThymeBugs/Package.swift
+# SwiftPM writes it; BugFiler's version is set in project.yml and ThymeBugs/Package.swift
 ThymeBugs/Package.resolved
