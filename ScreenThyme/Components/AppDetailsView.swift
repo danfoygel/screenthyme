@@ -335,7 +335,16 @@ struct AppDetailsView: View {
             }
             if let listing {
                 ForEach(listing.rows, id: \.label) { row in
-                    LabeledContent(row.label, value: row.value)
+                    if row.details.isEmpty {
+                        LabeledContent(row.label, value: row.value)
+                    } else {
+                        VStack(alignment: .leading, spacing: 4) {
+                            LabeledContent(row.label, value: row.value)
+                            ForEach(row.details, id: \.self) { line in
+                                Text(line).font(.caption).foregroundStyle(.secondary)
+                            }
+                        }
+                    }
                 }
             }
             let firstSeen = details.ids.compactMap { data.items[$0]?.firstSeen }.min() ?? item.firstSeen
@@ -357,7 +366,7 @@ struct AppDetailsView: View {
                              : "Summary written by Apple Intelligence from the website's home page.")
                     }
                     if listing != nil {
-                        Text("Age rating, price and developer are the App Store's. It doesn't say whether an app shows ads or sells in-app purchases: its page in the App Store does.")
+                        Text("Age rating, its content, price and developer are the App Store's. It doesn't say whether an app shows ads or sells in-app purchases: its page in the App Store does.")
                     }
                 }
             }

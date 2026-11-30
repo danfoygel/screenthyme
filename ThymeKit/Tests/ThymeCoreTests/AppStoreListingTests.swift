@@ -9,15 +9,19 @@ struct AppStoreListingTests {
           "artworkUrl60": "https://is1-ssl.mzstatic.com/image/thumb/a/60x60bb.jpg",
           "trackViewUrl": "https://apps.apple.com/us/app/example-puzzles/id123456789?uo=4",
           "contentAdvisoryRating": "9+", "formattedPrice": "$2.99", "price": 2.99, "artistName": "Example Games Inc.",
+          "advisories": ["Infrequent/Mild Contests", "Infrequent/Mild Cartoon or Fantasy Violence"],
           "primaryGenreName": "Games"}]}
         """
         let app = try #require(AppStoreLookup.firstApp(in: Data(json.utf8)))
         #expect(app.trackName == "Example Puzzles")
         #expect(app.icon?.absoluteString == "https://is1-ssl.mzstatic.com/image/thumb/a/60x60bb.jpg")
         #expect(app.listing == AppStoreListing(url: URL(string: "https://apps.apple.com/us/app/example-puzzles/id123456789"),
-                                               ageRating: "9+", price: "$2.99", developer: "Example Games Inc."))
+                                               ageRating: "9+",
+                                               advisories: ["Infrequent/Mild Contests", "Infrequent/Mild Cartoon or Fantasy Violence"],
+                                               price: "$2.99", developer: "Example Games Inc."))
         #expect(app.listing.rows == [
-            .init(label: "Age rating", value: "9+"),
+            .init(label: "Age rating", value: "9+",
+                  details: ["Infrequent/Mild Contests", "Infrequent/Mild Cartoon or Fantasy Violence"]),
             .init(label: "Price", value: "$2.99"),
             .init(label: "Developer", value: "Example Games Inc."),
         ])
@@ -29,7 +33,23 @@ struct AppStoreListingTests {
         """
         let listing = try #require(AppStoreLookup.firstApp(in: Data(json.utf8))).listing
         #expect(listing.url == nil)
+        #expect(listing.advisories == [])
         #expect(listing.rows == [.init(label: "Price", value: "Free")])
+    }
+
+    @Test func advisoriesWithoutARatingGetTheirOwnRow() throws {
+        let json = """
+        {"results": [{"trackName": "Unrated", "advisories": [" ", "Frequent/Intense Horror/Fear Themes"]}]}
+        """
+        let listing = try #require(AppStoreLookup.firstApp(in: Data(json.utf8))).listing
+        #expect(listing.rows == [.init(label: "Content", value: "", details: ["Frequent/Intense Horror/Fear Themes"])])
+    }
+
+    @Test func aListingCachedBeforeAdvisoriesHasNone() throws {
+        let old = #"{"ageRating": "12+", "price": "Free"}"#
+        let listing = try JSONDecoder().decode(AppStoreListing.self, from: Data(old.utf8))
+        #expect(listing.advisories == nil)
+        #expect(listing.rows == [.init(label: "Age rating", value: "12+"), .init(label: "Price", value: "Free")])
     }
 
     @Test func anUnknownBundleOrABadResponseHasNoApp() {

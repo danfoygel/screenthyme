@@ -1,20 +1,25 @@
 import Foundation
 
-/// What an app's details screen shows from its App Store listing: age rating, price, developer and a link to the
-/// listing (PLAN.md §4.5). From the App Store's public lookup (`AppStoreLookup`), cached with the app's name and icon.
+/// What an app's details screen shows from its App Store listing: age rating and the content behind it, price,
+/// developer and a link to the listing (PLAN.md §4.5). From the App Store's public lookup (`AppStoreLookup`), cached with the app's name and icon.
 /// The lookup says nothing about ads or in-app purchases, so neither is here.
 public struct AppStoreListing: Codable, Equatable, Sendable {
     /// The listing on apps.apple.com, which opens in the App Store app.
     public var url: URL?
-    /// "4+", "12+", "17+".
+    /// As the store gives it: "4+", "9+", "12+", "17+".
     public var ageRating: String?
+    /// The content behind the age rating, as the store words it: "Infrequent/Mild Cartoon or Fantasy Violence".
+    /// Empty when the store lists none; nil for a listing cached before these were kept (looked up again).
+    public var advisories: [String]?
     /// "Free", "$4.99", in the store's currency.
     public var price: String?
     public var developer: String?
 
-    public init(url: URL? = nil, ageRating: String? = nil, price: String? = nil, developer: String? = nil) {
+    public init(url: URL? = nil, ageRating: String? = nil, advisories: [String]? = nil, price: String? = nil,
+                developer: String? = nil) {
         self.url = url
         self.ageRating = ageRating
+        self.advisories = advisories
         self.price = price
         self.developer = developer
     }
@@ -22,13 +27,23 @@ public struct AppStoreListing: Codable, Equatable, Sendable {
     public struct Row: Equatable, Sendable {
         public var label: String
         public var value: String
+        /// Lines under the row: the age rating's advisories.
+        public var details: [String] = []
     }
 
-    /// The details screen's rows, in order, without the ones the store left empty.
+    /// The details screen's rows, in order, without the ones the store left empty. The advisories go under the age
+    /// rating, or on their own row when the store gave no rating.
     public var rows: [Row] {
-        [("Age rating", ageRating), ("Price", price), ("Developer", developer)].compactMap { label, value in
+        let advisories = advisories ?? []
+        var rows = [("Price", price), ("Developer", developer)].compactMap { label, value in
             value.map { Row(label: label, value: $0) }
         }
+        if let ageRating {
+            rows.insert(Row(label: "Age rating", value: ageRating, details: advisories), at: 0)
+        } else if !advisories.isEmpty {
+            rows.insert(Row(label: "Content", value: "", details: advisories), at: 0)
+        }
+        return rows
     }
 }
 
@@ -39,6 +54,7 @@ public struct AppStoreLookup: Decodable, Sendable {
         public var artworkUrl60: String?
         public var trackViewUrl: String?
         public var contentAdvisoryRating: String?
+        public var advisories: [String]?
         public var formattedPrice: String?
         public var price: Double?
         public var artistName: String?
@@ -47,7 +63,7 @@ public struct AppStoreLookup: Decodable, Sendable {
 
         public var listing: AppStoreListing {
             AppStoreListing(url: trackViewUrl.flatMap(Self.listingURL), ageRating: Self.text(contentAdvisoryRating),
-                            price: Self.text(formattedPrice) ?? (price == 0 ? "Free" : nil), developer: Self.text(artistName))
+                            advisories: (advisories ?? []).compactMap(Self.text), price: Self.text(formattedPrice) ?? (price == 0 ? "Free" : nil), developer: Self.text(artistName))
         }
 
         /// The listing's address without the store's tracking query ("?uo=4").
