@@ -115,7 +115,7 @@ final class AppSummarizer {
 
     /// The site's home page, for the domain and then its parent's (`SiteIcons.hosts`). A host that doesn't exist or
     /// won't connect counts as having nothing (many of Apple's domains are ad and tracking hosts with no page); a page
-    /// too slow to load waits for another launch, and being offline stops the backlog.
+    /// too slow to load, or one that drops the connection, waits for another launch, and being offline stops the backlog.
     private nonisolated static func website(_ domain: String) async -> Fetched {
         let session = session()
         defer { session.finishTasksAndInvalidate() }
@@ -139,7 +139,9 @@ final class AppSummarizer {
                 bytes.task.cancel()
             } catch let error as URLError where offline.contains(error.code) {
                 return .offline
-            } catch let error as URLError where error.code == .timedOut {
+            } catch let error as URLError where error.code == .timedOut || error.code == .networkConnectionLost {
+                // Too slow, or the connection dropped (a host that resets it does this too, so it isn't "offline"):
+                // only this one waits for another launch.
                 failed = true
                 continue
             } catch {
@@ -151,6 +153,8 @@ final class AppSummarizer {
         return failed ? .failed : .nothing
     }
 
-    private nonisolated static let offline: Set<URLError.Code> = [.notConnectedToInternet, .networkConnectionLost,
-                                                                  .dataNotAllowed, .internationalRoamingOff, .callIsActive]
+    /// Errors only the phone's own connection causes. Not `.networkConnectionLost`: one host resetting its
+    /// connections causes that too, and stopping on it would stop the backlog at that host on every pass.
+    private nonisolated static let offline: Set<URLError.Code> = [.notConnectedToInternet, .dataNotAllowed,
+                                                                  .internationalRoamingOff, .callIsActive]
 }

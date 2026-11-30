@@ -212,8 +212,8 @@ Apple's Screen Time.
   last day the smallest id writes (`AppSummaries.isWriter`), newest first, one at a time while ScreenThyme is open.
   Any parent's phone with Apple Intelligence also writes the one whose details it opens, when none exists. A record
   without text (not in the App Store, a bot-check or error page, a host with no page, the model declining) means no
-  phone tries again; a page timing out (20 s for the whole fetch; at most 600 KB is read) or the model failing on one
-  waits for the next launch; being offline or the model unavailable stops the backlog until its next pass (each
+  phone tries again; a page timing out (20 s for the whole fetch; at most 600 KB is read) or dropping the connection,
+  or the model failing on one, waits for the next launch; being offline or the model unavailable stops the backlog until its next pass (each
   minute), putting nothing off.
 
 ### 4.6 Alerts
