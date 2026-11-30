@@ -135,6 +135,20 @@ struct MoreTimeTests {
         #expect(alert("1 more hour for Disney+ during Downtime.").namesItem("Disney+"))
         #expect(alert("1 more hour for youtube.com, though it isn't allowed.").namesItem("youtube.com"))
     }
+
+    @Test func alertsBodyNamesTheItemSpelledDifferently() {
+        func alert(_ body: String) -> AlertRecord {
+            AlertRecord(kidID: testKid.id, ruleID: nil, itemID: UUID(), at: at(16, 41), title: "", body: body)
+        }
+        // Apple's list and the alert can spell one app with different spaces or punctuation.
+        #expect(alert("First time using Digi-Key.").namesItem("DigiKey"))
+        #expect(alert("First time using DigiKey.").namesItem("Digi-Key"))
+        #expect(alert("First time using Digi Key.").namesItem("digikey"))
+        // Still only whole words: not a name that's part of a longer one, nor one made only of punctuation.
+        #expect(!alert("First time using Digi-Keyboard.").namesItem("DigiKey"))
+        #expect(!alert("First time using SuperDigi-Key.").namesItem("DigiKey"))
+        #expect(!alert("First time using -.").namesItem("-"))
+    }
 }
 
 /// A request that has no answer by the end of its day expires: it's neither open nor declined.

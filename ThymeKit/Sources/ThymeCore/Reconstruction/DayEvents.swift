@@ -92,7 +92,9 @@ public enum DayEvents {
         return "\(grant.by) gave \(MoreTime.describe(minutes: grant.minutes))"
     }
 
-    static func alertTitle(_ title: String, kidName: String?) -> String {
+    /// An alert's title without its leading "Kid: ", for a list that already names the kid ("New app"). A title
+    /// that doesn't start with the name (the kid renamed since, a self-approval) stays as it is.
+    public static func alertTitle(_ title: String, kidName: String?) -> String {
         guard let kidName, title.hasPrefix("\(kidName): ") else { return title }
         let rest = title.dropFirst(kidName.count + 2)
         return rest.prefix(1).uppercased() + rest.dropFirst()
