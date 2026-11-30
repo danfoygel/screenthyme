@@ -32,8 +32,11 @@ struct AlertsView: View {
                 case .bugs: AlertsBugsList(isNew: isNew)
                 }
             }
-            .safeAreaInset(edge: .top) { chips }
+            // A bar under the inline title: the list scrolls under both, behind one edge effect, with no band
+            // between them (a large title left an empty one).
+            .safeAreaBar(edge: .top) { chips }
             .navigationTitle("Alerts")
+            .navigationBarTitleDisplayMode(.inline)
             .bugButton(help: .alerts)
             .refreshable {
                 await model.refresh()
@@ -113,7 +116,6 @@ struct AlertsView: View {
             .padding(.vertical, 6)
         }
         .scrollIndicators(.hidden)
-        .background(.bar)
     }
 
     // MARK: - Parts
