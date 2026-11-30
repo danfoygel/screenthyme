@@ -16,7 +16,7 @@ enum InventoryRefresh {
         var websitesAt: Date?
     }
 
-    static var stateURL: URL { AppGroup.container.appending(path: "inventory.json") }
+    static var stateURL: URL { AppGroup.inventoryURL }
     static let websitesEvery: TimeInterval = 3600
 
     static func load() -> State {

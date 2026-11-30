@@ -8,6 +8,10 @@ import Foundation
 /// An app's in-app browser does it too: Amazon's minutes later fell inside Libby's (which opens amazon.com for Kindle
 /// books), not Safari's. Inside another app's time is weaker evidence (a real app used a few seconds beside a busier one
 /// looks the same), so it takes `minimumElsewhere` seconds in the week as well.
+/// A surer test needs Apple's apps list (`FamilyInventory`), which lists every installed app: an app with use in the
+/// week that was seen before the last import and that no import has matched isn't installed
+/// (`TokenMatching.Unmatched.toScan`), so its time was its website's, wherever it fell. The overlap tests are for apps
+/// seen since the last import, and for a phone with no import yet.
 public struct WebMirror: Codable, Sendable, Equatable {
     public static let browser = "com.apple.mobilesafari"
     /// The share of an app's seconds inside Safari's that makes it a website's.
@@ -63,19 +67,20 @@ public struct WebMirror: Codable, Sendable, Equatable {
         byDay = byDay.filter { $0.key >= first }
     }
 
-    /// The apps used over the last `days`, as far as this tally has seen; with `items`, not those whose use was Safari's
-    /// on their website. On a kid's phone, the apps parents see unmatched (`TokenMatching.unmatched(used:)`).
-    public func used(today: DayKey, items: [UUID: TrackedItem]? = nil) -> Set<UUID> {
+    /// The apps used over the last `days`, as far as this tally has seen; with `items`, not those whose use was their
+    /// website's (`mirrored`).
+    public func used(today: DayKey, items: [UUID: TrackedItem]? = nil, lastImport: Date? = nil) -> Set<UUID> {
         let first = today.adding(days: 1 - Self.days)
         let used = Set(byDay.filter { $0.key >= first && $0.key <= today }.values.flatMap { apps in
             apps.filter { $0.value.all > 0 }.keys
         })
-        return items.map { used.subtracting(mirrored(items: $0, today: today)) } ?? used
+        return items.map { used.subtracting(mirrored(items: $0, today: today, lastImport: lastImport)) } ?? used
     }
 
-    /// The apps whose use over the last `days` was Safari's on their website. An app a scanned item with a token is
-    /// matched to is installed, so it never is.
-    public func mirrored(items: [UUID: TrackedItem], today: DayKey) -> Set<UUID> {
+    /// The apps whose use over the last `days` was their website's: not installed by the last import of Apple's apps
+    /// list (`lastImport`, nil before the first), or with their time inside Safari's or another app's. An app a scanned
+    /// item with a token is matched to is installed, so it never is.
+    public func mirrored(items: [UUID: TrackedItem], today: DayKey, lastImport: Date? = nil) -> Set<UUID> {
         let first = today.adding(days: 1 - Self.days)
         var total: [UUID: Seconds] = [:]
         for (day, apps) in byDay where day >= first && day <= today {
@@ -86,10 +91,14 @@ public struct WebMirror: Codable, Sendable, Equatable {
             }
         }
         let matched = TokenMatching.matchedIDs(Array(items.values))
-        return Set(total.filter { id, seconds in
+        let overlapping = Set(total.filter { id, seconds in
             guard seconds.all > 0, !matched.contains(id) else { return false }
             return seconds.inSafari >= Self.share * seconds.all
                 || seconds.all >= Self.minimumElsewhere && seconds.inApp >= Self.share * seconds.all
         }.keys)
+        // `add` never tallies Safari, so it can't be one; the guard is for a tally saved by an older build.
+        let used = Set(total.filter { $0.value.all > 0 && items[$0.key]?.identifier != Self.browser }.keys)
+        let notInstalled = TokenMatching.unmatched(Array(items.values), lastImport: lastImport, used: used).toScan.map(\.id)
+        return overlapping.union(notInstalled)
     }
 }

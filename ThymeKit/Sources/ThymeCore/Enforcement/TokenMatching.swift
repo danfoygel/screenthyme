@@ -94,8 +94,8 @@ public enum TokenMatching {
         public var toMatch: [TrackedItem] = []
         /// An import since they turned up didn't match them, and the scan has added nothing since: the scan doesn't
         /// list them. Apple's lists (`FamilyInventory`) list every installed app, so they aren't installed: Apple
-        /// files a website's time under its App Store app too (`WebMirror` catches most). Limits count them only
-        /// through their category or all apps.
+        /// files a website's time under its App Store app too, so their time is their website's (`WebMirror.mirrored`).
+        /// Limits count them only through their category.
         public var toScan: [TrackedItem] = []
 
         public init() {}
@@ -108,8 +108,9 @@ public enum TokenMatching {
     public static func unmatched(_ items: [TrackedItem], lastImport: Date?, used: Set<UUID>? = nil) -> Unmatched {
         let matched = matchedIDs(items)
         let reissued = Set(items.compactMap { $0.isScanned && $0.tokenData == nil ? $0.match : nil })
-        // When the scan last added an app: a scanned item keeps the date it was first picked.
-        let lastScan = items.filter { $0.isScanned && $0.tokenData != nil }.map(\.firstSeen).max()
+        // When the scan last added an app: a scanned item keeps the date it was first picked. Only apps: a website or
+        // category picked or listed later (the websites import runs after the apps one) lists no app.
+        let lastScan = items.filter { $0.kind == .app && $0.isScanned && $0.tokenData != nil }.map(\.firstSeen).max()
         var result = Unmatched()
         for item in items where item.kind == .app && !item.isScanned && !matched.contains(item.id)
             && !BuiltInApps.isSystemProcess(item.identifier) && !BuiltInApps.unblockable.contains(item.identifier)

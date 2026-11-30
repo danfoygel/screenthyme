@@ -97,8 +97,10 @@ exactly), and tracking starts (minute-0 fires uploaded at each registration).
 - **Blocks and runs:** an item's back-to-back pieces merge into one block; gaps of more than 2 minutes end a run.
   Use under 2 minutes is hidden by default.
 - **Websites inside apps** (`WebMirror`): Apple reports a website's time under its App Store app's bundle ID too, even
-  when the app isn't installed, and under an in-app browser's host app. Apps whose time falls inside Safari's (95% of
-  the week) or another app's are left out of all-apps totals and limits. A browser's or Home Screen web app's block is
+  when the app isn't installed, and under an in-app browser's host app. An app with use that was seen before the last
+  import of Apple's apps list and that no import matched isn't installed (the list has every installed app), so its
+  time is its website's; apps seen since, or before any import, count as websites when their time falls inside
+  Safari's (95% of the week) or another app's. Both are left out of all-apps totals and limits. A browser's or Home Screen web app's block is
   named after the website whose time matches its own (Apple counts a browser's use under the site's domain too), and
   lists of use (a kid's day, by place, the kid's own apps) give that time to the site, not the browser (`BrowserSites`).
   Apple also counts a web view inside any other app under its site: ads (googleads.g.doubleclick.net,
@@ -627,10 +629,10 @@ item matched elsewhere before loses that match.
 - Only scanned items with a token count as matched (`TokenMatching.matchedIDs`): a scan can re-issue every token, and
   a tokenless item's match only says its app needs matching again, to the new token.
 - Kid heartbeats carry the last import of Apple's apps list (`Heartbeat.lastTokenPairing`, named for the matching it
-  replaced). Parents' phones list the apps used lately that no scanned item matches and that an import since didn't
-  match (`TokenMatching.unmatched`) as **Not installed**: Apple files a website's time under its App Store app too.
-  Apps nothing blocks (`BuiltInApps.unblockable`: Phone, Settings, Compass, the Screen Time unlock screen) and apps
-  that are websites (`WebMirror`) are left out.
+  replaced). Apps used lately that no scanned item matches and that an import since didn't match
+  (`TokenMatching.unmatched`'s `toScan`) aren't installed: Apple files a website's time under its App Store app too, so
+  both phones count their time as the website's (`WebMirror.mirrored`), and parents no longer see them listed. Apps
+  nothing blocks (`BuiltInApps.unblockable`: Phone, Settings, Compass, the Screen Time unlock screen) are left out.
 - Before Apple's lists, a kid's phone matched tokens itself: one report per bit of each scanned item's number,
   filtered by the scan's tokens, drew QR codes of what it saw, read back from screenshots or by a parent's camera
   over the nearby link. Apple's lists made that unneeded and it was removed, with the minute-of-use matcher before it
