@@ -1,5 +1,6 @@
 import BugFilerUI
 import SwiftUI
+import ThymeBugs
 import ThymeCore
 
 /// The parent's Alerts tab in four parts (PLAN.md §15.18): Edits (every kid's change history), Requests (open ones to
@@ -434,6 +435,12 @@ private struct AlertsBugsList: View {
                         done: report.resolution == .fixed, url: report.issueURL, isNew: false)
                 }
             } else {
+                // Filed from this phone since the list was fetched: here at once, until the list has them.
+                ForEach(BugReports.unlisted(queue.reports, in: filer.issues)) { report in
+                    row(summary: filer.summary(of: report), by: model.bugReporter.name, at: report.at,
+                        status: filer.status(of: report), done: report.resolution == .fixed, url: report.issueURL,
+                        isNew: false)
+                }
                 ForEach(filer.issues) { issue in
                     let mine = queue.reports.contains { $0.id == issue.reportID }
                     row(summary: issue.summary, by: issue.reporter, at: issue.createdAt,

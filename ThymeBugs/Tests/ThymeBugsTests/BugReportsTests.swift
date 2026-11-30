@@ -88,4 +88,29 @@ struct BugReportsTests {
                 == "family/bugs")
         #expect(IssueTracker(repository: "family/bugs", token: "", updatedAt: Date()).bugFilerRepository == nil)
     }
+
+    @Test func filedReportsShowUntilTheListHasThem() {
+        let base = URL(string: "https://github.com/family/bugs/issues/")!
+        func report(_ number: Int?, at minute: Double) -> Report {
+            var report = Report(reporter: "Parent", at: Date(timeIntervalSince1970: minute * 60), text: "\(number ?? 0)")
+            report.issueURL = number.map { base.appending(path: String($0)) }
+            return report
+        }
+        func issue(_ number: Int, for report: Report?) -> FiledIssue {
+            FiledIssue(number: number, title: "Parent: \(number)", url: base.appending(path: String(number)), state: "open",
+                       stateReason: nil, labels: [], createdAt: Date(timeIntervalSince1970: 0), closedAt: nil,
+                       reportID: report?.id)
+        }
+        let old = report(3, at: 1), listed = report(9, at: 2), first = report(10, at: 3), second = report(11, at: 4)
+        let waiting = report(nil, at: 5)
+        let reports = [old, listed, first, second, waiting]
+        // Filed since the list was fetched: newest first. Not one still waiting, nor an old one the list leaves out.
+        let before = [issue(9, for: listed), issue(8, for: nil)]
+        #expect(BugReports.unlisted(reports, in: before).map(\.id) == [second.id, first.id])
+        // Once the list has an issue it shows only there.
+        let after = [issue(11, for: second), issue(10, for: first)] + before
+        #expect(BugReports.unlisted(reports, in: after).isEmpty)
+        // Before any list, every filed report of this phone's.
+        #expect(BugReports.unlisted(reports, in: []).map(\.id) == [second.id, first.id, listed.id, old.id])
+    }
 }

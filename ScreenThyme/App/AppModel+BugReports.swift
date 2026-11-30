@@ -66,10 +66,12 @@ extension AppModel {
             if let error = error as? CKError, error.isOffline { return "Waiting for the internet" }
             return ReportQueue.describe(error)
         }
-        filer.queue.onEvent = { event in
+        filer.queue.onEvent = { [unowned self] event in
             switch event {
             case let .filed(report):
                 try? AppGroup.journal.append(.note("bug report filed: issue \(report.issueURL?.lastPathComponent ?? "?")"))
+                // Alerts › Bugs shows it at once (`BugReports.unlisted`); a new list brings its status too.
+                if isParent { Task { await alertFeed.listIssues(with: bugFiler, store: store, now: true) } }
             case let .notFiled(_, reason):
                 try? AppGroup.journal.append(.note("bug report not filed: \(reason)"))
             case let .resolved(report):
