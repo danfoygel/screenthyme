@@ -50,6 +50,12 @@ public enum PlacesRange: String, CaseIterable, Sendable {
         return (visit.departure ?? now) >= since
     }
 
+    /// One event per visit, of those that overlap the range. `events` must reach back `LocationDay.lookbackDays`
+    /// before the window's first day: a visit is filed under the day it began, and can still be open.
+    public func visits(_ events: [PlaceEvent], now: Date) -> [PlaceEvent] {
+        PlaceStays.visits(events).filter { includes($0, now: now) }
+    }
+
     /// The first day it covers, today the last. Day is today alone; All time starts at `earliest`, the kid's first
     /// stored day (nil: none stored, so just today), at most `maxDays` back.
     public func first(today: DayKey, earliest: DayKey?) -> DayKey {

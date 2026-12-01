@@ -19,9 +19,12 @@ extension AppModel {
     func visits(kid: UUID?, range: PlacesRange, now: Date = Date()) -> [PlaceEvent] {
         let today = DayKey(now)
         let kids = kid.map { [$0] } ?? data.sortedKids.map(\.id)
-        return PlaceStays.visits(kids.flatMap {
-            data.placeEvents(kid: $0, from: rangeStart(range, kid: $0, now: now), through: today)
-        }).filter { range.includes($0, now: now) }
+        // Visits are filed under the day they began: look back for one still open at the window's start.
+        let lookback = range.window == nil ? 0 : LocationDay.lookbackDays
+        return range.visits(kids.flatMap {
+            data.placeEvents(kid: $0, from: rangeStart(range, kid: $0, now: now).adding(days: -lookback),
+                             through: today)
+        }, now: now)
     }
 
     /// The first day to fetch for a range: the day its rolling window starts in.

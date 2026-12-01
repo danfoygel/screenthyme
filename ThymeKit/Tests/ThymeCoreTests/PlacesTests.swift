@@ -338,6 +338,16 @@ extension PlacesTests {
         #expect(PlacesRange.allTime.includes(visit(mark.addingTimeInterval(-9e6), left: nil), now: now))
     }
 
+    @Test func aVisitBegunBeforeTheWindowAndStillOpenIsKept() {
+        let now = Date(timeIntervalSince1970: 1_800_000_000)
+        let began = now.addingTimeInterval(-60 * 3600)
+        let open = PlaceEvent(kind: .visit, at: began)
+        let leftInside = PlaceEvent(kind: .visit, at: began.addingTimeInterval(-3600), departure: now.addingTimeInterval(-3600))
+        let leftBefore = PlaceEvent(kind: .visit, at: began.addingTimeInterval(-90_000), departure: began.addingTimeInterval(-80_000))
+        let kept = PlacesRange.day.visits([open, leftInside, leftBefore], now: now)
+        #expect(Set(kept.map(\.id)) == [open.id, leftInside.id])
+    }
+
     @Test func allTimeStartsAtTheEarliestStoredDay() {
         let earliest = today.adding(days: -200)
         #expect(PlacesRange.allTime.first(today: today, earliest: earliest) == earliest)
