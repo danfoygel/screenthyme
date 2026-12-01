@@ -25,6 +25,18 @@ extension AppModel {
         })
     }
 
+    /// Each shown kid's latest visit before the range began (looking back at most a year),
+    /// where the phone was last known to be when the range has no visits; the map zooms there.
+    func lastVisitsBefore(kid: UUID?, range: PlacesRange, now: Date = Date()) -> [PlaceEvent] {
+        let today = DayKey(now)
+        let kids = kid.map { [$0] } ?? data.sortedKids.map(\.id)
+        return kids.compactMap { id in
+            let start = range.first(today: today, earliest: data.earliestPlaceEventDay(kid: id))
+            let events = data.placeEvents(kid: id, from: start.adding(days: -365), through: start.adding(days: -1))
+            return PlaceStays.visits(events).last { $0.latitude != nil && $0.longitude != nil }
+        }
+    }
+
     /// The kid's day by location; nil when the phone said nothing about where it was that week (location is off).
     func locationDay(kid: UUID, day: DayKey, timeline: DayTimeline? = nil, now: Date = Date()) -> LocationDay? {
         let events = data.placeEvents(kid: kid, from: day.adding(days: -LocationDay.lookbackDays), through: day)
