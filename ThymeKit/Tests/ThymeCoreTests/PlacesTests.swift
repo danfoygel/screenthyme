@@ -348,6 +348,23 @@ extension PlacesTests {
         #expect(Set(kept.map(\.id)) == [open.id, leftInside.id])
     }
 
+    @Test func anArrivalWhoseDepartureNeverCameEndsAtTheNextVisit() {
+        let now = Date(timeIntervalSince1970: 1_800_000_000)
+        let (leo, mia) = (UUID(), UUID())
+        let orphan = PlaceEvent(kidID: leo, kind: .visit, at: now.addingTimeInterval(-6 * 24 * 3600))
+        // iOS's second report moved the arrival by two minutes: too far to be the same visit.
+        let later = PlaceEvent(kidID: leo, kind: .visit, at: orphan.at.addingTimeInterval(120),
+                               departure: orphan.at.addingTimeInterval(3600))
+        let latest = PlaceEvent(kidID: leo, kind: .visit, at: now.addingTimeInterval(-3600))
+        let miasOpen = PlaceEvent(kidID: mia, kind: .visit, at: now.addingTimeInterval(-5 * 24 * 3600))
+        let visits = PlaceStays.visits([orphan, later, latest, miasOpen])
+        #expect(visits.first { $0.id == orphan.id }?.departure == later.at)
+        #expect(visits.first { $0.id == latest.id }?.departure == nil)
+        #expect(visits.first { $0.id == miasOpen.id }?.departure == nil)  // another phone's visit doesn't end it
+        let day = PlacesRange.day.visits([orphan, later, latest, miasOpen], now: now)
+        #expect(Set(day.map(\.id)) == [latest.id, miasOpen.id])
+    }
+
     @Test func allTimeStartsAtTheEarliestStoredDay() {
         let earliest = today.adding(days: -200)
         #expect(PlacesRange.allTime.first(today: today, earliest: earliest) == earliest)
