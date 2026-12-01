@@ -35,9 +35,14 @@ struct PlacesView: View {
         let counts = Dictionary(grouping: visits.compactMap { VisitClusters.place(of: $0, in: places)?.id }, by: { $0 })
             .mapValues(\.count)
         let visitedPlaces = places.filter { counts[$0.id] != nil }
-        let fitted: [FitPoint] = (clusters.map { FitPoint(id: $0.id, coordinate: $0.coordinate) }
-            + (visitedPlaces.isEmpty && clusters.isEmpty ? places : visitedPlaces)
-                .map { FitPoint(id: $0.id, coordinate: $0.coordinate) })
+        // With no visit in the range, the map frames where each kid was last seen, not every place.
+        let lastSeen = visits.isEmpty ? model.lastVisitsBefore(kid: kidFilter, range: range) : []
+        let fitted: [FitPoint] = clusters.map { FitPoint(id: $0.id, coordinate: $0.coordinate) }
+            + visitedPlaces.map { FitPoint(id: $0.id, coordinate: $0.coordinate) }
+            + lastSeen.compactMap { visit in
+                visit.latitude.flatMap { lat in visit.longitude.map { FitPoint(id: visit.id, coordinate: .init(latitude: lat, longitude: $0)) } }
+            }
+        let fitPoints = fitted.isEmpty ? places.map { FitPoint(id: $0.id, coordinate: $0.coordinate) } : fitted
         NavigationStack {
             List {
                 RebuildingNotice()
@@ -81,10 +86,10 @@ struct PlacesView: View {
                     }
                     .frame(height: 320)
                     .listRowInsets(EdgeInsets())
-                    // Fits the spots and the places visited in this range and kid (all places when there are none),
+                    // Fits the spots and the places visited in this range and kid (where each kid was last seen when the range has no visits, else all places),
                     // whenever that changes (`.automatic` framed the wrong spot). Other places stay on the map.
-                    .onChange(of: fitted.map(\.id), initial: true) {
-                        if let region = MKCoordinateRegion(fitting: fitted.map(\.coordinate)) {
+                    .onChange(of: fitPoints.map(\.id), initial: true) {
+                        if let region = MKCoordinateRegion(fitting: fitPoints.map(\.coordinate)) {
                             position = .region(region)
                         }
                     }
