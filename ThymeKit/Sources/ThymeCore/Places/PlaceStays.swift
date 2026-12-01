@@ -98,6 +98,8 @@ public enum PlaceStays {
     }
 
     /// One event per visit: a report with the departure replaces the arrival-only one. Each phone's apart.
+    /// Only a phone's latest visit can still be open: an arrival whose departure never came (iOS moved the arrival
+    /// by more than `sameVisit` in its second report, or never sent it) ended when the phone's next visit began.
     public static func visits(_ events: [PlaceEvent]) -> [PlaceEvent] {
         var visits: [PlaceEvent] = []
         for event in events.sorted(by: { $0.at < $1.at }) where event.kind == .visit {
@@ -108,6 +110,12 @@ public enum PlaceStays {
             } else {
                 visits.append(event)
             }
+        }
+        var nextArrival: [UUID?: Date] = [:]
+        for index in visits.indices.reversed() {
+            let kid = visits[index].kidID
+            if visits[index].departure == nil, let next = nextArrival[kid] { visits[index].departure = next }
+            nextArrival[kid] = visits[index].at
         }
         return visits
     }
