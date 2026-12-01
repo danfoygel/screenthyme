@@ -20,20 +20,26 @@ extension AppModel {
         let today = DayKey(now)
         let kids = kid.map { [$0] } ?? data.sortedKids.map(\.id)
         return PlaceStays.visits(kids.flatMap {
-            data.placeEvents(kid: $0, from: range.first(today: today, earliest: data.earliestPlaceEventDay(kid: $0)),
-                             through: today)
-        })
+            data.placeEvents(kid: $0, from: rangeStart(range, kid: $0, now: now), through: today)
+        }).filter { range.includes($0, now: now) }
+    }
+
+    /// The first day to fetch for a range: the day its rolling window starts in.
+    private func rangeStart(_ range: PlacesRange, kid: UUID, now: Date) -> DayKey {
+        range.since(now: now).map { DayKey($0) }
+            ?? range.first(today: DayKey(now), earliest: data.earliestPlaceEventDay(kid: kid))
     }
 
     /// Each shown kid's latest visit before the range began (looking back at most a year),
     /// where the phone was last known to be when the range has no visits; the map zooms there.
     func lastVisitsBefore(kid: UUID?, range: PlacesRange, now: Date = Date()) -> [PlaceEvent] {
-        let today = DayKey(now)
         let kids = kid.map { [$0] } ?? data.sortedKids.map(\.id)
         return kids.compactMap { id in
-            let start = range.first(today: today, earliest: data.earliestPlaceEventDay(kid: id))
-            let events = data.placeEvents(kid: id, from: start.adding(days: -365), through: start.adding(days: -1))
-            return PlaceStays.visits(events).last { $0.latitude != nil && $0.longitude != nil }
+            let start = rangeStart(range, kid: id, now: now)
+            let events = data.placeEvents(kid: id, from: start.adding(days: -365), through: start)
+            return PlaceStays.visits(events).last {
+                $0.latitude != nil && $0.longitude != nil && !range.includes($0, now: now)
+            }
         }
     }
 

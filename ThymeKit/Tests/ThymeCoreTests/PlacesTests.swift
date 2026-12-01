@@ -318,6 +318,26 @@ extension PlacesTests {
         #expect(PlacesRange.year.first(today: today, earliest: nil) == today.adding(days: -364))
     }
 
+    @Test func fixedRangesRollBackFromNow() {
+        let now = Date(timeIntervalSince1970: 1_800_000_000)
+        #expect(PlacesRange.day.since(now: now) == now.addingTimeInterval(-24 * 3600))
+        #expect(PlacesRange.week.since(now: now) == now.addingTimeInterval(-7 * 24 * 3600))
+        #expect(PlacesRange.month.since(now: now) == now.addingTimeInterval(-30 * 24 * 3600))
+        #expect(PlacesRange.year.since(now: now) == now.addingTimeInterval(-365 * 24 * 3600))
+        #expect(PlacesRange.allTime.since(now: now) == nil)
+    }
+
+    @Test func dayKeepsVisitsOverlappingTheLast24Hours() {
+        let now = Date(timeIntervalSince1970: 1_800_000_000)
+        let mark = now.addingTimeInterval(-24 * 3600)
+        func visit(_ at: Date, left: Date?) -> PlaceEvent { PlaceEvent(kind: .visit, at: at, departure: left) }
+        #expect(!PlacesRange.day.includes(visit(mark.addingTimeInterval(-7200), left: mark.addingTimeInterval(-60)), now: now))
+        #expect(PlacesRange.day.includes(visit(mark.addingTimeInterval(-7200), left: mark.addingTimeInterval(60)), now: now))
+        #expect(PlacesRange.day.includes(visit(mark.addingTimeInterval(-7200), left: nil), now: now))
+        #expect(PlacesRange.day.includes(visit(mark.addingTimeInterval(60), left: nil), now: now))
+        #expect(PlacesRange.allTime.includes(visit(mark.addingTimeInterval(-9e6), left: nil), now: now))
+    }
+
     @Test func allTimeStartsAtTheEarliestStoredDay() {
         let earliest = today.adding(days: -200)
         #expect(PlacesRange.allTime.first(today: today, earliest: earliest) == earliest)
