@@ -92,6 +92,8 @@ extension Whereabouts {
 /// Street addresses for spots on the map, from Apple's reverse geocoding: looked up once per spot per launch.
 @MainActor enum Addresses {
     private static var cache: [String: String] = [:]
+    /// Points of interest by spot and radius; a search that found nothing is kept too (as nil), unless it failed.
+    private static var nearbyCache: [String: String?] = [:]
 
     static func lookUp(latitude: Double, longitude: Double) async -> String? {
         let key = String(format: "%.4f,%.4f", latitude, longitude)
@@ -105,6 +107,8 @@ extension Whereabouts {
 
     /// The nearest named point on the map (a school, a park, a shop) within `radius` meters, for a new place's name.
     static func nearestPointOfInterest(latitude: Double, longitude: Double, within radius: Double) async -> String? {
+        let key = String(format: "%.4f,%.4f,%.0f", latitude, longitude, radius)
+        if let cached = nearbyCache[key] { return cached }
         let center = CLLocationCoordinate2D(latitude: latitude, longitude: longitude)
         let request = MKLocalPointsOfInterestRequest(center: center, radius: radius)
         guard let response = try? await MKLocalSearch(request: request).start() else { return nil }
@@ -113,6 +117,8 @@ extension Whereabouts {
             let at = item.location.coordinate
             return PlaceNameSuggestion.Candidate(name: name, latitude: at.latitude, longitude: at.longitude)
         }
-        return PlaceNameSuggestion.nearest(candidates, latitude: latitude, longitude: longitude, within: radius)
+        let nearest = PlaceNameSuggestion.nearest(candidates, latitude: latitude, longitude: longitude, within: radius)
+        nearbyCache[key] = .some(nearest)
+        return nearest
     }
 }

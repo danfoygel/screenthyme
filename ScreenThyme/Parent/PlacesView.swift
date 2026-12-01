@@ -188,15 +188,22 @@ private struct ClusterRow: View {
     @Environment(AppModel.self) private var model
     let cluster: VisitCluster
     @State private var address: String?
+    /// The name the editor would start with: the nearest named point on the map inside the starting fence.
+    @State private var nearName: String?
 
     var body: some View {
         Label {
             Text(address ?? String(format: "%.5f, %.5f", cluster.latitude, cluster.longitude))
+            if let nearName { Text("near \(nearName)") }
             Text(summary)
         } icon: {
             Image(systemName: "mappin.and.ellipse").foregroundStyle(.orange)
         }
-        .task(id: cluster.id) { address = await Addresses.lookUp(latitude: cluster.latitude, longitude: cluster.longitude) }
+        .task(id: cluster.id) {
+            address = await Addresses.lookUp(latitude: cluster.latitude, longitude: cluster.longitude)
+            nearName = await Addresses.nearestPointOfInterest(latitude: cluster.latitude, longitude: cluster.longitude,
+                                                              within: max(Place.defaultRadius, Place.minimumRadius))
+        }
     }
 
     private var summary: String {
