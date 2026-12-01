@@ -39,7 +39,7 @@ Tools/BugPictures/   one-off: re-uploads pictures old reports committed under re
 Tools/MirrorSwipe/   Mac helper app: scrolls a real phone through iPhone Mirroring (below)
 Tools/phones.sh      the family's phones: install, pull, launch, logs, status (below)
 Tools/githooks/      git hooks (core.hooksPath): no conflict markers, family names or UDIDs in commits; no push to a merged PR
-Tools/claude/        Claude Code's SessionStart hook (.claude/settings.json); `/ship` is .claude/skills/ship
+Tools/claude/        Claude Code's SessionStart hook (.claude/settings.json); shipping is bugflow's `/bugflow:shipit`
 ```
 
 - **`ScreenThyme.xcodeproj` and the Info.plist / .entitlements files are generated and git-ignored.** Change `project.yml`, then `xcodegen generate`. Run it after adding or removing files.
@@ -114,8 +114,9 @@ xcrun devicectl device process launch --device <udid> --terminate-existing com.d
   it was. Mark anything unchecked as a guess.
 - **Name where a control is:** "ScreenThyme › Settings › Kids › …" or "iOS Settings › Screen Time › …", never
   just "Settings". When a feature is done, say where it is in the app.
-- **Finish the job.** When a change works and its tests pass, ship it as `/ship` does (merge the latest main, commit,
-  PR, install on the phones that answer) unless Dan said otherwise or only asked a question.
+- **Finish the job.** When a change works and its tests pass, ship it as `/bugflow:shipit` does (merge the latest main,
+  test, commit, PR) unless Dan said otherwise or only asked a question. No phone install: bugflow's app updates
+  install main on the phones once the PR is merged.
 - **Phones need Dan's hands.** Before an on-device test, ask once for everything: which phones unlocked, Auto-Lock on
   Never, on the Mac's Wi-Fi or plugged in. Error 4016 or "unavailable" means asleep or off Wi-Fi. Waiting for
   something to happen on a phone, poll it yourself (Monitor, an until-loop of `phones.sh pull` and `thyme-inspect`)

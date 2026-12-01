@@ -63,6 +63,14 @@ phone, where a crash stops capture). A change there that only adds or adjusts he
 - Don't install anything on a phone or run `xcrun devicectl` against phones: Dan does device testing.
 - In the "Fix ready" comment, **To try it** says which phone (kid or parent), what to do and what to see.
 
+## Ship
+
+- Merging main: if this branch bumped `FamilyData.Snapshot.currentVersion`, keep main's value + 1; give a PLAN.md
+  section that collides with main's a new place (new subsections aren't numbered).
+- `xcodegen generate` only when files were added or removed or `project.yml` changed.
+- No phone install: bugflow's app updates install main on the phones once the PR is merged. To try a branch on a phone
+  before that, `Tools/phones.sh install <phones>` (never `--launch` on a kid's phone unasked).
+
 ## Privacy
 
 No names of kids or other family members, usage figures, device UDIDs, phone numbers, emails or locations, and no
