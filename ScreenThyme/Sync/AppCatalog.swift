@@ -19,7 +19,7 @@ final class AppCatalog {
         var name: String
         var icon: URL?
         /// The app's App Store listing, for its details screen; nil for an entry not from the store, or one cached
-        /// before listings were kept (looked up again).
+        /// before listings were kept (looked up again, as is a listing cached before advisories were kept).
         var store: AppStoreListing?
     }
 
@@ -139,11 +139,11 @@ final class AppCatalog {
     }
 
     private func lookUpApps(_ bundles: Set<String>) async {
-        // An entry cached before listings were kept is looked up again; ScreenThyme and the family's own apps aren't
-        // in the store.
+        // An entry cached before listings (or their advisories) were kept is looked up again; ScreenThyme and the
+        // family's own apps aren't in the store.
         let bundles = bundles.filter { bundle in
             if bundle == Bundle.main.bundleIdentifier || Self.ownApps[bundle] != nil { return entries[bundle] == nil }
-            return entries[bundle]?.store == nil && !unknown.contains(bundle)
+            return entries[bundle]?.store?.advisories == nil && !unknown.contains(bundle)
         }
         guard !bundles.isEmpty else { return }
         for bundle in bundles {

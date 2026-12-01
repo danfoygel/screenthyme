@@ -148,7 +148,8 @@ extension ScreenHelp {
                         + "and for an app or website with nothing to go on.",
                     "Its kind, bundle ID or website, category, when it was first seen and whether it's matched to the "
                         + "app scan.",
-                    "For an app in the App Store, its **age rating**, **price** and **developer** from the store, and "
+                    "For an app in the App Store, its **age rating** with the content behind it (\"Infrequent/Mild "
+                        + "Cartoon or Fantasy Violence\"), **price** and **developer** from the store, and "
                         + "**Open in App Store** for its page there. The store's lookup doesn't say whether an app has "
                         + "ads or in-app purchases; its page does. Websites, Apple's apps the store doesn't list and "
                         + "the family's own apps have none of these."
