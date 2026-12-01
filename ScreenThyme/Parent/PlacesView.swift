@@ -14,6 +14,11 @@ struct PlacesView: View {
     @State private var position = MapCameraPosition.automatic
     @State private var spotOrder = SpotOrder.mostVisits
 
+    private struct FitPoint {
+        let id: UUID
+        let coordinate: CLLocationCoordinate2D
+    }
+
     private enum SpotOrder: String, CaseIterable {
         case mostVisits = "Most visits"
         case mostRecent = "Most recent"
@@ -29,6 +34,10 @@ struct PlacesView: View {
         }
         let counts = Dictionary(grouping: visits.compactMap { VisitClusters.place(of: $0, in: places)?.id }, by: { $0 })
             .mapValues(\.count)
+        let visitedPlaces = places.filter { counts[$0.id] != nil }
+        let fitted: [FitPoint] = (clusters.map { FitPoint(id: $0.id, coordinate: $0.coordinate) }
+            + (visitedPlaces.isEmpty && clusters.isEmpty ? places : visitedPlaces)
+                .map { FitPoint(id: $0.id, coordinate: $0.coordinate) })
         NavigationStack {
             List {
                 RebuildingNotice()
@@ -72,9 +81,10 @@ struct PlacesView: View {
                     }
                     .frame(height: 320)
                     .listRowInsets(EdgeInsets())
-                    // Fits what's shown whenever it changes (`.automatic` framed the wrong spot).
-                    .onChange(of: places.map(\.id) + clusters.map(\.id), initial: true) {
-                        if let region = MKCoordinateRegion(fitting: places.map(\.coordinate) + clusters.map(\.coordinate)) {
+                    // Fits the spots and the places visited in this range and kid (all places when there are none),
+                    // whenever that changes (`.automatic` framed the wrong spot). Other places stay on the map.
+                    .onChange(of: fitted.map(\.id), initial: true) {
+                        if let region = MKCoordinateRegion(fitting: fitted.map(\.coordinate)) {
                             position = .region(region)
                         }
                     }
