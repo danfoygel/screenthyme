@@ -188,15 +188,24 @@ private struct ClusterRow: View {
     @Environment(AppModel.self) private var model
     let cluster: VisitCluster
     @State private var address: String?
+    /// The name the editor would start with: the nearest named point on the map inside the editor's starting fence.
+    @State private var nearName: String?
 
     var body: some View {
         Label {
             Text(address ?? String(format: "%.5f, %.5f", cluster.latitude, cluster.longitude))
+            if let nearName { Text("near \(nearName)") }
             Text(summary)
         } icon: {
             Image(systemName: "mappin.and.ellipse").foregroundStyle(.orange)
         }
-        .task(id: cluster.id) { address = await Addresses.lookUp(latitude: cluster.latitude, longitude: cluster.longitude) }
+        .task(id: cluster.id) {
+            address = await Addresses.lookUp(latitude: cluster.latitude, longitude: cluster.longitude)
+            // No address usually means MapKit is throttling us: leave the quota for the editor's own suggestion.
+            guard address != nil else { return }
+            nearName = await Addresses.nearestPointOfInterest(latitude: cluster.latitude, longitude: cluster.longitude,
+                                                              within: cluster.suggestedRadius)
+        }
     }
 
     private var summary: String {
