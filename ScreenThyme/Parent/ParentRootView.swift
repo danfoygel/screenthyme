@@ -341,7 +341,13 @@ struct KidDayView: View {
         var result: [UUID: AppDetails.Status] = [:]
         for id in ids {
             guard let item = items[id] else { continue }
-            let status = AppDetails(item: item, items: items, policy: policy, exempt: exempt).status(in: plan, policy: policy)
+            let details = AppDetails(item: item, items: items, policy: policy, exempt: exempt)
+            // An app over a limit shows the limit even in Downtime: the limit is the more useful news.
+            if let limit = details.limitReached(in: plan, policy: policy) {
+                result[id] = .limit(name: limit.name)
+                continue
+            }
+            let status = details.status(in: plan, policy: policy)
             switch status {
             case .downtime, .limit: result[id] = status
             default: break

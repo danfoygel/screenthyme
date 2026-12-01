@@ -81,7 +81,7 @@ extension ScreenHelp {
                 "Apps and websites",
                 "Every app and website used that day, most used first. A browser's time on a website counts as the "
                     + "website's. Tap one for its details.",
-                "An hourglass marks an app blocked now: indigo for Downtime, orange for a limit used up. On earlier "
+                "An hourglass marks an app blocked now: indigo for Downtime, orange for a limit used up (orange wins when an app hit both). On earlier "
                     + "days, orange marks the apps that went over a limit."
             ),
             topic(
