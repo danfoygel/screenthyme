@@ -167,6 +167,8 @@ final class AppModel {
             data.fetched(token: ChangeFetcher.tokenData(for: store))
             lastSyncAt = Date()
             isOffline = false
+            // This phone's own build is current before the gate opens (`publishBuild` comes later in launch).
+            if let build = phoneBuild { data.ingest(IngestBatch(phoneBuilds: [build])) }
             hasFetchedThisLaunch = true
             if data.linkKey == nil, let key = try? await LinkKeyService.fetchOrCreate(store: store) {
                 data.ingest(IngestBatch(linkKeys: [key]))
