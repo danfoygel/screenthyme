@@ -246,7 +246,8 @@ test rule of each kind with the `-addTestRules <kid name>` launch argument (CLAU
   phone's answers, and on a parent's phone what each kid's phone last reported.
 - **Parents' phones check** (`HealthEvaluator`) and alert at once for: authorization not approved, approved without
   data access, missing activities, no word for more than the staleness rule's hours during waking hours (default 3 h,
-  7:00–22:00), and a switch turned off. Warnings: a backlog of 50+, Low Power Mode (which also reports Background App
+  7:00–22:00; notified only once a second check 2 minutes later still shows it, since one fetch can be behind
+  CloudKit, `IssueHold`), and a switch turned off. Warnings: a backlog of 50+, Low Power Mode (which also reports Background App
   Refresh as off, so that alert waits until it's off).
 - `.child` authorization keeps the app installed; turning off Background App Refresh or connectivity only delays
   delivery, because data is queued locally.

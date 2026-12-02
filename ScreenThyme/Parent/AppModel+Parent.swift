@@ -356,34 +356,50 @@ extension AppModel {
     static let deliveryBadgeAfter: TimeInterval = 5 * 60
 
     /// Notifies each urgent issue once until it clears. A change this phone made notifies on time by itself
-    /// (`scheduleDeliveryCheck`); here, once it arrived, its notification is called off.
-    func notifyHealthIssues() {
+    /// (`scheduleDeliveryCheck`); here, once it arrived, its notification is called off. "Offline since…" waits for
+    /// a second check 2 minutes later (`IssueHold`): one fetch can be behind CloudKit and show a phone that just
+    /// reported as silent. While the app is open the 30 s poll is that check; otherwise a background refresh is asked
+    /// for, which iOS may run later.
+    func notifyHealthIssues(now: Date = Date()) {
         let defaults = UserDefaults.standard
         var notified = Set(defaults.stringArray(forKey: "notifiedHealthIssues") ?? [])
         var scheduled = Set(defaults.stringArray(forKey: Self.scheduledDeliveryKey) ?? [])
+        let held = (defaults.dictionary(forKey: Self.heldIssuesKey) as? [String: Date]) ?? [:]
         var current = Set<String>()
         var waiting = Set<String>()
+        var urgent: [(kid: Kid, issue: HealthIssue, key: String, holdKey: String?)] = []
         for kid in data.sortedKids where !kid.isTest {
             for pending in delivery(for: kid.id).waiting {
                 waiting.insert("\(kid.id).\(HealthIssue.changeNotReceived(since: pending.since, grant: pending.grant).kind)")
             }
-            for issue in healthIssues(for: kid) where issue.isUrgent {
+            for issue in healthIssues(for: kid, now: now) where issue.isUrgent {
                 let key = "\(kid.id).\(issue.kind)"
-                current.insert(key)
-                if !notified.contains(key), !scheduled.contains(key) {
-                    Notifier.post(id: key, title: "\(kid.displayName)'s phone", body: issue.summary)
-                }
+                // One already notified stays notified until it clears, whatever it says now.
+                let holdKey = notified.contains(key) ? nil : issue.holdKey.map { "\(kid.id).\($0)" }
+                urgent.append((kid, issue, key, holdKey))
             }
         }
+        let hold = IssueHold.check(seen: Set(urgent.compactMap(\.holdKey)), firstSeen: held, now: now)
+        for (kid, issue, key, holdKey) in urgent {
+            if let holdKey, !hold.confirmed.contains(holdKey) { continue }
+            current.insert(key)
+            if !notified.contains(key), !scheduled.contains(key) {
+                Notifier.post(id: key, title: "\(kid.displayName)'s phone", body: issue.summary)
+            }
+        }
+        if let recheckAt = hold.recheckAt { BackgroundRefresh.schedule(at: recheckAt) }
         let arrived = scheduled.subtracting(waiting)
         Notifier.cancel(ids: Array(arrived))
         scheduled.subtract(arrived)
         notified = current
         defaults.set(Array(notified), forKey: "notifiedHealthIssues")
         defaults.set(Array(scheduled), forKey: Self.scheduledDeliveryKey)
+        defaults.set(hold.firstSeen, forKey: Self.heldIssuesKey)
     }
 
     private static let scheduledDeliveryKey = "scheduledDeliveryChecks"
+    /// When each held issue (`IssueHold`) was first seen, by kid and hold key.
+    private static let heldIssuesKey = "heldHealthIssues"
 
     /// A change or approval this phone just sent: notifies after `HealthEvaluator.deliveryWarning` unless the kid's
     /// phone says it arrived first (`notifyHealthIssues` calls it off). Not for test kids, or a phone that sends no

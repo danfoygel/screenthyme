@@ -113,8 +113,14 @@ enum BackgroundRefresh {
     }
 
     static func schedule() {
+        schedule(at: Date(timeIntervalSinceNow: 30 * 60))
+    }
+
+    /// Replaces the pending request, so a sooner check (`notifyHealthIssues`' second look) comes first; once it runs,
+    /// the handler schedules the usual one again.
+    static func schedule(at date: Date) {
         let request = BGAppRefreshTaskRequest(identifier: identifier)
-        request.earliestBeginDate = Date(timeIntervalSinceNow: 30 * 60)
+        request.earliestBeginDate = date
         try? BGTaskScheduler.shared.submit(request)
     }
 }
