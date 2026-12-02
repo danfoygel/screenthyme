@@ -41,6 +41,9 @@ final class AppModel {
         didSet { UserDefaults.standard.set(lastSyncAt, forKey: "lastFamilySyncAt") }
     }
     private(set) var isOffline = false
+    /// True once a family fetch has succeeded in this launch. Not saved: until then the mirror is the last launch's copy,
+    /// and what's worked out from it (the outdated-builds notice) may be stale.
+    private(set) var hasFetchedThisLaunch = false
     var lastHeartbeatAt: Date?
     var authorizationStatus = AuthorizationCenter.shared.authorizationStatus
 
@@ -164,6 +167,7 @@ final class AppModel {
             data.fetched(token: ChangeFetcher.tokenData(for: store))
             lastSyncAt = Date()
             isOffline = false
+            hasFetchedThisLaunch = true
             if data.linkKey == nil, let key = try? await LinkKeyService.fetchOrCreate(store: store) {
                 data.ingest(IngestBatch(linkKeys: [key]))
                 updateNearby()
