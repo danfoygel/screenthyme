@@ -18,8 +18,9 @@ family phones. Most PRs are written by Claude Code sessions and merged by Dan, t
 - No Xcode or phones here: reason from the code and the report.
 - Some reports are requests (a kid asking to always allow an app), not code bugs: say so, and what a parent or the
   app would need to do.
-- If device data would settle it (the kid's App Group journal, a parent's mirror, device logs), say in one line what
-  to pull; `code/CLAUDE.md`'s Commands show how.
+- Where the answer is on a phone (which app an alert or item was, what the kid's App Group journal or a parent's
+  mirror holds), hand it to the fixer as Devices says, rather than guess. Device logs (`phones.sh logs`) need Dan's
+  cable and password: name them as a question for Dan instead.
 
 ## Review
 
@@ -60,8 +61,20 @@ phone, where a crash stops capture). A change there that only adds or adjusts he
   change touches.
 - Run the Simulator build in the background if it's slow. Not `name=iPhone 17 Pro`: that Simulator is iOS 26.3,
   below the target.
-- Don't install anything on a phone or run `xcrun devicectl` against phones: Dan does device testing.
+- Don't install or launch anything on a phone, or run `xcrun devicectl` against phones: Dan does device testing.
+  The one exception is pulling device data for triage, read-only, as Devices says.
 - In the "Fix ready" comment, **To try it** says which phone (kid or parent), what to do and what to see.
+
+## Devices
+
+- The family's phones: Dan's (parent) and the kids'. `Tools/phones.sh status` names them (from `CLAUDE.local.md` in
+  the main checkout) and says which answer; a report's From and Phone's role rows say whose phone sent it.
+- Copy a phone's data with `Tools/phones.sh pull <phone> group` (a kid's App Group: journal, outbox, `items.json`,
+  places), `mirror` (a parent's copy of every kid's data) or `app` (the app's Application Support). It prints where
+  the copy went, outside the repo; delete it when you're done.
+- Read it with `thyme-inspect` (CLAUDE.md's Commands): ids get their names. No throwaway scripts.
+- A phone that's asleep, locked or off Wi-Fi (4016, "unavailable", "not answering") counts as not reached: say so,
+  don't wait or poll. Never `install`, `launch` or `logs`, and nothing else that writes to a phone or needs Dan's hands.
 
 ## Ship
 
