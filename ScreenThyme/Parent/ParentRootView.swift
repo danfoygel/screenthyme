@@ -93,7 +93,8 @@ struct OutdatedBuildsNotice: View {
 
     var body: some View {
         let check = model.buildCheck()
-        if !check.isEmpty, let latest = check.latest {
+        // Not from the previous launch's copy: the phones may have reported newer builds since.
+        if model.hasFetchedThisLaunch, !check.isEmpty, let latest = check.latest {
             let names = check.behind.map(model.phoneName)
                 + check.unknownKids.compactMap { model.data.kids[$0] }.map { "\($0.displayName)'s phone (build unknown, from before builds were reported)" }
             let list = names.formatted(.list(type: .and))

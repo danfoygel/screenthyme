@@ -327,7 +327,7 @@ extension AppModel {
         var issues = HealthEvaluator.issues(latest: data.heartbeats[kid.id], lastFireAt: data.lastFireAt[kid.id],
                                             now: now, staleHours: staleness.0, wakingStartMinute: staleness.1,
                                             wakingEndMinute: staleness.2, delivery: delivery(for: kid.id, now: now).waiting)
-        if buildCheck(now: now).isBehind(kid: kid.id) { issues.append(.outdatedBuild) }
+        if hasFetchedThisLaunch, buildCheck(now: now).isBehind(kid: kid.id) { issues.append(.outdatedBuild) }
         return issues
     }
 
