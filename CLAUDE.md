@@ -19,6 +19,7 @@ ThymeKit/            local Swift package, product ThymeCore: pure logic, no Appl
   Energy/            EnergyLedger: our processes' daily energy from kernel counters (sampled by Shared/Energy)
   Places/            Place, FamilyPlaces, PlaceEvent, PlaceStays, LocationDay, VisitClusters: geofences and visits →
                      stays → use by place; visits → spots to name (PLAN.md §19)
+  Mac/               MacUsage: a Mac's front-app spans → samples and fires (the Mac spike, PLAN.md §20)
   BugReport/         the family's GitHub repo and token for bug reports (IssueTracker)
   Replay/            Trace, retarget/schedule, synthetic traces and scenarios
 ThymeBugs/           local Swift package, app only: ScreenThyme's BugFiler settings (BugReports), the old queue's migration.
@@ -31,6 +32,7 @@ ThymeReport/         DeviceActivityReport extension (ExtensionKit): Apple's own 
 ThymeShield/         ShieldConfiguration extension: the block page (reads the App Group; can't write it)
 ThymeShieldAction/   ShieldAction extension: "Ask for more time" notes what was blocked and opens ScreenThyme;
                      "One more minute" runs the Enforcer itself (PLAN.md §15.5)
+ThymeMac/            Spike (PLAN.md §20): macOS menu bar app tracking the front app, uploading as a test kid
 ScreenTour/          UI test, Simulator only: the screen map's screenshots
 Tools/ScreenMap/     the screen map (kid and parent screen flows, published to GitHub Pages); see its README
 Tools/OwnApps/       build phase: names and icons of the family's own apps (~/Dev/*/project.yml, not in the App Store)
