@@ -2,7 +2,7 @@
 """Names and icons of the family's own apps, the ones built on this Mac and installed from Xcode.
 
 The App Store's lookup doesn't know them, so the build copies them into ScreenThyme (a build phase of its target in
-project.yml): for each <root>/*/project.yml, its first bundle ID, display name and AppIcon, as OwnApps/own-apps.json
+project.yml): for each <root>/*/project.yml (or one folder deeper, like <root>/<repo>/ios/project.yml), its first bundle ID, display name and AppIcon, as OwnApps/own-apps.json
 and a small PNG per app in the app's resources (`AppCatalog` reads them). Nothing is committed: a build on a Mac
 without the projects (a cloud session, CI) just has none.
 
@@ -51,7 +51,11 @@ def app_icon(project):
 
 def own_apps(root, skip):
     apps = {}
-    for spec in sorted(root.glob("*/project.yml")):
+    # A repo's own project.yml comes first; then one a folder deeper (an ios/ beside an android/), for repos without one.
+    specs = sorted(root.glob("*/project.yml")) + sorted(root.glob("*/*/project.yml"))
+    for spec in specs:
+        if SKIPPED_DIRS.intersection(spec.relative_to(root).parts):
+            continue
         text = spec.read_text(errors="replace")
         bundle = first(r"^\s*PRODUCT_BUNDLE_IDENTIFIER:\s*(\S+)", text)
         if not bundle or "$(" in bundle or bundle == skip or bundle in apps:
