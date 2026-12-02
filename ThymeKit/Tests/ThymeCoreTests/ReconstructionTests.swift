@@ -152,6 +152,11 @@ struct ReconstructionTests {
     @Test func displayNames() {
         let kid = UUID()
         #expect(TrackedItem(kidID: kid, kind: .app, identifier: "com.burbn.instagram", firstSeen: dayStart).displayName == "instagram")
+        // A generic last part ("app", "client") names the platform, not the app: the part before it does.
+        #expect(TrackedItem(kidID: kid, kind: .app, identifier: "ai.perplexity.app", firstSeen: dayStart).displayName == "perplexity")
+        #expect(TrackedItem(kidID: kid, kind: .app, identifier: "com.spotify.client", firstSeen: dayStart).displayName == "spotify")
+        #expect(TrackedItem(kidID: kid, kind: .app, identifier: "com.example.Foo.iOS", firstSeen: dayStart).displayName == "Foo")
+        #expect(TrackedItem(kidID: kid, kind: .app, identifier: "app", firstSeen: dayStart).displayName == "app")
         #expect(TrackedItem(kidID: kid, kind: .domain, identifier: "www.youtube.com", firstSeen: dayStart).displayName == "youtube.com")
         #expect(TrackedItem(kidID: kid, kind: .app, identifier: "x", name: "X App", firstSeen: dayStart).displayName == "X App")
         #expect(TrackedItem.id(kid: kid, kind: .app, identifier: "a") == TrackedItem.id(kid: kid, kind: .app, identifier: "a"))

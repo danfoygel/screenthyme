@@ -110,16 +110,26 @@ public struct TrackedItem: Codable, Sendable, Hashable, Identifiable {
         Replay.stableUUID("item", kid.uuidString, kind.rawValue, identifier)
     }
 
-    /// Nickname, Apple's name, or a readable form of the identifier ("com.burbn.instagram" → "instagram").
+    /// Nickname, Apple's name, or a readable form of the identifier ("com.burbn.instagram" → "instagram",
+    /// "ai.perplexity.app" → "perplexity").
     public var displayName: String {
         if let nickname { return nickname }
         if let name { return name }
         if isScanned { return kind.title }
         switch kind {
-        case .app: return BuiltInApps.names[identifier] ?? identifier.split(separator: ".").last.map(String.init) ?? identifier
+        case .app: return BuiltInApps.names[identifier] ?? Self.bundleIDName(identifier)
         case .domain: return identifier.hasPrefix("www.") ? String(identifier.dropFirst(4)) : identifier
         case .category: return identifier
         }
+    }
+
+    /// Last parts of bundle IDs that name the platform, not the app ("ai.perplexity.app", "com.spotify.client").
+    static let genericBundleIDParts: Set<String> = ["app", "ios", "iosapp", "iphone", "ipad", "mobile", "client"]
+
+    /// The bundle ID's last part that isn't generic, or its last part if every part is.
+    static func bundleIDName(_ identifier: String) -> String {
+        let parts = identifier.split(separator: ".").map(String.init)
+        return parts.last { !genericBundleIDParts.contains($0.lowercased()) } ?? parts.last ?? identifier
     }
 
     /// A website's address, to open in Safari: nil for apps and categories, and for an identifier that isn't a bare
