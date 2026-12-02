@@ -304,7 +304,8 @@ extension ScreenHelp {
                 "Good to know",
                 "**Enabled** turns the alert off or on without deleting it.",
                 "Alerts are checked on your kid's phone at each minute of use, so alerts arrive within a minute or "
-                    + "two. **Phone offline** is checked on parents' phones.",
+                    + "two. **Phone offline** is checked on parents' phones, and sent once a second check about two "
+                    + "minutes later still finds the phone silent.",
                 "Alerts never block. To block apps, use Downtime and App Limits in Screen Time."
             ),
         ]
