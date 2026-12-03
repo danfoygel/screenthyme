@@ -239,9 +239,11 @@ xcrun devicectl device process launch --device <udid> --terminate-existing com.d
   `.bugButton(help:)` beside its `navigationTitle` (`import BugFilerUI`), with its help (a `ScreenHelp` static in
   `ScreenThyme/Help/`) for the question mark beside the bug; a change to a screen's controls changes its help too.
 - **BugFiler** is a private package (github.com/danfoygel/bugfiler, its own repository at `~/Dev/bugfiler`), at one
-  version (up to the next minor, `0.3.x`) in both `project.yml` and `ThymeBugs/Package.swift`: change both together.
-  SwiftPM fetches it with this Mac's git credentials. A change to BugFiler is released there as a tagged version, then
-  both move to it.
+  range (up to the next major from `1.0.0`: `majorVersion: 1.0.0` in `project.yml`,
+  `.upToNextMajor(from: "1.0.0")` in `ThymeBugs/Package.swift`): change both together. SwiftPM fetches it with this
+  Mac's git credentials. A change to BugFiler is released there as a tagged version; a 1.x release reaches the app
+  with no change here (each new worktree resolves the newest 1.x, as no `Package.resolved` is committed). Only a new
+  major version, which can break the app, needs both raised.
 - A parent's mirror (`FamilyData`) carries a snapshot version: bump it when stored types change. Phones then decode
   again the records they kept as fetched (`RawRecordLog`), and fetch the whole zone only when that log isn't whole.
 - Record names are `<Type>.<uuid>`, saved with `.allKeys`, so every upload is idempotent. Except `Policy`: parents'

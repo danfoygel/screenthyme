@@ -25,7 +25,7 @@ packages:
   # Bug reports as GitHub issues (PLAN.md §18): private, the same version as ThymeBugs/Package.swift's.
   BugFiler:
     url: https://github.com/danfoygel/bugfiler
-    minorVersion: 0.4.0
+    majorVersion: 1.0.0
 
 targets:
   # One app, two roles (kid / parent), chosen at first launch. PLAN.md §5.
