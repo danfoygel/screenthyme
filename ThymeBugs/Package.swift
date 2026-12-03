@@ -12,8 +12,8 @@ let package = Package(
     ],
     dependencies: [
         .package(path: "../ThymeKit"),
-        // Private. Fixes within 0.3 only, so every build and worktree gets the same API; project.yml asks the same.
-        .package(url: "https://github.com/danfoygel/bugfiler", .upToNextMinor(from: "0.4.0")),
+        // Private. Any 1.x: BugFiler breaks its API only in a major version. project.yml asks the same.
+        .package(url: "https://github.com/danfoygel/bugfiler", .upToNextMajor(from: "1.0.0")),
     ],
     targets: [
         .target(name: "ThymeBugs", dependencies: [.product(name: "ThymeCore", package: "ThymeKit"),
