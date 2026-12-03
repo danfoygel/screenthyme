@@ -69,6 +69,12 @@ struct AlertFeedTests {
         var marked = old
         marked.markSeen(.newApps, at: at(11, 0))
         #expect(marked.seen(.newApps) == at(11, 0) && marked.seen(.alerts) == at(10, 0))
+        // Opening Alerts before New is ever opened leaves New where it started, kept once saved again.
+        var alertsFirst = old
+        alertsFirst.markSeen(.alerts, at: at(12, 0))
+        #expect(alertsFirst.seen(.newApps) == at(10, 0) && alertsFirst.seen(.alerts) == at(12, 0))
+        let saved = try JSONDecoder().decode(AlertSeen.self, from: JSONEncoder().encode(alertsFirst))
+        #expect(saved == alertsFirst && saved.seen(.newApps) == at(10, 0))
     }
 
     @Test func unseenCountsWhatOthersDidSinceLastSeen() {

@@ -76,11 +76,17 @@ public struct AlertSeen: Codable, Sendable, Equatable {
         dates = Dictionary(uniqueKeysWithValues: AlertFeedKind.allCases.map { ($0, now) })
     }
 
-    /// A part added since the dates were saved starts where the part it came out of was: New's alerts were under
-    /// Alerts, so an update doesn't make them all new.
-    public func seen(_ kind: AlertFeedKind) -> Date {
-        dates[kind] ?? (kind == .newApps ? dates[.alerts] : nil) ?? .distantPast
+    private enum CodingKeys: CodingKey { case dates }
+
+    /// A part added since the dates were saved starts where the part it came out of was, as it was when they were
+    /// read: New's alerts were under Alerts, so an update doesn't make them all new. Filled in here, not at each
+    /// read, so marking Alerts seen before New is first opened doesn't mark New's seen too.
+    public init(from decoder: Decoder) throws {
+        dates = try decoder.container(keyedBy: CodingKeys.self).decode([AlertFeedKind: Date].self, forKey: .dates)
+        if dates[.newApps] == nil, let alerts = dates[.alerts] { dates[.newApps] = alerts }
     }
+
+    public func seen(_ kind: AlertFeedKind) -> Date { dates[kind] ?? .distantPast }
 
     public mutating func markSeen(_ kind: AlertFeedKind, at date: Date) {
         dates[kind] = Swift.max(seen(kind), date)
