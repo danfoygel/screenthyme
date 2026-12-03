@@ -868,9 +868,9 @@ Kids' phones say what they've taken in, so parents can tell a change that's on i
   only when it refreshes, so the parent who saves or approves also schedules a local notification for 15 minutes
   later, called off at a refresh that finds it arrived; the other parent's phone notifies at its next refresh.
 
-### 15.18 The Alerts screen's four parts
+### 15.18 The Alerts screen's parts
 
-A parent's Alerts tab is in four parts, chosen with chips at the top (`AlertsView`, `ThymeCore/Alerts/AlertFeed`):
+A parent's Alerts tab is in five parts, chosen with chips at the top (`AlertsView`, `ThymeCore/Alerts/AlertFeed`):
 - **Edits:** every kid's saved changes and temporary changes changing back, newest first (`FamilyData.familyHistory`);
   under "All", also parents' changes to apps' names and icons (`FamilyData.appLookChanges`, §4.5).
   Answers are under Requests; each kid's Change history still has both.
@@ -879,7 +879,11 @@ A parent's Alerts tab is in four parts, chosen with chips at the top (`AlertsVie
   by midnight has **expired** (`TimeRequest.state`): the kid's phone fetches answers only to today's requests, so an
   answer would change nothing. It's listed with the answered ones as "Expired", not "Declined", and never counts as
   new. Nothing is saved when it expires, so no parent's phone has to be open at midnight.
-- **Alerts:** every other `AlertRecord`.
+- **Alerts:** every other `AlertRecord`, except first uses.
+- **New:** the "New app used" rule's alerts (`AlertFeed.newApps`: by the rule's kind, or for a deleted rule by the
+  body's words, `RuleEngine.firstUse`). Each row is the app or website itself: icon, name, summary (§4.5), category,
+  the App Store's age rating and the limits that count it (`AppDetails.limits`), and opens its details. A phone that
+  saved its seen dates before this part existed starts New at Alerts' date, so an update doesn't make them all new.
 - **Bugs:** the family's bug reports (§18).
 - **What's new:** each part counts items newer than when this phone last showed that part (`AlertSeen`, in
   UserDefaults: each parent's own, nothing syncs; a first start counts everything before it as seen), leaving out

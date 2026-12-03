@@ -1,16 +1,17 @@
 import Foundation
 
-/// The parent's Alerts screen in four parts (PLAN.md §15.18): parents' edits, kids' requests for more time, the
-/// alerts kids' phones send, and the family's bug reports. Each part counts what's new since this phone last showed
-/// it (`AlertSeen`), leaving out what this parent did.
+/// The parent's Alerts screen in five parts (PLAN.md §15.18): parents' edits, kids' requests for more time, the
+/// alerts kids' phones send, the apps and websites kids used for the first time, and the family's bug reports. Each
+/// part counts what's new since this phone last showed it (`AlertSeen`), leaving out what this parent did.
 public enum AlertFeedKind: String, CaseIterable, Codable, Sendable {
-    case edits, requests, alerts, bugs
+    case edits, requests, alerts, newApps, bugs
 
     public var title: String {
         switch self {
         case .edits: "Edits"
         case .requests: "Requests"
         case .alerts: "Alerts"
+        case .newApps: "New"
         case .bugs: "Bugs"
         }
     }
@@ -32,11 +33,27 @@ public struct AlertFeedItem: Sendable, Hashable {
 }
 
 public enum AlertFeed {
-    /// The alerts that aren't about a request for more time: those sent with a request, or with the kid's own
-    /// approval of one, are the Requests part's.
+    /// The Alerts part's alerts: not about a request for more time (those sent with a request, or with the kid's own
+    /// approval of one, are the Requests part's), and not a first use of an app or website (the New part's).
     public static func alerts(_ alerts: some Sequence<AlertRecord>, requests: some Collection<TimeRequest>,
-                              grants: some Collection<TimeGrant>) -> [AlertRecord] {
-        alerts.filter { TimeRequest.sent(with: $0, from: requests) == nil && TimeGrant.selfApproved(with: $0, from: grants) == nil }
+                              grants: some Collection<TimeGrant>, rules: [UUID: Rule]) -> [AlertRecord] {
+        alerts.filter { alert in
+            !isNewApp(alert, rules: rules) && TimeRequest.sent(with: alert, from: requests) == nil
+                && TimeGrant.selfApproved(with: alert, from: grants) == nil
+        }
+    }
+
+    /// The New part's alerts: a kid's first use of an app or website.
+    public static func newApps(_ alerts: some Sequence<AlertRecord>, rules: [UUID: Rule]) -> [AlertRecord] {
+        alerts.filter { isNewApp($0, rules: rules) }
+    }
+
+    /// Whether the alert is a "New app used" rule's (`RuleCondition.newApp`): a first use, which names its app or
+    /// website. A rule since deleted is no longer known, so then its words tell (`RuleEngine.firstUse`).
+    public static func isNewApp(_ alert: AlertRecord, rules: [UUID: Rule]) -> Bool {
+        guard let ruleID = alert.ruleID, alert.itemID != nil else { return false }
+        if let rule = rules[ruleID] { return rule.condition == .newApp }
+        return alert.body.hasPrefix(RuleEngine.firstUse)
     }
 
     /// What's new: after `seen`, not in the future (a temporary change that's still to change back), and not this
@@ -59,7 +76,11 @@ public struct AlertSeen: Codable, Sendable, Equatable {
         dates = Dictionary(uniqueKeysWithValues: AlertFeedKind.allCases.map { ($0, now) })
     }
 
-    public func seen(_ kind: AlertFeedKind) -> Date { dates[kind] ?? .distantPast }
+    /// A part added since the dates were saved starts where the part it came out of was: New's alerts were under
+    /// Alerts, so an update doesn't make them all new.
+    public func seen(_ kind: AlertFeedKind) -> Date {
+        dates[kind] ?? (kind == .newApps ? dates[.alerts] : nil) ?? .distantPast
+    }
 
     public mutating func markSeen(_ kind: AlertFeedKind, at date: Date) {
         dates[kind] = Swift.max(seen(kind), date)
