@@ -3,8 +3,9 @@ import SwiftUI
 import ThymeBugs
 import ThymeCore
 
-/// The parent's Alerts tab in four parts (PLAN.md §15.18): Edits (every kid's change history), Requests (open ones to
-/// answer, time running now, answered ones), Alerts (what kids' phones flagged) and Bugs (the family's reports). Each
+/// The parent's Alerts tab in five parts (PLAN.md §15.18): Edits (every kid's change history), Requests (open ones to
+/// answer, time running now, answered ones), Alerts (what kids' phones flagged), New (apps and websites a kid used for
+/// the first time, each opening its details) and Bugs (the family's reports). Each
 /// part's chip counts what's new since this phone last showed it, leaving out this parent's own; the tab's badge is
 /// their sum. New rows get a dot while the part is open.
 struct AlertsView: View {
@@ -30,6 +31,7 @@ struct AlertsView: View {
                 case .edits: edits
                 case .requests: requests
                 case .alerts: alerts
+                case .newApps: newApps
                 case .bugs: AlertsBugsList(isNew: isNew)
                 }
             }
@@ -89,7 +91,7 @@ struct AlertsView: View {
 
     // MARK: - Chips
 
-    /// The four chips in one row. Not in a horizontal `ScrollView`: on iOS 27 that drew only a moment after the screen
+    /// The chips in one row. Not in a horizontal `ScrollView`: on iOS 27 that drew only a moment after the screen
     /// opened, leaving an empty band under the title. A tighter row takes over where the roomy one doesn't fit (a
     /// small phone with every chip's count showing), and a scrolling one where neither does (large text), so no chip is
     /// ever out of reach.
@@ -214,8 +216,24 @@ struct AlertsView: View {
 
     private var alertRecords: [AlertRecord] {
         AlertFeed.alerts(model.data.alerts.values.filter { matches($0.kidID) }, requests: Array(model.data.requests.values),
-                         grants: Array(model.data.grants.values))
+                         grants: Array(model.data.grants.values), rules: model.data.rules)
             .sorted { $0.at > $1.at }
+    }
+
+    private var newAppRecords: [AlertRecord] {
+        AlertFeed.newApps(model.data.alerts.values.filter { matches($0.kidID) }, rules: model.data.rules)
+            .sorted { $0.at > $1.at }
+    }
+
+    @ViewBuilder private var newApps: some View {
+        let records = newAppRecords
+        // Each kid's apps and policy once, not once a row.
+        let kids = Dictionary(uniqueKeysWithValues: Set(records.map(\.kidID)).map { ($0, NewAppRow.KidData(model.data, kid: $0)) })
+        ForEach(records) { alert in
+            if let kid = kids[alert.kidID] {
+                NewAppRow(alert: alert, kid: kid, isNew: isNew(AlertFeedItem(at: alert.at)))
+            }
+        }
     }
 
     @ViewBuilder private var alerts: some View {
@@ -243,6 +261,7 @@ struct AlertsView: View {
         case .edits: editEntries.isEmpty
         case .requests: !model.data.requests.values.contains { matches($0.kidID) }
         case .alerts: alertRecords.isEmpty
+        case .newApps: newAppRecords.isEmpty
         case .bugs: model.bugFiler.issues.isEmpty && model.bugFiler.queue.reports.isEmpty
             && model.bugFiler.listError == nil && !model.bugFiler.isListing
         }
@@ -258,6 +277,9 @@ struct AlertsView: View {
                                    description: Text("When a kid asks for more time, you can answer here."))
         case .alerts:
             ContentUnavailableView("No alerts", systemImage: "bell.slash")
+        case .newApps:
+            ContentUnavailableView("No new apps", systemImage: "sparkles",
+                                   description: Text("The first time a kid uses an app or website, it shows here, with what it is and the limits that count it. Turn it on in Settings › Kids › the kid › Alerts › New app used."))
         case .bugs:
             ContentUnavailableView("No bug reports", systemImage: "ladybug",
                                    description: Text(model.bugFiler.isSetUp == false ? "Set up where reports go in Settings › Bug reports."
@@ -303,8 +325,11 @@ extension AppModel {
         case .requests:
             data.requests.values.compactMap { feedItem(for: $0, now: now) }
         case .alerts:
-            AlertFeed.alerts(data.alerts.values, requests: Array(data.requests.values), grants: Array(data.grants.values))
+            AlertFeed.alerts(data.alerts.values, requests: Array(data.requests.values), grants: Array(data.grants.values),
+                             rules: data.rules)
                 .map { AlertFeedItem(at: $0.at) }
+        case .newApps:
+            AlertFeed.newApps(data.alerts.values, rules: data.rules).map { AlertFeedItem(at: $0.at) }
         case .bugs:
             bugFiler.issues.map { issue in
                 AlertFeedItem(at: issue.createdAt, isMine: bugFiler.queue.reports.contains { $0.id == issue.reportID })
@@ -324,6 +349,79 @@ extension AppModel {
     /// The Alerts tab's badge.
     var unseenAlerts: Int {
         AlertFeedKind.allCases.reduce(0) { $0 + unseen($1) }
+    }
+}
+
+/// One row of New: the app or website a kid used for the first time, with its icon, what it is (the summary, Apple's
+/// category, the App Store's age rating) and the limits that count it. Tap it for its details (`AppDetailsView`).
+private struct NewAppRow: View {
+    @Environment(AppModel.self) private var model
+    let alert: AlertRecord
+    let kid: KidData
+    let isNew: Bool
+
+    /// What the rows of one kid share.
+    struct KidData {
+        var name: String
+        var items: [UUID: TrackedItem]
+        var policy: Policy
+        var exempt: Set<UUID>
+
+        @MainActor
+        init(_ family: FamilyData, kid: UUID) {
+            name = family.kids[kid]?.displayName ?? ""
+            items = family.items(for: kid)
+            policy = family.policy(for: kid)
+            exempt = Enforcer.exemptItems(items)
+        }
+    }
+
+    var body: some View {
+        let item = alert.itemID.flatMap { kid.items[$0] }
+        ItemDetailsLink(item: item) {
+            VStack(alignment: .leading, spacing: 4) {
+                NewCaption(text: [kid.name, alert.at.formatted(date: .abbreviated, time: .shortened)]
+                    .filter { !$0.isEmpty }.joined(separator: " · "), isNew: isNew)
+                if let item {
+                    about(item, details: AppDetails(item: item, items: kid.items, policy: kid.policy, exempt: kid.exempt))
+                } else {
+                    Text(alert.body)
+                }
+            }
+            .padding(.vertical, 2)
+        }
+    }
+
+    @ViewBuilder
+    private func about(_ item: TrackedItem, details: AppDetails) -> some View {
+        let shown = details.tokenItem ?? item
+        ItemName(item: shown, name: AppCatalog.shared.name(of: shown, in: kid.items) ?? item.displayName)
+            .font(.headline)
+        let summary = AppSummary.id(for: details.usageItem ?? shown, items: kid.items).flatMap { model.data.appSummaries[$0] }
+        if let text = summary?.text {
+            Text(text).font(.subheadline).lineLimit(4)
+        }
+        // Websites aren't in the App Store.
+        let listing = details.usageItem.flatMap { $0.kind == .app ? AppCatalog.shared.listing(forBundle: $0.identifier) : nil }
+        let facts = [item.kind == .domain ? "Website" : nil, details.categoryName, listing?.ageRating.map { "Rated \($0)" }]
+            .compactMap { $0 }
+        if !facts.isEmpty {
+            Text(facts.joined(separator: " · ")).font(.subheadline).foregroundStyle(.secondary)
+        }
+        Label(limits(details), systemImage: "hourglass")
+            .font(.subheadline).foregroundStyle(.secondary)
+    }
+
+    /// "Limits: Games 1 h a day, Everything 3 h a day", or why none counts it.
+    private func limits(_ details: AppDetails) -> String {
+        if details.limits.isEmpty {
+            return details.isAlwaysAllowed ? "Always allowed: no limit counts it" : "No limit counts it"
+        }
+        let weekday = Calendar.current.component(.weekday, from: Date())
+        let each = details.limits.map { entry in
+            entry.limit.name + (entry.limit.enabled ? " \(Format.minutes(entry.limit.minutes(on: weekday))) a day" : " (off)")
+        }
+        return (each.count == 1 ? "Limit: " : "Limits: ") + each.joined(separator: ", ")
     }
 }
 

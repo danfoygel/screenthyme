@@ -227,7 +227,7 @@ k.edges[1]["pts"] = [(sh["x"] + W, yy), (ask["x"], yy)]
 p = Diagram("p")
 p.node("welcome", 0, 2, "Welcome", "RoleSelectionView", "first launch only", kind="root", tag="START")
 p.node("kids", 1, 2, "Kids", "ParentHomeView", "a card for each kid", kind="root", tag="TAB 1")
-p.node("alerts", 1, 3.25, "Alerts", "AlertsView", "Edits · Requests · Alerts · Bugs;\nrequests: Approve, Change, Decline", kind="root", tag="TAB 2", h=72)
+p.node("alerts", 1, 3.25, "Alerts", "AlertsView", "Edits · Requests · Alerts · New · Bugs;\nrequests: Approve, Change, Decline", kind="root", tag="TAB 2", h=72)
 p.node("places", 1, 4.5, "Places", "PlacesView", "map of visits; places, spots", kind="root", tag="TAB 3")
 p.node("settings", 1, 6, "Settings", "ParentSettingsView", "kids, parents, family, phones", kind="root", tag="TAB 4")
 p.frame(["kids", "alerts", "places", "settings"], "Tab bar")

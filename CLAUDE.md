@@ -13,7 +13,7 @@ ThymeKit/            local Swift package, product ThymeCore: pure logic, no Appl
   Journal/           append-only JSONL with flock + fsync, upload ledger
   Reconstruction/    total fires + samples → in-use strip, per-app blocks and totals, live status
   Rules/             RuleEngine (kid-side alerts), HealthEvaluator (parent-side)
-  Alerts/            AlertFeed: the parent's Alerts screen's four parts and what's new in each (AlertSeen)
+  Alerts/            AlertFeed: the parent's Alerts screen's parts and what's new in each (AlertSeen)
   Details/           AppDetails: one app's groups, lists, Downtime, limits, use and requests (its details screen)
   Link/              nearby link protocol: LinkKey (family secret), LinkSession (hello, AES-GCM frames), LinkBundle
   Energy/            EnergyLedger: our processes' daily energy from kernel counters (sampled by Shared/Energy)

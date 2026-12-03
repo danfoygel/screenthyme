@@ -354,6 +354,10 @@ struct AppDetailsView: View {
                 Link(destination: url) {
                     Label("Open in App Store", systemImage: "arrow.up.forward.app")
                 }
+            } else if let url = (details.usageItem ?? item).webURL {
+                Link(destination: url) {
+                    Label("Open in Safari", systemImage: "safari")
+                }
             }
         } header: {
             Text("About")

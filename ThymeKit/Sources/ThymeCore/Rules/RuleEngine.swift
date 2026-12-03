@@ -67,6 +67,10 @@ public struct MonitorDayState: Codable, Sendable, Equatable {
 
 /// Evaluates kid-side rules at each wake (PLAN.md §4.6). Pure: the extension persists `MonitorDayState`.
 public struct RuleEngine: Sendable {
+    /// How a "New app used" alert's body starts ("First time using example.com."), which tells one apart once its rule
+    /// is deleted (`AlertFeed.isNewApp`).
+    public static let firstUse = "First time using "
+
     public var kidID: UUID
     public var kidName: String
     public var items: [UUID: TrackedItem]
@@ -146,7 +150,7 @@ public struct RuleEngine: Sendable {
             return wake.newItems.map { item in
                 alert(rule, item: item, at: at,
                       title: "\(kidName): new \(items[item]?.kind == .domain ? "website" : "app")",
-                      body: "First time using \(name(of: item)).")
+                      body: "\(Self.firstUse)\(name(of: item)).")
             }
 
         case .staleness:

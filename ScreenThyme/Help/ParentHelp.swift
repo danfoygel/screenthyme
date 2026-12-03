@@ -95,11 +95,12 @@ extension ScreenHelp {
 
     static let alerts = ScreenHelp(
         "Alerts",
-        summary: "What's happened in the family, in four parts: parents' edits, kids' requests for more time, the "
-            + "alerts kids' phones sent, and bug reports. A number on a part counts what's new for you.",
+        summary: "What's happened in the family, in five parts: parents' edits, kids' requests for more time, the "
+            + "alerts kids' phones sent, apps and websites kids used for the first time, and bug reports. A number "
+            + "on a part counts what's new for you.",
         [
             topic(
-                "The four parts",
+                "The five parts",
                 "**Edits**: every saved change to a kid's Screen Time, by any parent, newest first, and temporary "
                     + "changes changing back. Under **All**, also each new name or icon a parent gave an app, which "
                     + "covers every kid. A renamed app shows Apple's name after the new one, \"Calculator (Gmail)\". "
@@ -109,6 +110,10 @@ extension ScreenHelp {
                     + "kid's phone stops waiting for its answer.",
                 "**Alerts**: what the alerts you set flagged (Settings, then the kid, then **Alerts**), and your "
                     + "kid's phone losing Screen Time access. Tap a website's name in an alert to open it in Safari.",
+                "**New**: each app or website a kid used for the first time, from the **New app used** alert: its "
+                    + "icon and name, a short summary of what it is, its category, the App Store's age rating (apps "
+                    + "only), and the limits that count it. Tap one for its details, as from Kids; a website's "
+                    + "details open it in Safari.",
                 "**Bugs**: this phone's reports still waiting to be sent, then every family phone's reports with "
                     + "where each stands. Tap one to read it and any replies."
             ),
@@ -116,7 +121,7 @@ extension ScreenHelp {
                 "What's new",
                 "A part's number counts what came in since you last opened that part on this phone. What you did "
                     + "yourself (your edits, your answers, this phone's reports) never counts.",
-                "The Alerts tab's badge adds up all four. New rows have a blue dot until you leave the part.",
+                "The Alerts tab's badge adds up all five. New rows have a blue dot until you leave the part.",
                 "Each parent's phone keeps its own count."
             ),
             topic(

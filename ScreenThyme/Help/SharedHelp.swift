@@ -147,7 +147,7 @@ extension ScreenHelp {
                         + "the family shows it. It's missing until a parent's phone with Apple Intelligence writes it, "
                         + "and for an app or website with nothing to go on.",
                     "Its kind, bundle ID or website, category, when it was first seen and whether it's matched to the "
-                        + "app scan.",
+                        + "app scan. A website has **Open in Safari**.",
                     "For an app in the App Store, its **age rating** with the content behind it (\"Infrequent/Mild "
                         + "Cartoon or Fantasy Violence\"), **price** and **developer** from the store, and "
                         + "**Open in App Store** for its page there. The store's lookup doesn't say whether an app has "
