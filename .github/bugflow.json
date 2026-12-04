@@ -6,12 +6,12 @@
   "owner_name": "Dan",
   "public": true,
   "verify": [
-    "xcodegen generate   # if files were added or removed or project.yml changed",
-    "(cd ThymeKit && swift test)",
+    "xcodegen generate   # always: ScreenThyme.xcodeproj is generated and git-ignored",
+    { "run": "(cd ThymeKit && swift test)", "parallel": true },
     "xcodebuild -project ScreenThyme.xcodeproj -scheme ScreenThyme -destination 'generic/platform=iOS Simulator' -derivedDataPath build build"
   ],
   "checks_after_merge": [
-    "(cd ThymeKit && swift test)   # if the PR touched ThymeKit/"
+    { "run": "(cd ThymeKit && swift test)", "if": "^ThymeKit/" }
   ],
   "risk": {
     "paths": "^(\\.github/|\\.claude/|Tools/|project\\.yml$|ThymeKit/Package\\.swift$|Shared/|ThymeMonitor/|ThymeShield/|ThymeShieldAction/|ScreenThyme/Nearby/|ScreenThyme/Sync/(LinkKeyService|FamilyService|PolicySaves|PendingSaves|IssueTrackerService)\\.swift$|ThymeKit/Sources/ThymeCore/(Link|Journal|Places|BugReport|Enforcement|Ladder)/|ThymeKit/Sources/ThymeCore/Rules/Health|ThymeKit/Sources/ThymeCore/Model/(Policy|PolicyEditLock|PolicyMerge|TemporaryChange|CustomCategories|DayKey)\\.swift$)|ParentUnlock|PolicyLock|\\.entitlements$",
