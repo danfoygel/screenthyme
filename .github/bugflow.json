@@ -8,7 +8,7 @@
   "verify": [
     "xcodegen generate   # always: ScreenThyme.xcodeproj is generated and git-ignored",
     { "run": "(cd ThymeKit && swift test)", "parallel": true },
-    "xcodebuild -project ScreenThyme.xcodeproj -scheme ScreenThyme -destination 'generic/platform=iOS Simulator' -derivedDataPath build build"
+    "xcodebuild -project ScreenThyme.xcodeproj -scheme ScreenThyme -destination 'generic/platform=iOS Simulator' -derivedDataPath build ARCHS=arm64 build"
   ],
   "checks_after_merge": [
     { "run": "(cd ThymeKit && swift test)", "if": "^ThymeKit/" }
