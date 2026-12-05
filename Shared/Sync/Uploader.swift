@@ -18,25 +18,37 @@ enum Uploader {
     ///   - progress: where the upload is; the extension reads it when it stops waiting.
     static func flush(config: SharedConfig, days: Int = 7, caller: UploadHealth.Caller,
                       progress: UploadProgress = UploadProgress()) async throws -> Result {
-        guard let family = config.family, let kid = config.kid else { return Result() }
+        guard let family = config.family, let kid = config.kid else {
+            progress.finish()
+            return Result()
+        }
         do {
             let result = try await send(family: family, kid: kid, config: config, days: days, progress: progress)
-            noteHealth { $0.succeeded(caller, at: Date()) }
+            noteHealth {
+                progress.finish()
+                return $0.succeeded(caller, at: Date())
+            }
             return result
         } catch {
             let (step, records) = progress.current
             noteHealth {
-                $0.failed(caller, step: step, records: records, kind: kind(of: error), detail: String(describing: error),
-                          at: Date())
+                progress.finish()
+                return $0.failed(caller, step: step, records: records, kind: kind(of: error),
+                                 detail: String(describing: error), at: Date())
             }
             throw error
         }
     }
 
-    /// The extension stopped waiting for its upload after `wait`: notes where it was (`UploadHealth`).
+    /// The extension stopped waiting for its upload after `wait`: notes where it was (`UploadHealth`), unless the
+    /// upload has finished meanwhile. Under the same lock as the upload's own outcome, so a timeout is never recorded
+    /// after the success that ended it.
     static func noteTimeout(_ progress: UploadProgress, after wait: TimeInterval) {
-        let (step, records) = progress.current
-        noteHealth { $0.timedOut(.extension, step: step, records: records, after: wait, at: Date()) }
+        noteHealth {
+            guard !progress.isFinished else { return nil }
+            let (step, records) = progress.current
+            return $0.timedOut(.extension, step: step, records: records, after: wait, at: Date())
+        }
     }
 
     /// For a bug report: whether uploads work, and what failed last.
@@ -74,7 +86,8 @@ enum Uploader {
         let records = try fires.map { try $0.record(in: store.zoneID) }
             + energy.map { try $0.record(in: store.zoneID) } + pickups.map { try $0.record(in: store.zoneID) }
             + (receipt.map { [try $0.record(in: store.zoneID)] } ?? [])
-        progress.begin("fires", records: records.count)
+        // One request: a failure here may be any of these, not only the fires.
+        progress.begin("fires and reports", records: records.count)
         try await store.save(records: records)
         EnergyMeter.markUploaded(energy)
         if let receipt { KidSync.markReceiptUploaded(receipt) }
@@ -164,6 +177,7 @@ final class UploadProgress: @unchecked Sendable {
     private let lock = NSLock()
     private var step = "preparing"
     private var records = 0
+    private var finished = false
 
     func begin(_ step: String, records: Int) {
         lock.withLock {
@@ -175,4 +189,10 @@ final class UploadProgress: @unchecked Sendable {
     var current: (step: String, records: Int) {
         lock.withLock { (step, records) }
     }
+
+    /// Set once the upload's outcome is recorded (`Uploader.flush`, under the "upload-health" lock), or when there
+    /// was nothing to upload to.
+    func finish() { lock.withLock { finished = true } }
+
+    var isFinished: Bool { lock.withLock { finished } }
 }
