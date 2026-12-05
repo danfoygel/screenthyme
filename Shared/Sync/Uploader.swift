@@ -34,7 +34,7 @@ enum Uploader {
             noteHealth {
                 progress.finish()
                 return $0.failed(caller, step: step, records: records, kind: kind(of: error),
-                                 detail: String(describing: error), at: Date())
+                                 detail: String(describing: error), counted: progress.timedOut, at: Date())
             }
             throw error
         }
@@ -46,6 +46,7 @@ enum Uploader {
     static func noteTimeout(_ progress: UploadProgress, after wait: TimeInterval) {
         noteHealth {
             guard !progress.isFinished else { return nil }
+            progress.markTimedOut()
             let (step, records) = progress.current
             return $0.timedOut(.extension, step: step, records: records, after: wait, at: Date())
         }
@@ -178,6 +179,7 @@ final class UploadProgress: @unchecked Sendable {
     private var step = "preparing"
     private var records = 0
     private var finished = false
+    private var didTimeOut = false
 
     func begin(_ step: String, records: Int) {
         lock.withLock {
@@ -195,4 +197,10 @@ final class UploadProgress: @unchecked Sendable {
     func finish() { lock.withLock { finished = true } }
 
     var isFinished: Bool { lock.withLock { finished } }
+
+    /// The extension stopped waiting and counted this upload as failed: its own failure, if it comes, isn't counted
+    /// again.
+    func markTimedOut() { lock.withLock { didTimeOut = true } }
+
+    var timedOut: Bool { lock.withLock { didTimeOut } }
 }

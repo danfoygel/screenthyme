@@ -36,6 +36,38 @@ struct UploadHealthTests {
         #expect(health.failures == 4)
     }
 
+    @Test func failuresThatTakeTurnsAreEachNotedOnceAnInterval() {
+        var health = UploadHealth()
+        var notes: [String] = []
+        for n in 0..<15 {
+            // Each wake: the extension stops waiting at samples, then the same upload fails there.
+            if let note = health.timedOut(.extension, step: "samples", records: 1, after: 3, at: minute(n)) {
+                notes.append(note)
+            }
+            if let note = health.failed(.extension, step: "samples", records: 1, kind: "CKErrorDomain 4", detail: "a",
+                                        counted: true, at: minute(n).addingTimeInterval(20)) {
+                notes.append(note)
+            }
+        }
+        #expect(notes.count == 2)
+        // Each upload counts once.
+        #expect(health.failures == 15)
+        #expect(health.timedOut(.extension, step: "samples", records: 1, after: 3, at: minute(15)) != nil)
+    }
+
+    @Test func theAppAndTheExtensionFailingInTurnAreEachNotedOnce() {
+        var health = UploadHealth()
+        var notes = 0
+        for n in 0..<14 {
+            let caller: UploadHealth.Caller = n.isMultiple(of: 2) ? .app : .extension
+            if health.failed(caller, step: "samples", records: 1, kind: "k", detail: "a", at: minute(n)) != nil {
+                notes += 1
+            }
+        }
+        #expect(notes == 2)
+        #expect(health.failures == 14)
+    }
+
     @Test func aTimeoutSaysWhereTheUploadWas() {
         var health = UploadHealth()
         let note = health.timedOut(.extension, step: "samples", records: 140, after: 3, at: start)

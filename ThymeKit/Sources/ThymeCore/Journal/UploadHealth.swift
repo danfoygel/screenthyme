@@ -2,8 +2,9 @@ import Foundation
 
 /// How the kid phone's uploads are going, kept in the App Group (`upload-health.json`) by the app and the monitor
 /// extension, which both upload. It decides which failures go in the journal as notes, so a failing upload says which
-/// step failed and why without filling the journal: once when a failure starts or changes, again every
-/// `renoteInterval` while it keeps failing, and once when uploads work again.
+/// step failed and why without filling the journal: each kind of failure (process, step and error kind) once, again
+/// every `renoteInterval` while it keeps happening, and once when uploads work again. Kinds that take turns (the
+/// extension's timeout, then the same upload's error) are each limited on their own.
 public struct UploadHealth: Codable, Equatable, Sendable {
     /// Which process uploaded.
     public enum Caller: String, Codable, Sendable {
@@ -28,30 +29,34 @@ public struct UploadHealth: Codable, Equatable, Sendable {
     public static let detailLimit = 300
 
     public var lastSuccessAt: Date?
-    /// The first failure since the last success, and how many there were since.
+    /// The first failure since the last success, and how many uploads failed since: an upload that timed out and then
+    /// failed counts once.
     public var failingSince: Date?
     public var failures = 0
     public var lastFailure: Failure?
-    /// The failure last written to the journal, and whether one was written since the last success.
-    public var lastNoted: Failure?
+    /// When each kind of failure (`signature`) was last written to the journal, within the last `renoteInterval`;
+    /// kept across successes, so a failure that comes and goes is still noted once an interval.
+    public var notedAt: [String: Date] = [:]
+    /// Whether a failure was written to the journal since the last success.
     public var notedSinceSuccess = false
 
     public init() {}
 
-    /// Counts a failure, and returns the journal note for it, unless the same failure was noted in the last
+    /// Counts a failure, and returns the journal note for it, unless the same kind of failure was noted in the last
     /// `renoteInterval`.
+    /// - Parameter counted: this upload was already counted, when the extension stopped waiting for it.
     public mutating func failed(_ caller: Caller, step: String, records: Int, kind: String, detail: String,
-                                at now: Date) -> String? {
+                                counted: Bool = false, at now: Date) -> String? {
         let failure = Failure(caller: caller, step: step, records: records, kind: kind,
                               detail: String(detail.prefix(Self.detailLimit)), at: now)
         if failingSince == nil { failingSince = now }
-        failures += 1
+        if !counted || failures == 0 { failures += 1 }
         lastFailure = failure
-        if let noted = lastNoted, Self.sameFailure(noted, failure),
-           now.timeIntervalSince(noted.at) < Self.renoteInterval, now >= noted.at {
-            return nil
-        }
-        lastNoted = failure
+        // Forget kinds noted long ago (or in the future: the clock was changed), so the list stays short.
+        notedAt = notedAt.filter { now >= $0.value && now.timeIntervalSince($0.value) < Self.renoteInterval }
+        let signature = Self.signature(failure)
+        guard notedAt[signature] == nil else { return nil }
+        notedAt[signature] = now
         notedSinceSuccess = true
         var note = kind == Self.timeoutKind
             ? "upload not done after \(detail), at \(step) (\(records) records, \(caller.rawValue))"
@@ -93,8 +98,9 @@ public struct UploadHealth: Codable, Equatable, Sendable {
 
     static let timeoutKind = "timeout"
 
-    static func sameFailure(_ a: Failure, _ b: Failure) -> Bool {
-        a.caller == b.caller && a.step == b.step && a.kind == b.kind
+    /// Which failures count as the same kind: the same process, step and error kind.
+    static func signature(_ failure: Failure) -> String {
+        "\(failure.caller.rawValue)|\(failure.step)|\(failure.kind)"
     }
 
     static func minutes(_ interval: TimeInterval) -> Int { max(0, Int((interval / 60).rounded())) }

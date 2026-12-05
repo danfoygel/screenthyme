@@ -77,8 +77,8 @@ as a `LadderEpoch`.
 5. Uploads to CloudKit and fetches the kid's rules, policy, answers and family places by name (`Uploader.flush`,
    `KidSync`), waiting at most 3 s. Anything left waits in the outbox for the next wake or the app. A failed upload,
    or one still going when the wait ends, is noted in the journal with its step, record count and error
-   (`UploadHealth`, App Group `upload-health.json`, shared with the app's uploads): once when it starts or changes,
-   every 15 minutes while it lasts, and once when uploads work again.
+   (`UploadHealth`, App Group `upload-health.json`, shared with the app's uploads): each kind (process, step and
+   error kind) once, again every 15 minutes while it lasts, and once when uploads work again.
 6. Meters its own energy use (§4.10).
 
 The app does the same sampling and upload on launch, background refresh and silent pushes, and registers the alarm
