@@ -13,8 +13,69 @@ enum Uploader {
         var energyReports = 0
     }
 
-    static func flush(config: SharedConfig, days: Int = 7) async throws -> Result {
-        guard let family = config.family, let kid = config.kid else { return Result() }
+    /// - Parameters:
+    ///   - caller: which process is uploading, for the journal's note when it fails (`UploadHealth`).
+    ///   - progress: where the upload is; the extension reads it when it stops waiting.
+    static func flush(config: SharedConfig, days: Int = 7, caller: UploadHealth.Caller,
+                      progress: UploadProgress = UploadProgress()) async throws -> Result {
+        guard let family = config.family, let kid = config.kid else {
+            progress.finish()
+            return Result()
+        }
+        do {
+            let result = try await send(family: family, kid: kid, config: config, days: days, progress: progress)
+            noteHealth {
+                progress.finish()
+                return $0.succeeded(caller, at: Date())
+            }
+            return result
+        } catch {
+            let (step, records) = progress.current
+            noteHealth {
+                progress.finish()
+                return $0.failed(caller, step: step, records: records, kind: kind(of: error),
+                                 detail: String(describing: error), counted: progress.timedOut, at: Date())
+            }
+            throw error
+        }
+    }
+
+    /// The extension stopped waiting for its upload after `wait`: notes where it was (`UploadHealth`), unless the
+    /// upload has finished meanwhile. Under the same lock as the upload's own outcome, so a timeout is never recorded
+    /// after the success that ended it.
+    static func noteTimeout(_ progress: UploadProgress, after wait: TimeInterval) {
+        noteHealth {
+            guard !progress.isFinished else { return nil }
+            progress.markTimedOut()
+            let (step, records) = progress.current
+            return $0.timedOut(.extension, step: step, records: records, after: wait, at: Date())
+        }
+    }
+
+    /// For a bug report: whether uploads work, and what failed last.
+    static func healthSummary(formatting date: (Date) -> String) -> String {
+        (AppGroup.load(UploadHealth.self, from: AppGroup.uploadHealthURL) ?? UploadHealth()).summary(formatting: date)
+    }
+
+    /// Updates `UploadHealth`, and journals the note it returns.
+    private static func noteHealth(_ change: (inout UploadHealth) -> String?) {
+        let note = AppGroup.withLock("upload-health") { () -> String? in
+            var health = AppGroup.load(UploadHealth.self, from: AppGroup.uploadHealthURL) ?? UploadHealth()
+            let note = change(&health)
+            AppGroup.save(health, to: AppGroup.uploadHealthURL)
+            return note
+        }
+        if let note { try? AppGroup.journal.append(.note(note)) }
+    }
+
+    /// An error's kind, the same from one failure to the next: its domain and code (a CKError's code).
+    private static func kind(of error: any Error) -> String {
+        let error = error as NSError
+        return "\(error.domain) \(error.code)"
+    }
+
+    private static func send(family: FamilyLocation, kid: Kid, config: SharedConfig, days: Int,
+                             progress: UploadProgress) async throws -> Result {
         let store = CloudStore(family: family)
         let journal = AppGroup.journal
         let pending = journal.pending(days: days)
@@ -23,9 +84,12 @@ enum Uploader {
         let pickups = AppGroup.load(PickupOutbox.self, from: AppGroup.pickupsURL)?.pending ?? []
         // Also catches up a receipt whose upload failed, or that changed in the app.
         let receipt = KidSync.pendingReceipt(kid: kid.id)
-        try await store.save(records: fires.map { try $0.record(in: store.zoneID) }
+        let records = try fires.map { try $0.record(in: store.zoneID) }
             + energy.map { try $0.record(in: store.zoneID) } + pickups.map { try $0.record(in: store.zoneID) }
-            + (receipt.map { [try $0.record(in: store.zoneID)] } ?? []))
+            + (receipt.map { [try $0.record(in: store.zoneID)] } ?? [])
+        // One request: a failure here may be any of these, not only the fires.
+        progress.begin("fires and reports", records: records.count)
+        try await store.save(records: records)
         EnergyMeter.markUploaded(energy)
         if let receipt { KidSync.markReceiptUploaded(receipt) }
         if !pickups.isEmpty {
@@ -39,13 +103,21 @@ enum Uploader {
             try journal.markUploaded(entries.map(\.id), on: day)
         }
 
-        _ = try await Outbox.send(AppGroup.newItems, ledger: AppGroup.newItemsLedger, versioned: true, to: store)
-        let samples = try await Outbox.send(AppGroup.samples, ledger: AppGroup.samplesLedger, to: store)
-        _ = try await Outbox.send(AppGroup.requests, ledger: AppGroup.requestsLedger, to: store)
-        _ = try await Outbox.send(AppGroup.extraMinuteUses, ledger: AppGroup.extraMinuteUsesLedger, to: store)
-        _ = try await Outbox.send(AppGroup.limitsReached, ledger: AppGroup.limitsReachedLedger, to: store)
-        _ = try await Outbox.send(AppGroup.selfGrants, ledger: AppGroup.selfGrantsLedger, to: store)
-        let alerts = try await Outbox.send(AppGroup.outbox, ledger: AppGroup.outboxLedger, to: store)
+        _ = try await Outbox.send(AppGroup.newItems, ledger: AppGroup.newItemsLedger, versioned: true, to: store,
+                                  step: "new items", progress: progress)
+        let samples = try await Outbox.send(AppGroup.samples, ledger: AppGroup.samplesLedger, to: store,
+                                            step: "samples", progress: progress)
+        _ = try await Outbox.send(AppGroup.requests, ledger: AppGroup.requestsLedger, to: store,
+                                  step: "requests", progress: progress)
+        _ = try await Outbox.send(AppGroup.extraMinuteUses, ledger: AppGroup.extraMinuteUsesLedger, to: store,
+                                  step: "extra minutes", progress: progress)
+        _ = try await Outbox.send(AppGroup.limitsReached, ledger: AppGroup.limitsReachedLedger, to: store,
+                                  step: "limits reached", progress: progress)
+        _ = try await Outbox.send(AppGroup.selfGrants, ledger: AppGroup.selfGrantsLedger, to: store,
+                                  step: "self-approvals", progress: progress)
+        let alerts = try await Outbox.send(AppGroup.outbox, ledger: AppGroup.outboxLedger, to: store,
+                                           step: "alerts", progress: progress)
+        progress.begin("places", records: 0)
         try await sendPlaceEvents(kid: kid, store: store)
         return Result(fires: fires.count, samples: samples, alerts: alerts, energyReports: energy.count)
     }
@@ -98,4 +170,37 @@ enum Uploader {
         return AppGroup.journal.pending().filter { $0.kind == .threshold }.count
             + AppGroup.samples.readAll().filter { !uploaded.contains($0.id) }.count
     }
+}
+
+/// Which step an upload is at and how many records it's sending: for the note when it fails, and for the extension,
+/// which stops waiting after a few seconds while the upload goes on.
+final class UploadProgress: @unchecked Sendable {
+    private let lock = NSLock()
+    private var step = "preparing"
+    private var records = 0
+    private var finished = false
+    private var didTimeOut = false
+
+    func begin(_ step: String, records: Int) {
+        lock.withLock {
+            self.step = step
+            self.records = records
+        }
+    }
+
+    var current: (step: String, records: Int) {
+        lock.withLock { (step, records) }
+    }
+
+    /// Set once the upload's outcome is recorded (`Uploader.flush`, under the "upload-health" lock), or when there
+    /// was nothing to upload to.
+    func finish() { lock.withLock { finished = true } }
+
+    var isFinished: Bool { lock.withLock { finished } }
+
+    /// The extension stopped waiting and counted this upload as failed: its own failure, if it comes, isn't counted
+    /// again.
+    func markTimedOut() { lock.withLock { didTimeOut = true } }
+
+    var timedOut: Bool { lock.withLock { didTimeOut } }
 }

@@ -124,12 +124,16 @@ final class ThymeMonitorExtension: DeviceActivityMonitor {
     private func upload(_ config: SharedConfig) {
         guard config.family != nil else { return }
         let done = DispatchSemaphore(value: 0)
+        let progress = UploadProgress()
         Task.detached {
             async let rules: Void = KidSync.refreshIfDue(config: config)
-            _ = try? await Uploader.flush(config: config, days: 2)
+            // Failures go in the journal (`UploadHealth`).
+            _ = try? await Uploader.flush(config: config, days: 2, caller: .extension, progress: progress)
             await rules
             done.signal()
         }
-        _ = done.wait(timeout: .now() + Self.uploadWait)
+        guard done.wait(timeout: .now() + Self.uploadWait) == .timedOut else { return }
+        // Only an upload still going is noted (a slow rules check is KidSync's to note).
+        Uploader.noteTimeout(progress, after: Self.uploadWait)
     }
 }

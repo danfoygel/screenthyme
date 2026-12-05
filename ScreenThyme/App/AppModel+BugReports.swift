@@ -136,6 +136,7 @@ extension AppModel {
                 .init("Monitoring", monitoringLabel),
                 .init("Last wake", AppGroup.journal.lastThresholdAt().map { $0.formatted(format) } ?? "none yet"),
                 .init("Waiting to upload", "\(Uploader.backlogCount())"),
+                .init("Uploads", Uploader.healthSummary { $0.formatted(format) }),
                 .init("Parent phone nearby", nearby.summary),
             ]
         case .parent:

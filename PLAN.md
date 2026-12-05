@@ -75,7 +75,10 @@ as a `LadderEpoch`.
 3. Evaluates the alert rules (`RuleEngine`, §4.6) and the data-access check (§16).
 4. Rolls the alarm if needed, and reconciles enforcement (`Enforcer.reconcile`, §15.2).
 5. Uploads to CloudKit and fetches the kid's rules, policy, answers and family places by name (`Uploader.flush`,
-   `KidSync`), waiting at most 3 s. Anything left waits in the outbox for the next wake or the app.
+   `KidSync`), waiting at most 3 s. Anything left waits in the outbox for the next wake or the app. A failed upload,
+   or one still going when the wait ends, is noted in the journal with its step, record count and error
+   (`UploadHealth`, App Group `upload-health.json`, shared with the app's uploads): each kind (process, step and
+   error kind) once, again every 15 minutes while it lasts, and once when uploads work again.
 6. Meters its own energy use (§4.10).
 
 The app does the same sampling and upload on launch, background refresh and silent pushes, and registers the alarm
@@ -1033,7 +1036,8 @@ are in the `ThymeBugs` package, apart from ThymeKit, which stays free of BugFile
   before kinds have none). Title `<reporter>: <first line>`. Body:
   - their words and the pictures;
   - a table: time, screen, app version, iOS and phone model (BugFiler's), then role, build date and commit and family;
-    on a kid's phone Screen Time access, monitoring, last wake and backlog; on a parent's the number of kids and saves
+    on a kid's phone Screen Time access, monitoring, last wake, backlog and uploads (working, or failing since when
+    and what failed last); on a parent's the number of kids and saves
     waiting for the internet; phones nearby;
   - yesterday's and today's journal notes, collapsed ("Recent log");
   - a hidden `<!-- screenthyme-fixed {...} -->` marker naming the report and the phone, with its push target.

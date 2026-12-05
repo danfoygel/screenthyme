@@ -137,7 +137,7 @@ extension AppModel {
         guard isKid, config.family != nil else { return }
         EnergyMeter.record(.app, isCallback: false)
         do {
-            let result = try await Uploader.flush(config: config)
+            let result = try await Uploader.flush(config: config, caller: .app)
             lastUploadAt = Date()
             if result.fires > 0 || result.samples > 0 || result.alerts > 0 {
                 await refresh()

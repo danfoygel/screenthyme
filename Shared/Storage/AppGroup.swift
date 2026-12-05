@@ -90,6 +90,9 @@ enum AppGroup {
     }
     /// What this phone has taken in (`PolicyReceiptFile`), under the "receipt" lock: written by `KidSync`.
     static var policyReceiptURL: URL { container.appending(path: "policy-receipt.json") }
+    /// How uploads are going (`UploadHealth`), under the "upload-health" lock: written by `Uploader` in the app and
+    /// the extension.
+    static var uploadHealthURL: URL { container.appending(path: "upload-health.json") }
     /// Pickup reports waiting to go up (`PickupOutbox`), under the "pickups" lock.
     static var pickupsURL: URL { container.appending(path: "pickups.json") }
     /// The places the location test marked on this phone (`[Place]`), and what iOS said about where the phone is
