@@ -128,9 +128,12 @@ enum PushDiagnostics {
 
 /// Incremental fetch of the family zone, with the change token kept per zone.
 enum ChangeFetcher {
-    /// With `page`, each page goes to it as it arrives and the token is saved after it, so an interrupted fetch
-    /// resumes where it stopped (for a full re-fetch, which takes long).
-    static func fetch(store: CloudStore, page: (@MainActor (IngestBatch) -> Void)? = nil) async throws -> IngestBatch {
+    /// With `page`, each page goes to it as it arrives, with the change token it ends at (archived, as saved) and
+    /// whether more pages follow, and the token is saved after it: an interrupted fetch (a background launch cut
+    /// short, an error on a later page) resumes where it stopped instead of fetching the whole backlog again.
+    static func fetch(store: CloudStore,
+                      page: (@MainActor (_ batch: IngestBatch, _ token: Data?, _ moreComing: Bool) -> Void)? = nil)
+        async throws -> IngestBatch {
         let key = "changeToken.\(store.zoneID.ownerName).\(store.zoneID.zoneName)"
         var token = loadToken(key)
         var batch = IngestBatch()
@@ -156,7 +159,7 @@ enum ChangeFetcher {
             token = changes.changeToken
             moreComing = changes.moreComing
             if let page {
-                await page(received)
+                await page(received, archived(token), moreComing)
                 saveToken(token, key: key)
             }
             batch.append(received)
@@ -180,8 +183,12 @@ enum ChangeFetcher {
     }
 
     private static func saveToken(_ token: CKServerChangeToken?, key: String) {
-        guard let token, let data = try? NSKeyedArchiver.archivedData(withRootObject: token, requiringSecureCoding: true)
-        else { return }
+        guard let data = archived(token) else { return }
         UserDefaults.standard.set(data, forKey: key)
+    }
+
+    /// As `saveToken` saves it, so `tokenData(for:)` returns the same bytes.
+    private static func archived(_ token: CKServerChangeToken?) -> Data? {
+        token.flatMap { try? NSKeyedArchiver.archivedData(withRootObject: $0, requiringSecureCoding: true) }
     }
 }

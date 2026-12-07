@@ -141,7 +141,10 @@ Apple's Screen Time.
 - **Parents** keep a local mirror (`FamilyData`, Application Support/FamilyData): JSON files, fires and samples one per
   kid per day. They fetch zone changes on silent pushes (`CKRecordZoneSubscription` for the owner,
   `CKDatabaseSubscription` on the shared database for participants), on launch and background refresh, and every
-  30 s while open. Saves that fail for lack of network wait in `PendingSaves` and retry at every refresh.
+  30 s while open. Saves that fail for lack of network wait in `PendingSaves` and retry at every refresh. Each fetch
+  keeps every page as it arrives and saves the change token after it, so a backlog (a day of every kid's fires and
+  samples, after the app wasn't open) survives a background launch cut short or an error on a later page; while one
+  brings more than a page, the Kids screen says "Catching up with iCloud" (`CatchUpNotice`).
 - **Alert pushes:** the owner has a `CKQuerySubscription` on `Alert` with visible `notificationInfo` built from the
   record's title and body, so banners arrive without waking the app. A participant parent posts a local notification
   for alerts under an hour old when a silent push's fetch brings them (`Notifier`). Every launch ensures the role's

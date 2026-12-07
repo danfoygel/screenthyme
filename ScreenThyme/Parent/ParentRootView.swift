@@ -42,6 +42,7 @@ struct ParentHomeView: View {
         NavigationStack {
             List {
                 RebuildingNotice()
+                CatchUpNoticeView()
                 OfflineNoticeView()
                 OutdatedBuildsNotice()
                 if model.config.family == nil {
@@ -76,6 +77,30 @@ struct RebuildingNotice: View {
             Section {
                 Label {
                     Text("Syncing with iCloud. Kids, limits and history may be missing until it finishes; changes to Screen Time, rules and places wait until then.")
+                } icon: {
+                    ProgressView()
+                }
+                .font(.subheadline)
+                .foregroundStyle(.secondary)
+            }
+        }
+    }
+}
+
+/// Shown while a fetch brings a backlog of changes, after the app wasn't open for a while: the cards fill in as it
+/// arrives, and may be missing the latest use until it ends.
+struct CatchUpNoticeView: View {
+    @Environment(AppModel.self) private var model
+
+    var body: some View {
+        if let notice = SyncStatus.catchUp(syncedAt: model.lastSyncAt, isCatchingUp: model.isCatchingUp,
+                                           isOffline: model.isOffline, isRebuilding: model.data.isRebuilding) {
+            Section {
+                Label {
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(notice.headline)
+                        Text(notice.detail(relative: Format.relative))
+                    }
                 } icon: {
                     ProgressView()
                 }
