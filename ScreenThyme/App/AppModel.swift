@@ -34,6 +34,8 @@ final class AppModel {
     var message: String?
     private(set) var isRefreshing = false
     @ObservationIgnored private var isLaunching = false
+    /// New alerts from the pages the running fetch kept so far (`refresh`).
+    @ObservationIgnored private var pageAlerts: [AlertRecord] = []
     var lastUploadAt: Date?
     /// The last family fetch that succeeded, kept across launches, and whether the latest one failed for want of a
     /// network: the Kids screen then says what it shows is from then (`OfflineNotice`).
@@ -41,6 +43,9 @@ final class AppModel {
         didSet { UserDefaults.standard.set(lastSyncAt, forKey: "lastFamilySyncAt") }
     }
     private(set) var isOffline = false
+    /// A fetch is bringing more than one page of changes (a backlog): the Kids screen says so (`CatchUpNotice`), since
+    /// what it shows fills in as each page arrives.
+    private(set) var isCatchingUp = false
     /// True once a family fetch has succeeded in this launch. Not saved: until then the mirror is the last launch's copy,
     /// and what's worked out from it (the outdated-builds notice) may be stale.
     private(set) var hasFetchedThisLaunch = false
@@ -143,7 +148,10 @@ final class AppModel {
     func refresh() async {
         guard let store, !isRefreshing else { return }
         isRefreshing = true
-        defer { isRefreshing = false }
+        defer {
+            isRefreshing = false
+            isCatchingUp = false
+        }
         if isParent { await PendingSaves.retry(store: store) }
         do {
             // Where each kid's phone was is for parents only: a kid's phone keeps none, its own included.
@@ -156,14 +164,25 @@ final class AppModel {
             }
             let rebuilding = data.isRebuilding
             let known = Set(data.alerts.keys)
-            let batch = try await ChangeFetcher.fetch(store: store, page: rebuilding ? data.ingestRebuildPage : nil)
-            let newAlerts: [AlertRecord]
-            if rebuilding {
-                data.rebuildDone()
-                newAlerts = batch.alerts.filter { !known.contains($0.id) }
-            } else {
-                newAlerts = data.ingest(batch)
+            // A parent's phone keeps each page as it arrives, as a re-fetch does: a backlog bigger than a background
+            // launch has time for otherwise started over at every launch, and the Kids screen stayed on an old copy
+            // until the app was open long enough to fetch all of it. A kid's phone acts on what the whole fetch
+            // brought (grants, places, pings), so it keeps it only once the fetch ends.
+            let pageWise = rebuilding || isParent
+            let keep: @MainActor (IngestBatch, Data?, Bool) -> Void = { [self] page, token, moreComing in
+                if rebuilding {
+                    data.ingestRebuildPage(page)
+                    pageAlerts += page.alerts.filter { !known.contains($0.id) }
+                } else {
+                    pageAlerts += data.ingest(page)
+                }
+                data.fetched(token: token)
+                if moreComing { isCatchingUp = true }
             }
+            let batch = try await ChangeFetcher.fetch(store: store, page: pageWise ? keep : nil)
+            if rebuilding { data.rebuildDone() }
+            let newAlerts = pageWise ? pageAlerts : data.ingest(batch)
+            pageAlerts = []
             data.fetched(token: ChangeFetcher.tokenData(for: store))
             lastSyncAt = Date()
             isOffline = false
@@ -204,17 +223,24 @@ final class AppModel {
                 }
             }
             if isParent {
-                // The owner already got CloudKit's visible push for each alert.
-                if config.family?.isOwner == false {
-                    newAlerts.filter { Date().timeIntervalSince($0.at) < 3600 }.forEach(Notifier.post)
-                }
+                postNew(newAlerts)
                 notifyHealthIssues()
                 await publishParentPhone()
             }
         } catch {
+            // The pages kept before the error are past the saved token: their alerts won't come again.
+            if isParent { postNew(pageAlerts) }
+            pageAlerts = []
             isOffline = (error as? CKError)?.isOffline == true
             showUnlessOffline(error)
         }
+    }
+
+    /// Alerts the last fetch brought, posted as notifications on a parent's phone that isn't the owner's: the owner's
+    /// already got CloudKit's visible push for each.
+    private func postNew(_ alerts: [AlertRecord]) {
+        guard config.family?.isOwner == false else { return }
+        alerts.filter { Date().timeIntervalSince($0.at) < 3600 }.forEach(Notifier.post)
     }
 
     // MARK: - Family
