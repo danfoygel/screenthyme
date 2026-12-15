@@ -31,10 +31,26 @@ struct RepeatFiresTests {
     @Test func aRepeatAMinuteAfterTheLastWakeStillWakes() {
         var state = state(after: [1, 2])
         #expect(state.classifyFire(minute: 2, at: morning.addingTimeInterval(120), calendar: calendar) == .repeatWithWake)
-        // The wake's work records it, so the next repeat is skipped.
-        state.record(WakeObservation(at: morning.addingTimeInterval(120), totalMinute: nil), calendar: calendar)
-        #expect(state.classifyFire(minute: 1, at: morning.addingTimeInterval(125), calendar: calendar) == .repeatSkipped)
+        // Noted as it's classified: repeats while that wake samples (up to 3 s) are skipped.
+        #expect(state.classifyFire(minute: 1, at: morning.addingTimeInterval(121), calendar: calendar) == .repeatSkipped)
         #expect(state.repeatFires == 2)
+    }
+
+    @Test func repeatsWhileANewMinutesWakeSamplesAreSkipped() {
+        var state = state(after: [1, 2])
+        state.lastWakeAt = morning.addingTimeInterval(-600)
+        #expect(state.classifyFire(minute: 3, at: morning.addingTimeInterval(600), calendar: calendar) == .new)
+        // The new minute's wake hasn't recorded it yet: the total is still 2.
+        #expect(state.classifyFire(minute: 2, at: morning.addingTimeInterval(601), calendar: calendar) == .repeatSkipped)
+    }
+
+    @Test func aCountRestartedBelowOursStillWakesOnceAMinute() {
+        var state = state(after: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10])
+        // iOS counts from 1 again, one fire a minute of use, with no registration to calibrate it.
+        let verdicts = (1...5).map { minute in
+            state.classifyFire(minute: minute, at: morning.addingTimeInterval(Double(600 + 60 * minute)), calendar: calendar)
+        }
+        #expect(verdicts == Array(repeating: .repeatWithWake, count: 5))
     }
 
     @Test func aStateWithNoWakeYetWakes() {

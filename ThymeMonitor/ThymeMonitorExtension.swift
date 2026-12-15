@@ -40,7 +40,7 @@ final class ThymeMonitorExtension: DeviceActivityMonitor {
         let (verdict, repeats) = AppGroup.withLock("monitor-state") { () -> (FireVerdict, Int) in
             var state = MonitorStateStore.load(day: DayKey(at))
             let verdict = state.classifyFire(minute: minute, at: at)
-            if verdict != .new { MonitorStateStore.save(state) }
+            MonitorStateStore.save(state)
             return (verdict, state.repeatFires ?? 0)
         }
         if verdict != .new, repeats == 1 {
@@ -60,8 +60,7 @@ final class ThymeMonitorExtension: DeviceActivityMonitor {
         // it). A phone without data access fails the fetch, which `sampleBlocking` reports.
         let sample = config.kid.map { Sampler.sampleBlocking(kid: $0) }
         let sampled = sample?.result
-        // A repeat isn't use: rules about use (phone in use in quiet hours, a long session) go by new minutes only.
-        let wake = WakeObservation(at: at, totalMinute: verdict == .new ? minute : nil,
+        let wake = WakeObservation(at: at, totalMinute: minute,
                                    itemSeconds: sampled?.itemSeconds ?? [:],
                                    intervalSeconds: sampled?.intervalSeconds ?? [:],
                                    newItems: sampled?.newItems.map(\.id) ?? [])
