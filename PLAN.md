@@ -742,9 +742,10 @@ every use, not a count.
 - Race: a parent answering in the same seconds overwrites the `TimeGrant` record; the kid's phone keeps what it
   applied first and the alert stays.
 
-### 15.12 Ending more time early
+### 15.12 Ending or changing more time early
 
-A parent can end any approval that may still be running, theirs, another parent's or the kid's own.
+A parent can end any approval that may still be running, theirs, another parent's or the kid's own, or change how long
+it lasts, longer or shorter.
 - **Where:** Alerts › "More time running now" (approvals today still within their minutes of the clock, or for the
   rest of the day or window: `TimeGrant.mightBeRunning`), and an app's details under More time. "End now" asks first.
 - **How:** the parent saves the same `TimeGrant.<request id>` again with `endedAt` and `endedBy`; everything else
@@ -756,6 +757,16 @@ A parent can end any approval that may still be running, theirs, another parent'
 - An end is final: a parent's mirror doesn't take a copy without it over one with it (the kid's phone resends its
   self-approvals nearby).
 - Shown as "‹parent› ended it early" in Alerts, Change history, the app's details and the kid's Screen Time section.
+- **Change** (beside End now, the request's stepper): the parent saves the same record again with the new `minutes`
+  and `changed` (when, by whom, and the minutes first given, `givenMinutes`, so the answer still reads as given). The
+  new minutes count as if given so from the start: from the grant's baseline use for an app, from when it was applied
+  on the clock, added to the limit for a limit grant for no app. So a length below what's been used ends it at once
+  (allowed: the parent can't see the use exactly, and that's what End now does too). It travels like an end, and
+  `AppliedGrant.update(from:)` takes it on the kid's phone, keeping `appliedAt`, the baseline and the window. Copies
+  rank by `TimeGrant.latest`: ended first, then the latest change, so a resent self-approval undoes neither; on the
+  kid's phone a change after an end is ignored. More time asks for Face ID (§15.16), less doesn't. Shown as
+  "‹parent› changed it to 45 minutes" in Alerts, Change history, the app's details, the day's events and the kid's
+  Screen Time section.
 
 ### 15.13 Mandatory breaks
 
@@ -849,7 +860,8 @@ policy's, the same in every ruleset.
 A kid's policy changes on a parent's phone only with the parent's face (`PolicyEditLock`, `AppModel.unlockPolicyEdits`):
 Save on the policy screen, choosing a ruleset, moving an app to a category, approving a request (more time, or always
 allowing an app) and unlocking a kid phone's parent controls (§17) ask for Face ID (Touch ID on a phone with a home
-button) first. Declining a request, ending more time early and locking parent controls don't. Once it matches, more changes need nothing more
+button) first, and so does changing running more time to longer. Declining a request, ending more time early or
+making it shorter, and locking parent controls don't. Once it matches, more changes need nothing more
 until ScreenThyme leaves the foreground, which locking the phone does too; it's kept in memory only.
 - **Not the passcode:** a kid may know a parent's passcode, so the prompt has no "Enter Password". When Face ID is
   locked out after too many tries the save is refused until the phone is unlocked with its passcode, which turns

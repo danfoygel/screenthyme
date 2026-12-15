@@ -405,7 +405,7 @@ enum SelfApproval {
     static let background = Color.orange.opacity(0.15)
 }
 
-/// An approval that may still be running, a parent's or the kid's own, with End now (PLAN.md §15.12).
+/// An approval that may still be running, a parent's or the kid's own, with Change and End now (PLAN.md §15.12).
 struct RunningGrantRow: View {
     @Environment(AppModel.self) private var model
     let grant: TimeGrant
@@ -414,7 +414,7 @@ struct RunningGrantRow: View {
         let kid = model.data.kids[grant.kidID]?.displayName ?? "Your kid"
         let item = grant.itemID.flatMap { model.data.items[$0] }
         let reason = RequestRow.describe(grant.reason, itemID: grant.itemID, policy: model.data.policy(for: grant.kidID))
-        let amount = ShieldContext.describe(minutes: grant.minutes)
+        let amount = ShieldContext.describe(minutes: grant.givenMinutes)
         VStack(alignment: .leading, spacing: 8) {
             HStack {
                 if let item { ItemName(item: item) }
@@ -428,9 +428,52 @@ struct RunningGrantRow: View {
             } else {
                 Text("\(grant.by) gave \(kid) \(amount) \(reason).")
             }
-            EndGrantButton(grant: grant)
+            if let changed = grant.changed, let title = MoreTime.changeTitle(of: grant) {
+                Text("\(title) at \(Format.time(changed.at)).").foregroundStyle(.secondary)
+            }
+            RunningGrantButtons(grant: grant)
         }
         .listRowBackground(grant.isSelfApproved ? SelfApproval.background : nil)
+    }
+}
+
+/// Change and End now, side by side, for an approval that may still be running.
+struct RunningGrantButtons: View {
+    let grant: TimeGrant
+
+    var body: some View {
+        HStack {
+            ChangeGrantButton(grant: grant)
+            Spacer()
+            EndGrantButton(grant: grant)
+        }
+    }
+}
+
+/// Changes how long a running approval lasts, longer or shorter (PLAN.md §15.12).
+struct ChangeGrantButton: View {
+    @Environment(AppModel.self) private var model
+    let grant: TimeGrant
+    @State private var changing = false
+
+    var body: some View {
+        let kid = model.data.kids[grant.kidID]?.displayName ?? "Your kid"
+        Button("Change") { changing = true }
+            .buttonStyle(.bordered)
+            .sheet(isPresented: $changing) {
+                ChangeTimeSheet(minutes: grant.minutes, reason: grant.reason, title: "Change the time",
+                                header: "How long it lasts", confirm: "Change", footer: Self.footer(grant, kid: kid)) { minutes in
+                    Task { await model.change(grant, to: minutes) }
+                }
+            }
+    }
+
+    static func footer(_ grant: TimeGrant, kid: String) -> String {
+        let given = grant.isSelfApproved ? "\(kid) self-approved \(MoreTime.describe(minutes: grant.givenMinutes))"
+            : "\(grant.by) gave \(MoreTime.describe(minutes: grant.givenMinutes))"
+        let now = grant.changed == nil ? ""
+            : ", now \(grant.minutes.map(MoreTime.length) ?? MoreTime.restPhrase(for: grant.reason))"
+        return "\(given)\(now). The new time counts from when it started, so less than \(kid) has used ends it at once."
     }
 }
 
@@ -500,7 +543,11 @@ struct RequestRow: View {
             }
         }
         .sheet(isPresented: $changing) {
-            ChangeTimeSheet(request: request, kid: kid) { minutes in answer(true, minutes) }
+            ChangeTimeSheet(minutes: request.minutes, reason: request.reason, title: "Change the time",
+                            header: "How much more time", confirm: "Approve",
+                            footer: "\(kid) asked for \(MoreTime.describe(minutes: request.minutes)).") { minutes in
+                answer(true, minutes)
+            }
         }
     }
 
@@ -541,38 +588,45 @@ struct RequestRow: View {
     }
 }
 
-/// Approving a request with more or less time than the kid asked for.
-private struct ChangeTimeSheet: View {
+/// More or less time: approving a request with other than the kid asked for, or changing a running approval.
+struct ChangeTimeSheet: View {
     @Environment(\.dismiss) private var dismiss
-    let request: TimeRequest
-    let kid: String
+    let reason: BlockReason
+    let title: String
+    let header: String
+    let confirm: String
+    let footer: String
     let give: (Int?) -> Void
     @State private var minutes: Int?
 
-    init(request: TimeRequest, kid: String, give: @escaping (Int?) -> Void) {
-        self.request = request
-        self.kid = kid
+    init(minutes: Int?, reason: BlockReason, title: String, header: String, confirm: String, footer: String,
+         give: @escaping (Int?) -> Void) {
+        self.reason = reason
+        self.title = title
+        self.header = header
+        self.confirm = confirm
+        self.footer = footer
         self.give = give
-        _minutes = State(initialValue: request.minutes)
+        _minutes = State(initialValue: minutes)
     }
 
     var body: some View {
         NavigationStack {
             Form {
                 Section {
-                    MoreTimePicker(minutes: $minutes, restLabel: MoreTime.restLabel(for: request.reason))
+                    MoreTimePicker(minutes: $minutes, restLabel: MoreTime.restLabel(for: reason))
                 } header: {
-                    Text("How much more time")
+                    Text(header)
                 } footer: {
-                    Text("\(kid) asked for \(MoreTime.describe(minutes: request.minutes)).")
+                    Text(footer)
                 }
             }
-            .navigationTitle("Change the time")
+            .navigationTitle(title)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Approve") {
+                    Button(confirm) {
                         give(minutes)
                         dismiss()
                     }

@@ -16,6 +16,26 @@ public struct AppliedGrant: Codable, Sendable, Hashable {
         self.baselineSeconds = baselineSeconds
         self.windowStart = windowStart
     }
+
+    /// What a newer copy of the grant changed on the kid's phone.
+    public enum Update: Sendable, Hashable {
+        case ended, changed
+    }
+
+    /// Takes a parent's newer copy of this grant (PLAN.md §15.12): an end, which is final, or a change of its minutes,
+    /// which count from when and from what use it was applied, as if it had been given so. An end keeps the minutes
+    /// this phone had: what it let through until then. Nil when the copy brings nothing new.
+    public mutating func update(from copy: TimeGrant) -> Update? {
+        guard copy.requestID == grant.requestID, grant.endedAt == nil else { return nil }
+        if let ended = copy.endedAt {
+            grant = grant.ending(at: ended, by: copy.endedBy ?? "A parent")
+            return .ended
+        }
+        guard let change = copy.changed, change.at > grant.changed?.at ?? .distantPast else { return nil }
+        grant.minutes = copy.minutes
+        grant.changed = change
+        return .changed
+    }
 }
 
 /// "One more minute" from a block page (PLAN.md §15.5): the kid lets a blocked app through for a few minutes of the

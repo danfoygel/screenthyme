@@ -231,7 +231,7 @@ p.node("alerts", 1, 3.25, "Alerts", "AlertsView", "Edits · Requests · Alerts �
 p.node("places", 1, 4.5, "Places", "PlacesView", "map of visits; places, spots", kind="root", tag="TAB 3")
 p.node("settings", 1, 6, "Settings", "ParentSettingsView", "kids, parents, family, phones", kind="root", tag="TAB 4")
 p.frame(["kids", "alerts", "places", "settings"], "Tab bar")
-p.node("changeTime", 2, 3.25, "Change the time", "ChangeTimeSheet", "Cancel / Approve", kind="sheet")
+p.node("changeTime", 2, 3.25, "Change the time", "ChangeTimeSheet", "Cancel / Approve, or Change", kind="sheet")
 p.node("placeEditor", 2, 4.5, "Name this place", "PlaceEditor", "name, fence, visits; Remove", kind="sheet")
 p.node("issue", 2, 5.75, "#‹number›", "IssueView (BugFiler)", "a filed report as GitHub has it,\nwith replies", h=72)
 
@@ -356,7 +356,7 @@ p.edge("policy", "ruleSetView", "a ruleset", pts=[(rx, pol["y"]), (rx, rs["y"] +
 # Boxes with no Simulator screenshot, and why (shown on hover instead)
 LIMITS = "Shows only while a parent's limits are in force on the kid's phone, which the Simulator can't do."
 WHY.update({
-    ("p", "changeTime"): "Opens from a kid's request for more time, which test mode doesn't make.",
+    ("p", "changeTime"): "Opens from a kid's request for more time, or time still running, which test mode doesn't make.",
     ("k", "shield"): "Apple draws the block page over a blocked app, on a kid's phone with limits in force. The Simulator can't enforce limits.",
     ("k", "dtItems"): LIMITS, ("k", "allowed"): LIMITS, ("k", "blocked"): LIMITS,
     ("k", "auth"): "Apple's Screen Time approval prompt. It needs a real phone and a parent's approval.",

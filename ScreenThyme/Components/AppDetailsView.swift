@@ -613,11 +613,15 @@ private struct RequestHistoryRow: View {
                 if let reason = grant?.selfApproval {
                     Text("Why: \u{201C}\(reason)\u{201D}").italic().font(.subheadline)
                 }
+                if let grant, let changed = grant.changed, let title = MoreTime.changeTitle(of: grant) {
+                    Text("\(title) at \(changed.at.formatted(date: .omitted, time: .shortened))")
+                        .font(.subheadline).foregroundStyle(.secondary)
+                }
                 if let grant, let ended = grant.endedAt {
                     Text("\(grant.endedBy ?? "A parent") ended it early at \(ended.formatted(date: .omitted, time: .shortened))")
                         .font(.subheadline).foregroundStyle(.secondary)
                 } else if let grant, data.canEnd, grant.mightBeRunning(at: Date()) {
-                    EndGrantButton(grant: grant)
+                    RunningGrantButtons(grant: grant)
                 }
             case let .extraMinute(use):
                 Label {
@@ -667,14 +671,14 @@ private struct RequestHistoryRow: View {
         if grant.isSelfApproved {
             return "Self-approved by \(grant.by) at \(when), with no parent's answer"
         }
-        return grant.approved ? "\(grant.by) gave \(ShieldContext.describe(minutes: grant.minutes)) at \(when)"
+        return grant.approved ? "\(grant.by) gave \(ShieldContext.describe(minutes: grant.givenMinutes)) at \(when)"
             : "\(grant.by) said no at \(when)"
     }
 }
 
 /// What the details are made from: a parent's mirror of the family zone, or the kid's own App Group.
 struct AppDetailsData {
-    /// A parent's phone: running approvals can be ended from the details.
+    /// A parent's phone: running approvals can be changed or ended from the details.
     var canEnd = false
     var items: [UUID: TrackedItem] = [:]
     var policy: Policy
@@ -735,7 +739,7 @@ struct AppDetailsData {
         let stored = AppGroup.loadPolicy()?.followingNewTokens(items: items)
         let samples = Dictionary(grouping: ItemAliases.apply(ItemAliases.build(items.values), to: AppGroup.samples.readAll()),
                                  by: \.day)
-        // The latest copy of each: a parent's end follows the answer.
+        // The latest copy of each: a parent's change or end follows the answer.
         var grants = Dictionary(AppGroup.grantHistory.readAll().map { ($0.requestID, $0) }, uniquingKeysWith: { _, b in b })
         // Answers applied before the history file existed are still in today's state.
         for applied in Enforcer.loadState().grants { grants[applied.grant.requestID] = applied.grant }

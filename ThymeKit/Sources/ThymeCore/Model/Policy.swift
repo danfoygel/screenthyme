@@ -468,8 +468,58 @@ public struct TimeGrant: Codable, Sendable, Hashable, Identifiable {
     /// everything else, so a self-approval stays marked.
     public var endedAt: Date?
     public var endedBy: String?
+    /// A parent changed how long it lasts while it was running (`changing`); nil while it has its first length.
+    public var changed: Change?
+
+    /// A parent's change of a running approval's length (PLAN.md §15.12): `minutes` holds the new length, and this
+    /// what it was first given, so the answer still reads as it was.
+    public struct Change: Codable, Sendable, Hashable {
+        public var at: Date
+        public var by: String
+        /// The minutes first given, before any change; nil for the rest of the day (or window).
+        public var from: Int?
+
+        public init(at: Date, by: String, from: Int?) {
+            self.at = at
+            self.by = by
+            self.from = from
+        }
+    }
 
     public var isSelfApproved: Bool { selfApproval != nil }
+
+    /// The minutes the answer first gave, before any parent changed them; nil for the rest of the day.
+    public var givenMinutes: Int? {
+        if let changed { return changed.from }
+        return minutes
+    }
+
+    /// This approval, changed by `parent` at `at` to last `minutes` (nil: the rest of the day, or window) from when it
+    /// was applied, as if it had been given so. Everything else stays, so a self-approval stays marked.
+    public func changing(to minutes: Int?, at: Date, by parent: String) -> TimeGrant {
+        var grant = self
+        grant.minutes = minutes
+        grant.changed = Change(at: at, by: parent, from: givenMinutes)
+        return grant
+    }
+
+    /// Whether `minutes` (nil: the rest of the day, or window) would let more through than this approval's minutes.
+    public func isLonger(_ minutes: Int?) -> Bool {
+        guard let current = self.minutes else { return false }
+        guard let minutes else { return true }
+        return minutes > current
+    }
+
+    /// Of two copies of the same answer, the one to keep: an ended one, since an end is final, then the one changed
+    /// last; `incoming` when they rank the same. A copy from before an end or a change (the kid's phone resending its
+    /// self-approval) undoes neither.
+    public static func latest(_ current: TimeGrant?, _ incoming: TimeGrant) -> TimeGrant {
+        guard let current else { return incoming }
+        func rank(_ grant: TimeGrant) -> (Int, Date) {
+            (grant.endedAt == nil ? 0 : 1, grant.changed?.at ?? .distantPast)
+        }
+        return rank(incoming) < rank(current) ? current : incoming
+    }
 
     /// This approval, ended by `parent` at `at`.
     public func ending(at: Date, by parent: String) -> TimeGrant {
@@ -481,8 +531,9 @@ public struct TimeGrant: Codable, Sendable, Hashable, Identifiable {
 
     public func isEnded(at now: Date) -> Bool { endedAt.map { $0 <= now } ?? false }
 
-    /// Whether the approval may still be letting something through at `now`, so a parent can end it: approved today,
-    /// not ended, and within its minutes of the clock (use can't run longer), or for the rest of the day or window.
+    /// Whether the approval may still be letting something through at `now`, so a parent can end or change it:
+    /// approved today, not ended, and within its minutes of the clock (use can't run longer), or for the rest of the
+    /// day or window.
     public func mightBeRunning(at now: Date, calendar: Calendar = .current) -> Bool {
         guard approved, reason != .alwaysAllow, endedAt == nil,
               DayKey(at, calendar: calendar) == DayKey(now, calendar: calendar) else { return false }

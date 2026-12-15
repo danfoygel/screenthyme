@@ -392,6 +392,7 @@ struct UsageCalendar: View {
         case let .answered(grant, _):
             grant.isSelfApproved ? ("exclamationmark.triangle.fill", .orange)
                 : grant.approved ? ("checkmark.circle.fill", .green) : ("xmark.circle.fill", .red)
+        case .changed: ("pencil.circle.fill", .blue)
         case .ended: ("stop.circle.fill", .gray)
         case .alert: ("bell.fill", .red)
         }
@@ -423,6 +424,9 @@ struct UsageCalendar: View {
                         .foregroundStyle(.secondary)
                 }
                 if let why = grant.selfApproval { Text("Why: \u{201C}\(why)\u{201D}").italic() }
+            case let .changed(grant):
+                Text("\(grant.isSelfApproved ? "Self-approved" : "Approved by \(grant.by)") at \(Format.time(grant.at)): \(MoreTime.describe(minutes: grant.givenMinutes))")
+                    .foregroundStyle(.secondary)
             case let .ended(grant):
                 Text("\(grant.isSelfApproved ? "Self-approved" : "Approved by \(grant.by)") at \(Format.time(grant.at))")
                     .foregroundStyle(.secondary)

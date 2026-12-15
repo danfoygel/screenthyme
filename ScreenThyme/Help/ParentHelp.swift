@@ -136,8 +136,10 @@ extension ScreenHelp {
                 "Your answer reaches your kid's phone through iCloud within a minute or two, or at once when the "
                     + "phones are near each other with ScreenThyme open.",
                 "**More time running now**: time given today that may not have run out yet, by a parent or by your "
-                    + "kid. **End now** blocks it again at your kid's next minute of use, or at once when the phone "
-                    + "is nearby. The change history keeps both.",
+                    + "kid. **Change** makes it longer or shorter, counted from when it started: less than your kid "
+                    + "has used ends it. **End now** blocks it again. Either reaches your kid's phone at its next "
+                    + "minute of use, or at once when the phone is nearby. Giving more time asks for Face ID, as "
+                    + "approving does. The change history keeps every step.",
                 "Orange with **Self-approved, no parent answered**: your kid gave themselves more time because no "
                     + "parent answered."
             ),
@@ -503,7 +505,7 @@ extension ScreenHelp {
                     + "changed. Moves between categories show here too.",
                 "Temporary changes are marked in orange with how long they last, then show again when they change "
                     + "back. Changes still to come are under days marked **Coming up**.",
-                "Each answer to a request for more time, and time ended early.",
+                "Each answer to a request for more time, and time changed or ended early.",
                 "Marked **self-approved** (orange): time your kid took when no parent answered, with their reason.",
                 "Under the latest change and each answer: **On** the kid's **phone at** the time it arrived, or "
                     + "**Not on** the kid's **phone yet** (orange). If it still hasn't arrived after 15 minutes, both "
