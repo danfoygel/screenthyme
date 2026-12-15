@@ -251,12 +251,13 @@ extension AppModel {
     /// the new minutes and who changed it. They count from when it was applied, so a length shorter than what's been
     /// used ends it at once. More time asks for Face ID, as approving does (§15.16); less doesn't, as ending doesn't.
     func change(_ grant: TimeGrant, to minutes: Int?) async {
-        if grant.isLonger(minutes) {
+        // The mirror's copy as it is now, not the one the screen showed: another parent may have ended or changed it
+        // meanwhile, and saving an older copy would undo that in iCloud. Read again after Face ID, which waits.
+        func latest() -> TimeGrant { TimeGrant.latest(grant, data.grants[grant.requestID] ?? grant) }
+        if latest().isLonger(minutes) {
             guard await unlockPolicyEdits(kidName: data.kids[grant.kidID]?.displayName) else { return }
         }
-        // The mirror's copy as it is now, not the one the screen showed: another parent may have ended or changed it
-        // meanwhile, and saving an older copy would undo that in iCloud.
-        let current = TimeGrant.latest(grant, data.grants[grant.requestID] ?? grant)
+        let current = latest()
         guard current.endedAt == nil, minutes != current.minutes else { return }
         let changed = current.changing(to: minutes, at: Date(), by: senderName)
         data.ingest(IngestBatch(grants: [changed]))

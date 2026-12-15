@@ -106,6 +106,12 @@ enum Enforcer {
     static func apply(_ grant: TimeGrant, now: Date = Date()) -> Bool {
         let config = SharedConfig.load()
         guard let kid = config.kid else { return false }
+        // Today's applied approvals are fetched at every sync until they end (`KidSync.runningGrants`): one that brings
+        // nothing new needs no reconcile. Checked again under the lock below.
+        if var known = loadState(now: now).grants.first(where: { $0.grant.requestID == grant.requestID }),
+           known.update(from: grant) == nil {
+            return false
+        }
         let usage = UsageSnapshot.todayUsage(kid: kid, now: now)
         let policy = AppGroup.loadPolicy(now: now)
         // The occurrence of the window it answers, even while Downtime is paused.
