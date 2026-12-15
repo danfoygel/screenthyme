@@ -134,6 +134,18 @@ struct IngestBatch: Sendable {
             && phoneBuilds.isEmpty && appSummaries.isEmpty
             && deletedRecordNames.isEmpty && raw.isEmpty
     }
+
+    /// Without the records `FamilyData` keeps in day files (fires, samples, pickups, place events) and the raw copies:
+    /// what's left changes the mirror's snapshot.
+    var withoutDayRecords: IngestBatch {
+        var rest = self
+        rest.fires = []
+        rest.samples = []
+        rest.pickups = []
+        rest.placeEvents = []
+        rest.raw = []
+        return rest
+    }
 }
 
 /// The local mirror of the family zone (PLAN.md §4.4). Fires are stored one file per kid per day and loaded lazily;
@@ -144,7 +156,7 @@ final class FamilyData {
     private struct Snapshot: Codable {
         /// Bump when stored types change: a snapshot of another version (or an unreadable one) is rebuilt from the
         /// raw records (`rebuildLocally`), or when those aren't whole, fetched again from scratch, shown meanwhile.
-        static let currentVersion = 23
+        static let currentVersion = 24
         var version = currentVersion
         var kids: [UUID: Kid] = [:]
         var items: [UUID: TrackedItem] = [:]
@@ -321,6 +333,7 @@ final class FamilyData {
 
     init() {
         linkKey = (try? Data(contentsOf: linkKeyURL)).flatMap { try? JSONDecoder.thyme.decode(LinkKey.self, from: $0) }
+        defer { takeLastFires() }
         guard let data = try? Data(contentsOf: directory.appending(path: "snapshot.json")) else { return }
         let saved = try? JSONDecoder.thyme.decode(Snapshot.self, from: data)
         if let saved { snapshot = saved }
@@ -386,6 +399,9 @@ final class FamilyData {
     @discardableResult
     func ingest(_ batch: IngestBatch) -> [AlertRecord] {
         guard !batch.isEmpty else { return [] }
+        // Most pages of a catch-up hold only records kept in day files (`keepDayRecords`): the snapshot is rewritten
+        // only for the rest.
+        let snapshotRecords = batch.withoutDayRecords
         rawLog.append(keepsPlaceEvents ? batch.raw : batch.raw.filter { $0.type != PlaceEvent.recordType })
         for kid in batch.kids { snapshot.kids[kid.id] = kid }
         for item in batch.items { snapshot.items[item.id] = item }
@@ -449,10 +465,28 @@ final class FamilyData {
             }
         }
 
+        let lastFireChanged = keepDayRecords(batch)
+        if !batch.items.isEmpty || !batch.appNames.isEmpty { nameItems() }
+        if !snapshotRecords.isEmpty {
+            saveSnapshot()
+        } else if lastFireChanged {
+            saveLastFires()
+        }
+        revision += 1
+        return newAlerts
+    }
+
+    /// The records kept in day files (`IngestBatch.withoutDayRecords` leaves them out). A page of only these doesn't
+    /// rewrite the snapshot, so this must change nothing in it but `lastFireAt`, which `saveLastFires` keeps: anything
+    /// else would be lost if the app ended before the next snapshot save, and its records won't be fetched again.
+    /// Returns whether `lastFireAt` moved.
+    private func keepDayRecords(_ batch: IngestBatch) -> Bool {
+        var lastFireChanged = false
         for (key, fires) in Dictionary(grouping: batch.fires, by: { KidDay(kid: $0.kidID, day: $0.day) }) {
             fireStore.merge(fires, into: key)
             if let latest = fires.map(\.firedAt).max(), latest > (snapshot.lastFireAt[key.kid] ?? .distantPast) {
                 snapshot.lastFireAt[key.kid] = latest
+                lastFireChanged = true
             }
         }
         for (key, samples) in Dictionary(grouping: batch.samples, by: { KidDay(kid: $0.kidID, day: $0.day) }) {
@@ -460,6 +494,7 @@ final class FamilyData {
         }
         for report in batch.pickups {
             let key = KidDay(kid: report.kidID, day: report.day)
+            // The newest is appended last, and the last copy in a day file wins.
             guard report.updatedAt >= (pickupStore.values(key).first?.updatedAt ?? .distantPast) else { continue }
             pickupStore.merge([report], into: key)
         }
@@ -467,10 +502,7 @@ final class FamilyData {
                                         by: { KidDay(kid: $0.kidID!, day: $0.day) }) {
             placeEventStore.merge(events, into: key)
         }
-        if !batch.items.isEmpty || !batch.appNames.isEmpty { nameItems() }
-        saveSnapshot()
-        revision += 1
-        return newAlerts
+        return lastFireChanged
     }
 
     func fires(kid: UUID, day: DayKey) -> [UsageFire] {
@@ -562,7 +594,30 @@ final class FamilyData {
 
     private func saveSnapshot() {
         try? FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
-        try? JSONEncoder.thyme.encode(snapshot).write(to: directory.appending(path: "snapshot.json"), options: .atomic)
+        do {
+            try JSONEncoder.thyme.encode(snapshot).write(to: directory.appending(path: "snapshot.json"), options: .atomic)
+            // The snapshot holds them now.
+            try? FileManager.default.removeItem(at: lastFiresURL)
+        } catch {
+            // The last fires stay where they are until a snapshot is written.
+            saveLastFires()
+        }
+    }
+
+    /// Each kid's last fire, which changes with every page of fires, in a small file of its own rather than the
+    /// snapshot (`init` takes the later of the two).
+    private func saveLastFires() {
+        try? FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        try? JSONEncoder.thyme.encode(snapshot.lastFireAt).write(to: lastFiresURL, options: .atomic)
+    }
+
+    private var lastFiresURL: URL { directory.appending(path: "last-fires.json") }
+
+    /// At launch, with or without a snapshot: a fresh mirror's first pages (fires only) write no snapshot.
+    private func takeLastFires() {
+        guard let data = try? Data(contentsOf: lastFiresURL),
+              let lastFires = try? JSONDecoder.thyme.decode([UUID: Date].self, from: data) else { return }
+        snapshot.lastFireAt.merge(lastFires) { max($0, $1) }
     }
 }
 
@@ -603,8 +658,9 @@ private struct KidDay: Hashable {
     var day: DayKey
 }
 
-/// Records kept one JSON file per kid per day, loaded lazily and cached.
-private final class KidDayStore<Value: Codable & Identifiable> where Value.ID == UUID {
+/// Records kept one file per kid per day (`DayRecordFile`), loaded lazily and cached. Adding to a day appends to its
+/// file without reading it.
+private final class KidDayStore<Value: Codable & Sendable & Identifiable> where Value.ID == UUID {
     private let directory: URL
     private var cache: [KidDay: [UUID: Value]] = [:]
 
@@ -617,18 +673,18 @@ private final class KidDayStore<Value: Codable & Identifiable> where Value.ID ==
     }
 
     func merge(_ values: [Value], into key: KidDay) {
-        var stored = load(key)
-        for value in values { stored[value.id] = value }
-        cache[key] = stored
-        let url = self.url(key)
-        try? FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
-        try? JSONEncoder.thyme.encode(Array(stored.values)).write(to: url, options: .atomic)
+        // A day no screen has read stays unread: the next read loads it from the file.
+        if var stored = cache[key] {
+            for value in values { stored[value.id] = value }
+            cache[key] = stored
+        }
+        try? file(key).append(values)
     }
 
     /// The days stored for a kid, from the files on disk and any not yet written.
     func days(kid: UUID) -> Set<DayKey> {
         let files = (try? FileManager.default.contentsOfDirectory(atPath: directory.appending(path: kid.uuidString).path)) ?? []
-        let stored = files.compactMap { $0.hasSuffix(".json") ? DayKey(string: String($0.dropLast(5))) : nil }
+        let stored = files.compactMap(DayRecordFile<Value>.day(fromFileName:))
         return Set(stored).union(cache.keys.filter { $0.kid == kid && !(cache[$0]?.isEmpty ?? true) }.map(\.day))
     }
 
@@ -639,13 +695,12 @@ private final class KidDayStore<Value: Codable & Identifiable> where Value.ID ==
 
     private func load(_ key: KidDay) -> [UUID: Value] {
         if let cached = cache[key] { return cached }
-        let values = (try? Data(contentsOf: url(key))).flatMap { try? JSONDecoder.thyme.decode([Value].self, from: $0) } ?? []
-        let loaded = Dictionary(values.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
+        let loaded = file(key).load()
         cache[key] = loaded
         return loaded
     }
 
-    private func url(_ key: KidDay) -> URL {
-        directory.appending(path: "\(key.kid.uuidString)/\(key.day).json")
+    private func file(_ key: KidDay) -> DayRecordFile<Value> {
+        DayRecordFile(base: directory.appending(path: "\(key.kid.uuidString)/\(key.day)"))
     }
 }
