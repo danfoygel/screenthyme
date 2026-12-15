@@ -2,6 +2,7 @@
   "app": "ScreenThyme",
   "code_repo": "danfoygel/screenthyme",
   "bugs_repo": "danfoygel/screenthyme-bugs",
+  "code_issues": {"label": "bugflow-optimize"},
   "owner": "danfoygel",
   "owner_name": "Dan",
   "public": true,
