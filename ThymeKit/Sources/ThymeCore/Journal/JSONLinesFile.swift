@@ -24,7 +24,8 @@ public struct JSONLinesFile<Element: Codable & Sendable>: Sendable {
             data.append(0x0A)
         }
         try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
-        let fd = open(url.path, O_WRONLY | O_APPEND | O_CREAT, 0o644)
+        // Read too: `endsWithNewline` reads the last byte, which a write-only descriptor can't.
+        let fd = open(url.path, O_RDWR | O_APPEND | O_CREAT, 0o644)
         guard fd >= 0 else { throw CocoaError(.fileWriteUnknown) }
         defer { close(fd) }
         flock(fd, LOCK_EX)

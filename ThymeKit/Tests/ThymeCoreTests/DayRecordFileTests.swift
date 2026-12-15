@@ -53,6 +53,14 @@ struct DayRecordFileTests {
         #expect(FileManager.default.fileExists(atPath: file.arrayURL.path))
     }
 
+    @Test func appendsWriteOneLineEachWithNoBlankLines() throws {
+        let a = Record(id: UUID(), value: 1), b = Record(id: UUID(), value: 2)
+        try file.append([a])
+        try file.append([b])
+        let expected = try [a, b].map { String(decoding: try JSONEncoder.thyme.encode($0), as: UTF8.self) + "\n" }.joined()
+        #expect(try String(contentsOf: file.linesURL, encoding: .utf8) == expected)
+    }
+
     @Test func aTornLastLineLosesOnlyItself() throws {
         let a = Record(id: UUID(), value: 1), b = Record(id: UUID(), value: 2)
         try file.append([a])

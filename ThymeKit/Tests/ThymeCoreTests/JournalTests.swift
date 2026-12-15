@@ -43,6 +43,9 @@ struct JournalTests {
         let second = JournalEntry(kind: .threshold, activity: "a", event: "t.2", at: at(9, 1))
         try journal.append(second)
         #expect(journal.entries(on: testDay) == [first, second])
+        // Only the torn line's own break was added.
+        let lines = try String(contentsOf: url, encoding: .utf8).components(separatedBy: "\n")
+        #expect(lines.count == 4 && lines[3].isEmpty && !lines.dropLast().contains(""))
     }
 
     @Test func splitsFilesByDay() throws {
