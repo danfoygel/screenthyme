@@ -203,6 +203,9 @@ xcrun devicectl device process launch --device <udid> --terminate-existing com.d
   A first registration late in the day becomes a chain of rolls for a few minutes, each journalled as an
   `intervalEnd`/`intervalStart` pair. The reconstruction treats the replays as one burst; avoid needless
   re-registration (`ensureMonitoring` is throttled).
+- iOS also repeats already-passed thresholds with no registration at all, every second or two (PLAN.md §16, "iOS
+  repeating minutes already passed"). The extension doesn't journal a fire at or below today's total
+  (`FireVerdict`) and does a repeat's wake work at most once a minute; `monitor-state.json` counts them.
 - After a kid's phone grants `.child` authorization, restart it, or no Screen Time data reaches apps.
 - **Shields need tokens; Apple's usage data has only bundle IDs.** Enforcement uses scanned items
   (`TrackedItem.isScanned`, PLAN.md §15.3). The kid app makes and matches them from Apple's lists at launch and in

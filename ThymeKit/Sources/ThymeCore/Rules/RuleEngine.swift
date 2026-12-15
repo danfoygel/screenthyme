@@ -37,6 +37,16 @@ public struct MonitorDayState: Codable, Sendable, Equatable {
     public var fired: Set<String> = []
     /// Last send time of repeating alerts.
     public var lastAlertAt: [String: Date] = [:]
+    /// The last wake that did the wake's work (`classifyFire`). Optional, as are the fields after it: a state saved by
+    /// an older build lacks them, and a decoding failure would start the day over.
+    public var lastWakeAt: Date?
+    /// Fires today that repeated a minute already seen (`FireVerdict`).
+    public var repeatFires: Int?
+    /// The highest minute classified new today, ahead of `totalMinute` while its wake samples.
+    public var classifiedMinute: Int?
+    /// Repeat wakes since the last new minute, and whether today's note of them was made (`onlyRepeats`).
+    public var repeatWakesSinceNew: Int?
+    public var onlyRepeatsNoted: Bool?
 
     public init(day: DayKey) {
         self.day = day
@@ -48,6 +58,7 @@ public struct MonitorDayState: Codable, Sendable, Equatable {
         if day != today {
             self = MonitorDayState(day: today)
         }
+        lastWakeAt = wake.at
         if let minute = wake.totalMinute, minute > totalMinute {
             if lastTotalFireAt.map({ wake.at.timeIntervalSince($0) > Reconstructor.runGap + 60 }) ?? true {
                 runStart = wake.at.addingTimeInterval(-60)

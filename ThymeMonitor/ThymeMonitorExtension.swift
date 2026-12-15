@@ -35,32 +35,54 @@ final class ThymeMonitorExtension: DeviceActivityMonitor {
             try? AppGroup.journal.append(JournalEntry(kind: .threshold, activity: activity.rawValue, event: event.rawValue, at: at))
             return
         }
-        // In our minutes, which differ from the event's after iOS restarted today's count lower (PLAN.md §16).
-        let entry = JournalEntry(kind: .threshold, activity: activity.rawValue, event: EventName.total(minute: minute), at: at)
-        try? AppGroup.journal.append(entry)
+        // iOS can deliver a minute already seen today again and again (PLAN.md §16): such a repeat isn't journaled, so
+        // it isn't uploaded, and its wake's work runs at most once a minute.
+        let (verdict, repeats, onlyRepeats, total) = AppGroup.withLock("monitor-state") { () -> (FireVerdict, Int, Bool, Int) in
+            var state = MonitorStateStore.load(day: DayKey(at))
+            let verdict = state.classifyFire(minute: minute, at: at)
+            let onlyRepeats = verdict == .repeatWithWake && state.onlyRepeats()
+            if verdict == .new {
+                // Journaled before the state that calls it seen is saved: ended between the two, the next repeat is
+                // journaled again (which the reconstruction drops), never not at all. In our minutes, which differ
+                // from the event's after iOS restarted today's count lower (PLAN.md §16).
+                try? AppGroup.journal.append(JournalEntry(kind: .threshold, activity: activity.rawValue,
+                                                          event: EventName.total(minute: minute), at: at))
+            }
+            MonitorStateStore.save(state)
+            return (verdict, state.repeatFires ?? 0, onlyRepeats, state.totalMinute)
+        }
+        if verdict != .new, repeats == 1 {
+            try? AppGroup.journal.append(.note("wake alarm: iOS repeated minute \(minute); repeats aren't journaled "
+                                               + "(today's count is in monitor-state.json)"))
+        }
+        if onlyRepeats {
+            try? AppGroup.journal.append(.note("wake alarm: \(MonitorDayState.onlyRepeatsNote) repeat wakes and no new "
+                                               + "minute (this one \(minute), today's total \(total)): is the total stuck?"))
+        }
+        if verdict == .repeatSkipped { return }
         let config = SharedConfig.load()
 
         // No authorization check: `authorizationStatus` is unreliable in the extension (sampling never ran behind
         // it). A phone without data access fails the fetch, which `sampleBlocking` reports.
         let sample = config.kid.map { Sampler.sampleBlocking(kid: $0) }
         let sampled = sample?.result
-        let wake = WakeObservation(at: entry.at, totalMinute: minute,
+        let wake = WakeObservation(at: at, totalMinute: minute,
                                    itemSeconds: sampled?.itemSeconds ?? [:],
                                    intervalSeconds: sampled?.intervalSeconds ?? [:],
                                    newItems: sampled?.newItems.map(\.id) ?? [])
         // Wakes can overlap in separate processes: one read-modify-write of the day state at a time.
         let state = AppGroup.withLock("monitor-state") {
-            var state = MonitorStateStore.load(day: DayKey(entry.at))
+            var state = MonitorStateStore.load(day: DayKey(at))
             if let kid = config.kid {
                 let items = Dictionary(AppGroup.loadNamedItems().map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
                 // Uncounted apps leave the phone's daily total; the web mirror is read only when some are.
-                let policy = AppGroup.loadPolicy(now: entry.at)?.resolved(items: items)
-                let mirrored = policy?.uncounted.isEmpty == false ? Enforcer.webMirrored(items, now: entry.at) : []
+                let policy = AppGroup.loadPolicy(now: at)?.resolved(items: items)
+                let mirrored = policy?.uncounted.isEmpty == false ? Enforcer.webMirrored(items, now: at) : []
                 let engine = RuleEngine(kidID: kid.id, kidName: kid.displayName, items: items, policy: policy,
                                         mirrored: mirrored)
                 var alerts = engine.process(wake, state: &state, rules: config.currentRules)
                 let hasAccess: Bool? = sampled != nil ? true : sample?.unauthorized == true ? false : nil
-                if let lost = engine.accessAlert(hasAccess: hasAccess, at: entry.at, state: &state) {
+                if let lost = engine.accessAlert(hasAccess: hasAccess, at: at, state: &state) {
                     alerts.append(lost)
                     try? AppGroup.journal.append(.note("alert: no data access"))
                 }
@@ -72,7 +94,7 @@ final class ThymeMonitorExtension: DeviceActivityMonitor {
             return state
         }
         Roller.roll(after: minute, state: state)
-        Enforcer.reconcile(now: entry.at)
+        Enforcer.reconcile(now: at)
         upload(config)
     }
 
