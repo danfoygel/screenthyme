@@ -34,7 +34,10 @@ public struct DayRecordFile<Value: Codable & Sendable & Identifiable>: Sendable 
         let lines = JSONLinesFile<Value>(url: linesURL).readAll()
         for value in lines { values[value.id] = value }
         if array != nil {
-            if rewrite(values) { try? FileManager.default.removeItem(at: arrayURL) }
+            // The array goes only once its records read back from the lines.
+            if rewrite(values), JSONLinesFile<Value>(url: linesURL).readAll().count == values.count {
+                try? FileManager.default.removeItem(at: arrayURL)
+            }
         } else if lines.count > max(2 * values.count, values.count + Self.slack) {
             rewrite(values)
         }

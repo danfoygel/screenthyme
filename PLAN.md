@@ -141,7 +141,9 @@ Apple's Screen Time.
 - **Parents** keep a local mirror (`FamilyData`, Application Support/FamilyData): fires, samples, pickups and place
   events in one JSON-lines file per kid per day (`DayRecordFile`), which a page of a fetch appends its records to
   without reading the file, and everything else in `snapshot.json`, rewritten only when a page brings records it holds
-  (each kid's last fire, which every page of fires moves, goes in `last-fires.json` meanwhile). They fetch zone changes on silent pushes (`CKRecordZoneSubscription` for the owner,
+  (each kid's last fire, which every page of fires moves, goes in `last-fires.json` meanwhile). Older builds kept a
+  day as one JSON array, converted when first read; the change bumped the snapshot version, so an older build installed
+  again rebuilds its own files from the raw records. They fetch zone changes on silent pushes (`CKRecordZoneSubscription` for the owner,
   `CKDatabaseSubscription` on the shared database for participants), on launch and background refresh, and every
   30 s while open. Saves that fail for lack of network wait in `PendingSaves` and retry at every refresh. Each fetch
   keeps every page as it arrives and saves the change token after it, so a backlog (a day of every kid's fires and

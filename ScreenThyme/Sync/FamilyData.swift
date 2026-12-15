@@ -134,6 +134,18 @@ struct IngestBatch: Sendable {
             && phoneBuilds.isEmpty && appSummaries.isEmpty
             && deletedRecordNames.isEmpty && raw.isEmpty
     }
+
+    /// Without the records `FamilyData` keeps in day files (fires, samples, pickups, place events) and the raw copies:
+    /// what's left changes the mirror's snapshot.
+    var withoutDayRecords: IngestBatch {
+        var rest = self
+        rest.fires = []
+        rest.samples = []
+        rest.pickups = []
+        rest.placeEvents = []
+        rest.raw = []
+        return rest
+    }
 }
 
 /// The local mirror of the family zone (PLAN.md §4.4). Fires are stored one file per kid per day and loaded lazily;
@@ -144,7 +156,7 @@ final class FamilyData {
     private struct Snapshot: Codable {
         /// Bump when stored types change: a snapshot of another version (or an unreadable one) is rebuilt from the
         /// raw records (`rebuildLocally`), or when those aren't whole, fetched again from scratch, shown meanwhile.
-        static let currentVersion = 23
+        static let currentVersion = 24
         var version = currentVersion
         var kids: [UUID: Kid] = [:]
         var items: [UUID: TrackedItem] = [:]
@@ -321,6 +333,7 @@ final class FamilyData {
 
     init() {
         linkKey = (try? Data(contentsOf: linkKeyURL)).flatMap { try? JSONDecoder.thyme.decode(LinkKey.self, from: $0) }
+        defer { takeLastFires() }
         guard let data = try? Data(contentsOf: directory.appending(path: "snapshot.json")) else { return }
         let saved = try? JSONDecoder.thyme.decode(Snapshot.self, from: data)
         if let saved { snapshot = saved }
@@ -330,10 +343,6 @@ final class FamilyData {
             // while the re-fetch ran, and a policy saved from that empty mirror would have replaced the kid's.
             snapshot.version = Snapshot.currentVersion
             snapshot.rebuild = Snapshot.Rebuild()
-        }
-        if let data = try? Data(contentsOf: lastFiresURL),
-           let lastFires = try? JSONDecoder.thyme.decode([UUID: Date].self, from: data) {
-            snapshot.lastFireAt.merge(lastFires) { max($0, $1) }
         }
         if linkKey == nil, let key = snapshot.linkKey { saveLinkKey(key) }
         AppCatalog.shared.useCustomIcons(snapshot.appIcons.values)
@@ -390,14 +399,9 @@ final class FamilyData {
     @discardableResult
     func ingest(_ batch: IngestBatch) -> [AlertRecord] {
         guard !batch.isEmpty else { return [] }
-        // Most pages of a catch-up hold only records kept in day files: the snapshot is rewritten only for the rest.
-        var snapshotRecords = batch
-        snapshotRecords.fires = []
-        snapshotRecords.samples = []
-        snapshotRecords.pickups = []
-        snapshotRecords.placeEvents = []
-        snapshotRecords.raw = []
-        var lastFireChanged = false
+        // Most pages of a catch-up hold only records kept in day files (`keepDayRecords`): the snapshot is rewritten
+        // only for the rest.
+        let snapshotRecords = batch.withoutDayRecords
         rawLog.append(keepsPlaceEvents ? batch.raw : batch.raw.filter { $0.type != PlaceEvent.recordType })
         for kid in batch.kids { snapshot.kids[kid.id] = kid }
         for item in batch.items { snapshot.items[item.id] = item }
@@ -461,6 +465,23 @@ final class FamilyData {
             }
         }
 
+        let lastFireChanged = keepDayRecords(batch)
+        if !batch.items.isEmpty || !batch.appNames.isEmpty { nameItems() }
+        if !snapshotRecords.isEmpty {
+            saveSnapshot()
+        } else if lastFireChanged {
+            saveLastFires()
+        }
+        revision += 1
+        return newAlerts
+    }
+
+    /// The records kept in day files (`IngestBatch.withoutDayRecords` leaves them out). A page of only these doesn't
+    /// rewrite the snapshot, so this must change nothing in it but `lastFireAt`, which `saveLastFires` keeps: anything
+    /// else would be lost if the app ended before the next snapshot save, and its records won't be fetched again.
+    /// Returns whether `lastFireAt` moved.
+    private func keepDayRecords(_ batch: IngestBatch) -> Bool {
+        var lastFireChanged = false
         for (key, fires) in Dictionary(grouping: batch.fires, by: { KidDay(kid: $0.kidID, day: $0.day) }) {
             fireStore.merge(fires, into: key)
             if let latest = fires.map(\.firedAt).max(), latest > (snapshot.lastFireAt[key.kid] ?? .distantPast) {
@@ -473,6 +494,7 @@ final class FamilyData {
         }
         for report in batch.pickups {
             let key = KidDay(kid: report.kidID, day: report.day)
+            // The newest is appended last, and the last copy in a day file wins.
             guard report.updatedAt >= (pickupStore.values(key).first?.updatedAt ?? .distantPast) else { continue }
             pickupStore.merge([report], into: key)
         }
@@ -480,14 +502,7 @@ final class FamilyData {
                                         by: { KidDay(kid: $0.kidID!, day: $0.day) }) {
             placeEventStore.merge(events, into: key)
         }
-        if !batch.items.isEmpty || !batch.appNames.isEmpty { nameItems() }
-        if !snapshotRecords.isEmpty {
-            saveSnapshot()
-        } else if lastFireChanged {
-            saveLastFires()
-        }
-        revision += 1
-        return newAlerts
+        return lastFireChanged
     }
 
     func fires(kid: UUID, day: DayKey) -> [UsageFire] {
@@ -592,6 +607,13 @@ final class FamilyData {
     }
 
     private var lastFiresURL: URL { directory.appending(path: "last-fires.json") }
+
+    /// At launch, with or without a snapshot: a fresh mirror's first pages (fires only) write no snapshot.
+    private func takeLastFires() {
+        guard let data = try? Data(contentsOf: lastFiresURL),
+              let lastFires = try? JSONDecoder.thyme.decode([UUID: Date].self, from: data) else { return }
+        snapshot.lastFireAt.merge(lastFires) { max($0, $1) }
+    }
 }
 
 /// One line of a kid's change history: a parent's save of the policy, a temporary one changing back, or a parent's
