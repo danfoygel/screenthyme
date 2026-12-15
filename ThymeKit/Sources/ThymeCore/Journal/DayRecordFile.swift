@@ -33,10 +33,11 @@ public struct DayRecordFile<Value: Codable & Sendable & Identifiable>: Sendable 
         // Lines are newer than the array they replaced.
         let lines = JSONLinesFile<Value>(url: linesURL).readAll()
         for value in lines { values[value.id] = value }
-        if array != nil {
-            // The array goes only once its records read back from the lines.
-            if rewrite(values), JSONLinesFile<Value>(url: linesURL).readAll().count == values.count {
-                try? FileManager.default.removeItem(at: arrayURL)
+        if let array {
+            // The array goes only once every record in it reads back from the lines.
+            if rewrite(values) {
+                let readBack = Set(JSONLinesFile<Value>(url: linesURL).readAll().map(\.id))
+                if array.allSatisfy({ readBack.contains($0.id) }) { try? FileManager.default.removeItem(at: arrayURL) }
             }
         } else if lines.count > max(2 * values.count, values.count + Self.slack) {
             rewrite(values)

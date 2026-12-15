@@ -53,6 +53,17 @@ struct DayRecordFileTests {
         #expect(FileManager.default.fileExists(atPath: file.arrayURL.path))
     }
 
+    @Test func aTornLastLineLosesOnlyItself() throws {
+        let a = Record(id: UUID(), value: 1), b = Record(id: UUID(), value: 2)
+        try file.append([a])
+        let handle = try FileHandle(forWritingTo: file.linesURL)
+        handle.seekToEndOfFile()
+        handle.write(Data("{\"id\":\"0B5".utf8))  // the app ended mid-append
+        try handle.close()
+        try file.append([b])
+        #expect(file.load() == [a.id: a, b.id: b])
+    }
+
     @Test func piledUpCopiesAreRewrittenAtLoad() throws {
         let records = (0..<50).map { Record(id: UUID(), value: $0) }
         for _ in 0..<5 { try file.append(records) }  // a zone re-fetched four more times

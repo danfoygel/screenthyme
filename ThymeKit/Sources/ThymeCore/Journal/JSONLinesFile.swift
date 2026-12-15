@@ -2,7 +2,8 @@ import Foundation
 
 /// An append-only file of one JSON object per line, safe to share between the app and the monitor extension.
 /// Appends take an exclusive `flock` and fsync before returning, so a fire survives the extension being killed.
-/// A torn last line (killed mid-write) is skipped on read.
+/// A torn last line (killed mid-write) is skipped on read, and the next append starts a new line after it rather than
+/// joining it (which would lose the appended record too).
 public struct JSONLinesFile<Element: Codable & Sendable>: Sendable {
     public let url: URL
 
@@ -28,9 +29,18 @@ public struct JSONLinesFile<Element: Codable & Sendable>: Sendable {
         defer { close(fd) }
         flock(fd, LOCK_EX)
         defer { flock(fd, LOCK_UN) }
+        if !endsWithNewline(fd) { data.insert(0x0A, at: 0) }
         let written = data.withUnsafeBytes { write(fd, $0.baseAddress, $0.count) }
         guard written == data.count else { throw CocoaError(.fileWriteUnknown) }
         fsync(fd)
+    }
+
+    /// Whether the file is empty or its last byte ends a line. Call under the lock.
+    private func endsWithNewline(_ fd: Int32) -> Bool {
+        let size = lseek(fd, 0, SEEK_END)
+        guard size > 0 else { return true }
+        var last: UInt8 = 0
+        return pread(fd, &last, 1, size - 1) == 1 && last == 0x0A
     }
 
     public func readAll() -> [Element] {
