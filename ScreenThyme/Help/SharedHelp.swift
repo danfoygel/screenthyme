@@ -19,7 +19,7 @@ extension ScreenHelp {
                 "Long stretches with nothing to show are cut out, like torn tape, labeled with their times and "
                     + "length, so the day fits on fewer screens.",
                 "Labels at the right mark the day's events: a limit used up, **one more minute**, a request for more "
-                    + "time and its answer, time ended early, and alerts."
+                    + "time and its answer, time changed or ended early, and alerts."
             ),
             topic(
                 "The colored line beside the hours",
@@ -165,8 +165,8 @@ extension ScreenHelp {
                             + "phone and for every kid. **Use Apple's icon** takes it back.",
                         "**Where**, when the kid's location is shared, shows where it was used, today or over the "
                             + "last 7 days.",
-                        "**End now**, under time you gave that's still running, ends it early: what it let through is "
-                            + "blocked again.",
+                        "**Change** and **End now**, under time you gave that's still running, make it longer or "
+                            + "shorter, or end it early: what it let through is blocked again once its time is up.",
                         "**Edit Screen Time** opens the kid's Downtime, limits and lists.",
                         "Pull down to fetch the latest."
                     )

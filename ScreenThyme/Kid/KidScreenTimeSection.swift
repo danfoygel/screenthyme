@@ -80,14 +80,18 @@ struct KidScreenTimeSection: View {
                             .foregroundStyle(.secondary)
                     }
                 } else if answer.grant.isSelfApproved {
-                    Label("You approved \(ShieldContext.describe(minutes: answer.grant.minutes)) of \(name) yourself",
+                    Label("You approved \(ShieldContext.describe(minutes: answer.grant.givenMinutes)) of \(name) yourself",
                           systemImage: "exclamationmark.triangle.fill").foregroundStyle(.orange)
                 } else if answer.grant.approved {
-                    Label("\(answer.grant.by) gave \(ShieldContext.describe(minutes: answer.grant.minutes)) of \(name)",
+                    Label("\(answer.grant.by) gave \(ShieldContext.describe(minutes: answer.grant.givenMinutes)) of \(name)",
                           systemImage: "checkmark.circle").foregroundStyle(.green)
                 } else {
                     Label("\(answer.grant.by) said no to more time for \(name)", systemImage: "xmark.circle")
                         .foregroundStyle(.secondary)
+                }
+                if let changed = answer.grant.changed, let title = MoreTime.changeTitle(of: answer.grant) {
+                    Label("\(title) at \(Format.time(changed.at))", systemImage: "pencil.circle")
+                        .font(.subheadline).foregroundStyle(.secondary)
                 }
                 if let ended = answer.grant.endedAt {
                     Label("\(answer.grant.endedBy ?? "A parent") ended it early at \(Format.time(ended))", systemImage: "stop.circle")

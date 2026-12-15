@@ -28,7 +28,7 @@ enum KidSync {
         let placesID = id(FamilyPlaces.recordType, FamilyPlaces.fixedID)
         let namesID = id(AppNames.recordType, AppNames.fixedID)
         var ids = open.map { id(TimeGrant.recordType, $0.id) }
-        // A parent may end a running approval early: the same record, with its end.
+        // A parent may end or change a running approval: the same record, with its end or new minutes.
         if due { ids += [ruleSetID, policyID, placesID, namesID] + runningGrants(now: now).map { id(TimeGrant.recordType, $0) } }
         do {
             let results = try await store.database.records(for: ids)
@@ -105,9 +105,10 @@ enum KidSync {
         return AppGroup.requests.readAll().filter { DayKey($0.at) == today && !answered.contains($0.id) }
     }
 
-    /// Today's applied approvals that may still be letting something through.
+    /// Today's applied approvals a parent may still end or change: past their minutes too, since a change this phone
+    /// hasn't fetched may have made them longer.
     static func runningGrants(now: Date = Date()) -> [UUID] {
-        Enforcer.loadState(now: now).grants.map(\.grant).filter { $0.mightBeRunning(at: now) }.map(\.requestID)
+        Enforcer.loadState(now: now).grants.map(\.grant).filter { $0.mayStillChange(at: now) }.map(\.requestID)
     }
 
     /// Writes the rules if they changed; always records the check.

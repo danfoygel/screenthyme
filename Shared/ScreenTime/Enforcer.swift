@@ -100,12 +100,18 @@ enum Enforcer {
         reconcile(now: now) { $0.limitFires[limitID] = budget }
     }
 
-    /// Records a parent's answer (or the kid's own approval) and applies it, or a parent's end of one already applied
-    /// (PLAN.md §15.12). False when there was nothing new.
+    /// Records a parent's answer (or the kid's own approval) and applies it, or a parent's end or change of one already
+    /// applied (PLAN.md §15.12). False when there was nothing new.
     @discardableResult
     static func apply(_ grant: TimeGrant, now: Date = Date()) -> Bool {
         let config = SharedConfig.load()
         guard let kid = config.kid else { return false }
+        // Today's applied approvals are fetched at every sync until they end (`KidSync.runningGrants`): one that brings
+        // nothing new needs no reconcile. Checked again under the lock below.
+        if var known = loadState(now: now).grants.first(where: { $0.grant.requestID == grant.requestID }),
+           known.update(from: grant) == nil {
+            return false
+        }
         let usage = UsageSnapshot.todayUsage(kid: kid, now: now)
         let policy = AppGroup.loadPolicy(now: now)
         // The occurrence of the window it answers, even while Downtime is paused.
@@ -120,11 +126,16 @@ enum Enforcer {
         var applied = false
         reconcile(now: now) { state in
             if let index = state.grants.firstIndex(where: { $0.grant.requestID == grant.requestID }) {
-                guard let ended = grant.endedAt, state.grants[index].grant.endedAt == nil else { return }
-                state.grants[index].grant = state.grants[index].grant.ending(at: ended, by: grant.endedBy ?? "A parent")
+                guard let update = state.grants[index].update(from: grant) else { return }
                 applied = true
-                try? AppGroup.grantHistory.append(state.grants[index].grant)
-                try? AppGroup.journal.append(.note("grant ended early by \(grant.endedBy ?? "a parent")"))
+                let updated = state.grants[index].grant
+                try? AppGroup.grantHistory.append(updated)
+                switch update {
+                case .ended:
+                    try? AppGroup.journal.append(.note("grant ended early by \(grant.endedBy ?? "a parent")"))
+                case .changed:
+                    try? AppGroup.journal.append(.note("grant changed by \(updated.changed?.by ?? "a parent") to \(updated.minutes.map { "\($0) min" } ?? "rest of day")"))
+                }
                 return
             }
             state.grants.append(AppliedGrant(grant: grant, appliedAt: now, baselineSeconds: baseline, windowStart: windowStart))

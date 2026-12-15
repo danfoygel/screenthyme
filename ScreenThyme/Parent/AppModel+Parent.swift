@@ -237,12 +237,33 @@ extension AppModel {
     /// Ends a running approval early, a parent's or the kid's own (PLAN.md §15.12): the same record, with its end. The
     /// kid's phone fetches it at its next wake or gets it nearby, and blocks again.
     func end(_ grant: TimeGrant) async {
-        guard grant.endedAt == nil else { return }
-        let ended = grant.ending(at: Date(), by: senderName)
+        // The mirror's copy as it is now, so an end keeps another parent's change.
+        let current = TimeGrant.latest(grant, data.grants[grant.requestID] ?? grant)
+        guard current.endedAt == nil else { return }
+        let ended = current.ending(at: Date(), by: senderName)
         data.ingest(IngestBatch(grants: [ended]))
         nearby.sendUpdates()
         guard let store else { return }
         do { try await PendingSaves.save([ended], to: store) } catch { show(error) }
+    }
+
+    /// Changes how long a running approval lasts, a parent's or the kid's own (PLAN.md §15.12): the same record, with
+    /// the new minutes and who changed it. They count from when it was applied, so a length shorter than what's been
+    /// used ends it at once. More time asks for Face ID, as approving does (§15.16); less doesn't, as ending doesn't.
+    func change(_ grant: TimeGrant, to minutes: Int?) async {
+        // The mirror's copy as it is now, not the one the screen showed: another parent may have ended or changed it
+        // meanwhile, and saving an older copy would undo that in iCloud. Read again after Face ID, which waits.
+        func latest() -> TimeGrant { TimeGrant.latest(grant, data.grants[grant.requestID] ?? grant) }
+        if latest().isLonger(minutes) {
+            guard await unlockPolicyEdits(kidName: data.kids[grant.kidID]?.displayName) else { return }
+        }
+        let current = latest()
+        guard current.endedAt == nil, minutes != current.minutes else { return }
+        let changed = current.changing(to: minutes, at: Date(), by: senderName)
+        data.ingest(IngestBatch(grants: [changed]))
+        nearby.sendUpdates()
+        guard let store else { return }
+        do { try await PendingSaves.save([changed], to: store) } catch { show(error) }
     }
 
     /// The kid's whole rule list as one record, which the kid's monitor extension fetches by name (`KidSync`), and

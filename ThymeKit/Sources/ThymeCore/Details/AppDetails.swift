@@ -257,7 +257,7 @@ public struct AppDetails: Sendable {
     /// minute on a limit lets through only the app pressed, or for an all-apps limit the whole phone.
     public func requests(_ requests: [TimeRequest], grants: [TimeGrant], extraMinutes: [ExtraMinuteUse],
                          since: Date) -> [Request] {
-        let answers = Dictionary(grants.map { ($0.requestID, $0) }, uniquingKeysWith: { a, b in a.at > b.at ? a : b })
+        let answers = Dictionary(grants.map { ($0.requestID, $0) }, uniquingKeysWith: { a, b in TimeGrant.latest(a, b) })
         let asked = requests.filter { request in
             request.at >= since && reaches(request.reason, itemID: request.itemID, limit: { _ in request.itemID == nil })
         }

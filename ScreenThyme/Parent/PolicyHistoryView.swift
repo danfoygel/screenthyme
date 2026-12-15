@@ -89,6 +89,11 @@ struct PolicyHistoryRow: View {
                     Label("No parent answered: \(grant.by) approved this without a parent", systemImage: "person.fill.questionmark")
                         .font(.caption).foregroundStyle(.orange)
                 }
+                if let changed = grant.changed {
+                    Label("Changed to \(grant.minutes.map(MoreTime.length) ?? MoreTime.restPhrase(for: grant.reason)) by \(changed.by) at \(Format.time(changed.at))",
+                          systemImage: "pencil.circle")
+                        .font(.caption).foregroundStyle(.secondary)
+                }
                 if let ended = grant.endedAt {
                     Label("Ended early by \(grant.endedBy ?? "a parent") at \(Format.time(ended))", systemImage: "stop.circle")
                         .font(.caption).foregroundStyle(.secondary)
@@ -175,8 +180,8 @@ struct PolicyHistoryRow: View {
             }
             let what = grant.itemID.map { " for \(name($0))" } ?? ""
             let reason = RequestRow.describe(grant.reason, itemID: grant.itemID, policy: model.data.policy(for: kid.id))
-            let title = grant.isSelfApproved ? "Took \(ShieldContext.describe(minutes: grant.minutes))\(what) \(reason)"
-                : grant.approved ? "Gave \(ShieldContext.describe(minutes: grant.minutes))\(what) \(reason)"
+            let title = grant.isSelfApproved ? "Took \(ShieldContext.describe(minutes: grant.givenMinutes))\(what) \(reason)"
+                : grant.approved ? "Gave \(ShieldContext.describe(minutes: grant.givenMinutes))\(what) \(reason)"
                 : "Said no to more time\(what) \(reason)"
             return [(title, [])]
         }

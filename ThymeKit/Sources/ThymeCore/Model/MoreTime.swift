@@ -24,6 +24,26 @@ public enum MoreTime {
         }
     }
 
+    /// How long something lasts: "1 minute", "30 minutes", "1 hour", "2 hours", "1 h 30 min".
+    public static func length(minutes: Int) -> String {
+        let (hours, rest) = minutes.quotientAndRemainder(dividingBy: 60)
+        switch (hours, rest) {
+        case (0, 1): return "1 minute"
+        case (0, _): return "\(minutes) minutes"
+        case (1, 0): return "1 hour"
+        case (_, 0): return "\(hours) hours"
+        default: return "\(hours) h \(rest) min"
+        }
+    }
+
+    /// A parent's change of a running approval's length (PLAN.md §15.12): "Dad changed it to 45 minutes", "Dad changed
+    /// it to last until Downtime ends". Nil when it wasn't changed.
+    public static func changeTitle(of grant: TimeGrant) -> String? {
+        guard let changed = grant.changed else { return nil }
+        guard let minutes = grant.minutes else { return "\(changed.by) changed it to last \(restPhrase(for: grant.reason))" }
+        return "\(changed.by) changed it to \(length(minutes: minutes))"
+    }
+
     /// The choice that has no amount: Downtime and breaks end on their own.
     public static func restLabel(for reason: BlockReason) -> String {
         if case .downtime = reason { return "Until Downtime ends" }
@@ -31,7 +51,14 @@ public enum MoreTime {
         return "The rest of today"
     }
 
-    /// What was asked and what the parent answered: "Asked for 1 more hour · Mom gave 30 more minutes".
+    /// `restLabel` within a sentence: "the rest of today", "until Downtime ends".
+    public static func restPhrase(for reason: BlockReason) -> String {
+        let label = restLabel(for: reason)
+        return label.prefix(1).lowercased() + label.dropFirst()
+    }
+
+    /// What was asked and what the parent answered: "Asked for 1 more hour · Mom gave 30 more minutes", then any change
+    /// of its length or end ("· Dad changed it to 45 minutes").
     /// A request with no answer says whether it's still waiting, or expired at the end of its day (`TimeRequest.State`).
     public static func outcome(of request: TimeRequest, answer: TimeGrant?, now: Date,
                                calendar: Calendar = .current) -> String {
@@ -42,11 +69,12 @@ public enum MoreTime {
         }
         let asked = "Asked for \(describe(minutes: request.minutes))"
         guard let answer else { return asked + (expired ? " · expired, not answered" : " · not answered yet") }
-        let ended = answer.endedBy.map { " · \($0) ended it early" } ?? ""
-        if answer.isSelfApproved { return asked + " · self-approved, no parent answered" + ended }
+        let after = (changeTitle(of: answer).map { " · \($0)" } ?? "")
+            + (answer.endedBy.map { " · \($0) ended it early" } ?? "")
+        if answer.isSelfApproved { return asked + " · self-approved, no parent answered" + after }
         guard answer.approved else { return asked + " · \(answer.by) said no" }
-        return (answer.minutes == request.minutes ? asked + " · \(answer.by) said yes"
-            : asked + " · \(answer.by) gave \(describe(minutes: answer.minutes))") + ended
+        return (answer.givenMinutes == request.minutes ? asked + " · \(answer.by) said yes"
+            : asked + " · \(answer.by) gave \(describe(minutes: answer.givenMinutes))") + after
     }
 }
 
