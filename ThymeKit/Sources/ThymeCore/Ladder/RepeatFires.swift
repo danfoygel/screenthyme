@@ -19,13 +19,21 @@ extension MonitorDayState {
     /// use itself gives, in case iOS restarted its count below ours and every fire looks like a repeat for a while.
     public static let repeatWakeEvery: TimeInterval = 60
 
+    /// Repeat wakes in a row, with no new minute between, that make a note (`onlyRepeats`): at most one a minute, so
+    /// about this many minutes of them. A total stuck above iOS's count would look like this.
+    public static let onlyRepeatsNote = 10
+
     /// Classifies a fire of use at `minute` (ours), counts it when it's a repeat, and notes a wake that will do its
-    /// work as of now: repeats that arrive while it samples (up to 3 s) are skipped. A new day's first fire is new.
+    /// work as of now. A wake records its minute in `totalMinute` only after sampling (up to 3 s), so a minute already
+    /// classified new counts as seen too: repeats that arrive meanwhile, of it or of older minutes, are skipped. A new
+    /// day's first fire is new.
     public mutating func classifyFire(minute: Int, at date: Date, calendar: Calendar = .current) -> FireVerdict {
         let today = DayKey(date, calendar: calendar)
         if day != today { self = MonitorDayState(day: today) }
-        guard minute <= totalMinute else {
+        guard minute <= max(totalMinute, classifiedMinute ?? 0) else {
+            classifiedMinute = minute
             lastWakeAt = date
+            repeatWakesSinceNew = nil
             return .new
         }
         repeatFires = (repeatFires ?? 0) + 1
@@ -33,6 +41,15 @@ extension MonitorDayState {
             return .repeatSkipped
         }
         lastWakeAt = date
+        repeatWakesSinceNew = (repeatWakesSinceNew ?? 0) + 1
         return .repeatWithWake
+    }
+
+    /// True once a day, when repeat wakes have gone on `onlyRepeatsNote` times with no new minute: for a note in the
+    /// journal, since a total stuck above iOS's count would stop the phone recording use.
+    public mutating func onlyRepeats() -> Bool {
+        guard onlyRepeatsNoted != true, (repeatWakesSinceNew ?? 0) >= Self.onlyRepeatsNote else { return false }
+        onlyRepeatsNoted = true
+        return true
     }
 }

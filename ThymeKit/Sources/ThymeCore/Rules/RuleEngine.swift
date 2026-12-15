@@ -42,6 +42,11 @@ public struct MonitorDayState: Codable, Sendable, Equatable {
     public var lastWakeAt: Date?
     /// Fires today that repeated a minute already seen (`FireVerdict`).
     public var repeatFires: Int?
+    /// The highest minute classified new today, ahead of `totalMinute` while its wake samples.
+    public var classifiedMinute: Int?
+    /// Repeat wakes since the last new minute, and whether today's note of them was made (`onlyRepeats`).
+    public var repeatWakesSinceNew: Int?
+    public var onlyRepeatsNoted: Bool?
 
     public init(day: DayKey) {
         self.day = day

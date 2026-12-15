@@ -44,6 +44,39 @@ struct RepeatFiresTests {
         #expect(state.classifyFire(minute: 2, at: morning.addingTimeInterval(601), calendar: calendar) == .repeatSkipped)
     }
 
+    @Test func theSampledMinuteRepeatedIsSkipped() {
+        var state = state(after: [1, 2])
+        state.lastWakeAt = morning.addingTimeInterval(-600)
+        #expect(state.classifyFire(minute: 3, at: morning.addingTimeInterval(600), calendar: calendar) == .new)
+        // Minute 3's wake hasn't recorded it yet (the total is still 2) when iOS repeats it.
+        #expect(state.classifyFire(minute: 3, at: morning.addingTimeInterval(601), calendar: calendar) == .repeatSkipped)
+        #expect(state.totalMinute == 2)
+        #expect(state.classifyFire(minute: 4, at: morning.addingTimeInterval(602), calendar: calendar) == .new)
+    }
+
+    @Test func tenRepeatWakesWithNoNewMinuteMakeOneNoteADay() {
+        var state = state(after: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10])
+        var notes = 0
+        for wake in 1...25 {
+            #expect(state.classifyFire(minute: 3, at: morning.addingTimeInterval(Double(600 + 60 * wake)),
+                                       calendar: calendar) == .repeatWithWake)
+            if state.onlyRepeats() { notes += 1 }
+            if wake == 9 { #expect(notes == 0) }
+        }
+        #expect(notes == 1)
+    }
+
+    @Test func aNewMinuteStartsTheRepeatWakesOver() {
+        var state = state(after: [1, 2])
+        for wake in 1...9 {
+            _ = state.classifyFire(minute: 1, at: morning.addingTimeInterval(Double(60 + 60 * wake)), calendar: calendar)
+        }
+        #expect(state.classifyFire(minute: 3, at: morning.addingTimeInterval(700), calendar: calendar) == .new)
+        _ = state.classifyFire(minute: 1, at: morning.addingTimeInterval(800), calendar: calendar)
+        let noted = state.onlyRepeats()
+        #expect(!noted)
+    }
+
     @Test func aCountRestartedBelowOursStillWakesOnceAMinute() {
         var state = state(after: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10])
         // iOS counts from 1 again, one fire a minute of use, with no registration to calibrate it.

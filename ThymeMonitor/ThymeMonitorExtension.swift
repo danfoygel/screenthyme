@@ -37,15 +37,20 @@ final class ThymeMonitorExtension: DeviceActivityMonitor {
         }
         // iOS can deliver a minute already seen today again and again (PLAN.md §16): such a repeat isn't journaled, so
         // it isn't uploaded, and its wake's work runs at most once a minute.
-        let (verdict, repeats) = AppGroup.withLock("monitor-state") { () -> (FireVerdict, Int) in
+        let (verdict, repeats, onlyRepeats, total) = AppGroup.withLock("monitor-state") { () -> (FireVerdict, Int, Bool, Int) in
             var state = MonitorStateStore.load(day: DayKey(at))
             let verdict = state.classifyFire(minute: minute, at: at)
+            let onlyRepeats = verdict == .repeatWithWake && state.onlyRepeats()
             MonitorStateStore.save(state)
-            return (verdict, state.repeatFires ?? 0)
+            return (verdict, state.repeatFires ?? 0, onlyRepeats, state.totalMinute)
         }
         if verdict != .new, repeats == 1 {
             try? AppGroup.journal.append(.note("wake alarm: iOS repeated minute \(minute); repeats aren't journaled "
                                                + "(today's count is in monitor-state.json)"))
+        }
+        if onlyRepeats {
+            try? AppGroup.journal.append(.note("wake alarm: \(MonitorDayState.onlyRepeatsNote) repeat wakes and no new "
+                                               + "minute (this one \(minute), today's total \(total)): is the total stuck?"))
         }
         if verdict == .repeatSkipped { return }
         if verdict == .new {

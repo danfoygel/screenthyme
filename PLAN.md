@@ -944,7 +944,10 @@ it isn't journaled, so it's never uploaded, and the wake's work runs for it only
 more ago (`MonitorDayState.lastWakeAt`, set as the fire is classified, so repeats arriving while a wake samples are skipped).
 That keeps one wake a minute if iOS restarts its count below ours without a registration to calibrate it, and such a
 wake still counts as use for rules (in use during quiet hours, a long session), as every fire did before. Parents lose
-nothing: the reconstruction already drops a fire at or below the day's highest minute. The day's repeats are counted in `monitor-state.json` (`repeatFires`), and the first is noted in the journal.
+nothing: the reconstruction already drops a fire at or below the day's highest minute. A minute counts as seen from
+when it's classified new (`classifiedMinute`), since its wake records it only after sampling. The day's repeats are
+counted in `monitor-state.json` (`repeatFires`), and the first is noted in the journal; so are ten repeat wakes in a row
+with no new minute, once a day, which is what a total stuck above iOS's count would look like.
 
 ## 17. Nearby link: family phones talk directly, without the internet
 
