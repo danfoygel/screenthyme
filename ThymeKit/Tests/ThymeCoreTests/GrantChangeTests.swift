@@ -169,6 +169,19 @@ struct GrantChangeTests {
         #expect(!given.changing(to: 5, at: at(12, 3), by: "Dad").mightBeRunning(at: at(12, 6), calendar: utc))
     }
 
+    @Test func theKidsPhoneKeepsFetchingTodaysApprovalsPastTheirMinutes() {
+        // 15 minutes given at 12:00 and made longer at 12:10, while the phone wasn't in use: at 12:20 it must still
+        // fetch the record to learn of the change.
+        let given = grant(.limit(UUID()), app.id, minutes: 15)
+        #expect(!given.mightBeRunning(at: at(12, 20), calendar: utc))
+        #expect(given.mayStillChange(at: at(12, 20), calendar: utc))
+        #expect(!given.ending(at: at(12, 5), by: "Dad").mayStillChange(at: at(12, 6), calendar: utc))
+        #expect(!given.mayStillChange(at: at(12, 0).addingTimeInterval(86_400), calendar: utc))
+        let request = TimeRequest(kidID: kid, itemID: app.id, reason: .limit(UUID()), minutes: 15, at: at(12, 0))
+        #expect(!TimeGrant(request: request, approved: false, minutes: nil, at: at(12, 1), by: "Mom")
+            .mayStillChange(at: at(12, 2), calendar: utc))
+    }
+
     // MARK: - What it says
 
     @Test func aChangeSaysWhoAndToWhat() {

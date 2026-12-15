@@ -541,6 +541,14 @@ public struct TimeGrant: Codable, Sendable, Hashable, Identifiable {
         return now < at.addingTimeInterval(Double(minutes) * 60)
     }
 
+    /// Whether a parent may still end or change the approval, so the kid's phone keeps fetching its record: approved
+    /// today and not ended. Unlike `mightBeRunning`, not bounded by its minutes of the clock: a change the phone hasn't
+    /// fetched yet may have made it longer.
+    public func mayStillChange(at now: Date, calendar: Calendar = .current) -> Bool {
+        approved && reason != .alwaysAllow && endedAt == nil
+            && DayKey(at, calendar: calendar) == DayKey(now, calendar: calendar)
+    }
+
     public init(request: TimeRequest, approved: Bool, minutes: Int?, at: Date, by: String, selfApproval: String? = nil) {
         self.requestID = request.id
         self.kidID = request.kidID

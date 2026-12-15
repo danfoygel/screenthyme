@@ -749,8 +749,9 @@ it lasts, longer or shorter.
 - **Where:** Alerts › "More time running now" (approvals today still within their minutes of the clock, or for the
   rest of the day or window: `TimeGrant.mightBeRunning`), and an app's details under More time. "End now" asks first.
 - **How:** the parent saves the same `TimeGrant.<request id>` again with `endedAt` and `endedBy`; everything else
-  stays, so a self-approval stays marked. It goes nearby too. The kid's phone fetches today's running approvals by name
-  at its wakes (`KidSync.runningGrants`, with the policy), and `Enforcer.apply` records the end on the grant it
+  stays, so a self-approval stays marked. It goes nearby too. The kid's phone fetches today's approvals that haven't ended by
+  name at its wakes (`KidSync.runningGrants`, `TimeGrant.mayStillChange`, with the policy; past their minutes too, as a
+  change may have made them longer), and `Enforcer.apply` records the end on the grant it
   applied and reconciles: from `endedAt` the grant lets nothing through (`EnforcementPlanner.isLeft`). A limit grant
   for no app (extra minutes on the limit) keeps only the minutes of the clock it ran, at most its own, so the limit
   is used up again at once unless other time is left.
