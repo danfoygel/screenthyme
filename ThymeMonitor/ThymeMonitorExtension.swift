@@ -41,6 +41,13 @@ final class ThymeMonitorExtension: DeviceActivityMonitor {
             var state = MonitorStateStore.load(day: DayKey(at))
             let verdict = state.classifyFire(minute: minute, at: at)
             let onlyRepeats = verdict == .repeatWithWake && state.onlyRepeats()
+            if verdict == .new {
+                // Journaled before the state that calls it seen is saved: ended between the two, the next repeat is
+                // journaled again (which the reconstruction drops), never not at all. In our minutes, which differ
+                // from the event's after iOS restarted today's count lower (PLAN.md §16).
+                try? AppGroup.journal.append(JournalEntry(kind: .threshold, activity: activity.rawValue,
+                                                          event: EventName.total(minute: minute), at: at))
+            }
             MonitorStateStore.save(state)
             return (verdict, state.repeatFires ?? 0, onlyRepeats, state.totalMinute)
         }
@@ -53,12 +60,6 @@ final class ThymeMonitorExtension: DeviceActivityMonitor {
                                                + "minute (this one \(minute), today's total \(total)): is the total stuck?"))
         }
         if verdict == .repeatSkipped { return }
-        if verdict == .new {
-            // In our minutes, which differ from the event's after iOS restarted today's count lower (PLAN.md §16).
-            let entry = JournalEntry(kind: .threshold, activity: activity.rawValue, event: EventName.total(minute: minute),
-                                     at: at)
-            try? AppGroup.journal.append(entry)
-        }
         let config = SharedConfig.load()
 
         // No authorization check: `authorizationStatus` is unreliable in the extension (sampling never ran behind
