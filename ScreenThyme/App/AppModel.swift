@@ -104,12 +104,12 @@ final class AppModel {
             }
             await flush()
             await sendHeartbeat(.launch)
-            await refresh()
+            await refresh(.launch)
             await KidSync.refreshIfDue(config: config, force: true)
             await askForLimitWarnings()
             PlaceWatcher.shared.reloadFamilyPlaces()
         case .parent:
-            await refresh()
+            await refresh(.launch)
             for kid in data.sortedKids {
                 await setUpCustomCategories(for: kid, onlyStored: true)
                 await setUpRuleSets(for: kid)
@@ -124,7 +124,7 @@ final class AppModel {
     }
 
     func handlePush() async {
-        await refresh()
+        await refresh(.push)
         if isKid { await flush() }
     }
 
@@ -138,18 +138,30 @@ final class AppModel {
             // A kid may not open the app for days.
             await publishBuild()
         }
-        await refresh()
+        await refresh(.background)
         await bugFiler.sync()
     }
 
-    /// Fetches zone changes and reacts: kids pick up rules and answer pings; parents notify and check health.
-    func refresh() async {
-        guard let store, !isRefreshing else { return }
+    /// Fetches zone changes and reacts: kids pick up rules and answer pings; parents notify and check health. Each
+    /// fetch's timing goes to the sync log (`SyncLog`), with `reason`.
+    func refresh(_ reason: SyncReason = .other) async {
+        guard let store else { return }
+        guard !isRefreshing else {
+            SyncLog.shared.skipped(reason)
+            return
+        }
         isRefreshing = true
         defer {
             isRefreshing = false
             isCatchingUp = false
         }
+        let log = SyncLog.shared
+        let clock = ContinuousClock()
+        let started = clock.now
+        var fetchStarted: ContinuousClock.Instant?
+        var fetchEnded: ContinuousClock.Instant?
+        var kept: ContinuousClock.Instant?
+        log.begin(reason, lastSyncAt: lastSyncAt)
         if isParent { await PendingSaves.retry(store: store) }
         do {
             // Where each kid's phone was is for parents only: a kid's phone keeps none, its own included.
@@ -170,6 +182,8 @@ final class AppModel {
             // Each page's new alerts are posted as it's kept: past its saved token, they won't come again even if
             // iOS ends the app before the fetch does.
             let keep: @MainActor (IngestBatch, Data?, Bool) -> Void = { [self] page, token, moreComing in
+                let ingestStarted = clock.now
+                defer { log.noteIngest(clock.now - ingestStarted) }
                 let newAlerts: [AlertRecord]
                 if rebuilding {
                     data.ingestRebuildPage(page)
@@ -181,9 +195,13 @@ final class AppModel {
                 if isParent { postNew(newAlerts) }
                 if moreComing { isCatchingUp = true }
             }
-            let batch = try await ChangeFetcher.fetch(store: store, page: pageWise ? keep : nil)
+            fetchStarted = clock.now
+            let batch = try await ChangeFetcher.fetch(store: store, page: pageWise ? keep : nil,
+                                                      timing: log.page(_:cloudKit:decode:keeping:))
+            fetchEnded = clock.now
             if rebuilding { data.rebuildDone() }
             if !pageWise { data.ingest(batch) }
+            kept = clock.now
             data.fetched(token: ChangeFetcher.tokenData(for: store))
             lastSyncAt = Date()
             isOffline = false
@@ -227,9 +245,14 @@ final class AppModel {
                 notifyHealthIssues()
                 await publishParentPhone()
             }
+            log.end("done", before: fetchStarted.map { $0 - started },
+                    atEnd: kept.flatMap { kept in fetchEnded.map { kept - $0 } }, after: kept.map { clock.now - $0 })
         } catch {
             isOffline = (error as? CKError)?.isOffline == true
             showUnlessOffline(error)
+            let reason = (error as? CKError).map { "CKError \($0.code.rawValue)" } ?? "\(type(of: error))"
+            log.end("failed (\(reason))", before: fetchStarted.map { $0 - started },
+                    atEnd: kept.flatMap { kept in fetchEnded.map { kept - $0 } }, after: kept.map { clock.now - $0 })
         }
     }
 

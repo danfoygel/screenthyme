@@ -20,6 +20,7 @@ ThymeKit/            local Swift package, product ThymeCore: pure logic, no Appl
   Places/            Place, FamilyPlaces, PlaceEvent, PlaceStays, LocationDay, VisitClusters: geofences and visits →
                      stays → use by place; visits → spots to name (PLAN.md §19)
   Mac/               MacUsage: a Mac's front-app spans → samples and fires (the Mac spike, PLAN.md §20)
+  Sync/              SyncTiming: a family fetch's timing per page, for the app's sync log
   BugReport/         the family's GitHub repo and token for bug reports (IssueTracker)
   Replay/            Trace, retarget/schedule, synthetic traces and scenarios
 ThymeBugs/           local Swift package, app only: ScreenThyme's BugFiler settings (BugReports), the old queue's migration.
@@ -104,6 +105,8 @@ Tools/ScreenMap/publish.sh /tmp/screen-map
 xcrun devicectl device process launch --device <udid> --terminate-existing com.danfoygel.screenthyme -- -addTestRules <kid name>
 # Parent phones write notification settings and installed subscriptions to
 # Library/Application Support/push-diagnostics.txt (copy with --domain-type appDataContainer)
+# Every phone writes each family fetch's timing (pages, records, CloudKit vs keeping, main-thread stalls) to
+# Library/Application Support/sync-diagnostics.txt: Tools/phones.sh pull <phone> app
 ```
 
 ## Working with Dan

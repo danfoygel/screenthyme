@@ -16,7 +16,7 @@ struct ParentRootView: View {
         // While open, poll every 30 s on top of push-triggered fetches (PLAN.md §4.3).
         .task {
             while !Task.isCancelled {
-                await model.refresh()
+                await model.refresh(.poll)
                 await AppCatalog.shared.lookUp(model.data.kids.keys.flatMap { model.data.items(for: $0).values })
                 await model.alertFeed.listIssues(with: model.bugFiler, store: model.store)
                 try? await Task.sleep(for: .seconds(30))
