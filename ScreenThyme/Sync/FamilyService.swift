@@ -131,14 +131,19 @@ enum ChangeFetcher {
     /// With `page`, each page goes to it as it arrives, with the change token it ends at (archived, as saved) and
     /// whether more pages follow, and the token is saved after it: an interrupted fetch (a background launch cut
     /// short, an error on a later page) resumes where it stopped instead of fetching the whole backlog again.
+    /// `timing` hears of each page after it's kept: how long CloudKit took to send it, decoding it, and keeping it.
     static func fetch(store: CloudStore,
-                      page: (@MainActor (_ batch: IngestBatch, _ token: Data?, _ moreComing: Bool) -> Void)? = nil)
+                      page: (@MainActor (_ batch: IngestBatch, _ token: Data?, _ moreComing: Bool) -> Void)? = nil,
+                      timing: (@MainActor (_ batch: IngestBatch, _ cloudKit: Duration, _ decode: Duration,
+                                           _ keeping: Duration) -> Void)? = nil)
         async throws -> IngestBatch {
         let key = "changeToken.\(store.zoneID.ownerName).\(store.zoneID.zoneName)"
         var token = loadToken(key)
         var batch = IngestBatch()
         var moreComing = true
+        let clock = ContinuousClock()
         while moreComing {
+            let asked = clock.now
             let changes: (modificationResultsByID: [CKRecord.ID: Result<CKDatabase.RecordZoneChange.Modification, any Error>],
                           deletions: [CKDatabase.RecordZoneChange.Deletion],
                           changeToken: CKServerChangeToken,
@@ -149,6 +154,7 @@ enum ChangeFetcher {
                 token = nil
                 continue
             }
+            let answered = clock.now
             var received = IngestBatch()
             for (_, result) in changes.modificationResultsByID {
                 if case let .success(modification) = result {
@@ -158,10 +164,12 @@ enum ChangeFetcher {
             for deletion in changes.deletions { received.addDeletion(deletion.recordID.recordName) }
             token = changes.changeToken
             moreComing = changes.moreComing
+            let decoded = clock.now
             if let page {
                 await page(received, archived(token), moreComing)
                 saveToken(token, key: key)
             }
+            if let timing { await timing(received, answered - asked, decoded - answered, clock.now - decoded) }
             batch.append(received)
         }
         saveToken(token, key: key)
