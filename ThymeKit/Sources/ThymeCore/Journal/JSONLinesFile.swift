@@ -24,13 +24,19 @@ public struct JSONLinesFile<Element: Codable & Sendable>: Sendable {
             data.append(0x0A)
         }
         try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
-        // Read too: `endsWithNewline` reads the last byte, which a write-only descriptor can't.
-        let fd = open(url.path, O_RDWR | O_APPEND | O_CREAT, 0o644)
+        // Read too: `endsWithNewline` reads the last byte, which a write-only descriptor can't. Should that open ever
+        // fail, append write-only as before, without the check.
+        var readable = true
+        var fd = open(url.path, O_RDWR | O_APPEND | O_CREAT, 0o644)
+        if fd < 0 {
+            readable = false
+            fd = open(url.path, O_WRONLY | O_APPEND | O_CREAT, 0o644)
+        }
         guard fd >= 0 else { throw CocoaError(.fileWriteUnknown) }
         defer { close(fd) }
         flock(fd, LOCK_EX)
         defer { flock(fd, LOCK_UN) }
-        if !endsWithNewline(fd) { data.insert(0x0A, at: 0) }
+        if readable, !endsWithNewline(fd) { data.insert(0x0A, at: 0) }
         let written = data.withUnsafeBytes { write(fd, $0.baseAddress, $0.count) }
         guard written == data.count else { throw CocoaError(.fileWriteUnknown) }
         fsync(fd)

@@ -594,9 +594,14 @@ final class FamilyData {
 
     private func saveSnapshot() {
         try? FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
-        try? JSONEncoder.thyme.encode(snapshot).write(to: directory.appending(path: "snapshot.json"), options: .atomic)
-        // The snapshot holds them now.
-        try? FileManager.default.removeItem(at: lastFiresURL)
+        do {
+            try JSONEncoder.thyme.encode(snapshot).write(to: directory.appending(path: "snapshot.json"), options: .atomic)
+            // The snapshot holds them now.
+            try? FileManager.default.removeItem(at: lastFiresURL)
+        } catch {
+            // The last fires stay where they are until a snapshot is written.
+            saveLastFires()
+        }
     }
 
     /// Each kid's last fire, which changes with every page of fires, in a small file of its own rather than the
