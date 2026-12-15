@@ -930,6 +930,21 @@ Always Allowed (Phone stays), delete the App Limits and turn Downtime off. That 
 determined"; on the kid's phone, "Allow Screen Time access", then usage data access (which turns App & Website
 Activity off again), then restart.
 
+### iOS repeating minutes already passed
+
+From late November 2026, iOS delivered wake-alarm thresholds that had already fired today again and again, every
+second or two for minutes at a time: minutes 1, 2 and 4 about 80 times before minute 7 arrived, with no registration
+of ours (no roll, no Enforcer change) in between. About 90% of each hour's fires were repeats, on every kid's phone,
+from different days (cause unknown). Each ran the whole wake (Apple's data, rules, shields, upload) and became a
+CloudKit record that parents' phones fetched, about 7,000 a day for three kids, though the reconstruction skips a
+minute it has seen.
+
+A fire of use at a minute no higher than today's total (`MonitorDayState.totalMinute`) is a repeat (`FireVerdict`):
+it isn't journaled, so it's never uploaded, and the wake's work runs for it only when the last wake was a minute or
+more ago (`MonitorDayState.lastWakeAt`). That keeps one wake a minute if iOS restarts its count below ours without
+a registration to calibrate it. A repeat isn't use, so rules about use (in use during quiet hours, a long session) see
+none. The day's repeats are counted in `monitor-state.json` (`repeatFires`), and the first is noted in the journal.
+
 ## 17. Nearby link: family phones talk directly, without the internet
 
 When ScreenThyme is open on a kid's phone and a parent's phone near each other (in a car, on a plane, camping), they
