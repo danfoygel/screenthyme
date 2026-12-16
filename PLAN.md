@@ -549,7 +549,7 @@ approves the amount asked or changes it, saved as `TimeGrant.<request id>`.
   apps (`WebMirror`), and shield `.all(except: allowed)` in `limits`, like Downtime. They get no `lim.` activity (an
   event over all activity can't leave out Always Allowed), so the wakes end them. Their shield names only a category,
   so one more minute or a request is for the whole phone.
-- **A limit whose categories hold an Always Allowed app** gets no `lim.` activity either, and an earlier fire that day
+- **A limit whose categories hold an Always Allowed app, or that names one itself** (`namesAlwaysAllowed`) gets no `lim.` activity either, and an earlier fire that day
   is ignored: iOS's event would count that app and end the limit early. The wakes end it, up to a minute of use late
   (`EnforcementPlanner.eventCountsAlwaysAllowed`). An unmatched scanned app has no known category, so an Always
   Allowed one still counts in the event.

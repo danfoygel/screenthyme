@@ -430,7 +430,7 @@ enum Enforcer {
             let tokens = Tokens(items: items)
             // An all-apps limit has no event: one over all activity would count Always Allowed and exempt apps too.
             // The wake alarm's wakes (every minute of use) reconcile it instead.
-            // So has one whose categories hold an Always Allowed app, or one moved to another custom category, which
+            // So has one whose categories hold an Always Allowed app, one that names one itself, or one moved to another custom category, which
             // its event would count.
             for limit in policy.limits where limit.enabled && !limit.allApps
                 && !EnforcementPlanner.eventMiscounts(limit, policy: policy, items: items) {
