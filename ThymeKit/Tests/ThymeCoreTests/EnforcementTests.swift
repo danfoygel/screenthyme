@@ -133,6 +133,23 @@ struct EnforcementTests {
         #expect(EnforcementPlanner.eventCountsAlwaysAllowed(socialLimit, items: all, alwaysAllowed: [scannedMessages.id]))
     }
 
+    /// An app in the limit made Always Allowed after the limit fired: the old fire no longer uses the limit up.
+    @Test func limitFireIsIgnoredWhenAnAppInTheLimitBecomesAlwaysAllowed() {
+        let limit = AppLimit(name: "Apps", items: [instagram.id, messages.id], minutes: 30)
+        var state = EnforcementDayState(day: testDay)
+        state.limitFires[limit.id] = 30
+        let policy = Policy(kidID: kid, alwaysAllowed: [messages.id], limits: [limit])
+        #expect(EnforcementPlanner.eventMiscounts(limit, policy: policy, items: items))
+        let early = plan(policy, usage: [instagram.id: 20 * 60.0, messages.id: 10 * 60.0], state: state, at: at(12, 0))
+        #expect(early.exhaustedLimits.isEmpty)
+        let used = plan(policy, usage: [instagram.id: 30 * 60.0, messages.id: 10 * 60.0], state: state, at: at(12, 0))
+        #expect(used.exhaustedLimits == [limit.id])
+        // Without it Always Allowed, the event counts as before.
+        let plain = Policy(kidID: kid, limits: [limit])
+        #expect(!EnforcementPlanner.eventMiscounts(limit, policy: plain, items: items))
+        #expect(plan(plain, usage: [instagram.id: 20 * 60.0], state: state, at: at(12, 0)).exhaustedLimits == [limit.id])
+    }
+
     func applied(_ reason: BlockReason, _ item: UUID?, minutes: Int?, approved: Bool = true, at date: Date,
                  baseline: Double = 0) -> AppliedGrant {
         let request = TimeRequest(kidID: kid, itemID: item, reason: reason, minutes: minutes, at: date)

@@ -395,13 +395,23 @@ public enum EnforcementPlanner {
     }
 
     /// Whether iOS's threshold event for `limit` would count what the limit doesn't: an Always Allowed app in one of its
-    /// categories (`eventCountsAlwaysAllowed`), or one Apple puts there that was moved to another custom category. Such a
+    /// categories (`eventCountsAlwaysAllowed`), one it names itself (`namesAlwaysAllowed`), or one Apple puts there that was moved to another custom category. Such a
     /// limit gets no event, and the wakes end it from our own count. `policy` resolved; `items` as Apple has them.
     public static func eventMiscounts(_ limit: AppLimit, policy: Policy, items: [UUID: TrackedItem]) -> Bool {
         guard !limit.allApps else { return false }
-        return eventCountsAlwaysAllowed(limit, items: items, alwaysAllowed: policy.alwaysAllowed)
+        return namesAlwaysAllowed(limit, items: items, alwaysAllowed: policy.alwaysAllowed)
+            || eventCountsAlwaysAllowed(limit, items: items, alwaysAllowed: policy.alwaysAllowed)
             || !CustomCategories(policy: policy, items: items).movedOut(of: categoryNames(limit.items, items: items), items: items)
                 .isEmpty
+    }
+
+    /// Whether `limit` names an Always Allowed item (or its match) itself. An event registered before the item was made
+    /// Always Allowed keeps counting it, and its fire stays on record, so such a limit gets no event either.
+    static func namesAlwaysAllowed(_ limit: AppLimit, items: [UUID: TrackedItem], alwaysAllowed: Set<UUID>) -> Bool {
+        let named = limit.items.union(limit.items.compactMap { items[$0]?.match })
+        return alwaysAllowed.contains { id in
+            named.contains(id) || items[id]?.match.map(named.contains) == true
+        }
     }
 
     /// Whether iOS's threshold event for `limit` would count an Always Allowed app or website: one (or its match) in a
