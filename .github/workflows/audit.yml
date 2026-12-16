@@ -45,6 +45,9 @@ jobs:
     secrets:
       CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
     permissions:
-      actions: write   # reads the last audit's run; starts triage for each new issue; deletes the findings artifact
+      # Reads the last audit's run and deletes the findings artifact. bugflow would also start triage for each new
+      # issue, but only where audit issues count as bug reports: not here (reports go to screenthyme-bugs, and
+      # bugflow.json's code_issues doesn't name `audit`), so the fixer never sees them.
+      actions: write
       contents: read
       issues: write

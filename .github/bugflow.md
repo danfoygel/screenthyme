@@ -96,8 +96,9 @@ findings are issues Dan reads and has fixed, so each one has to be real, specifi
 - Read first: CLAUDE.md, PLAN.md for the parts you're checking, and SECURITY.md, the published review of how a kid
   could get around the app. Its open tasks are known: don't file them again, unless the code has made one worse or
   a struck-out one has come back (then say which).
-- Cover `ThymeKit/Sources/`, `ThymeBugs/`, `Shared/`, `ScreenThyme/` (not `Debug/`), the five extensions and
-  `project.yml`. Skip `Tools/`, `ScreenTour/` and tests. Go area by area: capture (ThymeMonitor, the ladder, the
+- Cover `ThymeKit/Sources/`, `ThymeBugs/`, `Shared/`, `ScreenThyme/` (not `Debug/`), the four extensions
+  (`ThymeMonitor/`, `ThymeReport/`, `ThymeShield/`, `ThymeShieldAction/`) and `project.yml`. Skip `ThymeMac/` (the
+  Mac spike), `Tools/`, `ScreenTour/` and tests. Go area by area: capture (ThymeMonitor, the ladder, the
   journal, reconstruction); enforcement (shields, rules, the Enforcer, one more minute); the nearby link and pairing;
   sync, sharing and storage; Places; the parent's screens.
 - iOS and Screen Time limits are not bugs (what Apple's per-app data does and doesn't hold, extension memory, data
