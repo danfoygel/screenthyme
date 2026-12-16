@@ -85,6 +85,28 @@ phone, where a crash stops capture). A change there that only adds or adjusts he
 - No phone install: bugflow's app updates install main on the phones once the PR is merged. To try a branch on a phone
   before that, `Tools/phones.sh install <phones>` (never `--launch` on a kid's phone unasked).
 
+## Audit
+
+For the weekly audit (`.github/workflows/audit.yml`, bugflow's audit), whose issues are public in this repo. Its
+findings are issues Dan reads and has fixed, so each one has to be real, specific and worth his time.
+
+- What's worst for this app: a kid getting uncounted use, use hidden inside an Always Allowed app or category, or use
+  counted as something else; parents' controls a kid's phone can reach without a parent; a missed or wrong alert;
+  lost or corrupted usage history; family data leaving the family's iCloud (bug reports included).
+- Read first: CLAUDE.md, PLAN.md for the parts you're checking, and SECURITY.md, the published review of how a kid
+  could get around the app. Its open tasks are known: don't file them again, unless the code has made one worse or
+  a struck-out one has come back (then say which).
+- Cover `ThymeKit/Sources/`, `ThymeBugs/`, `Shared/`, `ScreenThyme/` (not `Debug/`), the five extensions and
+  `project.yml`. Skip `Tools/`, `ScreenTour/` and tests. Go area by area: capture (ThymeMonitor, the ladder, the
+  journal, reconstruction); enforcement (shields, rules, the Enforcer, one more minute); the nearby link and pairing;
+  sync, sharing and storage; Places; the parent's screens.
+- iOS and Screen Time limits are not bugs (what Apple's per-app data does and doesn't hold, extension memory, data
+  access rules); PLAN.md says which ones the app works around.
+- Severity. High: a way around the app's limits or controls a kid could find, family data leaving the family, or lost
+  usage history. Medium: wrong totals, alerts or rules a parent would notice, or a real battery cost. Low: minor but
+  real.
+- The issues are public: keep to the Privacy section below, and name the weakness, not a recipe a kid could follow.
+
 ## Privacy
 
 No names of kids or other family members, usage figures, device UDIDs, phone numbers, emails or locations, and no

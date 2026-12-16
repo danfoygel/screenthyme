@@ -1,0 +1,50 @@
+# Weekly audit: bugflow's audit (github.com/danfoygel/bugflow, .github/workflows/audit.yml). Claude reads the whole app
+# for security, functionality and performance problems and files each new one as an issue in this repo, labeled
+# `audit` plus `security`, `bug` or `performance`. What to cover and skip, and what's worst for this app, is in
+# .github/bugflow.md's "Audit" section.
+#
+# - This repo is public, like SECURITY.md's own review of how a kid could get around the app, so the audit runs with
+#   `allow-public`: its issues and run summaries are public. Claude reads only the audit's own issues and only Dan's
+#   and bugflow's comments on them, keeps to the Privacy section, and the run keeps no session record.
+# - Runs Mondays at 09:47 UTC (about 2 am in California) only when main has moved since this file's last successful run
+#   (keep its name: that run is the last audit); start it by hand from the Actions tab (with "force") to audit anyway.
+# - Nothing here builds or runs Swift (the runner has no Xcode 27, and ThymeKit needs CryptoKit): Claude reasons from
+#   the code.
+# - Close an issue as "not planned" to silence that finding for good.
+#
+# Secret: CLAUDE_CODE_OAUTH_TOKEN (`claude setup-token`), the same one claude-review.yml uses.
+
+name: Weekly audit
+
+on:
+  schedule:
+    - cron: "47 9 * * 1"   # Mondays
+  workflow_dispatch:
+    inputs:
+      force:
+        description: Audit even if main hasn't changed since the last audit
+        type: boolean
+        default: true
+      focus:
+        description: Optional extra focus for this run (e.g. "the nearby link's pairing")
+        type: string
+        default: ""
+
+concurrency:
+  group: audit
+  cancel-in-progress: false
+
+jobs:
+  bugflow:
+    uses: danfoygel/bugflow/.github/workflows/audit.yml@v1
+    with:
+      force: ${{ github.event_name == 'workflow_dispatch' && inputs.force }}
+      focus: ${{ inputs.focus || '' }}
+      allow-public: true
+    # The one secret it needs, not every secret here (inherit would pass ones added later too).
+    secrets:
+      CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+    permissions:
+      actions: write   # reads the last audit's run; starts triage for each new issue; deletes the findings artifact
+      contents: read
+      issues: write
