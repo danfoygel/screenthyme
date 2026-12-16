@@ -59,7 +59,8 @@ phone, where a crash stops capture). A change there that only adds or adjusts he
 
 - Follow CLAUDE.md: XcodeGen, logic in ThymeKit with Swift Testing tests, its Gotchas; read the parts of PLAN.md the
   change touches.
-- Run the Simulator build in the background if it's slow. Not `name=iPhone 17 Pro`: that Simulator is iOS 26.3,
+- To see a build's result, look for `grep -E '^\*\* BUILD|error:'`, never `grep BUILD`: the build phases print hundreds
+  of `export BUILD_*` lines, and `| head` cuts off the result. Not `name=iPhone 17 Pro`: that Simulator is iOS 26.3,
   below the target.
 - Don't install or launch anything on a phone, or run `xcrun devicectl` against phones: Dan does device testing.
   The one exception is pulling device data for triage, read-only, as Devices says.

@@ -68,10 +68,10 @@ xcodegen generate
 (cd ThymeKit && swift test)                       # unit tests, run on the Mac
 (cd ThymeBugs && swift test)                      # bug reports' settings and migration (fetches the private BugFiler)
 
-# Compile check. Not `name=iPhone 17 Pro`: that Simulator is iOS 26.3, below the target. For a Simulator to run,
+# Compile check (ARCHS=arm64 matches bugflow's verify, so the build folder stays warm). Not `name=iPhone 17 Pro`: that Simulator is iOS 26.3, below the target. For a Simulator to run,
 # use "iPhone 18 Pro" (iOS 27.2 only); "iPhone Air" and "iPhone 17" exist on 26.3 too.
 xcodebuild -project ScreenThyme.xcodeproj -scheme ScreenThyme \
-  -destination 'generic/platform=iOS Simulator' -derivedDataPath build build
+  -destination 'generic/platform=iOS Simulator' -derivedDataPath build ARCHS=arm64 build
 
 # The phones, named as in CLAUDE.local.md ("all", "parent", "kids" or a name). install refuses a branch behind
 # origin/main, builds once, retries asleep phones for 3 minutes, one install at a time across worktrees.
