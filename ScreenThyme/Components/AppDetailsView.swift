@@ -737,7 +737,7 @@ struct AppDetailsData {
     static func kid() -> AppDetailsData {
         let items = Dictionary(AppGroup.loadNamedItems().map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
         let stored = AppGroup.loadPolicy()?.followingNewTokens(items: items)
-        let samples = Dictionary(grouping: ItemAliases.apply(ItemAliases.build(items.values), to: AppGroup.samples.readAll()),
+        let samples = Dictionary(grouping: ItemAliases.apply(ItemAliases.build(items.values), to: AppGroup.samples.samples()),
                                  by: \.day)
         // The latest copy of each: a parent's change or end follows the answer.
         var grants = Dictionary(AppGroup.grantHistory.readAll().map { ($0.requestID, $0) }, uniquingKeysWith: { _, b in b })

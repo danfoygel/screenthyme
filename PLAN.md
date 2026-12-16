@@ -75,7 +75,10 @@ as a `LadderEpoch`.
 3. Evaluates the alert rules (`RuleEngine`, §4.6) and the data-access check (§16).
 4. Rolls the alarm if needed, and reconciles enforcement (`Enforcer.reconcile`, §15.2).
 5. Uploads to CloudKit and fetches the kid's rules, policy, answers and family places by name (`Uploader.flush`,
-   `KidSync`), waiting at most 3 s. Anything left waits in the outbox for the next wake or the app. A failed upload,
+   `KidSync`), waiting at most 3 s. Anything left waits in the outbox for the next wake or the app. Samples are kept
+   a file per day (`Outbox/Samples/`, `SampleStore`), each with its ledger of uploaded ids, so an upload reads only days
+   with samples still to go; the other outboxes drop records uploaded more than 31 days ago, with their ledger lines
+   (`OutboxCompaction`), so no wake reads the install's whole history. A failed upload,
    or one still going when the wait ends, is noted in the journal with its step, record count and error
    (`UploadHealth`, App Group `upload-health.json`, shared with the app's uploads): each kind (process, step and
    error kind) once, again every 15 minutes while it lasts, and once when uploads work again.

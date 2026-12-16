@@ -112,8 +112,13 @@ enum AppGroup {
     /// Records waiting to be uploaded, and the ids already uploaded (uploads are idempotent).
     static var outbox: JSONLinesFile<AlertRecord> { JSONLinesFile(url: container.appending(path: "Outbox/alerts.jsonl")) }
     static var outboxLedger: JSONLinesFile<UUID> { JSONLinesFile(url: container.appending(path: "Outbox/uploaded.jsonl")) }
-    static var samples: JSONLinesFile<UsageSample> { JSONLinesFile(url: container.appending(path: "Outbox/samples.jsonl")) }
-    static var samplesLedger: JSONLinesFile<UUID> { JSONLinesFile(url: container.appending(path: "Outbox/samples-uploaded.jsonl")) }
+    /// Usage samples, a file per day with its own ledger (`SampleStore`). Builds before kept them all in
+    /// `Outbox/samples.jsonl`, moved into day files at the first use.
+    static var samples: SampleStore {
+        SampleStore(directory: container.appending(path: "Outbox/Samples"),
+                    legacy: SampleStore.Legacy(samples: container.appending(path: "Outbox/samples.jsonl"),
+                                               ledger: container.appending(path: "Outbox/samples-uploaded.jsonl")))
+    }
     static var newItems: JSONLinesFile<TrackedItem> { JSONLinesFile(url: container.appending(path: "Outbox/items.jsonl")) }
     static var requests: JSONLinesFile<TimeRequest> { JSONLinesFile(url: container.appending(path: "Outbox/requests.jsonl")) }
     static var requestsLedger: JSONLinesFile<UUID> { JSONLinesFile(url: container.appending(path: "Outbox/requests-uploaded.jsonl")) }
@@ -241,7 +246,7 @@ struct SharedConfig: Codable, Sendable {
     /// A day from this phone's own journal and samples.
     func dayInput(_ day: DayKey) -> DayInput {
         var input = DayInput(entries: AppGroup.journal.entries(on: day),
-                             samples: AppGroup.samples.readAll().filter { $0.day == day }, dayStart: day.start())
+                             samples: AppGroup.samples.samples(on: day), dayStart: day.start())
         let items = AppGroup.loadItems()
         input.websites = Set(items.filter { $0.kind == .domain }.map(\.id))
         input.browsers = Set(items.filter { $0.kind == .app && BuiltInApps.showsWebsites($0.identifier) }.map(\.id))

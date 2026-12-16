@@ -1,14 +1,14 @@
 import Foundation
 import ThymeCore
 
-// Usage: thyme-inspect <journal-YYYY-MM-DD.jsonl> [samples.jsonl] [items.json] [Places/]
-// Files as copied off a kid phone (App Group Library/ScreenThyme: Journal/, Outbox/samples.jsonl, items.json, and the
-// location test's Places/, PLAN.md §19).
+// Usage: thyme-inspect <journal-YYYY-MM-DD.jsonl> [Samples/] [items.json] [Places/]
+// Files as copied off a kid phone (App Group Library/ScreenThyme: Journal/, Outbox/Samples/ (a file per day; a single
+// Outbox/samples.jsonl from older builds works too), items.json, and the location test's Places/, PLAN.md §19).
 // Prints the day in the Mac's time zone, which should match the phone's. Other subcommands: Commands.swift.
 
 let arguments = CommandLine.arguments
 guard arguments.count >= 2 else {
-    print("usage: thyme-inspect <journal-YYYY-MM-DD.jsonl> [samples.jsonl] [items.json] [Places/]")
+    print("usage: thyme-inspect <journal-YYYY-MM-DD.jsonl> [Samples/ | samples.jsonl] [items.json] [Places/]")
     print("       thyme-inspect mirror|items|journal|show … (Commands.swift)")
     exit(1)
 }
@@ -26,8 +26,15 @@ guard let day = DayKey(string: dayString) else {
     exit(1)
 }
 let entries = JSONLinesFile<JournalEntry>(url: journalURL).readAll()
-let samples = arguments.count >= 3
-    ? JSONLinesFile<UsageSample>(url: URL(filePath: arguments[2])).readAll().filter { $0.day == day } : []
+let samples: [UsageSample] = {
+    guard arguments.count >= 3 else { return [] }
+    let url = URL(filePath: arguments[2])
+    var isDirectory: ObjCBool = false
+    if FileManager.default.fileExists(atPath: url.path, isDirectory: &isDirectory), isDirectory.boolValue {
+        return SampleStore(directory: url).samples(on: day)
+    }
+    return JSONLinesFile<UsageSample>(url: url).readAll().filter { $0.day == day }
+}()
 let items: [UUID: TrackedItem] = {
     guard arguments.count >= 4, let data = try? Data(contentsOf: URL(filePath: arguments[3])),
           let list = try? JSONDecoder.thyme.decode([TrackedItem].self, from: data) else { return [:] }

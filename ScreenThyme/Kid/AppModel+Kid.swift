@@ -192,7 +192,7 @@ extension AppModel {
         guard let kid = config.kid else { throw CocoaError(.featureUnsupported) }
         let trace = Trace(kid: kid, day: day, items: AppGroup.loadItems(), epoch: config.epoch,
                           entries: AppGroup.journal.entries(on: day),
-                          samples: AppGroup.samples.readAll().filter { $0.day == day })
+                          samples: AppGroup.samples.samples(on: day))
         let url = URL.temporaryDirectory.appending(path: "trace-\(kid.displayName)-\(day).json")
         try trace.encoded().write(to: url, options: .atomic)
         return url
