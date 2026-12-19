@@ -2,8 +2,11 @@ import Foundation
 
 /// Keeps a kid phone's outboxes (alerts, requests, extra minutes, limits reached, self-approvals, place events, new
 /// items) from growing for the life of the install: records that went up and are older than `keepDays` leave the
-/// outbox, then their ledger lines leave the ledger. The kid's own screens read these outboxes for the last 30 days
-/// (`AppDetails.usageDays`); parents keep everything in CloudKit.
+/// outbox, then their ledger lines leave the ledger. Parents keep everything in CloudKit. On the kid's phone, an app's
+/// details read them for the last 30 days (`AppDetails.usageDays`), the nearby link for 2, and the places test screen
+/// for the day it shows; the Day timeline (`KidTimelineView`, `.thisPhone`) pages back without a limit, so a day more
+/// than `keepDays` back shows its use (journal, sample day files) without its limits reached, one more minutes,
+/// requests or alerts. Answers come from the grant history, which isn't compacted.
 public enum OutboxCompaction {
     /// Days of uploaded records an outbox keeps.
     public static let keepDays = 31
