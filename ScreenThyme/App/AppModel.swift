@@ -332,9 +332,10 @@ final class AppModel {
             config.epoch = nil
             config.rules = []
         }
-        for url in [AppGroup.itemsURL, AppGroup.rulesURL, AppGroup.snapshotURL, AppGroup.samples.url, AppGroup.newItems.url] {
+        for url in [AppGroup.itemsURL, AppGroup.rulesURL, AppGroup.snapshotURL, AppGroup.newItems.url] {
             try? FileManager.default.removeItem(at: url)
         }
+        AppGroup.samples.removeAll()
         MonitorStateStore.save(MonitorDayState(day: DayKey(Date())))
         await publishKidIdentity()
     }

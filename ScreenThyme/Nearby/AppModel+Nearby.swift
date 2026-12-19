@@ -116,7 +116,7 @@ extension AppModel {
         bundle.epochs = config.epoch.map { [$0] } ?? []
         bundle.fires = Uploader.fires(from: days.flatMap { journal.entries(on: $0) }, kid: kid, epochID: config.epoch?.id,
                                       calendar: journal.calendar)
-        bundle.samples = AppGroup.samples.readAll().filter { days.contains($0.day) }
+        bundle.samples = AppGroup.samples.samples(on: days)
         bundle.heartbeats = makeHeartbeat(.nearby).map { [$0] } ?? []
         bundle.alerts = AppGroup.outbox.readAll().filter { recent($0.at) }
         bundle.requests = AppGroup.requests.readAll().filter { recent($0.at) }

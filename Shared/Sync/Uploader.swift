@@ -103,20 +103,20 @@ enum Uploader {
             try journal.markUploaded(entries.map(\.id), on: day)
         }
 
-        _ = try await Outbox.send(AppGroup.newItems, ledger: AppGroup.newItemsLedger, versioned: true, to: store,
-                                  step: "new items", progress: progress)
-        let samples = try await Outbox.send(AppGroup.samples, ledger: AppGroup.samplesLedger, to: store,
-                                            step: "samples", progress: progress)
-        _ = try await Outbox.send(AppGroup.requests, ledger: AppGroup.requestsLedger, to: store,
-                                  step: "requests", progress: progress)
-        _ = try await Outbox.send(AppGroup.extraMinuteUses, ledger: AppGroup.extraMinuteUsesLedger, to: store,
-                                  step: "extra minutes", progress: progress)
-        _ = try await Outbox.send(AppGroup.limitsReached, ledger: AppGroup.limitsReachedLedger, to: store,
-                                  step: "limits reached", progress: progress)
-        _ = try await Outbox.send(AppGroup.selfGrants, ledger: AppGroup.selfGrantsLedger, to: store,
-                                  step: "self-approvals", progress: progress)
-        let alerts = try await Outbox.send(AppGroup.outbox, ledger: AppGroup.outboxLedger, to: store,
-                                           step: "alerts", progress: progress)
+        // Items: nothing but the upload reads the outbox (`items.json` is the phone's list), so none is kept.
+        _ = try await Outbox.send(AppGroup.newItems, ledger: AppGroup.newItemsLedger, versioned: true, date: nil,
+                                  to: store, step: "new items", progress: progress)
+        let samples = try await sendSamples(to: store, progress: progress)
+        _ = try await Outbox.send(AppGroup.requests, ledger: AppGroup.requestsLedger, date: { $0.at },
+                                  to: store, step: "requests", progress: progress)
+        _ = try await Outbox.send(AppGroup.extraMinuteUses, ledger: AppGroup.extraMinuteUsesLedger, date: { $0.at },
+                                  to: store, step: "extra minutes", progress: progress)
+        _ = try await Outbox.send(AppGroup.limitsReached, ledger: AppGroup.limitsReachedLedger, date: { $0.at },
+                                  to: store, step: "limits reached", progress: progress)
+        _ = try await Outbox.send(AppGroup.selfGrants, ledger: AppGroup.selfGrantsLedger, date: { $0.at },
+                                  to: store, step: "self-approvals", progress: progress)
+        let alerts = try await Outbox.send(AppGroup.outbox, ledger: AppGroup.outboxLedger, date: { $0.at },
+                                           to: store, step: "alerts", progress: progress)
         progress.begin("places", records: 0)
         try await sendPlaceEvents(kid: kid, store: store)
         return Result(fires: fires.count, samples: samples, alerts: alerts, energyReports: energy.count)
@@ -130,15 +130,30 @@ enum Uploader {
     }
 
     private static func sendPlaceEvents(kid: Kid, store: CloudStore) async throws {
-        let uploaded = Set(AppGroup.placeEventsLedger.readAll())
-        let pending = AppGroup.placeEvents.readAll().filter { !uploaded.contains($0.id) }.map { event in
+        let events = AppGroup.placeEvents.readAll()
+        let ledger = AppGroup.placeEventsLedger.readAll()
+        let uploaded = Set(ledger)
+        let pending = events.filter { !uploaded.contains($0.id) }.map { event in
             var event = event
             event.kidID = event.kidID ?? kid.id
             return event
         }
-        guard !pending.isEmpty else { return }
-        try await store.save(pending)
-        try AppGroup.placeEventsLedger.append(contentsOf: pending.map(\.id))
+        if !pending.isEmpty {
+            try await store.save(pending)
+            try AppGroup.placeEventsLedger.append(contentsOf: pending.map(\.id))
+        }
+        // Kept by when the app heard of it, the later of its two times.
+        Outbox.compact(AppGroup.placeEvents, ledger: AppGroup.placeEventsLedger, lines: events,
+                       uploaded: ledger + pending.map(\.id), key: \.id, date: { $0.observedAt })
+    }
+
+    /// Samples still to go, from the days that have some (`SampleStore.pending`), then their ledgers.
+    private static func sendSamples(to store: CloudStore, progress: UploadProgress) async throws -> Int {
+        let pending = AppGroup.samples.pending()
+        progress.begin("samples", records: pending.samples.count)
+        try await store.save(pending.samples)
+        try AppGroup.samples.markUploaded(pending)
+        return pending.samples.count
     }
 
     /// Total fires, and tracking starts as minute-0 fires. Item fires from the old per-app ladders are dropped.
@@ -166,9 +181,7 @@ enum Uploader {
     }
 
     static func backlogCount() -> Int {
-        let uploaded = Set(AppGroup.samplesLedger.readAll())
-        return AppGroup.journal.pending().filter { $0.kind == .threshold }.count
-            + AppGroup.samples.readAll().filter { !uploaded.contains($0.id) }.count
+        AppGroup.journal.pending().filter { $0.kind == .threshold }.count + AppGroup.samples.pending().samples.count
     }
 }
 

@@ -82,7 +82,7 @@ Tools/phones.sh launch <phone> -- -addTestRules <kid name>
 Tools/phones.sh logs <phone> [minutes]           # sudo log collect: needs a cable and Dan's password, so run it in a terminal tab
 
 # Read what pull copied, with the app's own types (no throwaway Python): ids get their names
-(cd ThymeKit && swift run thyme-inspect <group>/Journal/journal-YYYY-MM-DD.jsonl <group>/Outbox/samples.jsonl <group>/items.json [<group>/Places])
+(cd ThymeKit && swift run thyme-inspect <group>/Journal/journal-YYYY-MM-DD.jsonl <group>/Outbox/Samples <group>/items.json [<group>/Places])
 (cd ThymeKit && swift run thyme-inspect mirror <mirror dir> [kid])   # kids, heartbeats, each phone's build; a kid's policy
 (cd ThymeKit && swift run thyme-inspect items <group>/items.json [text])
 (cd ThymeKit && swift run thyme-inspect journal <group>/Journal/journal-YYYY-MM-DD.jsonl [text])

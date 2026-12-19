@@ -74,7 +74,7 @@ struct KidDebugView: View {
                 NavigationLink("Family data spike") { FamilyDataSpikeView() }
                 NavigationLink("Apple's report for \(day.description)") { AppleReportView(day: day) }
                 NavigationLink("Raw usage (\(input.samples.count) samples)") {
-                    RawUsageView(items: items, samples: { day in AppGroup.samples.readAll().filter { $0.day == day } }, day: day)
+                    RawUsageView(items: items, samples: { day in AppGroup.samples.samples(on: day) }, day: day)
                 }
             }
             Section("Location") {
