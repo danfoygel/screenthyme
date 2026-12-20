@@ -139,7 +139,8 @@ extension ScreenHelp {
                     + "kid. **Change** makes it longer or shorter, counted from when it started: less than your kid "
                     + "has used ends it. **End now** blocks it again. Either reaches your kid's phone at its next "
                     + "minute of use, or at once when the phone is nearby. Giving more time asks for Face ID, as "
-                    + "approving does. The change history keeps every step.",
+                    + "approving does. Time that has run past its clock minutes may still be in use: its row under "
+                    + "**Answered** keeps **Change** and **End now** for the rest of the day. The change history keeps every step.",
                 "Orange with **Self-approved, no parent answered**: your kid gave themselves more time because no "
                     + "parent answered."
             ),

@@ -751,6 +751,9 @@ A parent can end any approval that may still be running, theirs, another parent'
 it lasts, longer or shorter.
 - **Where:** Alerts › "More time running now" (approvals today still within their minutes of the clock, or for the
   rest of the day or window: `TimeGrant.mightBeRunning`), and an app's details under More time. "End now" asks first.
+  Past its minutes of the clock, use may still be running (two hours of extra use can take longer than two hours), so
+  while the grant `mayStillChange` (approved today, not ended) Change and End now also show on its row under Answered
+  and in the app's details.
 - **How:** the parent saves the same `TimeGrant.<request id>` again with `endedAt` and `endedBy`; everything else
   stays, so a self-approval stays marked. It goes nearby too. The kid's phone fetches today's approvals that haven't ended by
   name at its wakes (`KidSync.runningGrants`, `TimeGrant.mayStillChange`, with the policy; past their minutes too, as a
