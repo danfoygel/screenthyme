@@ -214,12 +214,12 @@ struct RuleSetView: View {
                             switch EnforcementPlanner.extraMinutes(for: limit.id, grants: today) {
                             case 0?: EmptyView()
                             case let extra?:
-                                let selfGiven = EnforcementPlanner.extraMinutes(for: limit.id, grants: today.filter(\.isSelfApproved)) ?? 0
+                                let selfGiven = EnforcementPlanner.selfApprovedMinutes(for: limit.id, grants: today) ?? 0
                                 Text(selfGiven > 0
                                      ? "\(Format.minutes(extra)) extra today, \(Format.minutes(selfGiven)) self-approved"
                                      : "\(Format.minutes(extra)) extra today")
                             case nil:
-                                Text(EnforcementPlanner.extraMinutes(for: limit.id, grants: today.filter(\.isSelfApproved)) == nil
+                                Text(EnforcementPlanner.selfApprovedMinutes(for: limit.id, grants: today) == nil
                                      ? "No limit for the rest of today, self-approved"
                                      : "No limit for the rest of today")
                             }

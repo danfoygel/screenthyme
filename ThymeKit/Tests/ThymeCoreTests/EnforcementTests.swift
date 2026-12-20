@@ -157,6 +157,30 @@ struct EnforcementTests {
                             appliedAt: date, baselineSeconds: baseline)
     }
 
+    @Test func selfApprovedMinutesCountOnlyWhatTheKidGave() {
+        let limit = UUID()
+        func grant(_ minutes: Int?, selfApproved: Bool = true) -> TimeGrant {
+            let request = TimeRequest(kidID: kid, itemID: nil, reason: .limit(limit), minutes: minutes, at: at(12, 0))
+            return TimeGrant(request: request, approved: true, minutes: minutes, at: at(12, 0), by: "Kid",
+                             selfApproval: selfApproved ? "no parent" : nil)
+        }
+        func selfMinutes(_ grants: [TimeGrant]) -> Int? { EnforcementPlanner.selfApprovedMinutes(for: limit, grants: grants) }
+        // Unchanged; a parent's grant isn't counted.
+        #expect(selfMinutes([grant(15), grant(30, selfApproved: false)]) == 15)
+        // Lengthened by a parent: only the kid's 15 stay the kid's.
+        #expect(selfMinutes([grant(15).changing(to: 120, at: at(12, 5), by: "Mom")]) == 15)
+        // Shortened by a parent.
+        #expect(selfMinutes([grant(60).changing(to: 20, at: at(12, 5), by: "Mom")]) == 20)
+        // Changed to the rest of the day: the kid gave 15.
+        #expect(selfMinutes([grant(15).changing(to: nil, at: at(12, 5), by: "Mom")]) == 15)
+        // The kid gave the rest of the day, and a parent cut it to 30.
+        #expect(selfMinutes([grant(nil).changing(to: 30, at: at(12, 5), by: "Mom")]) == 30)
+        // The kid gave the rest of the day and it stands.
+        #expect(selfMinutes([grant(nil)]) == nil)
+        // Ended early: only the clock it ran counts (12:00 to 12:10).
+        #expect(selfMinutes([grant(30).ending(at: at(12, 10), by: "Mom")]) == 10)
+    }
+
     @Test func limitGrantsWithoutAnAppRaiseTheBudget() {
         let limit = AppLimit(name: "All apps", items: [], allApps: true, minutes: 30, weekdayMinutes: [7: 60])
         var state = EnforcementDayState(day: testDay)

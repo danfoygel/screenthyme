@@ -440,6 +440,22 @@ public enum EnforcementPlanner {
         return total
     }
 
+    /// The part of `extraMinutes` the kid gave themselves (self-approved grants), counting only what the kid first
+    /// gave: time a parent added by changing a self-approval isn't the kid's, and one a parent shortened or ended
+    /// early counts at what's left of it. Nil when the kid gave themselves the rest of the day and it still stands.
+    public static func selfApprovedMinutes(for limitID: UUID, grants: some Sequence<TimeGrant>) -> Int? {
+        var total = 0
+        for grant in grants where grant.isSelfApproved && raises(limitID, grant) {
+            switch (addedMinutes(grant), grant.givenMinutes) {
+            case let (added?, given?): total += min(added, given)
+            case let (added?, nil): total += added
+            case let (nil, given?): total += given
+            case (nil, nil): return nil
+            }
+        }
+        return total
+    }
+
     /// Today's budget for limit `limitID` of `minutes`, with what parents' applied grants that name nothing add; nil
     /// when one gave the rest of the day. Each grant's minutes count from the limit's use when it was applied, if that
     /// was past the budget so far: time given after the limit ran out is time from then, not from the limit.
