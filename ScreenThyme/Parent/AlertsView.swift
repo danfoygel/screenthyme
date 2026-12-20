@@ -193,7 +193,7 @@ struct AlertsView: View {
             } header: {
                 Text("More time running now")
             } footer: {
-                Text("Time given today that may not have run out yet. End it and the kid's phone blocks again at its next minute of use, or at once when it's nearby.")
+                Text("Time given today that may not have run out yet (one that ran past its clock minutes stays under Answered until midnight). End it and the kid's phone blocks again at its next minute of use, or at once when it's nearby.")
             }
         }
         let closed = model.data.closedRequests(now: now).filter { matches($0.kidID) }
@@ -515,8 +515,10 @@ private struct AnsweredRequestRow: View {
                                                policy: model.data.policy(for: request.kidID), items: model.data.items) {
                 Text("Limit covers: \(apps)").font(.subheadline).foregroundStyle(.secondary)
             }
-            if let note = request.note { Text("\u{201C}\(note)\u{201D}").italic() }
-            if let why = answer?.selfApproval { Text("Why: \u{201C}\(why)\u{201D}").italic().font(.subheadline) }
+            let why = answer?.selfApproval
+            // The kid's note is often the same words as the self-approval's Why: show them once.
+            if let note = request.note, note != why { Text("\u{201C}\(note)\u{201D}").italic() }
+            if let why { Text("Why: \u{201C}\(why)\u{201D}").italic().font(.subheadline) }
             if answer == nil {
                 Label("Expired", systemImage: "clock.badge.xmark")
                     .font(.caption.bold()).foregroundStyle(.secondary)
@@ -525,6 +527,10 @@ private struct AnsweredRequestRow: View {
                 .font(.subheadline)
                 .foregroundStyle(answer.map { $0.isSelfApproved || $0.approved && $0.minutes != request.minutes } == true
                                  ? .orange : .secondary)
+            // Past its minutes of the clock, its use may still be running: it isn't under "More time running now".
+            if let answer, answer.mayStillChange(at: now), !answer.mightBeRunning(at: now) {
+                RunningGrantButtons(grant: answer)
+            }
             Text(request.at.formatted(date: .abbreviated, time: .shortened))
                 .font(.caption).foregroundStyle(.secondary)
         }

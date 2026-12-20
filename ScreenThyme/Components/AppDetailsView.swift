@@ -607,7 +607,9 @@ private struct RequestHistoryRow: View {
                     }
                 }
                 otherItem(asked.itemID)
-                if let note = asked.note { Text("\u{201C}\(note)\u{201D}").italic().font(.subheadline) }
+                if let note = asked.note, note != grant?.selfApproval {
+                    Text("\u{201C}\(note)\u{201D}").italic().font(.subheadline)
+                }
                 Text(answer(grant, to: asked)).font(.subheadline)
                     .foregroundStyle(grant?.isSelfApproved == true ? AnyShapeStyle(.orange) : AnyShapeStyle(.secondary))
                 if let reason = grant?.selfApproval {
@@ -620,7 +622,7 @@ private struct RequestHistoryRow: View {
                 if let grant, let ended = grant.endedAt {
                     Text("\(grant.endedBy ?? "A parent") ended it early at \(ended.formatted(date: .omitted, time: .shortened))")
                         .font(.subheadline).foregroundStyle(.secondary)
-                } else if let grant, data.canEnd, grant.mightBeRunning(at: Date()) {
+                } else if let grant, data.canEnd, grant.mayStillChange(at: Date()) {
                     RunningGrantButtons(grant: grant)
                 }
             case let .extraMinute(use):

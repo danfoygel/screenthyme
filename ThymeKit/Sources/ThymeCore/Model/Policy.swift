@@ -532,7 +532,7 @@ public struct TimeGrant: Codable, Sendable, Hashable, Identifiable {
     public func isEnded(at now: Date) -> Bool { endedAt.map { $0 <= now } ?? false }
 
     /// Whether the approval may still be letting something through at `now`, so a parent can end or change it:
-    /// approved today, not ended, and within its minutes of the clock (use can't run longer), or for the rest of the
+    /// approved today, not ended, and within its minutes of the clock (`mayStillChange` covers use that runs longer), or for the rest of the
     /// day or window.
     public func mightBeRunning(at now: Date, calendar: Calendar = .current) -> Bool {
         guard approved, reason != .alwaysAllow, endedAt == nil,
