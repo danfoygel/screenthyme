@@ -193,7 +193,7 @@ struct AlertsView: View {
             } header: {
                 Text("More time running now")
             } footer: {
-                Text("Time given today that may not have run out yet. End it and the kid's phone blocks again at its next minute of use, or at once when it's nearby.")
+                Text("Time given today that may not have run out yet (one that ran past its clock minutes stays under Answered until midnight). End it and the kid's phone blocks again at its next minute of use, or at once when it's nearby.")
             }
         }
         let closed = model.data.closedRequests(now: now).filter { matches($0.kidID) }
