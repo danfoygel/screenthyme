@@ -329,7 +329,8 @@ extension ScreenHelp {
                 "**Name and days** says which weekdays the ruleset is for, and whether it's in effect today. Tap it "
                     + "to rename the ruleset or change its days.",
                 "**Downtime**, **App Limits** and **Blocked** are this ruleset's own. A limit can show extra time a "
-                    + "parent gave today, when your kid asked for more.",
+                    + "parent gave today, when your kid asked for more, and how much of it your kid approved for "
+                    + "themselves when no parent answered.",
                 "Groups, Always Allowed, Uncounted, Categories and Content & Privacy are on the Screen Time screen, "
                     + "the same in every ruleset."
             ),
