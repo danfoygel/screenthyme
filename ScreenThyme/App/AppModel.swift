@@ -115,6 +115,7 @@ final class AppModel {
                 await setUpRuleSets(for: kid)
             }
             await handleTestRuleArguments()
+            await handleCategoryPlanArgument()
             await PushDiagnostics.write(family: config.family, kids: data.sortedKids)
         case .unset:
             break

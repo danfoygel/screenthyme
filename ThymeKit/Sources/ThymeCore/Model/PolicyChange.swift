@@ -51,8 +51,12 @@ public enum PolicyEdit: Sendable, Hashable {
     case groupAdded(ItemGroup)
     case groupRemoved(ItemGroup)
     case groupChanged(from: ItemGroup, to: ItemGroup)
-    /// Custom categories set up for Apple's (`Policy.withCustomCategories`), by name.
+    /// Custom categories set up for Apple's (`Policy.withCustomCategories`), or the parents' own added, by name.
     case categoriesAdded([String])
+    /// Categories of the parents' own removed, by name.
+    case categoriesRemoved([String])
+    /// A category's name changed (`Policy.renameCategory`): old and new.
+    case categoryRenamed(from: String, to: String)
     /// An app or website moved between custom categories (PLAN.md §15.14): the groups it left and joined, nil for the
     /// one of Apple's own category for it.
     case categoryMove(item: UUID, from: UUID?, to: UUID?)
@@ -159,8 +163,14 @@ public enum PolicyEdit: Sendable, Hashable {
     /// Custom categories added, and each app or website that changed category. Apple's category items joining one
     /// (scanned ones matched later) aren't edits of the parents'.
     private static func categoryChanges(_ old: [ItemGroup], _ new: [ItemGroup]) -> [PolicyEdit] {
-        let oldIDs = Set(old.map(\.id))
+        let oldIDs = Set(old.map(\.id)), newIDs = Set(new.map(\.id))
         let added = new.filter { !oldIDs.contains($0.id) }.map(\.name).sorted()
+        let removed = old.filter { !newIDs.contains($0.id) }.map(\.name).sorted()
+        let oldByID = Dictionary(old.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
+        let renames = new.compactMap { group -> PolicyEdit? in
+            guard let was = oldByID[group.id], was.name != group.name else { return nil }
+            return .categoryRenamed(from: was.name, to: group.name)
+        }
         func homes(_ groups: [ItemGroup]) -> [UUID: UUID] {
             var homes: [UUID: UUID] = [:]
             for group in groups { for item in group.moved { homes[item] = group.id } }
@@ -170,7 +180,8 @@ public enum PolicyEdit: Sendable, Hashable {
         let moves = Set(before.keys).union(after.keys).filter { before[$0] != after[$0] }
             .sorted { $0.uuidString < $1.uuidString }
             .map { PolicyEdit.categoryMove(item: $0, from: before[$0], to: after[$0]) }
-        return (added.isEmpty ? [] : [.categoriesAdded(added)]) + moves
+        return (added.isEmpty ? [] : [.categoriesAdded(added)]) + (removed.isEmpty ? [] : [.categoriesRemoved(removed)])
+            + renames + moves
     }
 
     private static func changes<T: Identifiable & Equatable>(
@@ -242,6 +253,11 @@ public enum PolicyEdit: Sendable, Hashable {
         case let .categoriesAdded(names):
             return (names.count == 1 ? "Added category \u{201C}\(names[0])\u{201D}" : "Set up categories",
                     names.count == 1 ? [] : [names.joined(separator: ", ")])
+        case let .categoriesRemoved(names):
+            return (names.count == 1 ? "Removed category \u{201C}\(names[0])\u{201D}" : "Removed categories",
+                    names.count == 1 ? [] : [names.joined(separator: ", ")])
+        case let .categoryRenamed(old, new):
+            return ("Renamed category \u{201C}\(old)\u{201D} to \u{201C}\(new)\u{201D}", [])
         case let .categoryMove(item, from, to):
             let home = "Apple's category"
             return ("Moved \(name(item)) to \(to.map(name) ?? home)", ["From \(from.map(name) ?? home)"])

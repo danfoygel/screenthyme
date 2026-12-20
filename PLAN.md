@@ -185,7 +185,7 @@ Apple's Screen Time.
 | `LinkKey` | the nearby link's family secret (§17) |
 | `IssueTracker` | the bug repository and token (§18) |
 | `PlaceEvent`, `FamilyPlaces` | where the kid's phone was, and the family's named places (§19) |
-| `AppNames` | one per family: names parents gave apps, websites and categories, by kind and identifier (§4.5) |
+| `AppNames` | one per family: names parents gave apps, websites and categories, and apps hidden from lists, by kind and identifier (§4.5, §15.14) |
 | `AppIcon` | one per app or website: the icon parents chose for it, a 128 px JPEG, for every kid (§4.5) |
 | `AppSummary` | one per app or website: a sentence or two on what it is, by Apple Intelligence on one parent's phone, for every phone (§4.5) |
 | `AppLookChange` | one per parent's change to an app's name or icon: who, when, old → new, Apple's name; parents only (§4.5) |
@@ -823,6 +823,27 @@ Breaks section; `current(at:)` copies the one in effect's into `Policy.breaks`):
   an app gets none: the wakes end it from our own count, up to a minute late (`EnforcementPlanner.eventMiscounts`).
 - A kid's phone on an older build sees the groups as plain groups of Apple's categories: what it enforced before,
   without the moves.
+- **Names and the family's own categories.** A category group's `category` is its key (Apple's name, which
+  `TrackedItem.category`, moves and counting go by); its `name` is what screens show, and parents can change it
+  (Rename, in a category on the Categories screen; empty goes back to the key). Parents can also add categories of
+  their own (`ItemGroup.isOwn`): a group whose key is the name it was made with and that holds only apps moved in.
+  Its apps leave their Apple categories like any move, and rules name it like any custom category;
+  `Policy.resolved(items:)` takes the keys of the custom categories a rule names as well as Apple's category items,
+  since an own category has none. Shielding goes by the moved apps' tokens, one by one, so it draws on
+  `ShieldBudget`'s 50 apps and 50 websites where one of Apple's categories costs a single token. Names and own
+  categories are the family's (`FamilyCategories`, read from the policies, newest wins; `Policy.withFamilyCategories`
+  at set-up), saved to every kid's policy at once; adding and renaming change no rule and don't ask for Face ID,
+  removing one (its apps go back, rules stop naming it) does. Renames and removals are in the change history
+  (`PolicyEdit.categoryRenamed`, `.categoriesRemoved`). A renamed Apple category shows Apple's name under the
+  parents' on the Categories screen; the block page and kids' token labels still show Apple's.
+- **Hidden.** Parents can hide an app or website from lists (`AppNames.hidden`, by kind and identifier, on its
+  details screen; Categories › Hidden shows them again), for ads, trackers and sign-in pages. Lists leave them out:
+  a day's apps, the kid card's top three, the Day timeline's lanes, Time by category, the kid's Apps. Their time still
+  counts everywhere (totals, categories, limits). Hiding and showing are in Alerts › Edits (`AppLookChange`).
+- **A whole plan at once** (development): a parent's phone launched with `-applyCategoryPlan` applies
+  Documents/category-plan.json (`CategoryPlan`: names, own categories, moves by kind and identifier, hidden) to
+  every kid with a policy, skipping Face ID like `-addTestRules`, then deletes the file. A move's `to` is a key or a
+  new name; mistakes (an unknown category, a name taken) apply nothing.
 
 ### 15.15 Rulesets
 

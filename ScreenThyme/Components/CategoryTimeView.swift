@@ -11,7 +11,7 @@ struct CategoryTimeView: View {
     @State private var expanded: Set<String> = []
 
     var body: some View {
-        let (categories, items, total) = data
+        let (categories, items, total, custom) = data
         List {
             Section {
                 HStack {
@@ -39,7 +39,9 @@ struct CategoryTimeView: View {
                 Section {
                     ForEach(categories) { category in
                         DisclosureGroup(isExpanded: isExpanded(category)) {
-                            ForEach(category.apps, id: \.id) { app in
+                            // Apps parents hid (`AppNames.hidden`) still count in the category's time.
+                            ForEach(category.apps.filter { app in items[app.id].map { !hidden.isHidden($0, in: items) } ?? true },
+                                    id: \.id) { app in
                                 ItemDetailsLink(item: items[app.id]) {
                                     LabeledContent {
                                         Text(Format.minutes(app.minutes)).monospacedDigit()
@@ -50,7 +52,7 @@ struct CategoryTimeView: View {
                             VStack(spacing: 6) {
                                 LabeledContent {
                                     Text(Format.minutes(category.minutes)).monospacedDigit()
-                                } label: { categoryName(category, items: items) }
+                                } label: { categoryName(category, items: items, custom: custom) }
                                 ShareBar(share: category.seconds / most, tint: tint)
                             }
                         }
@@ -70,7 +72,15 @@ struct CategoryTimeView: View {
         }
     }
 
-    private var data: ([CategoryUsage], [UUID: TrackedItem], DayTotal) {
+    /// Parents' hidden apps: the family's on a parent's phone, as fetched on the kid's.
+    private var hidden: AppNames {
+        switch source {
+        case .family: model.data.appNames
+        case .thisPhone: AppGroup.appNames() ?? AppNames()
+        }
+    }
+
+    private var data: ([CategoryUsage], [UUID: TrackedItem], DayTotal, CustomCategories) {
         switch source {
         case .family(let kid):
             let items = model.data.items(for: kid.id)
@@ -78,14 +88,15 @@ struct CategoryTimeView: View {
             let mirrored = model.data.webMirrored(kid: kid.id, items: items, today: day)
             let policy = model.data.policy(on: day, kid: kid.id)
             let total = DayTotal(timeline, items: items, policy: policy, mirrored: mirrored)
-            return (Self.categories(timeline, items: items, policy: policy, mirrored: mirrored), items, total)
+            return (Self.categories(timeline, items: items, policy: policy, mirrored: mirrored), items, total,
+                    CustomCategories(policy: policy, items: items))
         case .thisPhone:
             let items = Dictionary(AppGroup.loadNamedItems().map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
             let timeline = Reconstructor.build(model.config.dayInput(day))
             let mirrored = Enforcer.webMirrored(items)
             let policy = AppGroup.loadPolicy() ?? Policy(kidID: model.config.kid?.id ?? UUID())
             return (Self.categories(timeline, items: items, policy: policy, mirrored: mirrored), items,
-                    DayTotal(timeline, items: items, policy: policy, mirrored: mirrored))
+                    DayTotal(timeline, items: items, policy: policy, mirrored: mirrored), CustomCategories(policy: policy, items: items))
         }
     }
 
@@ -103,18 +114,21 @@ struct CategoryTimeView: View {
         }
     }
 
-    private func title(_ category: CategoryUsage) -> String {
-        category.name ?? "No category"
+    /// The name parents gave the category, or Apple's.
+    private func title(_ category: CategoryUsage, custom: CustomCategories) -> String {
+        category.name.map(custom.name) ?? "No category"
     }
 
-    /// Apple's label for the category (its icon), when the phone has seen its token.
+    /// Apple's label for the category (its icon), when the phone has seen its token and parents didn't rename it.
     @ViewBuilder
-    private func categoryName(_ category: CategoryUsage, items: [UUID: TrackedItem]) -> some View {
-        if let name = category.name,
+    private func categoryName(_ category: CategoryUsage, items: [UUID: TrackedItem], custom: CustomCategories) -> some View {
+        if let name = category.name, custom.name(of: name) == name,
            let item = items.values.first(where: { $0.kind == .category && $0.identifier == name && $0.tokenData != nil }) {
             ItemName(item: item)
+        } else if category.name != nil {
+            Label(title(category, custom: custom), systemImage: "square.grid.2x2.fill")
         } else {
-            Text(title(category)).foregroundStyle(category.name == nil ? .secondary : .primary)
+            Text(title(category, custom: custom)).foregroundStyle(.secondary)
         }
     }
 

@@ -67,6 +67,19 @@ struct AppDetailsView: View {
             requestsSection(details, data: data)
             alertsSection(details, data: data)
             aboutSection(details, data: data)
+            if model.isParent, shown.kind != .category {
+                let hidden = model.data.appNames.isHidden(shown, in: data.items)
+                Section {
+                    Button {
+                        Task { await model.setHidden(!hidden, shown) }
+                    } label: {
+                        Label(hidden ? "Show in lists" : "Hide from lists", systemImage: hidden ? "eye" : "eye.slash")
+                    }
+                } footer: {
+                    Text(hidden ? "Hidden from lists on every phone. Its time still counts toward totals, categories and limits."
+                         : "For ads, trackers and sign-in pages: hidden ones leave the lists on every phone, but their time still counts.")
+                }
+            }
             if model.isParent, let kid = model.data.kids[item.kidID] {
                 Section {
                     NavigationLink { PolicyView(kid: kid) } label: { Label("Edit Screen Time", systemImage: "hourglass") }
@@ -331,7 +344,7 @@ struct AppDetailsView: View {
                 }
             }
             if let category = details.categoryName {
-                LabeledContent("Category", value: category)
+                LabeledContent("Category", value: CustomCategories(policy: data.policy, items: data.items).name(of: category))
             }
             if let listing {
                 ForEach(listing.rows, id: \.label) { row in
@@ -389,7 +402,7 @@ struct AppDetailsView: View {
             switch via {
             case .item: nil
             case let .group(id): data.policy.groups.first { $0.id == id }?.name
-            case let .category(id): data.items[id].map { categoryName($0, in: data.items) }
+            case let .category(id): data.items[id].map { categoryName($0, in: data.items, policy: data.policy) }
             case .everything: "everything"
             }
         }
@@ -535,8 +548,10 @@ struct ItemDetailsLink<Content: View>: View {
     }
 }
 
-/// A category's name: a scanned one goes by its match's, from Apple's data.
-private func categoryName(_ category: TrackedItem, in items: [UUID: TrackedItem]) -> String {
+/// A category's name: the one parents gave its custom category, else a scanned one goes by its match's, from Apple's data.
+private func categoryName(_ category: TrackedItem, in items: [UUID: TrackedItem], policy: Policy) -> String {
+    let key = category.match.flatMap { items[$0] }?.identifier ?? category.identifier
+    if let renamed = policy.groups.first(where: { $0.category == key && $0.name != key })?.name { return renamed }
     if category.nickname == nil, let match = category.match.flatMap({ items[$0] }) { return match.displayName }
     return category.displayName
 }
@@ -659,7 +674,7 @@ private struct RequestHistoryRow: View {
     private func reason(_ reason: BlockReason, _ itemID: UUID?) -> String {
         let text = RequestRow.describe(reason, itemID: itemID, policy: data.policy)
         guard let itemID, details.categoryIDs.contains(itemID), let category = data.items[itemID] else { return text }
-        return "for \(categoryName(category, in: data.items)) \(text)"
+        return "for \(categoryName(category, in: data.items, policy: data.policy)) \(text)"
     }
 
     private func answer(_ grant: TimeGrant?, to request: TimeRequest) -> String {

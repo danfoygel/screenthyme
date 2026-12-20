@@ -10,12 +10,52 @@ public struct AppNames: Codable, Sendable, Hashable, Identifiable {
     public var id: UUID
     /// `key(kind:identifier:)` → name.
     public var names: [String: String]
+    /// Apps and websites parents hid from lists (`key(kind:identifier:)`): ad, tracker and sign-in addresses, say.
+    /// Their time still counts toward totals, categories and limits; only lists leave them out.
+    public var hidden: Set<String>
     public var updatedAt: Date
 
-    public init(names: [String: String] = [:], updatedAt: Date = Date()) {
+    public init(names: [String: String] = [:], hidden: Set<String> = [], updatedAt: Date = Date()) {
         self.id = Self.fixedID
         self.names = names
+        self.hidden = hidden
         self.updatedAt = updatedAt
+    }
+
+    private enum CodingKeys: String, CodingKey { case id, names, hidden, updatedAt }
+
+    public init(from decoder: any Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        id = try container.decode(UUID.self, forKey: .id)
+        names = try container.decode([String: String].self, forKey: .names)
+        hidden = try container.decodeIfPresent(Set<String>.self, forKey: .hidden) ?? []
+        updatedAt = try container.decode(Date.self, forKey: .updatedAt)
+    }
+
+    /// Whether parents hid the item (a scanned one's match) from lists.
+    public func isHidden(_ item: TrackedItem, in items: [UUID: TrackedItem]) -> Bool {
+        guard !hidden.isEmpty else { return false }
+        let named = Self.named(item, in: items)
+        return hidden.contains(Self.key(kind: named.kind, identifier: named.identifier))
+    }
+
+    /// With the item (a scanned one's match) hidden from lists, or shown again.
+    public func hiding(_ hide: Bool, _ item: TrackedItem, in items: [UUID: TrackedItem], at now: Date = Date()) -> AppNames {
+        let named = Self.named(item, in: items)
+        return hiding(hide, key: Self.key(kind: named.kind, identifier: named.identifier), at: now)
+    }
+
+    public func hiding(_ hide: Bool, key: String, at now: Date = Date()) -> AppNames {
+        var copy = self
+        if hide { copy.hidden.insert(key) } else { copy.hidden.remove(key) }
+        copy.updatedAt = now
+        return copy
+    }
+
+    /// `items` without the hidden ones, for lists.
+    public func listed(_ items: [TrackedItem], in all: [UUID: TrackedItem]) -> [TrackedItem] {
+        guard !hidden.isEmpty else { return items }
+        return items.filter { !isHidden($0, in: all) }
     }
 
     public static func key(kind: ItemKind, identifier: String) -> String {

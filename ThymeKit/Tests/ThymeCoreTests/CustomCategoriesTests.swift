@@ -177,4 +177,131 @@ struct CustomCategoriesTests {
         // Scanned items and categories never move between kids.
         #expect(FamilyCategoryMoves(policies: [mine], items: all).category(of: scannedSite) == nil)
     }
+
+    // MARK: Names and the family's own categories
+
+    @Test func anOwnCategoryCountsAndShieldsItsApps() {
+        var policy = Policy(kidID: kid).withCustomCategories(items: items)
+        let id = policy.addOwnCategory("  Web   toys ")!
+        #expect(policy.groups.first { $0.id == id }.map { ($0.name, $0.category, $0.isOwn) }! == ("Web toys", "Web toys", true))
+        #expect(policy.addOwnCategory("Web toys") == nil)
+        policy.move(site.id, to: id, items: items)
+        policy.limits = [AppLimit(name: "Toys", items: [id], minutes: 30)]
+        policy.blocked = [id]
+        let resolved = policy.resolved(items: items)
+        // The website and the scanned item holding its token, though the category has no Apple item to go by.
+        #expect(resolved.limits[0].items == [site.id, scannedSite.id])
+        #expect(resolved.blocked == [site.id, scannedSite.id])
+        let custom = CustomCategories(policy: policy, items: items)
+        #expect(custom.categoryName(of: site) == "Web toys")
+        #expect(custom.movedOut(of: ["Other"], items: items) == [site.id, scannedSite.id])
+
+        // Removing it takes its uses with it, and the website goes back to Other.
+        var removed = policy
+        removed.removeOwnCategory("Web toys")
+        #expect(!removed.groups.contains { $0.id == id })
+        #expect(removed.limits[0].items.isEmpty && removed.blocked.isEmpty)
+        #expect(CustomCategories(policy: removed, items: items).categoryName(of: site) == "Other")
+        #expect(PolicyEdit.between(policy, removed).contains(.categoriesRemoved(["Web toys"])))
+    }
+
+    @Test func renamingKeepsTheKeyAndIsInTheHistory() {
+        let before = movedPolicy()
+        var after = before
+        after.renameCategory("Games", to: "Video games")
+        let custom = CustomCategories(policy: after, items: items)
+        #expect(custom.name(of: "Games") == "Video games")
+        #expect(custom.name(of: "Social") == "Social")
+        // Moves and counting still go by the key.
+        #expect(custom.categoryName(of: site) == "Games")
+        #expect(PolicyEdit.between(before, after) == [.categoryRenamed(from: "Games", to: "Video games")])
+        #expect(PolicyEdit.categoryRenamed(from: "Games", to: "Video games").describe { _ in "" }.title
+                == "Renamed category \u{201C}Games\u{201D} to \u{201C}Video games\u{201D}")
+        // An empty name is the key again.
+        after.renameCategory("Games", to: " ")
+        #expect(after.groups.first { $0.id == gamesID }?.name == "Games")
+    }
+
+    @Test func namesAndOwnCategoriesAreTheFamilys() {
+        let twin = UUID()
+        var mine = movedPolicy()
+        mine.renameCategory("Games", to: "Video games")
+        mine.addOwnCategory("Music")
+        mine.updatedAt = dayStart.addingTimeInterval(60)
+        let theirs = Policy(kidID: twin, updatedAt: dayStart)
+        let family = FamilyCategories(policies: [theirs, mine])
+        #expect(family.names == ["Games": "Video games"])
+        #expect(family.own == ["Music"])
+        #expect(family.isTaken("video GAMES") && family.isTaken("Games") && family.isTaken("music"))
+        #expect(family.isTaken("Social"))
+        #expect(!family.isTaken("Video games", except: "Games"))
+        #expect(!family.isTaken("Weather"))
+        #expect(family.isTaken("  "))
+
+        let shared = theirs.withFamilyCategories(family)
+        let music = shared.groups.first { $0.category == "Music" }
+        #expect(music?.isOwn == true && music?.id == Policy.categoryGroupID(kid: twin, category: "Music"))
+        #expect(shared.withFamilyCategories(family) == shared)
+        // Their Games category, once their phone sees it, takes the family's name.
+        let siblingGames = sibling(games, kid: twin)
+        let seen = shared.withCustomCategories(items: [siblingGames.id: siblingGames]).withFamilyCategories(family)
+        #expect(seen.groups.first { $0.category == "Games" }?.name == "Video games")
+    }
+
+    @Test func hiddenAppsLeaveListsOnly() throws {
+        let names = AppNames().hiding(true, scannedSite, in: items, at: dayStart)
+        // Hiding a scanned item hides its match, and the other way round.
+        #expect(names.hidden == ["domain:realenginesimulator.com"])
+        #expect(names.isHidden(site, in: items) && names.isHidden(scannedSite, in: items))
+        #expect(names.listed([site, maps, roblox], in: items) == [maps, roblox])
+        #expect(!names.hiding(false, site, in: items).isHidden(site, in: items))
+        let decoded = try JSONDecoder.thyme.decode(AppNames.self, from: JSONEncoder.thyme.encode(names))
+        #expect(decoded == names)
+        // A record saved before hiding existed.
+        let old = #"{"id":"\#(AppNames.fixedID)","names":{},"updatedAt":"2026-01-01T00:00:00Z"}"#
+        #expect(try JSONDecoder.thyme.decode(AppNames.self, from: Data(old.utf8)).hidden.isEmpty)
+        let change = AppLookChange(at: dayStart, by: "Parent", kind: .domain, identifier: site.identifier,
+                                   appleName: site.identifier, what: .hidden(true, name: nil))
+        #expect(change.describe().title == "Hid realenginesimulator.com from lists")
+    }
+
+    @Test func aPlanSortsTheWholeFamily() throws {
+        let twin = UUID()
+        let siblingSite = sibling(site, kid: twin), siblingRoblox = sibling(roblox, kid: twin)
+        let all = items.merging([siblingSite.id: siblingSite, siblingRoblox.id: siblingRoblox]) { a, _ in a }
+        let policies = [Policy(kidID: kid), Policy(kidID: twin)]
+        let json = """
+        {"renamed": {"Games": "Video games"}, "custom": ["Web toys"],
+         "moves": [{"kind": "domain", "identifier": "realenginesimulator.com", "to": "Web toys"},
+                   {"kind": "app", "identifier": "com.roblox.robloxmobile", "to": "Other"},
+                   {"kind": "app", "identifier": "com.example.notseen", "to": "Video games"}],
+         "hidden": [{"kind": "domain", "identifier": "maps.example.com"}]}
+        """
+        let plan = try JSONDecoder().decode(CategoryPlan.self, from: Data(json.utf8))
+        let (updated, names) = try plan.applied(to: policies, items: all, appNames: AppNames(), now: dayStart)
+        let moves = FamilyCategoryMoves(policies: updated, items: all)
+        #expect(moves.category(of: site) == "Web toys" && moves.category(of: siblingSite) == "Web toys")
+        #expect(moves.category(of: roblox) == "Other" && moves.category(of: siblingRoblox) == "Other")
+        for policy in updated {
+            #expect(policy.groups.contains { $0.category == "Web toys" && $0.isOwn })
+            #expect(policy.groups.first { $0.category == "Games" }.map(\.name) ?? "Video games" == "Video games")
+        }
+        #expect(updated[0].groups.first { $0.id == gamesID }?.name == "Video games")
+        #expect(names.hidden == ["domain:maps.example.com"])
+        // Again changes nothing.
+        let again = try plan.applied(to: updated, items: all, appNames: names, now: dayStart)
+        #expect(again.policies == updated && again.appNames == names)
+
+        // Mistakes are refused before anything changes.
+        #expect(throws: CategoryPlan.Problem.unknownCategory("Nope")) {
+            try CategoryPlan(moves: [.init(kind: .app, identifier: "x", to: "Nope")]).applied(
+                to: policies, items: all, appNames: AppNames())
+        }
+        #expect(throws: CategoryPlan.Problem.nameTaken("Social")) {
+            try CategoryPlan(custom: ["Social"]).applied(to: policies, items: all, appNames: AppNames())
+        }
+        #expect(throws: CategoryPlan.Problem.notAppleCategory("Fun")) {
+            try CategoryPlan(renamed: ["Fun": "More fun"]).applied(to: policies, items: all, appNames: AppNames())
+        }
+    }
 }

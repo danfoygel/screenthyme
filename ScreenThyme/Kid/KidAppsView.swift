@@ -91,7 +91,11 @@ struct KidAppsView: View {
         }
         let scanned = Dictionary(items.filter { $0.isScanned && $0.tokenData != nil }.compactMap { item in item.match.map { ($0, item) } },
                                  uniquingKeysWith: { a, b in a.id.uuidString < b.id.uuidString ? a : b })
-        rows = items.filter { !$0.isScanned && $0.kind != .category && (monthSeconds[$0.id] ?? 0) >= 30 }
+        // Apps parents hid (`AppNames.hidden`) aren't listed.
+        let hidden = AppGroup.appNames() ?? AppNames()
+        let byID = Dictionary(items.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
+        rows = items.filter { !$0.isScanned && $0.kind != .category && (monthSeconds[$0.id] ?? 0) >= 30
+            && !hidden.isHidden($0, in: byID) }
             .map { Row(item: $0, shown: scanned[$0.id] ?? $0, today: todaySeconds[$0.id] ?? 0, month: monthSeconds[$0.id] ?? 0) }
             .sorted { ($0.today, $0.month) > ($1.today, $1.month) }
     }
