@@ -218,7 +218,10 @@ struct RuleSetView: View {
                                 Text(selfGiven > 0
                                      ? "\(Format.minutes(extra)) extra today, \(Format.minutes(selfGiven)) self-approved"
                                      : "\(Format.minutes(extra)) extra today")
-                            case nil: Text("No limit for the rest of today")
+                            case nil:
+                                Text(EnforcementPlanner.extraMinutes(for: limit.id, grants: today.filter(\.isSelfApproved)) == nil
+                                     ? "No limit for the rest of today, self-approved"
+                                     : "No limit for the rest of today")
                             }
                             let forApps = Set(today.filter { $0.approved && $0.reason == .limit(limit.id) }.compactMap(\.itemID))
                             if !forApps.isEmpty {
