@@ -402,6 +402,16 @@ final class ScreenTour: XCTestCase {
         tap("Bug reports")
         snap("p-issues")
         back()
+        if tap("Policies") {
+            // A new policy opens to its categories; Games set to Prohibited shows on the list.
+            if tap("Add policy"), appear(app.navigationBars["New policy"]) {
+                if tap("Games") { tap("Prohibited") }
+                snap("p-familyPolicy")
+                back()
+            }
+            snap("p-familyPolicies")
+            back()
+        }
         tap("You")
         snap("p-myPhone")
         tap("Permissions")

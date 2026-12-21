@@ -167,6 +167,11 @@ extension ScreenHelp {
                 "Tap a kid for their Screen Time, phone health, parent controls and alert rules."
             ),
             topic(
+                "Policies",
+                "Named sets of category settings for the whole family, like **School** with Games prohibited. "
+                    + "Tap **Policies** to add, rename, edit or delete them. None is applied to a kid yet."
+            ),
+            topic(
                 "Parents",
                 "**You** is this phone: when it last synced with iCloud, changes waiting for the internet, and its "
                     + "battery. Tap it for your name, the nearby link, notifications, permissions and test mode.",
@@ -188,6 +193,47 @@ extension ScreenHelp {
                     + "to main it has, when it was built and when the phone last said. **Older build** marks those "
                     + "behind the newest; **Build unknown** a kid's phone on a build from before builds were reported.",
                 "A phone not seen in two weeks is left out of the comparison."
+            ),
+        ]
+    )
+
+    static let familyPolicies = ScreenHelp(
+        "Policies",
+        summary: "The family's policies: each sets every category to allowed or prohibited. They're for the whole "
+            + "family, so every kid can be given one; none is applied to a kid yet.",
+        [
+            topic(
+                "Policies",
+                "Each row says which categories the policy prohibits. Tap one to edit it.",
+                "**+** adds a policy, every category allowed. Swipe left on one to delete it."
+            ),
+            topic(
+                "Good to know",
+                "Policies are saved to iCloud at once and show on the other parent's phone with its next sync.",
+                "Kids' phones don't use policies yet: nothing is blocked because of one."
+            ),
+        ]
+    )
+
+    static let familyPolicy = ScreenHelp(
+        "Policy",
+        summary: "One of the family's policies: its name and whether each category is allowed or prohibited.",
+        [
+            topic(
+                "Name",
+                "Each policy has a name of its own. Type a new one and tap **Done**, or go back, to save it."
+            ),
+            topic(
+                "Categories",
+                "Every one of Apple's categories and the family's own, by the names you gave them. Tap one's setting "
+                    + "to choose **Allowed** or **Prohibited**; each change is saved at once.",
+                "Rename categories and add your own in a kid's **Screen Time** › **Categories**. A category added "
+                    + "later starts out allowed in every policy.",
+                "Kids' phones don't use policies yet: nothing is blocked because of one."
+            ),
+            topic(
+                "Delete policy",
+                "Deletes it on every parent's phone."
             ),
         ]
     )
