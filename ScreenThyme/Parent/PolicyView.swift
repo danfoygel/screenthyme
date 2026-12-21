@@ -82,7 +82,7 @@ struct PolicyView: View {
             } header: {
                 Text("Categories")
             } footer: {
-                Text("Apple's categories, as you sort them: move an app or website to another category, and Downtime, limits, Always Allowed and Blocked treat it as that category's." + (dirty ? " Save or revert your changes first." : ""))
+                Text("Apple's categories and your own, as you sort and name them: move an app or website to another category, and Downtime, limits, Always Allowed and Blocked treat it as that category's." + (dirty ? " Save or revert your changes first." : ""))
             }
             Section {
                 ForEach(policy.groups.filter { !$0.isCategory }) { group in
