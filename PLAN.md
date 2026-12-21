@@ -177,7 +177,7 @@ Apple's Screen Time.
 | `PolicyReceipt` | `kidID`, the stored policy's `updatedAt` and when it arrived, the answers applied (request, when); one per kid, overwritten (§15.17) |
 | `Alert` | `kidID`, `ruleID?`, `itemID?`, `at`, `title`, `body` |
 | `Rule`, `RuleSet` | a rule's `condition` (§4.6) and `enabled`; `RuleSet.<kid>` holds all of a kid's rules |
-| `Policy` | one per kid: rulesets (Downtime, limits, limit warnings, breaks, Blocked) and the one chosen, Always Allowed, Uncounted, restrictions, groups, temporary changes (§15.1, §15.15) |
+| `Policy` | one per kid: rulesets (Downtime, limits, limit warnings, breaks) and the one chosen, Always Allowed, Uncounted, Blocked, restrictions, groups, temporary changes (§15.1, §15.15) |
 | `PolicyChange` | the kid, time, parent's name, the policy before and after, `until?` (§15.7, §15.10) |
 | `TimeRequest`, `TimeGrant` | a request for more time or to always allow (item, reason, minutes, note) and its answer (`TimeGrant.<request id>`) |
 | `ExtraMinuteUse` | one more minute taken on the kid's phone (§15.5) |
@@ -506,9 +506,9 @@ the data back (§16). So ScreenThyme rebuilds the limits. Nothing usage-based st
 | Websites inside apps | an app and the websites it opens in its own browser, which follow the app's rules (§15.3) |
 | App limits | name, items (apps, websites, categories, groups) or **all apps**, minutes per day, optional per-weekday minutes |
 | Limit warnings | percentages of a limit's day, for every limit in the ruleset |
-| Blocked | items never allowed |
+| Blocked | items never allowed, whichever ruleset is in effect |
 | Groups | the parents' own categories (§15.8) |
-| Rulesets | Downtime windows, App limits and Blocked come in rulesets, one in effect each day (§15.15) |
+| Rulesets | Downtime windows, App limits, limit warnings and breaks come in rulesets, one in effect each day (§15.15) |
 | Restrictions | App Store (install, delete, in-app purchases, password, max rating), media (explicit, movie/TV ratings, books, Apple Music), web filter (unrestricted / limit adult with allow and block lists / allowed sites only), Siri, Game Center (multiplayer, friends), account and passcode locks, cellular locks, automatic date and time |
 | Temporary changes | §15.10 |
 
@@ -826,16 +826,20 @@ Breaks section; `current(at:)` copies the one in effect's into `Policy.breaks`):
 
 ### 15.15 Rulesets
 
-Downtime, limits, breaks and Blocked differ by day (school days, weekends, a trip); the rest doesn't. So a kid's
-policy holds rulesets (`Policy.ruleSets`, `PolicyRuleSet`): a name, weekdays, and its own Downtime windows, limits,
-limit warnings, breaks and Blocked. Warnings and breaks saved before rulesets had their own (the policy's, for every
-ruleset) load into each ruleset. Groups, custom categories, Always Allowed, Uncounted and Content & Privacy are the
-policy's, the same in every ruleset.
+Downtime, limits and breaks differ by day (school days, weekends, a trip); the rest doesn't. So a kid's policy holds
+rulesets (`Policy.ruleSets`, `PolicyRuleSet`): a name, weekdays, and its own Downtime windows, limits, limit warnings
+and breaks. Warnings and breaks saved before rulesets had their own (the policy's, for every ruleset) load into each
+ruleset. Groups, custom categories, Always Allowed, Uncounted, Blocked and Content & Privacy are the policy's, the same
+in every ruleset.
+- **Blocked was a ruleset's own** at first. A policy saved then loads with what any of its rulesets blocked, so nothing
+  blocked before is let through (`Policy.shareBlocked`). Each ruleset keeps a copy of the policy's Blocked, set by the
+  policy whenever either changes, for kids' phones on builds that read it from the ruleset in effect; a change to a
+  ruleset's copy alone is undone.
 - **Which is in effect:** exactly one each day (`Policy.ruleSet(on:)`): the one a parent chose for that day
   (`ruleSetChoice`), else the one whose weekdays hold it, else the first. A weekday is in one ruleset at most (saving
   one's days takes them from the others); one with no days is in effect only when chosen.
 - **Defaults:** Weekday (Monday to Friday), Weekend (Saturday, Sunday) and Travel (only when chosen), each a copy of
-  the Downtime, limits and Blocked the policy had, so nothing changes until a parent edits one
+  the Downtime, limits, warnings and breaks the policy had, so nothing changes until a parent edits one
   (`Policy.withDefaultRuleSets`). Weekday keeps the windows' and limits' ids; the others' copies get stable ids of
   their own. Ruleset ids are stable (kid + name), so parents' phones agree; a parent's phone sets them up at launch for
   kids with a policy, and a kid's first policy starts with them. Pending temporary changes get them too.
@@ -844,8 +848,8 @@ policy's, the same in every ruleset.
   change history entry. The kid's phone goes back by itself at the end, offline too. It's disabled while the screen
   has unsaved edits, which would undo it.
 - **Enforcing:** `Policy.current(at:)` (the kid's `AppGroup.loadPolicy`, parents' `FamilyData.policy(for:)`) sets the
-  policy's own Downtime, limits, limit warnings, breaks and Blocked to the ruleset in effect's, so the planner,
-  Enforcer, block page, details and screens are unchanged. Limits, warnings, breaks and Blocked are today's ruleset's.
+  policy's own Downtime, limits, limit warnings and breaks to the ruleset in effect's, so the planner, Enforcer, block
+  page, details and screens are unchanged. Limits, warnings and breaks are today's ruleset's.
   A Downtime window that started yesterday is yesterday's ruleset's (Friday's bedtime runs into Saturday morning by Weekday's), one that starts today today's: on a
   day the ruleset changes, each window is kept to the one weekday it starts. The midnight restart reconciles, as for
   temporary changes. A choice is kept a day past its end, for the Downtime that began on its last day.
@@ -853,14 +857,34 @@ policy's, the same in every ruleset.
   fields, so a kid's phone on a build from before rulesets enforces the ruleset in effect at the last save, every day.
 - **Editing:** Screen Time shows the ruleset in effect prominently (and the kid's card on Home, and the kid's Screen
   Time section), then the rulesets, then what every ruleset shares. Each ruleset has a screen of its own
-  (`RuleSetView`): its name and weekdays, Downtime, App Limits, Blocked, limit warnings and breaks. Screen Time adds one (empty
+  (`RuleSetView`): its name and weekdays, Downtime, App Limits, limit warnings and breaks. Screen Time adds one (empty
   or a copy, with new ids) and deletes one (not the last). These are draft edits of the one draft, saved with Save on
   either screen, permanent or temporary like any other.
-- **History:** a ruleset's edits are named with it ("Weekend: Changed Blocked"); setting up, adding, removing,
-  renaming, its days and choices have entries of their own. With rulesets, the policy's own Downtime, limits and
-  Blocked are only the ruleset in effect's and aren't compared. Temporary changes change rulesets back field by field.
+- **History:** a ruleset's edits are named with it ("Weekend: Changed Downtime"); setting up, adding, removing,
+  renaming, its days and choices have entries of their own. With rulesets, the policy's own Downtime and limits are
+  only the ruleset in effect's and aren't compared; Blocked is compared once, as the policy's (each ruleset's copy is
+  the same). Temporary changes change rulesets back field by field.
 - Grants and limit fires go by window and limit id, so a ruleset change mid-day starts the new ruleset's limits from
   its own budgets (the use still counts) and a grant for the old ruleset's window doesn't carry over.
+
+#### The family's lists
+
+Always Allowed, Uncounted and Blocked are set once per kid, and a family mostly wants them alike. Each kid's entries
+have ids of their own (a scanned item's identifier is its token's hash), so they compare by what they stand for
+(`FamilyEntry`): an app's bundle ID or a website's domain (a scanned item's, through its match), one of Apple's
+categories by name (its item, or the custom category for it), a group of the parents' own by name.
+- **Highlighting** (`FamilyListComparison`): a list's screen, on a parent's phone, marks in orange each entry another
+  kid's list leaves out ("Not for ‹kid›"), and lists under "Not for ‹kid›" what other kids' lists hold that this
+  kid's doesn't. A kid counts only for entries their phone has (a scanned item with a token matched to it, the group,
+  the custom category; for Uncounted, Always Allowed for them): a kid without an app isn't out of step for not listing
+  it. Entries no longer on the phone and unmatched scans aren't compared. Screen Time's rows count the differences. The
+  family is the kids with a policy, test kids only beside a test kid.
+- **Changing for everyone:** swipes on a highlighted row add it for the kids who lack it, or remove it here or for
+  all; on a "Not for" row, add it here or take it off theirs. Edit has a switch, "Also for ‹the others›", that makes
+  each tick and untick for them too. Other kids' changes are `FamilyListEdit`s beside the draft (the opposite of one
+  undoes it), made on each kid's own entry for it (`FamilyMember.applying`; skipped where their phone hasn't got it),
+  listed on Save under "Also for ‹kid›" and saved with the same choice, permanent or temporary, one policy save and
+  change history entry per kid. Revert drops them with the draft.
 
 ### 15.16 Face ID for policy changes
 

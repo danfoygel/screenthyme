@@ -64,13 +64,14 @@ struct PolicyMergeTests {
         let first = withSets.ruleSets[0], second = withSets.ruleSets[1]
         var server = withSets
         server.ruleSets[0].limits[0].minutes = 75
-        server.ruleSets[1].blocked = [roblox]
+        server.blocked = [roblox]
         var ours = withSets
         ours.ruleSets[1].downtime = []
         ours.ruleSetChoice = RuleSetChoice(ruleSet: second, days: 2, at: at(10, 0), by: "Parent", calendar: utc)
         let merged = server.merging(ours, base: withSets)
         #expect(merged.ruleSets.first { $0.id == first.id }?.limits[0].minutes == 75)
-        #expect(merged.ruleSets.first { $0.id == second.id }?.blocked == [roblox])
+        #expect(merged.blocked == [roblox])
+        #expect(merged.ruleSets.allSatisfy { $0.blocked == [roblox] })
         #expect(merged.ruleSets.first { $0.id == second.id }?.downtime.isEmpty == true)
         #expect(merged.ruleSetChoice?.ruleSetID == second.id)
     }

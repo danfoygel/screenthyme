@@ -76,7 +76,7 @@ struct RuleSetTests {
     @Test func aChosenRulesetIsInEffectForItsDays() {
         var policy = legacy.withDefaultRuleSets()
         let travel = policy.ruleSets[2]
-        policy.editRuleSet(travel.id) { $0.limits = []; $0.blocked = [] }
+        policy.editRuleSet(travel.id) { $0.limits = [] }
         policy.ruleSetChoice = RuleSetChoice(ruleSet: travel, days: 3, at: day(-1, 15), by: "Mom", calendar: utc)
         #expect(policy.choice(on: day(-1), calendar: utc) != nil)
         for offset in -1...1 {
@@ -116,14 +116,48 @@ struct RuleSetTests {
         #expect(downtimeOn(policy, at: day(2, 22)) == ["Bedtime"])
     }
 
+    @Test func blockedIsTheKidsInEveryRuleset() {
+        var policy = legacy.withDefaultRuleSets()
+        policy.blocked.insert(youtube)
+        #expect(policy.ruleSets.allSatisfy { $0.blocked == [roblox, youtube] })
+        // A ruleset's copy follows the policy's: it can't be set apart.
+        policy.editRuleSet(policy.ruleSets[2].id) { $0.blocked = [] }
+        #expect(policy.ruleSets[2].blocked == [roblox, youtube])
+        let copy = policy.ruleSets[0].copy(name: "Summer")
+        policy.save(copy)
+        #expect(policy.ruleSets.allSatisfy { $0.blocked == [roblox, youtube] })
+        // Every day, whichever ruleset is in effect, and a chosen one.
+        policy.ruleSetChoice = RuleSetChoice(ruleSet: policy.ruleSets[2], days: 1, at: day(4), by: "Mom", calendar: utc)
+        for offset in 0..<7 { #expect(policy.current(at: day(offset), calendar: utc).blocked == [roblox, youtube]) }
+    }
+
+    @Test func rulesetsThatBlockedApartBlockWhatAnyBlocked() throws {
+        // Saved when each ruleset had its own Blocked: the policy's was the ruleset in effect's then.
+        let json = try JSONEncoder().encode(legacy.withDefaultRuleSets())
+        var object = try #require(try JSONSerialization.jsonObject(with: json) as? [String: Any])
+        var sets = try #require(object["ruleSets"] as? [[String: Any]])
+        sets[1]["blocked"] = [roblox.uuidString, youtube.uuidString]
+        sets[2]["blocked"] = [String]()
+        object["ruleSets"] = sets
+        object["blocked"] = [roblox.uuidString]
+        let loaded = try JSONDecoder().decode(Policy.self, from: JSONSerialization.data(withJSONObject: object))
+        #expect(loaded.blocked == [roblox, youtube])
+        #expect(loaded.ruleSets.allSatisfy { $0.blocked == [roblox, youtube] })
+        // Loading again changes nothing.
+        #expect(try JSONDecoder().decode(Policy.self, from: JSONEncoder().encode(loaded)) == loaded)
+        let made = Policy(kidID: kid, blocked: [roblox], ruleSets: [PolicyRuleSet(name: "Weekday", blocked: [youtube])])
+        #expect(made.blocked == [roblox, youtube])
+    }
+
     @Test func savedRulesAreTheRulesetsAsTheyAre() {
         var policy = legacy.withDefaultRuleSets()
-        policy.editRuleSet(policy.ruleSets[1].id) { $0.blocked = [youtube] }
+        policy.blocked = [youtube]
         // Saturday, a day the ruleset changes: in force, bedtime is kept to the day it starts.
         #expect(policy.current(at: day(0), calendar: utc).downtime.map(\.weekdays) == [[6], [7]])
         let saved = policy.saving(at: day(0), calendar: utc)
         #expect(saved.downtime == policy.ruleSets[1].downtime)
         #expect(saved.blocked == [youtube])
+        #expect(saved.ruleSets.allSatisfy { $0.blocked == [youtube] })
         #expect(saved.current(at: day(0), calendar: utc) == policy.current(at: day(0), calendar: utc))
     }
 
@@ -152,12 +186,14 @@ struct RuleSetTests {
         let policy = legacy.withDefaultRuleSets()
         let weekend = policy.ruleSets[1].id
         var after = policy.current(at: day(0), calendar: utc)
-        after.editRuleSet(weekend) { $0.limits[0].minutes = 180; $0.blocked = [] }
+        after.editRuleSet(weekend) { $0.limits[0].minutes = 180 }
+        after.blocked = []
         after.temporary.append(TemporaryChange(id: UUID(), until: day(1, 0), before: policy.current(at: day(0), calendar: utc),
                                                after: after))
         #expect(after.current(at: day(0, 20), calendar: utc).limits.map(\.minutes) == [180])
         let back = after.current(at: day(1, 0), calendar: utc)
         #expect(back.ruleSet(weekend)?.limits.map(\.minutes) == [60])
+        #expect(back.blocked == [roblox])
         #expect(back.ruleSet(weekend)?.blocked == [roblox])
         #expect(back.limits.map(\.minutes) == [60])
         #expect(back.temporary.isEmpty)
@@ -190,13 +226,14 @@ struct RuleSetTests {
         #expect(edits == [.ruleSetsSetUp(["Weekday", "Weekend", "Travel"])])
         let old = legacy.withDefaultRuleSets()
         var new = old
-        new.editRuleSet(old.ruleSets[1].id) { $0.blocked.insert(youtube) }
+        new.blocked.insert(youtube)
         new.editRuleSet(old.ruleSets[2].id) { $0.name = "Vacation" }
         new.ruleSetChoice = RuleSetChoice(ruleSet: new.ruleSets[2], days: 1, at: day(0), by: "Mom", calendar: utc)
         let name: (UUID) -> String = { $0 == youtube ? "YouTube" : "?" }
         let lines = PolicyEdit.between(old, new).map { $0.describe(calendar: utc, name: name) }
+        // Blocked is the kid's, in every ruleset: one edit, not one for each ruleset.
         #expect(lines.map(\.title) == ["Switched to \u{201C}Vacation\u{201D}", "Changed ruleset \u{201C}Vacation\u{201D}",
-                                       "Weekend: Changed Blocked"])
+                                       "Changed Blocked"])
         #expect(lines[2].details == ["Added YouTube"])
         // The ruleset in effect is no edit of its own.
         #expect(PolicyEdit.between(old.current(at: day(0), calendar: utc), old.current(at: day(2), calendar: utc)).isEmpty)

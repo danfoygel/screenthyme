@@ -1,8 +1,8 @@
 import Foundation
 
 /// What ScreenThyme enforces on one kid's phone (PLAN.md §15): Downtime, App Limits, Always Allowed (some of it
-/// Uncounted), blocked items and Content & Privacy restrictions. Downtime, limits and Blocked come in rulesets
-/// (`ruleSets`, PLAN.md §15.15), one in effect each day. Edited on parent phones and synced as one record, `Policy.<kid id>`.
+/// Uncounted), blocked items and Content & Privacy restrictions. Downtime and limits come in rulesets (`ruleSets`,
+/// PLAN.md §15.15), one in effect each day; Always Allowed, Uncounted and Blocked are the kid's, in every ruleset. Edited on parent phones and synced as one record, `Policy.<kid id>`.
 /// Items are `TrackedItem` ids (apps, websites and categories found in Apple's activity data) or `ItemGroup` ids, which
 /// stand for their items (`resolved`).
 public struct Policy: Codable, Sendable, Hashable {
@@ -21,7 +21,11 @@ public struct Policy: Codable, Sendable, Hashable {
     /// though it still shows as theirs. Always a subset of `alwaysAllowed`.
     public var uncounted: Set<UUID>
     public var limits: [AppLimit]
-    public var blocked: Set<UUID>
+    /// Never open, in every ruleset. Each ruleset keeps a copy (`PolicyRuleSet.blocked`), for builds from when Blocked
+    /// was a ruleset's own.
+    public var blocked: Set<UUID> {
+        didSet { copyBlockedToRuleSets() }
+    }
     public var restrictions: Restrictions
     /// The parents' own categories, used in Downtime, limits, Always Allowed, Uncounted and Blocked (PLAN.md §15.8).
     public var groups: [ItemGroup]
@@ -36,7 +40,9 @@ public struct Policy: Codable, Sendable, Hashable {
     public var limitWarningPercents: [Int]
     /// Downtime, limits and Blocked for some days each (PLAN.md §15.15); empty for a policy saved before rulesets, whose
     /// own `downtime`, `limits` and `blocked` are then in effect every day.
-    public var ruleSets: [PolicyRuleSet]
+    public var ruleSets: [PolicyRuleSet] {
+        didSet { copyBlockedToRuleSets() }
+    }
     /// A ruleset a parent chose for some days, over the weekdays' own.
     public var ruleSetChoice: RuleSetChoice?
     /// Apps' own websites, which follow the app's rules in every ruleset (`InAppSites`).
@@ -63,6 +69,7 @@ public struct Policy: Codable, Sendable, Hashable {
         self.ruleSets = ruleSets
         self.ruleSetChoice = ruleSetChoice
         self.inAppSites = inAppSites
+        shareBlocked()
     }
 
     /// Policies saved before a field existed still load.
@@ -92,6 +99,20 @@ public struct Policy: Codable, Sendable, Hashable {
         }
         ruleSetChoice = try container.decodeIfPresent(RuleSetChoice.self, forKey: .ruleSetChoice)
         inAppSites = try container.decodeIfPresent([InAppSite].self, forKey: .inAppSites) ?? []
+        shareBlocked()
+    }
+
+    /// Blocked for every ruleset: what any ruleset blocked, so nothing blocked before is let through (a policy saved when
+    /// each ruleset had its own, PLAN.md §15.15). Once shared, every ruleset's copy is the policy's, so this changes
+    /// nothing.
+    private mutating func shareBlocked() {
+        blocked = ruleSets.reduce(blocked) { $0.union($1.blocked) }
+        copyBlockedToRuleSets()
+    }
+
+    /// Each ruleset's copy of Blocked, for builds that read it from the ruleset in effect.
+    private mutating func copyBlockedToRuleSets() {
+        for index in ruleSets.indices where ruleSets[index].blocked != blocked { ruleSets[index].blocked = blocked }
     }
 
     /// `ids` with each group's id replaced by its items (a category's moved-in apps too).

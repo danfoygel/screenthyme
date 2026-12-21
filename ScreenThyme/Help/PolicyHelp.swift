@@ -16,15 +16,17 @@ extension ScreenHelp {
                 "**Ruleset** shows the ruleset in effect today and why: its own days, or chosen by a parent for some "
                     + "days (in orange, with who chose it).",
                 "**Rulesets** lists each one with its days and how many rules it has. Tap one for its own "
-                    + "**Downtime**, **App Limits**, **Blocked**, **Limit warnings** and **Breaks**.",
-                "Everything below them, **Categories**, **Groups**, **Always Allowed**, **Uncounted**, **Websites "
-                    + "inside apps** and **Content & Privacy**, is the same in every ruleset."
+                    + "**Downtime**, **App Limits**, **Limit warnings** and **Breaks**.",
+                "Everything below them, **Categories**, **Groups**, **Always Allowed**, **Uncounted**, **Blocked**, "
+                    + "**Websites inside apps** and **Content & Privacy**, is the same in every ruleset.",
+                "**Always Allowed**, **Uncounted** and **Blocked** say in orange how many entries aren't the same as "
+                    + "your other kids' lists."
             ),
             topic(
                 "How the rules fit together",
                 "A ruleset's **Downtime** blocks the whole phone, or only some apps, between set times. Its **App "
-                    + "Limits** block their apps for the rest of the day once they've been used that long, and its "
-                    + "**Blocked** apps never open.",
+                    + "Limits** block their apps for the rest of the day once they've been used that long. "
+                    + "**Blocked** apps never open, whichever ruleset is in effect.",
                 "**Always Allowed** apps work during Downtime and breaks and don't count toward limits. ScreenThyme "
                     + "and Phone always work.",
                 "**Uncounted** apps, chosen from Always Allowed, are also left out of the day's total.",
@@ -37,6 +39,8 @@ extension ScreenHelp {
                 "Saving changes",
                 "Your edits, here and on a ruleset's screen, wait until you tap **Save** on either, which asks "
                     + "whether they're permanent or for some days. **Revert** throws them away.",
+                "Changes you made for your other kids from Always Allowed, Uncounted or Blocked wait too, and are "
+                    + "saved with the same choice, each in that kid's own change history.",
                 "Saving asks for Face ID, so no one else can change the rules on your phone. Once it matches, more "
                     + "changes, approvals and unlocks don't ask again until you leave ScreenThyme or your phone locks.",
                 "Saved changes go to iCloud, and your kid's phone picks them up at its next check-in, usually within "
@@ -72,6 +76,12 @@ extension ScreenHelp {
                 "What changes back",
                 "Only what this save changed goes back. Anything changed again before then stays as it was changed.",
                 "Until then, the change is listed under **Temporary changes** on the Screen Time screen."
+            ),
+            topic(
+                "Other kids",
+                "**Also for** lists what you changed for your other kids from Always Allowed, Uncounted or Blocked. "
+                    + "They're saved with the same choice, permanent or temporary, each in that kid's own change "
+                    + "history."
             ),
             topic(
                 "Face ID",
@@ -235,6 +245,9 @@ extension ScreenHelp {
                     "Good to know",
                     "A category covers all its apps, including ones installed later.",
                     "For **Uncounted**, only Always Allowed apps can be chosen.",
+                    "For **Always Allowed**, **Uncounted** and **Blocked**, turn on **Also for** at the top to make "
+                        + "each tick and untick for your other kids too, where their phone has it (for Uncounted, "
+                        + "where it's Always Allowed for them).",
                     "With nothing listed, open ScreenThyme on your kid's phone and scan apps under Apps for Screen "
                         + "Time."
                 ),
@@ -321,18 +334,18 @@ extension ScreenHelp {
 
     static let ruleSet = ScreenHelp(
         "Ruleset",
-        summary: "One ruleset's own rules: its Downtime, App Limits, Blocked apps, limit warnings and breaks, in "
-            + "effect on its days or when you switch to it.",
+        summary: "One ruleset's own rules: its Downtime, App Limits, limit warnings and breaks, in effect on its "
+            + "days or when you switch to it.",
         [
             topic(
                 "What you see",
                 "**Name and days** says which weekdays the ruleset is for, and whether it's in effect today. Tap it "
                     + "to rename the ruleset or change its days.",
-                "**Downtime**, **App Limits** and **Blocked** are this ruleset's own. A limit can show extra time a "
-                    + "parent gave today, when your kid asked for more, and how much of it your kid approved for "
-                    + "themselves when no parent answered.",
-                "Groups, Always Allowed, Uncounted, Categories and Content & Privacy are on the Screen Time screen, "
-                    + "the same in every ruleset."
+                "**Downtime** and **App Limits** are this ruleset's own. A limit can show extra time a parent gave "
+                    + "today, when your kid asked for more, and how much of it your kid approved for themselves when "
+                    + "no parent answered.",
+                "Groups, Always Allowed, Uncounted, Blocked, Categories and Content & Privacy are on the Screen Time "
+                    + "screen, the same in every ruleset."
             ),
             topic(
                 "Limit warnings",
