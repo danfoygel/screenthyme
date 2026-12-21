@@ -23,9 +23,10 @@ struct SettingsSummaryTests {
         #expect(more.summary == "2 Downtime · 2 limits · 2 blocked · 2 warnings")
     }
 
-    @Test func breaksShowLast() {
-        #expect(Policy(kidID: UUID(), limits: [games], breaks: BreakRule()).summary == "1 limit · breaks")
-        #expect(Policy(kidID: UUID(), breaks: BreakRule(enabled: false)).summary == "No rules")
+    /// Breaks come from family policies' utilization now: a kid's retired break rule isn't one of their rules.
+    @Test func retiredBreaksDontShow() {
+        #expect(Policy(kidID: UUID(), limits: [games], breaks: BreakRule()).summary == "1 limit")
+        #expect(Policy(kidID: UUID(), breaks: BreakRule()).summary == "No rules")
     }
 
     @Test func aPolicyTurnedOffIsNotEnforced() {

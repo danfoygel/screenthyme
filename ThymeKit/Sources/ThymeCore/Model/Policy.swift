@@ -25,7 +25,8 @@ public struct Policy: Codable, Sendable, Hashable {
     public var groups: [ItemGroup]
     /// Saves made for some days only, each changing back at its end (`current(at:)`, PLAN.md §15.10).
     public var temporary: [TemporaryChange]
-    /// Mandatory breaks (PLAN.md §15.13); nil when never set up.
+    /// Retired mandatory breaks (PLAN.md §15.13), replaced by family policies' utilization: no longer enforced or
+    /// edited, kept so old saves and their change history still read.
     public var breaks: BreakRule?
     /// Percentages of a limit's day at which the kid's phone posts a notification (`LimitWarning`), for every limit.
     public var limitWarningPercents: [Int]
@@ -303,9 +304,9 @@ public struct ItemGroup: Codable, Sendable, Hashable, Identifiable {
     public var members: Set<UUID> { items.union(moved) }
 }
 
-/// A break the kid must take after a stretch of use (PLAN.md §15.13): after `useMinutes` of use with no rest of
-/// `breakMinutes`, everything but Always Allowed is blocked for `breakMinutes` of the clock. Use is counted as all-apps
-/// limits count it: Always Allowed, ScreenThyme and Phone don't count.
+/// A break the kid had to take after a stretch of use (PLAN.md §15.13): after `useMinutes` of use with no rest of
+/// `breakMinutes`, everything but Always Allowed was blocked for `breakMinutes`. Retired: family policies' utilization
+/// (`Utilization`) gives breaks now. Kept for old saves and their change history.
 public struct BreakRule: Codable, Sendable, Hashable {
     public var enabled: Bool
     public var useMinutes: Int
@@ -438,7 +439,7 @@ public enum BlockReason: Codable, Sendable, Hashable {
     case downtime(UUID)
     case limit(UUID)
     case blocked
-    /// A mandatory break (`BreakRule`).
+    /// A break (`BreakTracker`, from the utilization in effect).
     case breakTime
     /// Not a block: the kid asks for the app to be Always Allowed. Approving it changes the policy
     /// (`Policy.applying`); the grant lets nothing through by itself.
@@ -664,13 +665,13 @@ public struct LimitReached: Codable, Sendable, Hashable, Identifiable {
 }
 
 extension Policy {
-    /// The rules in one line, for a kid's row on a parent's Settings: "1 Downtime · 2 limits · 3 blocked · 2 warnings ·
-    /// breaks", "No rules", or "Not enforced" when the policy is off.
+    /// The rules in one line, for a kid's row on a parent's Settings: "1 Downtime · 2 limits · 3 blocked · 2 warnings",
+    /// "No rules", or "Not enforced" when the policy is off.
     public var summary: String {
         guard enabled else { return "Not enforced" }
         let parts = [(downtime.count, "Downtime", "Downtime"), (limits.count, "limit", "limits"),
                      (blocked.count, "blocked", "blocked"), (limitWarningPercents.count, "warning", "warnings")]
-            .filter { $0.0 > 0 }.map { "\($0.0) \($0.0 == 1 ? $0.1 : $0.2)" } + (breaks?.enabled == true ? ["breaks"] : [])
+            .filter { $0.0 > 0 }.map { "\($0.0) \($0.0 == 1 ? $0.1 : $0.2)" }
         return parts.isEmpty ? "No rules" : parts.joined(separator: " · ")
     }
 }

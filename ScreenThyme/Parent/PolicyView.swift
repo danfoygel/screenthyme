@@ -3,7 +3,7 @@ import SwiftUI
 import ThymeCore
 
 /// ScreenThyme's replacement for Apple's Screen Time settings for one kid (PLAN.md §15): Downtime, App Limits, limit
-/// warnings and breaks, categories, groups, Always Allowed, Uncounted, Blocked and Content & Privacy. Edits a draft; Save asks whether it's
+/// warnings, categories, groups, Always Allowed, Uncounted, Blocked and Content & Privacy. Edits a draft; Save asks whether it's
 /// for good or for some days (PLAN.md §15.10), then sends it to the kid's phone. The three lists show where they differ
 /// from the other kids', whose lists can change too (`familyEdits`, saved with the draft).
 struct PolicyView: View {
@@ -115,21 +115,6 @@ struct PolicyView: View {
             Text("Limit warnings")
         } footer: {
             Text("A notification on \(kid.displayName)'s phone once that much of a limit's time is used today, for each limit. Each comes once a day; more time starts them over.")
-        }
-        Section {
-            let rule = policy.breaks ?? BreakRule(enabled: false)
-            let breaks = Binding(get: { rule }, set: { rule in update(draft ?? policy) { $0.breaks = rule } })
-            Toggle("Take breaks", isOn: breaks.enabled)
-            if rule.enabled {
-                MinutesStepper("After \(Format.minutes(rule.useMinutes)) of use", minutes: breaks.useMinutes,
-                               range: 5...240)
-                MinutesStepper("A break of \(Format.minutes(rule.breakMinutes))", minutes: breaks.breakMinutes,
-                               range: 5...120)
-            }
-        } header: {
-            Text("Breaks")
-        } footer: {
-            Text("After that much use with no rest as long as the break, everything but Always Allowed apps is blocked for the break. A shorter pause doesn't start the count over. Always Allowed apps, ScreenThyme and Phone don't count. \(kid.displayName) can ask for more time or take one more minute, as in Downtime.")
         }
             let reverts = stored.reverts(through: .distantFuture).filter { !$0.edits.isEmpty }
             if !reverts.isEmpty {

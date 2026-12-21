@@ -1,8 +1,9 @@
 import Foundation
 
 /// A named policy for the whole family, not one kid's (that's `Policy`): a setting for each category, Apple's and the
-/// family's own, like Games prohibited and Social allowed (PLAN.md, "Family policies"). Every kid can be given one;
-/// none is applied to a kid yet. Edited on parents' phones and synced as one record each, `FamilyPolicy.<id>`.
+/// family's own, like Games prohibited and Social allowed (PLAN.md, "Family policies"), and how much of the time the
+/// phone may be used (`utilization`). Every kid can be given one; of a kid's policy in effect, only its utilization is
+/// enforced yet. Edited on parents' phones and synced as one record each, `FamilyPolicy.<id>`.
 public struct FamilyPolicy: Codable, Sendable, Hashable, Identifiable {
     public enum Setting: String, Codable, Sendable, CaseIterable {
         case allowed
@@ -24,21 +25,24 @@ public struct FamilyPolicy: Codable, Sendable, Hashable, Identifiable {
     /// Category key (Apple's name, or a family category's key: `ItemGroup.category`, which renaming keeps) → its
     /// setting. A category not here has `defaultSetting`.
     public var settings: [String: Setting]
+    /// How much of the time the phone may be used, enforced with breaks on the kid's phone (`BreakTracker`).
+    public var utilization: Utilization
     public var updatedAt: Date
     /// When a parent deleted it. Kept as a record rather than deleted from iCloud, so a deletion made offline goes out
     /// later like any save, and an edit and a deletion on two phones end as the later of the two.
     public var deletedAt: Date?
 
-    public init(id: UUID = UUID(), name: String, settings: [String: Setting] = [:], updatedAt: Date = Date(),
-                deletedAt: Date? = nil) {
+    public init(id: UUID = UUID(), name: String, settings: [String: Setting] = [:],
+                utilization: Utilization = .unlimited, updatedAt: Date = Date(), deletedAt: Date? = nil) {
         self.id = id
         self.name = name
         self.settings = settings
+        self.utilization = utilization
         self.updatedAt = updatedAt
         self.deletedAt = deletedAt
     }
 
-    private enum CodingKeys: String, CodingKey { case id, name, settings, updatedAt, deletedAt }
+    private enum CodingKeys: String, CodingKey { case id, name, settings, utilization, updatedAt, deletedAt }
 
     /// A setting a later build added is left out, so the rest of the policy still loads.
     public init(from decoder: any Decoder) throws {
@@ -47,6 +51,7 @@ public struct FamilyPolicy: Codable, Sendable, Hashable, Identifiable {
         name = try container.decode(String.self, forKey: .name)
         let raw = try container.decodeIfPresent([String: String].self, forKey: .settings) ?? [:]
         settings = raw.compactMapValues(Setting.init(rawValue:))
+        utilization = (try? container.decodeIfPresent(Utilization.self, forKey: .utilization)) ?? .unlimited
         updatedAt = try container.decode(Date.self, forKey: .updatedAt)
         deletedAt = try container.decodeIfPresent(Date.self, forKey: .deletedAt)
     }
@@ -61,6 +66,14 @@ public struct FamilyPolicy: Codable, Sendable, Hashable, Identifiable {
     public func setting(_ category: String, to setting: Setting, at now: Date = Date()) -> FamilyPolicy {
         var copy = self
         copy.settings[category] = setting
+        copy.updatedAt = now
+        return copy
+    }
+
+    /// With `utilization`, saved at `now`.
+    public func setting(utilization: Utilization, at now: Date = Date()) -> FamilyPolicy {
+        var copy = self
+        copy.utilization = utilization
         copy.updatedAt = now
         return copy
     }
@@ -96,10 +109,11 @@ public struct FamilyPolicy: Codable, Sendable, Hashable, Identifiable {
     /// This policy, the one in iCloud, with another phone's save made on top of it: that phone started from `base` (nil
     /// for a policy it added) and saved `ours`. The name and each category `ours` changed from `base` take its value;
     /// everything else keeps this one's, so two parents editing one policy close together keep both edits, and the
-    /// later save wins where both changed the same thing. A deletion on either phone stands.
+    /// later save wins where both changed the same thing. So does the utilization. A deletion on either phone stands.
     public func merging(_ ours: FamilyPolicy, base: FamilyPolicy?) -> FamilyPolicy {
         var policy = self
         if ours.name != base?.name { policy.name = ours.name }
+        if ours.utilization != base?.utilization ?? .unlimited { policy.utilization = ours.utilization }
         // Settings are only ever set, never cleared, so what `ours` changed is what it holds unlike `base`.
         for (key, setting) in ours.settings where setting != base?.settings[key] { policy.settings[key] = setting }
         if policy.deletedAt == nil, let deleted = ours.deletedAt { policy.deletedAt = deleted }
@@ -174,5 +188,65 @@ public struct FamilyPolicies: Sendable, Hashable {
             let order = family.name(of: $0).localizedCaseInsensitiveCompare(family.name(of: $1))
             return order == .orderedSame ? $0 < $1 : order == .orderedAscending
         }
+    }
+}
+
+/// How much of the time a kid's phone may be used (PLAN.md "Utilization"): at most `percent` of any `windowMinutes` of
+/// the clock, a rolling window. At 75% of an hour, 45 minutes of use in a row means a 15-minute break; 30 minutes, a
+/// 10-minute rest and 15 more mean a 5-minute break, as the hour before then holds 15 minutes of rest. 100% is no limit.
+/// Use is counted as all-apps limits count it: Always Allowed, ScreenThyme and Phone don't count.
+public struct Utilization: Codable, Sendable, Hashable {
+    public var percent: Int
+    public var windowMinutes: Int
+
+    public init(percent: Int = 100, windowMinutes: Int = 60) {
+        self.percent = percent
+        self.windowMinutes = windowMinutes
+    }
+
+    public static let unlimited = Utilization()
+    /// The choices parents have.
+    public static let percents = Array(stride(from: 5, through: 100, by: 5))
+    public static let windows = [15, 30, 60, 90, 120, 180, 240]
+
+    /// Less than all of the time: there are breaks.
+    public var isLimited: Bool { percent < 100 && windowMinutes > 0 }
+
+    /// The most use any window may hold.
+    public var budgetSeconds: Double { Double(windowMinutes * 60 * max(0, percent)) / 100 }
+
+    /// "75% of each hour", "50% of every 2 hours", or "No limit".
+    public var summary: String {
+        guard isLimited else { return "No limit" }
+        return "\(percent)% of " + (windowMinutes == 60 ? "each hour" : "every \(Self.windowName(windowMinutes))")
+    }
+
+    /// "45 min of use, then a 15 min break": what using the phone without a rest comes to.
+    public var example: String {
+        "\(Self.duration(budgetSeconds)) of use, then a \(Self.duration(Double(windowMinutes) * 60 - budgetSeconds)) break"
+    }
+
+    /// A window's length: "15 min", "1 hour", "90 min", "2 hours".
+    public static func windowName(_ minutes: Int) -> String {
+        guard minutes % 60 == 0 else { return "\(minutes) min" }
+        return minutes == 60 ? "1 hour" : "\(minutes / 60) hours"
+    }
+
+    /// "45 min", "1 h 30 min", "2 min 15 s", "45 s".
+    public static func duration(_ seconds: Double) -> String {
+        let total = Int(seconds.rounded())
+        let (hours, minutes, rest) = (total / 3600, total % 3600 / 60, total % 60)
+        if hours > 0 { return minutes == 0 ? "\(hours) h" : "\(hours) h \(minutes) min" }
+        if minutes == 0 { return "\(rest) s" }
+        return rest == 0 ? "\(minutes) min" : "\(minutes) min \(rest) s"
+    }
+}
+
+extension ModeNow {
+    /// The utilization of the family policy that applies now (`policy`) when it limits use; nil for none, a deleted or
+    /// unknown one, or 100%.
+    public func utilization(policies: [UUID: FamilyPolicy]) -> Utilization? {
+        guard let id = policy, let family = policies[id], !family.isDeleted, family.utilization.isLimited else { return nil }
+        return family.utilization
     }
 }

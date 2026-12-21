@@ -8,7 +8,7 @@ import ThymeCore
 /// and for running approvals, which a parent may end early.
 /// A parent's change reaches a phone in use within about a minute. The family's places (`FamilyPlaces`) come the same
 /// way, for the app to fence (`PlaceWatcher`), and so do the names parents gave apps (`AppNames`), for the kid's
-/// screens, alerts and the block page.
+/// screens, alerts and the block page; and the family policies the kid's schedule uses, for their utilization.
 enum KidSync {
     static let interval: TimeInterval = 45
 
@@ -29,7 +29,10 @@ enum KidSync {
         let namesID = id(AppNames.recordType, AppNames.fixedID)
         var ids = open.map { id(TimeGrant.recordType, $0.id) }
         // A parent may end or change a running approval: the same record, with its end or new minutes.
-        if due { ids += [ruleSetID, policyID, placesID, namesID] + runningGrants(now: now).map { id(TimeGrant.recordType, $0) } }
+        if due {
+            ids += [ruleSetID, policyID, placesID, namesID] + runningGrants(now: now).map { id(TimeGrant.recordType, $0) }
+                + familyPolicyIDs().map { id(FamilyPolicy.recordType, $0) }
+        }
         do {
             let results = try await store.database.records(for: ids)
             for (recordID, result) in results {
@@ -45,6 +48,8 @@ enum KidSync {
                         saveFamilyPlaces(places)
                     } else if let names = AppNames.decode(record) {
                         saveAppNames(names)
+                    } else if let family = FamilyPolicy.decode(record) {
+                        saveFamilyPolicies([family])
                     }
                 case let .failure(error as CKError) where error.code == .unknownItem:
                     // No RuleSet yet: keep what we have. No Policy: nothing to enforce. No grant: still waiting.
@@ -158,6 +163,34 @@ enum KidSync {
             guard names.updatedAt > (AppGroup.appNames()?.updatedAt ?? .distantPast) else { return }
             AppGroup.save(names, to: AppGroup.appNamesURL)
         }
+    }
+
+    /// The family policies the stored policy's schedule uses: Default's and every mode's, so a mode starting finds its
+    /// policy here without the internet.
+    static func familyPolicyIDs() -> Set<UUID> {
+        guard let schedule = AppGroup.loadPolicy()?.schedule else { return [] }
+        return Set(schedule.modes.compactMap(\.policy) + [schedule.defaultPolicy].compactMap { $0 })
+    }
+
+    /// Stores the newer copy of each family policy the schedule uses, dropping the ones it no longer uses, and
+    /// enforces them when their utilization changed.
+    static func saveFamilyPolicies(_ policies: [FamilyPolicy]) {
+        let changed = AppGroup.withLock("family-policies") { () -> Bool in
+            let stored = AppGroup.familyPolicies()
+            var merged = FamilyPolicies(stored)
+            merged.merge(policies)
+            let used = familyPolicyIDs()
+            let kept = merged.all.filter { used.contains($0.key) }
+            guard kept != stored else { return false }
+            AppGroup.save(kept.values.sorted { $0.id.uuidString < $1.id.uuidString }, to: AppGroup.familyPoliciesURL)
+            return kept.mapValues(\.utilization) != stored.mapValues(\.utilization)
+                || kept.mapValues(\.isDeleted) != stored.mapValues(\.isDeleted)
+        }
+        guard changed else { return }
+        let limited = policies.filter { $0.utilization.isLimited && !$0.isDeleted }
+            .map { "\($0.utilization.percent)% of \($0.utilization.windowMinutes) min" }
+        try? AppGroup.journal.append(.note("family policies updated: \(limited.isEmpty ? "no utilization" : limited.joined(separator: ", "))"))
+        Enforcer.reconcile()
     }
 
     /// Stores a newer policy and enforces it.
