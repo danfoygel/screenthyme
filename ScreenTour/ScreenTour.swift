@@ -440,6 +440,10 @@ final class ScreenTour: XCTestCase {
             snap("p-familyPolicies")
             back()
         }
+        if tap("Categories") {
+            snap("p-customCategories")
+            back()
+        }
         tap("You")
         snap("p-myPhone")
         tap("Permissions")

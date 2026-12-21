@@ -13,7 +13,7 @@ extension ScreenHelp {
         [
             topic(
                 "What you see",
-                "**Downtime**, **App Limits**, **Limit warnings** and **Breaks**, then **Categories**, **Lists** "
+                "**Downtime**, **App Limits**, **Limit warnings** and **Breaks**, then **Lists** "
                     + "(**Always Allowed**, **Uncounted**, **Blocked**, **Websites inside apps** and the lists you "
                     + "add) and **Content & Privacy**.",
                 "**Always Allowed**, **Uncounted** and **Blocked** say in orange how many entries aren't the same as "
@@ -52,8 +52,7 @@ extension ScreenHelp {
                 "Saved changes go to iCloud, and your kid's phone picks them up at its next check-in, usually within "
                     + "a minute or two of use; sooner when your phones are near each other with ScreenThyme open.",
                 "Temporary changes are listed under **Temporary changes** until they change back by themselves at "
-                    + "midnight. **Change history** lists every change and who made it.",
-                "**Categories** saves at once, so it's off while you have unsaved edits."
+                    + "midnight. **Change history** lists every change and who made it."
             ),
             topic(
                 "Good to know",
@@ -233,8 +232,8 @@ extension ScreenHelp {
                     "What you see",
                     "Only what's on your kid's phone is listed: the apps, websites and categories ScreenThyme found "
                         + "there.",
-                    "**Categories** are Apple's, or your own sorting of them once you've set up Categories on the "
-                        + "Screen Time screen. **Lists** are the ones you added under Lists there.",
+                    "**Categories** are Apple's, or the family's own sorting of them from **Settings** › "
+                        + "**Categories**. **Lists** are the ones you added under Lists on the Screen Time screen.",
                     "**Not matched yet** holds apps ScreenThyme can't search or sort by name yet. They get a name the "
                         + "first time they're used for a minute."
                 ),

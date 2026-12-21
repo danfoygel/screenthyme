@@ -168,6 +168,25 @@ extension Policy {
     }
 }
 
+extension Policy {
+    /// The policy with `current`'s custom categories (names, the family's own, and the apps and websites moved between
+    /// them) in place of its own, and its own other groups and rules. For a draft of the Screen Time screen, which
+    /// doesn't edit categories, against the saved policy: Settings › Categories saves at once, while the draft is open
+    /// too, and a draft saved whole would undo that. A category gone from `current` (removed) leaves the rules too.
+    /// Groups keep `current`'s order, so a draft with no edits of its own equals `current`.
+    public func keepingCategories(of current: Policy) -> Policy {
+        var policy = self
+        let kept = Set(current.groups.filter(\.isCategory).map(\.id))
+        for group in groups where group.isCategory && !kept.contains(group.id) { policy.removeGroup(group.id) }
+        let own = Dictionary(policy.groups.filter { !$0.isCategory }.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
+        var merged = current.groups.compactMap { group in group.isCategory ? group : own[group.id] }
+        let listed = Set(merged.map(\.id))
+        merged += policy.groups.filter { !$0.isCategory && !listed.contains($0.id) }
+        policy.groups = merged
+        return policy
+    }
+}
+
 /// The family's moves (PLAN.md §15.14): which custom category an app or website is in, by bundle ID or domain, the same
 /// for every kid. Each kid's policy holds its own copy (`ItemGroup.moved`, what its phone enforces); a parent's move
 /// goes to every kid's policy (`Policy.withFamilyMoves`), and kids who see the app later get it at set-up.

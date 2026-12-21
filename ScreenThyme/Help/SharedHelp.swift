@@ -70,7 +70,7 @@ extension ScreenHelp {
             topic(
                 "Good to know",
                 "Apple puts each app and website in one category, mostly by its App Store category. Parents can "
-                    + "move one to another, rename categories and add their own in Screen Time › Categories.",
+                    + "move one to another, rename categories and add their own in Settings › Categories.",
                 "Apps parents hid from lists aren't shown, but their time is in their category's.",
                 "Time a browser spent on a website counts as that website's, not the browser's."
             ),
