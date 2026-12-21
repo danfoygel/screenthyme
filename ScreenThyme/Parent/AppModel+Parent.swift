@@ -424,10 +424,12 @@ extension AppModel {
     /// more time and every kind of answer, today, on the kid's first limit (or a new "Games" limit);
     /// `-addTestCategories <kid name>`: Apple's category items for the kid's apps, with their custom categories;
     /// `-addTestPolicyChanges <kid name>`: change history, one entry changing only a ruleset. Any of them together.
-    /// Only for a test kid, and only on this phone: nothing is saved to iCloud or sent nearby, so no kid's phone ever
-    /// gets a made-up approval. Stable ids, so a second launch replaces them instead of adding more. Says nothing when
-    /// it works: an alert would cover the screen being shot.
+    /// Simulator builds only, and only for a test kid: the records go into this phone's mirror and nowhere else. A
+    /// real phone's mirror would keep them, and later send a test kid's phone the made-up approvals nearby, or save the
+    /// sample policy to iCloud with the next edit, so device builds leave this out. Stable ids, so a second launch
+    /// replaces them instead of adding more. Says nothing when it works: an alert would cover the screen being shot.
     func handleSampleDataArguments(now: Date = Date()) {
+        #if targetEnvironment(simulator)
         let arguments = ProcessInfo.processInfo.arguments
         var batch = IngestBatch()
         var refused: [String] = []
@@ -461,6 +463,7 @@ extension AppModel {
         if !refused.isEmpty {
             message = "No sample data for \(refused.joined(separator: ", ")): only for a test kid."
         }
+        #endif
     }
 
     func delete(_ rule: Rule) async {
