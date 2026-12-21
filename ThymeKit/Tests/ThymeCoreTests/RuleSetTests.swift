@@ -149,6 +149,24 @@ struct RuleSetTests {
         #expect(made.blocked == [roblox, youtube])
     }
 
+    @Test func aTemporaryBlockChangesBackEverywhere() {
+        let policy = legacy.withDefaultRuleSets()
+        var after = policy.current(at: day(0), calendar: utc)
+        after.blocked.insert(youtube)
+        after.temporary.append(TemporaryChange(id: UUID(), until: day(1, 0), before: policy.current(at: day(0), calendar: utc),
+                                               after: after))
+        #expect(after.current(at: day(0, 20), calendar: utc).blocked == [roblox, youtube])
+        let back = after.current(at: day(1, 0), calendar: utc)
+        #expect(back.blocked == [roblox])
+        #expect(back.ruleSets.allSatisfy { $0.blocked == [roblox] })
+        #expect(back.temporary.isEmpty)
+        // Changed back by hand before then: nothing left to change back.
+        var undone = after
+        undone.blocked.remove(youtube)
+        undone.dropSpentTemporaryChanges()
+        #expect(undone.temporary.isEmpty)
+    }
+
     @Test func savedRulesAreTheRulesetsAsTheyAre() {
         var policy = legacy.withDefaultRuleSets()
         policy.blocked = [youtube]

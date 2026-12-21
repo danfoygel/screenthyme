@@ -120,6 +120,54 @@ struct FamilyListsTests {
         #expect(off?.uncounted == [])
     }
 
+    @Test func groupsMatchByNameWhateverTheyHold() throws {
+        // Each kid's "Games" is that kid's own: an edit adds Ben's group, with Ben's apps, not Anna's.
+        let annaGames = ItemGroup(name: "Games", items: [token(anna, "com.roblox")])
+        let benGames = ItemGroup(name: "Games", items: [token(ben, "com.minecraft")])
+        let annaMember = FamilyMember(policy: Policy(kidID: anna.id, blocked: [annaGames.id], groups: [annaGames]),
+                                      items: phone(anna, ["com.roblox"]))
+        let benMember = FamilyMember(policy: Policy(kidID: ben.id, groups: [benGames]), items: phone(ben, ["com.minecraft"]))
+        let entry = try #require(annaMember.entry(of: annaGames.id))
+        let added = benMember.applying(FamilyListEdit(kidID: ben.id, list: .blocked, entry: entry, adding: true))
+        #expect(added?.blocked == [benGames.id])
+        #expect(added?.groups == [benGames])
+        // A kid without a group of that name gets nothing.
+        let cleoMember = FamilyMember(policy: Policy(kidID: cleo.id), items: phone(cleo, ["com.roblox"]))
+        #expect(cleoMember.applying(FamilyListEdit(kidID: cleo.id, list: .blocked, entry: entry, adding: true)) == nil)
+    }
+
+    @Test func anAppScannedTwiceIsOneEntry() {
+        var items = phone(ben, ["com.roblox"])
+        let data = TrackedItem.id(kid: ben.id, kind: .app, identifier: "com.roblox")
+        var again = TrackedItem(kidID: ben.id, kind: .app, identifier: TrackedItem.scannedPrefix + "roblox-again",
+                                tokenData: Data([9]), firstSeen: dayStart)
+        again.match = data
+        items[again.id] = again
+        let both = Policy(kidID: ben.id, blocked: [token(ben, "com.roblox"), again.id])
+        let benMember = FamilyMember(policy: both, items: items)
+        let roblox = FamilyEntry.item(.app, "com.roblox")
+        #expect(benMember.ids(of: roblox, in: .blocked) == [token(ben, "com.roblox"), again.id])
+        // Removing takes both; adding what's there changes nothing; a comparison counts it once.
+        #expect(benMember.applying(FamilyListEdit(kidID: ben.id, list: .blocked, entry: roblox, adding: false))?.blocked == [])
+        #expect(benMember.applying(FamilyListEdit(kidID: ben.id, list: .blocked, entry: roblox, adding: true)) == both)
+        let annaMember = FamilyMember(policy: Policy(kidID: anna.id), items: phone(anna, ["com.roblox"]))
+        #expect(FamilyListComparison(.blocked, kid: annaMember, others: [benMember]).onlyIn
+                == [token(anna, "com.roblox"): [ben.id]])
+        // Only one is added where neither is listed: the one already listed first, else the same one each time.
+        let none = FamilyMember(policy: Policy(kidID: ben.id), items: items)
+        #expect(none.applying(FamilyListEdit(kidID: ben.id, list: .blocked, entry: roblox, adding: true))?.blocked.count == 1)
+    }
+
+    @Test func removingAnAppLeavesTheGroupThatHoldsIt() {
+        // Ben blocks Roblox through his "Games" group: removing Roblox for everyone removes only what lists Roblox
+        // itself, so Ben's group still blocks it, and the Save sheet shows no change for Ben.
+        let games = ItemGroup(name: "Games", items: [token(ben, "com.roblox")])
+        let policy = Policy(kidID: ben.id, blocked: [games.id], groups: [games])
+        let benMember = FamilyMember(policy: policy, items: phone(ben, ["com.roblox"]))
+        let roblox = FamilyEntry.item(.app, "com.roblox")
+        #expect(benMember.applying(FamilyListEdit(kidID: ben.id, list: .blocked, entry: roblox, adding: false)) == policy)
+    }
+
     @Test func theOppositeEditUndoesTheFirst() {
         let youtube = FamilyEntry.item(.app, "com.google.ios.youtube")
         let add = FamilyListEdit(kidID: ben.id, list: .blocked, entry: youtube, adding: true)

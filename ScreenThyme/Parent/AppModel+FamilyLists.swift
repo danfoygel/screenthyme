@@ -24,11 +24,18 @@ extension AppModel {
             .map { ($0.kid, $0.member.policy) }
     }
 
-    /// Saves what `edits` change for the other kids, each with its own change history entry; with `until`, for some days
-    /// as the kid's own save. False when nothing was saved (no Face ID match).
+    /// Saves what `edits` change for the other kids, after the kid's own save, each with its own change history entry;
+    /// with `until`, for some days as the kid's own save. False when a save didn't happen (no Face ID match, a full
+    /// fetch under way): the kids left are named, and the edits stay, so Save again saves only what isn't saved yet
+    /// (they're made again on each kid's stored policy).
     func saveFamilyEdits(_ edits: [FamilyListEdit], besides kid: Kid, until: Date?) async -> Bool {
-        for change in familyChanges(besides: kid, edits: edits) {
-            guard await save(change.policy, until: until) else { return false }
+        let changes = familyChanges(besides: kid, edits: edits)
+        for (index, change) in changes.enumerated() {
+            guard await save(change.policy, until: until) else {
+                let left = ListFormatter.localizedString(byJoining: changes[index...].map(\.kid.displayName))
+                message = "Not saved for \(left). Tap Save again to save it for them."
+                return false
+            }
         }
         return true
     }
