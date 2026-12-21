@@ -332,7 +332,7 @@ extension ScreenHelp {
                     + "within the miles you chose of it. Where the phone is comes from the places watched on it "
                     + "(the Places tab), so it can be a few minutes behind; while it's on the move or unknown, it "
                     + "isn't in effect.",
-                "When two scheduled policies' times overlap, the higher one in the list wins. **Edit** lets you drag them into "
+                "When two scheduled policies' times overlap, the higher one in the list wins. **Reorder** (shown when nothing is waiting to be saved) lets you drag them into "
                     + "order.",
                 "Each one's policy, one of the family's from **Settings** › **Policies**, says which categories are "
                     + "allowed in it; outside them all, **Default**'s does. A scheduled policy without a family policy "
