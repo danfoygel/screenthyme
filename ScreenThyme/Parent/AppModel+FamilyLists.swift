@@ -33,7 +33,9 @@ extension AppModel {
         for (index, change) in changes.enumerated() {
             guard await save(change.policy, until: until) else {
                 let left = ListFormatter.localizedString(byJoining: changes[index...].map(\.kid.displayName))
-                message = "Not saved for \(left). Tap Save again to save it for them."
+                // After the reason, when there is one (still syncing).
+                message = (editsBlocked ? "Still syncing with iCloud. " : "")
+                    + "Not saved for \(left). Tap Save again to save it for them\(editsBlocked ? " once it finishes" : "")."
                 return false
             }
         }
