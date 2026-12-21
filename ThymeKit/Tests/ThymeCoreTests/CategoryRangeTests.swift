@@ -41,9 +41,10 @@ struct CategoryRangeTests {
         #expect(CategoryRange.year.keptSince(today: today, firstSampleDays: []) == nil)
     }
 
-    /// Every day of the range adds up; an app whose minutes fell inside Safari's months ago is still its website's; an
-    /// app the last import doesn't list (deleted) counts when it was used months ago, but not when used this week.
-    @Test func aYearsTallyAddsEveryDayAndKeepsDeletedAppsHistory() {
+    /// Every day of the range adds up. A week whose app's minutes fell inside Safari's leaves out that week's time
+    /// only; an app the last import doesn't list (deleted) loses only the latest week's time, and keeps the time it
+    /// had while it was installed.
+    @Test func aYearsTallyAddsEveryWeekAndLeavesOutOnlyWebsiteWeeks() {
         let safari = app(WebMirror.browser, category: "Utilities")
         let game = app("com.example.game")
         let shop = app("com.example.shop", category: "Shopping")
@@ -54,32 +55,50 @@ struct CategoryRangeTests {
         scanned.match = game.id
         let items = Dictionary(uniqueKeysWithValues: [safari, game, shop, deleted, scanned].map { ($0.id, $0) })
         let lastImport = today.start()
-        let old = today.adding(days: -200)
+        let old = today.adding(days: -200), older = today.adding(days: -300)
         let days = [
-            [sample(game, 600, day: today), sample(deleted, 300, day: today, minute: 10)],
-            [sample(game, 1200, day: old), sample(safari, 400, day: old, minute: 20), sample(shop, 400, day: old, minute: 20),
-             sample(deleted, 900, day: old, minute: 40)],
+            today: [sample(game, 600, day: today), sample(deleted, 300, day: today, minute: 10)],
+            // The shop inside Safari's time: its website.
+            old: [sample(game, 1200, day: old), sample(safari, 400, day: old, minute: 20),
+                  sample(shop, 400, day: old, minute: 20), sample(deleted, 900, day: old, minute: 40)],
+            // The shop on its own: the app.
+            older: [sample(shop, 500, day: older)],
+            // Before the range.
+            today.adding(days: -365): [sample(game, 5000, day: today.adding(days: -365))],
         ]
         let tally = FamilyCategoryList.tally(days: days, items: items, range: .year, today: today, lastImport: lastImport)
         #expect(tally.seconds[game.id] == 1800)
-        #expect(tally.seconds[deleted.id] == 1200)
-        // The shop overlapped Safari; the deleted app was used this week and the import doesn't list it.
-        #expect(tally.mirrored == [shop.id, deleted.id])
-
-        // Used only months ago, a deleted app's time is its own.
-        let older = [days[1]]
-        let olderTally = FamilyCategoryList.tally(days: older, items: items, range: .year, today: today, lastImport: lastImport)
-        #expect(olderTally.mirrored == [shop.id])
+        #expect(tally.seconds[shop.id] == 500)
+        #expect(tally.seconds[deleted.id] == 900)
+        #expect(tally.seconds[safari.id] == 400)
     }
 
-    /// The week's tally is what the screen counted before the filters: the week's samples, the week's mirrored apps.
+    /// An app used a few seconds at a time beside busier ones, every week of a month, stays the app's: the week's
+    /// threshold for time inside other apps applies to each week, not the month's total.
+    @Test func lightUseBesideBusierAppsStaysTheAppsOverAMonth() {
+        let busy = app("com.example.busy")
+        let clock = app("com.apple.mobiletimer", category: "Utilities")
+        let items = Dictionary(uniqueKeysWithValues: [busy, clock].map { ($0.id, $0) })
+        var days: [DayKey: [UsageSample]] = [:]
+        for week in 0..<4 {
+            let day = today.adding(days: -7 * week)
+            days[day] = [sample(busy, 110, day: day), sample(clock, 40, day: day)]
+        }
+        let tally = FamilyCategoryList.tally(days: days, items: items, range: .month, today: today, lastImport: nil)
+        #expect(tally.seconds[clock.id] == 160)
+        #expect(tally.seconds[busy.id] == 440)
+    }
+
+    /// The week's tally is what the screen counted before the filters: the week's samples, less the week's mirrored
+    /// apps.
     @Test func aWeeksTallyIsTheWeeks() {
         let safari = app(WebMirror.browser, category: "Utilities")
         let shop = app("com.example.shop", category: "Shopping")
         let items = Dictionary(uniqueKeysWithValues: [safari, shop].map { ($0.id, $0) })
-        let days = [[sample(safari, 300, day: today), sample(shop, 300, day: today)]]
+        let lastWeek = today.adding(days: -7)
+        let days = [today: [sample(safari, 300, day: today), sample(shop, 300, day: today)],
+                    lastWeek: [sample(shop, 300, day: lastWeek)]]
         let tally = FamilyCategoryList.tally(days: days, items: items, range: .week, today: today, lastImport: nil)
-        #expect(tally.seconds == [safari.id: 300, shop.id: 300])
-        #expect(tally.mirrored == [shop.id])
+        #expect(tally.seconds == [safari.id: 300])
     }
 }

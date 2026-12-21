@@ -813,7 +813,8 @@ A parent can make the kid take breaks (`Policy.breaks`, a `BreakRule`; the Scree
   or one, added up (`FamilyCategoryList`: a browser's time on websites is the sites', and the same app on two kids'
   phones is one row, by bundle ID or domain). A year is 365 day files a kid, so the totals are worked out off the main
   thread when a filter or the data changes (`CategoryTallies`, reading the files without rewriting them,
-  `DayRecordFile.read`); the heading says the first day kept when the phone has less. Each opens to its apps and
+  `DayRecordFile.read`), a week at a time, so `WebMirror`'s one-week tests leave out only the weeks an app's use
+  was its website's; the heading says the first day kept when the phone has less. Each opens to its apps and
   websites, most used first; a tap moves one to another category for every kid, saved at once. A Screen Time draft
   open meanwhile follows it (`Policy.keepingCategories`), so saving the draft doesn't undo a category edit. Moves are in the
   change history (`PolicyEdit.categoryMove`). Pickers offer the custom categories, not Apple's.

@@ -44,29 +44,37 @@ extension FamilyCategoryList {
     /// A kid's use over a range, for `KidUse`: worked out off the main thread from the kid's samples, since a year is
     /// 365 days of them.
     public struct KidTally: Sendable, Equatable {
-        /// Each item's seconds (`CategoryUsage.seconds(days:items:)`).
+        /// Each item's seconds (`CategoryUsage.seconds(days:items:)`), less the weeks its use was its website's.
         public var seconds: [UUID: Double]
-        /// The kid's apps whose use was their website's (`WebMirror`), left out.
-        public var mirrored: Set<UUID>
 
-        public init(seconds: [UUID: Double] = [:], mirrored: Set<UUID> = []) {
+        public init(seconds: [UUID: Double] = [:]) {
             self.seconds = seconds
-            self.mirrored = mirrored
         }
     }
 
-    /// A kid's tally over `range` to `today`, from `days` (each one day's samples, any order). An app's use counts as
-    /// its website's when it fell inside Safari's or another app's over the range (`WebMirror`'s overlap test), or when
-    /// it was used in the last week and the last import of Apple's apps list (`lastImport`) shows it isn't installed.
-    /// That second test only looks at the week, as it does on the kid's phone: an app deleted months ago was
-    /// installed when it was used.
-    public static func tally(days: [[UsageSample]], items: [UUID: TrackedItem], range: CategoryRange, today: DayKey,
-                             lastImport: Date?) -> KidTally {
+    /// A kid's tally over `range` to `today`, from `days` (the kid's samples, by day), added up a week at a time
+    /// (7-day windows back from today; the oldest may be shorter). In each week an app's use counts as its website's,
+    /// and is left out, as `WebMirror` decides for the kid's phone, which looks at one week: its time fell inside
+    /// Safari's or another app's that week, or, in the latest week only, the last import of Apple's apps list
+    /// (`lastImport`) shows it isn't installed. So the week's thresholds keep their meaning in a longer range, and an
+    /// app deleted lately keeps the use it had while installed.
+    public static func tally(days: [DayKey: [UsageSample]], items: [UUID: TrackedItem], range: CategoryRange,
+                             today: DayKey, lastImport: Date?) -> KidTally {
+        let first = range.first(today: today)
         var mirror = WebMirror()
-        for samples in days { mirror.add(samples, items: items) }
-        let overlapping = mirror.mirrored(items: items, today: today, days: range.dayCount)
-        let notInstalled = mirror.mirrored(items: items, today: today, lastImport: lastImport)
-        return KidTally(seconds: CategoryUsage.seconds(days: days, items: items),
-                        mirrored: overlapping.union(notInstalled))
+        for (day, samples) in days where day >= first && day <= today { mirror.add(samples, items: items) }
+        var seconds: [UUID: Double] = [:]
+        var end = today
+        while end >= first {
+            let week = (0..<WebMirror.days).map { end.adding(days: -$0) }.filter { $0 >= first }
+            let mirrored = end == today ? mirror.mirrored(items: items, today: today, lastImport: lastImport)
+                : mirror.mirrored(items: items, today: end)
+            for (id, used) in CategoryUsage.seconds(days: week.map { days[$0] ?? [] }, items: items)
+            where !mirrored.contains(id) {
+                seconds[id, default: 0] += used
+            }
+            end = end.adding(days: -WebMirror.days)
+        }
+        return KidTally(seconds: seconds)
     }
 }

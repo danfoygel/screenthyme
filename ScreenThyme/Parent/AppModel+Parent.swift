@@ -613,7 +613,7 @@ extension FamilyData {
         categoryKids(kid).map { kid in
             let tally = tallies[kid] ?? FamilyCategoryList.KidTally()
             return FamilyCategoryList.KidUse(policy: policy(for: kid), items: items(for: kid),
-                                             seconds: tally.seconds, mirrored: tally.mirrored)
+                                             seconds: tally.seconds)
         }
     }
 
@@ -629,7 +629,7 @@ extension FamilyData {
         let days = range.days(today: today)
         let kids = categoryKids(kid).map { kid in
             CategoryTallies.Kid(id: kid, items: items(for: kid), lastImport: heartbeats[kid]?.lastTokenPairing,
-                                files: sampleFiles(kid: kid, days: days))
+                                files: Array(zip(days, sampleFiles(kid: kid, days: days))))
         }
         return CategoryTallies.Inputs(range: range, today: today, kids: kids,
                                       keptSince: range.keptSince(today: today,
@@ -667,7 +667,7 @@ enum CategoryTallies {
         var items: [UUID: TrackedItem]
         var lastImport: Date?
         /// The kid's sample file for each day of the range.
-        var files: [DayRecordFile<UsageSample>]
+        var files: [(day: DayKey, file: DayRecordFile<UsageSample>)]
     }
 
     struct Inputs: Sendable {
@@ -684,10 +684,10 @@ enum CategoryTallies {
     static func load(_ inputs: Inputs) async -> [UUID: FamilyCategoryList.KidTally]? {
         var tallies: [UUID: FamilyCategoryList.KidTally] = [:]
         for kid in inputs.kids {
-            var days: [[UsageSample]] = []
-            for file in kid.files {
+            var days: [DayKey: [UsageSample]] = [:]
+            for (day, file) in kid.files {
                 if Task.isCancelled { return nil }
-                days.append(Array(file.read().values))
+                days[day] = Array(file.read().values)
             }
             tallies[kid.id] = FamilyCategoryList.tally(days: days, items: kid.items, range: inputs.range,
                                                        today: inputs.today, lastImport: kid.lastImport)
