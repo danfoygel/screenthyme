@@ -385,14 +385,13 @@ struct PlaceEditor: View {
             place.id = UUID()
             places.append(place)
         }
-        Task { await model.save(places: places) }
-        dismiss()
+        // Closes once saved: without Face ID the edit stays open, to try again or cancel.
+        Task { if await model.save(places: places) { dismiss() } }
     }
 
     private func remove(_ place: Place) {
         let places = model.data.places.filter { $0.id != place.id }
-        Task { await model.save(places: places) }
-        dismiss()
+        Task { if await model.save(places: places) { dismiss() } }
     }
 }
 

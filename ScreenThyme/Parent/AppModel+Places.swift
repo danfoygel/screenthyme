@@ -5,14 +5,19 @@ import ThymeCore
 
 /// The family's places and where kids' phones were, on parents' phones (PLAN.md §19).
 extension AppModel {
-    /// Saves the family's places; kids' phones fetch them by name (`KidSync`) and fence them.
-    func save(places: [Place]) async {
+    /// Saves the family's places, after Face ID: schedules' geofences use them. Kids' phones fetch them by name
+    /// (`KidSync`) and fence them. False when nothing was saved (still syncing, or no match).
+    @discardableResult
+    func save(places: [Place]) async -> Bool {
         // The whole list is saved: one built from a mirror still re-fetching could drop places.
-        guard !refuseWhileRebuilding() else { return }
+        guard !refuseWhileRebuilding(),
+              await unlockPolicyEdits(kidName: nil, reason: "Confirm it's you to change the family's places.")
+        else { return false }
         let record = FamilyPlaces(places: places)
         data.ingest(IngestBatch(familyPlaces: [record]))
-        guard let store else { return }
+        guard let store else { return true }
         do { try await PendingSaves.save([record], to: store) } catch { show(error) }
+        return true
     }
 
     /// The visits of one kid's phone (or every kid's) over a range, one event per visit.

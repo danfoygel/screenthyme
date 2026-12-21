@@ -194,8 +194,8 @@ extension ScreenHelp {
             topic(
                 "Family",
                 "**Create family** starts a family on this phone. The other parent opens your invite instead.",
-                "**Invite parent or kid** opens Apple's sharing sheet. Invite the other parent and each kid's Apple "
-                    + "Account with read/write permission; kids open the link on their own phone.",
+                "**Invite parent or kid** opens Apple's sharing sheet, after Face ID. Invite the other parent and "
+                    + "each kid's Apple Account with read/write permission; kids open the link on their own phone.",
                 "**Bug reports** sets where reports from the bug button go. **CloudKit records** shows what the "
                     + "family has stored in iCloud."
             ),
@@ -225,6 +225,8 @@ extension ScreenHelp {
             ),
             topic(
                 "Good to know",
+                "Adding, changing or deleting a policy asks for Face ID, unless it matched since you opened "
+                    + "ScreenThyme, so no one else can change the rules on your phone.",
                 "Policies are saved to iCloud at once and show on the other parent's phone with its next sync.",
                 "Kids' phones enforce only a policy's utilization yet, with breaks: its categories block nothing."
             ),
@@ -265,6 +267,13 @@ extension ScreenHelp {
                 "Rename categories and add your own in **Settings** › **Categories**. A category added "
                     + "later starts out allowed in every policy.",
                 "Kids' phones don't use categories' settings yet: nothing is blocked because of one."
+            ),
+            topic(
+                "Face ID",
+                "Every change here asks for Face ID first: the name, **Use**, **Measured over**, each category's "
+                    + "setting and **Delete policy**. Once it matches, more changes need nothing more until you leave "
+                    + "ScreenThyme or lock the phone, so no one else can change the rules on your phone.",
+                "If it doesn't match, or you cancel, nothing is saved and the screen shows what was saved before."
             ),
             topic(
                 "Used by",
@@ -384,7 +393,8 @@ extension ScreenHelp {
     static let ruleEditor = ScreenHelp(
         "Edit an alert",
         summary: "An alert never blocks anything: to block, use Downtime and App Limits in Screen Time. Choose when "
-            + "this alert notifies you. Tap **Save** to keep it, or **Cancel** to leave it as it was.",
+            + "this alert notifies you. Tap **Save** to keep it, or **Cancel** to leave it as it was. Saving, and "
+            + "deleting an alert, ask for Face ID, unless it matched since you opened ScreenThyme.",
         [
             topic(
                 "Used at bedtime and Used during school",
@@ -448,7 +458,8 @@ extension ScreenHelp {
                 "Also give it **Contents**, Read and write, while any family phone still runs an older ScreenThyme: "
                     + "those builds commit their screenshots under reports/. **On an older build of ScreenThyme**, on "
                     + "the Kids screen, names them.",
-                "To change only the repository, leave the token field empty: the saved token is kept."
+                "To change only the repository, leave the token field empty: the saved token is kept.",
+                "**Save** asks for Face ID, unless it matched since you opened ScreenThyme."
             ),
             topic(
                 "How reports work",
@@ -514,7 +525,8 @@ extension ScreenHelp {
                 "Open a category and tap **Rename** to give it your own name, for every kid. A renamed one of "
                     + "Apple's shows Apple's name under yours; leave the name empty to go back to Apple's.",
                 "**Remove category**, in one of your own, moves its apps back to Apple's categories and takes it out "
-                    + "of every rule that names it. It asks for Face ID.",
+                    + "of every rule that names it.",
+                "Adding, renaming, removing and moving ask for Face ID, unless it matched since you opened ScreenThyme.",
                 "A rule on one of your categories blocks its apps one by one: iOS lets ScreenThyme block at most 50 "
                     + "apps and 50 websites that way, while one of Apple's categories counts as one."
             ),
@@ -555,7 +567,8 @@ extension ScreenHelp {
                 "To move a place's center, drag the map under the pin; its address follows.",
                 "The **Fence** slider sets how far a place reaches: use during a visit inside it counts there. "
                     + "Kids' phones also note arriving and leaving, but iOS misses fences under 100 m.",
-                "Kids' phones watch 20 places at most."
+                "Kids' phones watch 20 places at most.",
+                "Saving or removing a place asks for Face ID, unless it matched since you opened ScreenThyme."
             ),
             topic(
                 "Good to know",

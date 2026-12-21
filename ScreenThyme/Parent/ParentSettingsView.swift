@@ -72,6 +72,9 @@ struct ParentSettingsView: View {
                         if family.isOwner {
                             Button(preparingShare ? "Preparing…" : "Invite parent or kid") {
                                 Task {
+                                    // Face ID first: whoever is invited can read and change everything.
+                                    guard await model.unlockPolicyEdits(
+                                        kidName: nil, reason: "Confirm it's you to invite someone to the family.") else { return }
                                     preparingShare = true
                                     defer { preparingShare = false }
                                     do { share = try await FamilyService.share(for: family) } catch { model.show(error) }
@@ -321,9 +324,7 @@ struct KidSettingsView: View {
         .navigationTitle(kid.displayName)
         .bugButton(help: .kidSettings)
         .sheet(item: $editing) { rule in
-            RuleEditor(rule: rule, items: model.data.items(for: kid.id)) { saved in
-                Task { await model.save(saved) }
-            }
+            RuleEditor(rule: rule, items: model.data.items(for: kid.id)) { await model.save($0) }
         }
     }
 }
@@ -332,7 +333,8 @@ struct RuleEditor: View {
     @Environment(\.dismiss) private var dismiss
     @State var rule: Rule
     let items: [UUID: TrackedItem]
-    let onSave: (Rule) -> Void
+    /// Saves; false when nothing was saved (no Face ID match), and the editor stays open.
+    let onSave: (Rule) async -> Bool
 
     /// Rules share names with Screen Time's blocking features, so both screens say which is which.
     static let alertsOnly = "Alerts notify you; they don't block anything. To block, use Screen Time › Downtime and App Limits."
@@ -405,8 +407,7 @@ struct RuleEditor: View {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Save") {
-                        onSave(rule)
-                        dismiss()
+                        Task { if await onSave(rule) { dismiss() } }
                     }
                 }
             }

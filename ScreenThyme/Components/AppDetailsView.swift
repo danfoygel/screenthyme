@@ -530,7 +530,12 @@ private struct AppNameSection: View {
         let name = AppNames.nameToSave(text, apple: appleName)
         if text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { text = appleName }
         guard name != model.data.appNames.name(for: item, in: items) else { return }
-        Task { await model.save(name: name, for: item) }
+        // Without Face ID the saved name comes back, so leaving the field doesn't ask again.
+        Task {
+            if await !model.save(name: name, for: item) {
+                text = AppNames.fieldText(saved: model.data.appNames.name(for: item, in: items), apple: appleName)
+            }
+        }
     }
 }
 

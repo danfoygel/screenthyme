@@ -32,10 +32,16 @@ extension AppModel {
         return true
     }
 
+    /// Face ID before a change to how apps and websites show for every kid: names, icons, hiding (PLAN.md §15.16).
+    private func unlockAppLook() async -> Bool {
+        guard !refuseWhileRebuilding() else { return false }
+        return await unlockPolicyEdits(kidName: nil, reason: "Confirm it's you to change how apps show for your kids.")
+    }
+
     /// Sets the icon of an app or website for every kid (a scanned item's match's); nil goes back to Apple's. Phones
-    /// get it with the zone's changes.
+    /// get it with the zone's changes. Asks for Face ID first.
     func save(iconImage image: Data?, for item: TrackedItem) async {
-        guard !refuseWhileRebuilding() else { return }
+        guard await unlockAppLook() else { return }
         guard let target = AppIcons.target(for: item, items: data.items) else { return }
         let icon = AppIcon(kind: target.kind, identifier: target.identifier, image: image)
         // Noted for Edits (an icon could hide what an app is), unless it's Apple's icon kept as it was.
@@ -53,9 +59,10 @@ extension AppModel {
     }
 
     /// Names an app, website or category for every kid; nil or blank goes back to Apple's name. The whole record is
-    /// saved; kids' phones fetch it by name (`KidSync`).
-    func save(name: String?, for item: TrackedItem) async {
-        guard !refuseWhileRebuilding() else { return }
+    /// saved; kids' phones fetch it by name (`KidSync`). Asks for Face ID first; false when nothing was saved.
+    @discardableResult
+    func save(name: String?, for item: TrackedItem) async -> Bool {
+        guard await unlockAppLook() else { return false }
         let names = data.appNames.setting(name, for: item, in: data.items)
         // Noted for Edits, with Apple's name: a name could hide what an app is.
         let named = AppNames.named(item, in: data.items)
@@ -64,16 +71,19 @@ extension AppModel {
                                           identifier: named.identifier,
                                           appleName: AppCatalog.shared.appleName(of: item, in: data.items))
         data.ingest(IngestBatch(appNames: [names], appLookChanges: change.map { [$0] } ?? []))
-        guard let store else { return }
+        guard let store else { return true }
         do {
             try await PendingSaves.save([names.record(in: store.zoneID)] + (change.map { [try $0.record(in: store.zoneID)] } ?? []),
                                         to: store)
         } catch { show(error) }
+        return true
     }
 
     /// Hides an app or website from lists on every phone, or shows it again (`AppNames.hidden`); its time still counts.
+    /// Asks for Face ID first.
     func setHidden(_ hidden: Bool, _ item: TrackedItem) async {
-        guard !refuseWhileRebuilding(), data.appNames.isHidden(item, in: data.items) != hidden else { return }
+        guard data.appNames.isHidden(item, in: data.items) != hidden, await unlockAppLook(),
+              data.appNames.isHidden(item, in: data.items) != hidden else { return }
         let names = data.appNames.hiding(hidden, item, in: data.items)
         let named = AppNames.named(item, in: data.items)
         let change = AppLookChange(at: names.updatedAt, by: senderName, kind: named.kind, identifier: named.identifier,
@@ -122,8 +132,10 @@ extension AppModel {
         }
     }
 
-    func save(_ rule: Rule) async {
-        guard !refuseWhileRebuilding() else { return }
+    /// Saves an alert rule and the kid's rule set, after Face ID (`unlockAlertEdits`); false when nothing was saved.
+    @discardableResult
+    func save(_ rule: Rule) async -> Bool {
+        guard await unlockAlertEdits(kidID: rule.kidID) else { return false }
         data.ingest(IngestBatch(rules: [rule]))
         do {
             if let store { try await PendingSaves.save([rule], to: store) }
@@ -131,6 +143,7 @@ extension AppModel {
         } catch {
             show(error)
         }
+        return true
     }
 
     /// Sends a kid's Screen Time policy; the kid's phone fetches it by name (`KidSync`) or gets it nearby. Notes the
@@ -226,11 +239,11 @@ extension AppModel {
         return kids.isEmpty ? data.sortedKids : kids
     }
 
-    /// Adds a category of the family's own for every kid (PLAN.md §15.14); nil when the name is taken. It changes no
-    /// rule, so no Face ID.
+    /// Adds a category of the family's own for every kid (PLAN.md §15.14), after Face ID; false when the name is taken
+    /// or there was no match.
     @discardableResult
     func addCategory(_ name: String) async -> Bool {
-        guard !refuseWhileRebuilding() else { return false }
+        guard !refuseWhileRebuilding(), await unlockPolicyEdits(kidName: nil) else { return false }
         guard !data.categoryFamily.isTaken(name) else {
             message = "There's already a category called \u{201C}\(name.trimmingCharacters(in: .whitespaces))\u{201D}."
             return false
@@ -243,10 +256,11 @@ extension AppModel {
         return true
     }
 
-    /// Renames category `key` for every kid; blank goes back to its key (Apple's name, or the one it was made with).
+    /// Renames category `key` for every kid, after Face ID; blank goes back to its key (Apple's name, or the one it was
+    /// made with).
     @discardableResult
     func renameCategory(_ key: String, to name: String) async -> Bool {
-        guard !refuseWhileRebuilding() else { return false }
+        guard !refuseWhileRebuilding(), await unlockPolicyEdits(kidName: nil) else { return false }
         let blank = name.trimmingCharacters(in: .whitespaces).isEmpty
         guard blank || !data.categoryFamily.isTaken(name, except: key) else {
             message = "There's already a category called \u{201C}\(name.trimmingCharacters(in: .whitespaces))\u{201D}."
@@ -419,13 +433,21 @@ extension AppModel {
         Replay.stableUUID("test-rule", kid.id.uuidString, name)
     }
 
+    /// Deletes an alert rule, after Face ID: without one, a kid could stop an alert about them.
     func delete(_ rule: Rule) async {
-        guard !refuseWhileRebuilding() else { return }
+        guard await unlockAlertEdits(kidID: rule.kidID) else { return }
         let name = "\(Rule.recordType).\(rule.id.uuidString)"
         data.ingest(IngestBatch(deletedRecordNames: [name]))
         // The rule set is what kid phones read, so it goes out even when the deletion can't (offline).
         do { try await store?.delete(recordNames: [name]) } catch { show(error) }
         do { try await publishRuleSet(for: rule.kidID) } catch { show(error) }
+    }
+
+    private func unlockAlertEdits(kidID: UUID) async -> Bool {
+        guard !refuseWhileRebuilding() else { return false }
+        let name = data.kids[kidID]?.displayName
+        return await unlockPolicyEdits(kidName: name,
+                                       reason: "Confirm it's you to change \(name.map { "\($0)'s" } ?? "your kids'") alerts.")
     }
 
     /// The kid phone's charge from its heartbeat or its energy reports, whichever came last.
