@@ -600,10 +600,10 @@ extension FamilyData {
 
     /// A kid's apps whose use in the week to `today` was their website's (`WebMirror`), from the kid's samples and the
     /// last import of Apple's apps list its heartbeat gives.
-    func webMirrored(kid: UUID, items: [UUID: TrackedItem], today: DayKey) -> Set<UUID> {
+    func webMirrored(kid: UUID, items: [UUID: TrackedItem], today: DayKey, days: Int = WebMirror.days) -> Set<UUID> {
         var mirror = WebMirror()
-        for days in 0..<WebMirror.days { mirror.add(samples(kid: kid, day: today.adding(days: -days)), items: items) }
-        return mirror.mirrored(items: items, today: today, lastImport: heartbeats[kid]?.lastTokenPairing)
+        for day in 0..<days { mirror.add(samples(kid: kid, day: today.adding(days: -day)), items: items) }
+        return mirror.mirrored(items: items, today: today, lastImport: heartbeats[kid]?.lastTokenPairing, days: days)
     }
 
     /// Every kid's policy, items and use in the week to `today`, for the family's Categories screen
@@ -629,11 +629,12 @@ extension FamilyData {
             let items = items(for: kid)
             let days = (0..<30).map { samples(kid: kid, day: today.adding(days: -$0)) }
             let categorized = CustomCategories(policy: policy(for: kid), items: items).categorizing(items)
-            let mirrored = webMirrored(kid: kid, items: items, today: today)
             week.append(CategoryExamples.KidUse(seconds: CategoryUsage.seconds(days: Array(days.prefix(7)), items: items),
-                                                items: categorized, mirrored: mirrored))
+                                                items: categorized,
+                                                mirrored: webMirrored(kid: kid, items: items, today: today)))
             month.append(CategoryExamples.KidUse(seconds: CategoryUsage.seconds(days: days, items: items),
-                                                 items: categorized, mirrored: mirrored))
+                                                 items: categorized,
+                                                 mirrored: webMirrored(kid: kid, items: items, today: today, days: 30)))
         }
         let recent = CategoryExamples.build(week, hidden: appNames)
         return CategoryExamples.filling(recent, from: CategoryExamples.build(month, hidden: appNames))

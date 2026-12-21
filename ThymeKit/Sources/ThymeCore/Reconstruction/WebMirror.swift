@@ -77,11 +77,12 @@ public struct WebMirror: Codable, Sendable, Equatable {
         return items.map { used.subtracting(mirrored(items: $0, today: today, lastImport: lastImport)) } ?? used
     }
 
-    /// The apps whose use over the last `days` was their website's: not installed by the last import of Apple's apps
+    /// The apps whose use over the last `days` (the week unless given) was their website's: not installed by the last import of Apple's apps
     /// list (`lastImport`, nil before the first), or with their time inside Safari's or another app's. An app a scanned
     /// item with a token is matched to is installed, so it never is.
-    public func mirrored(items: [UUID: TrackedItem], today: DayKey, lastImport: Date? = nil) -> Set<UUID> {
-        let first = today.adding(days: 1 - Self.days)
+    public func mirrored(items: [UUID: TrackedItem], today: DayKey, lastImport: Date? = nil,
+                         days: Int = WebMirror.days) -> Set<UUID> {
+        let first = today.adding(days: 1 - days)
         var total: [UUID: Seconds] = [:]
         for (day, apps) in byDay where day >= first && day <= today {
             for (id, seconds) in apps {
