@@ -4,14 +4,17 @@ import ThymeCore
 
 /// ScreenThyme's replacement for Apple's Screen Time settings for one kid (PLAN.md §15): the ruleset in effect and a
 /// switch (§15.15), the rulesets, each with a screen of its own (`RuleSetView`), then what's the same in every ruleset:
-/// categories, groups, Always Allowed and Content & Privacy. Edits a draft; Save asks whether it's for good or
-/// for some days (PLAN.md §15.10), then sends it to the kid's phone.
+/// categories, groups, Always Allowed, Uncounted, Blocked and Content & Privacy. Edits a draft; Save asks whether it's
+/// for good or for some days (PLAN.md §15.10), then sends it to the kid's phone. The three lists show where they differ
+/// from the other kids', whose lists can change too (`familyEdits`, saved with the draft).
 struct PolicyView: View {
     @Environment(AppModel.self) private var model
     let kid: Kid
     @State private var draft: Policy?
     /// The kid's stored policy when the draft began, so a save fetched from another parent meanwhile isn't undone.
     @State private var draftBase: Policy?
+    /// Changes to the other kids' lists, made from this kid's (PLAN.md §15.15, "The family's lists").
+    @State private var familyEdits: [FamilyListEdit] = []
     @State private var editingGroup: ItemGroup?
     @State private var choosingRuleSet = false
     @State private var addingRuleSet = false
@@ -32,7 +35,9 @@ struct PolicyView: View {
             RuleSetInEffectSection(policy: stored, dirty: dirty, choosing: $choosingRuleSet)
             Section {
                 ForEach(policy.ruleSets) { set in
-                    NavigationLink { RuleSetView(kid: kid, ruleSetID: set.id, draft: $draft, draftBase: $draftBase) } label: {
+                    NavigationLink {
+                        RuleSetView(kid: kid, ruleSetID: set.id, draft: $draft, draftBase: $draftBase, familyEdits: $familyEdits)
+                    } label: {
                         LabeledContent {
                             Text(set.days())
                         } label: {
@@ -51,7 +56,7 @@ struct PolicyView: View {
                 Text("Rulesets")
             } footer: {
                 let free = policy.unscheduledWeekdays
-                Text("Each has its own Downtime, App Limits, Blocked, limit warnings and breaks. Each weekday has one ruleset; a ruleset with no days is in effect only when you switch to it."
+                Text("Each has its own Downtime, App Limits, limit warnings and breaks. Each weekday has one ruleset; a ruleset with no days is in effect only when you switch to it."
                      + (free.isEmpty ? "" : " \(PolicyRuleSet.days(free)) \(free.count == 1 ? "has" : "have") none, so \(free.count == 1 ? "it gets" : "they get") \u{201C}\(policy.ruleSets[0].name)\u{201D}."))
             }
             let reverts = stored.reverts(through: .distantFuture).filter { !$0.edits.isEmpty }
@@ -98,22 +103,15 @@ struct PolicyView: View {
                 Text("Your own collections of apps, websites and categories, for Downtime, limits, Always Allowed, Uncounted and Blocked. A change to a group changes everything that uses it.")
             }
             Section {
-                NavigationLink {
-                    SelectedItemsView(title: "Always Allowed", items: items,
-                                      footer: "These work during Downtime and don't count toward limits. ScreenThyme and Phone are always allowed too.",
-                                      groups: policy.groups, selection: binding(policy, \.alwaysAllowed))
-                } label: {
-                    LabeledContent("Always Allowed", value: "\(policy.alwaysAllowed.count)")
-                }
-                NavigationLink {
-                    SelectedItemsView(title: "Uncounted", items: items,
-                                      footer: "Always Allowed apps whose time is left out of \(kid.displayName)'s total for the day. Their own time still shows. Taking one off Always Allowed takes it off here too.",
-                                      groups: policy.groups, selection: binding(policy, \.uncounted),
-                                      choices: policy.alwaysAllowed)
-                } label: {
-                    LabeledContent("Uncounted", value: "\(policy.uncounted.count)")
-                }
-                .disabled(policy.alwaysAllowed.isEmpty)
+                let others = model.familyMembers(besides: kid, edits: familyEdits)
+                listLink(.alwaysAllowed, policy: policy, items: items, others: others,
+                         footer: "These work during Downtime and don't count toward limits. ScreenThyme and Phone are always allowed too.")
+                listLink(.uncounted, policy: policy, items: items, others: others,
+                         footer: "Always Allowed apps whose time is left out of \(kid.displayName)'s total for the day. Their own time still shows. Taking one off Always Allowed takes it off here too.",
+                         choices: policy.alwaysAllowed)
+                    .disabled(policy.alwaysAllowed.isEmpty)
+                listLink(.blocked, policy: policy, items: items, others: others,
+                         footer: "These never open, whichever ruleset is in effect.")
                 NavigationLink {
                     InAppSitesView(items: items, entries: binding(policy, \.inAppSites))
                 } label: {
@@ -122,7 +120,7 @@ struct PolicyView: View {
             } header: {
                 Text("Every ruleset")
             } footer: {
-                Text("Always Allowed apps work during Downtime and don't count toward limits, in every ruleset. Uncounted ones, chosen from those, don't count toward the day's total either. Websites inside apps follow their app's rules there. ScreenThyme and Phone are always allowed.")
+                Text("Always Allowed apps work during Downtime and don't count toward limits, in every ruleset. Uncounted ones, chosen from those, don't count toward the day's total either. Blocked apps never open. Websites inside apps follow their app's rules there. ScreenThyme and Phone are always allowed.")
             }
             Section {
                 NavigationLink("Content & Privacy") { RestrictionsView(restrictions: binding(policy, \.restrictions)) }
@@ -137,7 +135,7 @@ struct PolicyView: View {
         .disabled(model.editsBlocked)
         .navigationTitle("Screen Time")
         .bugButton(help: .policy)
-        .modifier(PolicyDraftToolbar(kid: kid, stored: stored, draft: $draft, draftBase: draftBase))
+        .modifier(PolicyDraftToolbar(kid: kid, stored: stored, draft: $draft, draftBase: draftBase, familyEdits: $familyEdits))
         .sheet(isPresented: $addingRuleSet) {
             RuleSetEditor(ruleSet: PolicyRuleSet(name: ""), isNew: true, policy: policy) { saved in
                 update(draft ?? policy) { $0.save(saved) }
@@ -169,18 +167,67 @@ struct PolicyView: View {
         return "\(names[0]), \(names[1]) and \(names.count - 2) more"
     }
 
-    /// What uses group `id`: each ruleset's Downtime windows, limits and Blocked, Always Allowed and Uncounted.
+    /// What uses group `id`: each ruleset's Downtime windows and limits, Always Allowed, Uncounted and Blocked.
     static func uses(of id: UUID, in policy: Policy) -> [String] {
         let sets = policy.ruleSets.isEmpty
-            ? [PolicyRuleSet(name: "", downtime: policy.downtime, limits: policy.limits, blocked: policy.blocked)] : policy.ruleSets
+            ? [PolicyRuleSet(name: "", downtime: policy.downtime, limits: policy.limits)] : policy.ruleSets
         return sets.flatMap { set in
             let of = sets.count > 1 ? " (\(set.name))" : ""
             return set.downtime.filter { $0.items.contains(id) }.map { "Downtime \u{201C}\($0.name)\u{201D}\(of)" }
                 + set.limits.filter { !$0.allApps && $0.items.contains(id) }.map { "Limit \u{201C}\($0.name)\u{201D}\(of)" }
-                + (set.blocked.contains(id) ? ["Blocked\(of)"] : [])
         }
             + (policy.alwaysAllowed.contains(id) ? ["Always Allowed"] : [])
             + (policy.uncounted.contains(id) ? ["Uncounted"] : [])
+            + (policy.blocked.contains(id) ? ["Blocked"] : [])
+    }
+
+    /// A row for one of the kid's lists, with how many entries aren't the same as the other kids'.
+    private func listLink(_ list: PolicyList, policy: Policy, items: [UUID: TrackedItem],
+                          others: [(kid: Kid, member: FamilyMember)], footer: String, choices: Set<UUID>? = nil) -> some View {
+        let context = familyContext(list, policy: policy, items: items, others: others)
+        let comparison = context.comparison
+        let differences = comparison.leftOutBy.count + comparison.onlyIn.count
+        return NavigationLink {
+            SelectedItemsView(title: list.title, items: items, footer: footer, groups: policy.groups,
+                              selection: binding(policy, list.keyPath), choices: choices, family: context)
+        } label: {
+            LabeledContent {
+                Text("\(policy[keyPath: list.keyPath].count)")
+            } label: {
+                Text(list.title)
+                if differences > 0 {
+                    Text(differences == 1 ? "1 not the same as \(context.names(context.everyone))"
+                         : "\(differences) not the same as \(context.names(context.everyone))")
+                        .foregroundStyle(.orange)
+                }
+            }
+        }
+    }
+
+    /// `list` beside the other kids' (PLAN.md §15.15, "The family's lists"). A change for this kid goes to the draft, a
+    /// change for the others to `familyEdits`.
+    private func familyContext(_ list: PolicyList, policy: Policy, items: [UUID: TrackedItem],
+                               others: [(kid: Kid, member: FamilyMember)]) -> FamilyListContext {
+        FamilyListContext(list: list, kidName: kid.displayName, kid: FamilyMember(policy: policy, items: items),
+                          others: others) { id, adding, kids, here in
+            let current = FamilyMember(policy: draft ?? policy, items: items)
+            let entry = current.entry(of: id)
+            if here {
+                update(draft ?? policy) { policy in
+                    if adding {
+                        policy[keyPath: list.keyPath].insert(id)
+                    } else {
+                        policy[keyPath: list.keyPath].remove(id)
+                        if let entry { policy[keyPath: list.keyPath].subtract(current.ids(of: entry, in: list)) }
+                    }
+                }
+            }
+            guard let entry else { return }
+            for kidID in kids {
+                familyEdits = FamilyListEdit.appending(FamilyListEdit(kidID: kidID, list: list, entry: entry, adding: adding),
+                                                       to: familyEdits)
+            }
+        }
     }
 
     private func update(_ policy: Policy, _ change: (inout Policy) -> Void) {
@@ -195,45 +242,66 @@ struct PolicyView: View {
     }
 }
 
-/// Save and Revert for the draft of a kid's policy, on the Screen Time screen and a ruleset's.
+/// Save and Revert for the draft of a kid's policy, on the Screen Time screen and a ruleset's, and for the changes to
+/// other kids' lists made beside it (`familyEdits`), saved with it.
 struct PolicyDraftToolbar: ViewModifier {
     @Environment(AppModel.self) private var model
     let kid: Kid
     let stored: Policy
     @Binding var draft: Policy?
     let draftBase: Policy?
+    @Binding var familyEdits: [FamilyListEdit]
     @State private var saving = false
 
     func body(content: Content) -> some View {
+        let changed = draft.flatMap { $0 != stored ? $0 : nil }
+        let others = model.familyChanges(besides: kid, edits: familyEdits)
         content
             .toolbar {
-                if let draft, draft != stored {
+                if changed != nil || !others.isEmpty {
                     ToolbarItem(placement: .confirmationAction) {
                         Button("Save") { saving = true }
                     }
-                    ToolbarItem(placement: .cancellationAction) { Button("Revert") { self.draft = nil } }
+                    ToolbarItem(placement: .cancellationAction) {
+                        Button("Revert") {
+                            draft = nil
+                            familyEdits = []
+                        }
+                    }
                 }
             }
             .sheet(isPresented: $saving) {
-                if let draft {
-                    let name = PolicyHistoryRow.namer(groups: draft.groups + stored.groups, items: model.data.items(for: kid.id))
-                    SavePolicySheet(kidName: kid.displayName,
-                                    changes: PolicyEdit.between(stored, draft).map { $0.describe(name: name) }) { until in
-                        Task {
-                            // Kept when not saved (no Face ID match), to save again.
-                            if await model.save(draft, until: until, startedFrom: draftBase) { self.draft = nil }
+                let name = PolicyHistoryRow.namer(groups: (changed?.groups ?? []) + stored.groups,
+                                                  items: model.data.items(for: kid.id))
+                SavePolicySheet(kidName: kid.displayName,
+                                changes: changed.map { PolicyEdit.between(stored, $0).map { $0.describe(name: name) } } ?? [],
+                                others: others.map { other in
+                                    let before = model.data.policy(for: other.kid.id)
+                                    let name = PolicyHistoryRow.namer(groups: before.groups,
+                                                                      items: model.data.items(for: other.kid.id))
+                                    return (other.kid.displayName,
+                                            PolicyEdit.between(before, other.policy).map { $0.describe(name: name) })
+                                }) { until in
+                    Task {
+                        // Kept when not saved (no Face ID match), to save again.
+                        if let changed {
+                            guard await model.save(changed, until: until, startedFrom: draftBase) else { return }
+                            draft = nil
                         }
+                        if await model.saveFamilyEdits(familyEdits, besides: kid, until: until) { familyEdits = [] }
                     }
                 }
             }
     }
 }
 
-/// Asks on Save whether the changes are permanent or for some days, and lists them.
+/// Asks on Save whether the changes are permanent or for some days, and lists them: the kid's, then each other kid's
+/// changed beside them.
 struct SavePolicySheet: View {
     @Environment(\.dismiss) private var dismiss
     let kidName: String
     let changes: [(title: String, details: [String])]
+    var others: [(name: String, changes: [(title: String, details: [String])])] = []
     /// The midnight the changes end, or nil for permanent ones.
     let onSave: (Date?) -> Void
     @State private var temporary = false
@@ -255,13 +323,11 @@ struct SavePolicySheet: View {
                     Text(temporary ? "Changes back by itself \(PolicyHistoryRow.end(until)), on \(kidName)'s phone too. What's changed again before then stays."
                          : "Stays until someone changes it.")
                 }
-                Section("Changes") {
-                    ForEach(Array(changes.enumerated()), id: \.offset) { _, line in
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(line.title)
-                            ForEach(line.details, id: \.self) { Text($0).font(.caption).foregroundStyle(.secondary) }
-                        }
-                    }
+                if !changes.isEmpty {
+                    Section(others.isEmpty ? "Changes" : "For \(kidName)") { lines(changes) }
+                }
+                ForEach(Array(others.enumerated()), id: \.offset) { _, other in
+                    Section("Also for \(other.name)") { lines(other.changes) }
                 }
             }
             .navigationTitle("Save changes")
@@ -281,6 +347,15 @@ struct SavePolicySheet: View {
     }
 
     private var until: Date { TemporaryChange.until(days: days, from: Date()) }
+
+    private func lines(_ changes: [(title: String, details: [String])]) -> some View {
+        ForEach(Array(changes.enumerated()), id: \.offset) { _, line in
+            VStack(alignment: .leading, spacing: 2) {
+                Text(line.title)
+                ForEach(line.details, id: \.self) { Text($0).font(.caption).foregroundStyle(.secondary) }
+            }
+        }
+    }
 }
 
 struct DowntimeEditor: View {
@@ -487,7 +562,8 @@ struct GroupEditor: View {
     }
 }
 
-/// Multi-select over the kid's categories, apps and websites, as found in Apple's data, and the parents' groups.
+/// Multi-select over the kid's categories, apps and websites, as found in Apple's data, and the parents' groups. For a
+/// list the family shares (`family`), a switch makes each tick and untick for the other kids too.
 struct ItemSelectionView: View {
     let title: String
     let items: [UUID: TrackedItem]
@@ -497,7 +573,9 @@ struct ItemSelectionView: View {
     /// Shown when `choices` is empty.
     var emptyMessage = "Nothing is Always Allowed yet."
     @Binding var selection: Set<UUID>
+    var family: FamilyListContext?
     @State private var search = ""
+    @State private var forEveryone = false
 
     var body: some View {
         // Only items with a token can be shielded: those from the app scan on the kid's phone (PLAN.md §15.3).
@@ -509,6 +587,15 @@ struct ItemSelectionView: View {
         // With custom categories set up, they stand in for Apple's (PLAN.md §15.14).
         let hasCategories = groups.contains(where: \.isCategory)
         List {
+            if let family, !family.others.isEmpty {
+                Section {
+                    Toggle("Also for \(family.names(family.everyone))", isOn: $forEveryone)
+                } footer: {
+                    Text(family.list == .uncounted
+                         ? "Each tick and untick changes their lists too, where it's Always Allowed for them. Saved with \(family.kidName)'s changes."
+                         : "Each tick and untick changes their lists too, where their phone has it. Saved with \(family.kidName)'s changes.")
+                }
+            }
             if choices?.isEmpty == true {
                 Text(emptyMessage).foregroundStyle(.secondary)
             } else if named.isEmpty && groups.isEmpty {
@@ -522,9 +609,7 @@ struct ItemSelectionView: View {
                 if !section.isEmpty {
                     Section(categories ? "Categories" : "Groups") {
                         ForEach(section) { group in
-                            Button {
-                                if selection.contains(group.id) { selection.remove(group.id) } else { selection.insert(group.id) }
-                            } label: {
+                            Button { toggle(group.id) } label: {
                                 HStack {
                                     GroupName(group: group)
                                     Spacer()
@@ -566,9 +651,7 @@ struct ItemSelectionView: View {
     }
 
     private func row(_ item: TrackedItem) -> some View {
-        Button {
-            if selection.contains(item.id) { selection.remove(item.id) } else { selection.insert(item.id) }
-        } label: {
+        Button { toggle(item.id) } label: {
             HStack {
                 ItemName(item: item)
                 Spacer()
@@ -576,6 +659,13 @@ struct ItemSelectionView: View {
             }
         }
         .tint(.primary)
+    }
+
+    /// Chooses `id`, or takes it out; with the switch on, for the other kids too.
+    private func toggle(_ id: UUID) {
+        let adding = !selection.contains(id)
+        if adding { selection.insert(id) } else { selection.remove(id) }
+        if forEveryone, let family { family.apply(id, adding, family.everyone, false) }
     }
 }
 

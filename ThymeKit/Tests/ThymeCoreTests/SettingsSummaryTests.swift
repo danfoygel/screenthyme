@@ -18,10 +18,11 @@ struct SettingsSummaryTests {
     @Test func aRulesetCountsEachKindSingularOrPlural() {
         let one = PolicyRuleSet(name: "Weekday", downtime: [bedtime], limits: [games], blocked: [UUID()],
                                 limitWarningPercents: [50])
-        #expect(one.summary == "1 Downtime · 1 limit · 1 blocked · 1 warning")
+        // Blocked is the kid's, in every ruleset: not a ruleset's rule.
+        #expect(one.summary == "1 Downtime · 1 limit · 1 warning")
         let more = PolicyRuleSet(name: "Weekday", downtime: [bedtime, bedtime], limits: [games, games],
                                  blocked: [UUID(), UUID()], limitWarningPercents: [50, 90])
-        #expect(more.summary == "2 Downtime · 2 limits · 2 blocked · 2 warnings")
+        #expect(more.summary == "2 Downtime · 2 limits · 2 warnings")
     }
 
     @Test func breaksShowLast() {

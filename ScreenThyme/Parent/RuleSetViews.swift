@@ -107,14 +107,16 @@ struct ChooseRuleSetSheet: View {
     private var until: Date { TemporaryChange.until(days: days, from: Date()) }
 }
 
-/// One ruleset's own rules (PLAN.md §15.15): its name and days, Downtime, App Limits, Blocked, limit warnings and breaks.
-/// Edits the Screen Time screen's draft, saved from either screen.
+/// One ruleset's own rules (PLAN.md §15.15): its name and days, Downtime, App Limits, limit warnings and breaks. Edits
+/// the Screen Time screen's draft, saved from either screen.
 struct RuleSetView: View {
     @Environment(AppModel.self) private var model
     let kid: Kid
     let ruleSetID: UUID
     @Binding var draft: Policy?
     @Binding var draftBase: Policy?
+    /// The Screen Time screen's changes to other kids' lists, saved with the draft from here too.
+    @Binding var familyEdits: [FamilyListEdit]
     @State private var editingWindow: DowntimeWindow?
     @State private var editingLimit: AppLimit?
     @State private var editingRuleSet = false
@@ -136,7 +138,7 @@ struct RuleSetView: View {
         .disabled(model.editsBlocked)
         .navigationTitle(rules?.name ?? "Ruleset")
         .bugButton(help: .ruleSet)
-        .modifier(PolicyDraftToolbar(kid: kid, stored: stored, draft: $draft, draftBase: draftBase))
+        .modifier(PolicyDraftToolbar(kid: kid, stored: stored, draft: $draft, draftBase: draftBase, familyEdits: $familyEdits))
         .sheet(isPresented: $editingRuleSet) {
             if let rules {
                 RuleSetEditor(ruleSet: rules, isNew: false, policy: policy) { saved in
@@ -180,7 +182,7 @@ struct RuleSetView: View {
             }
         } footer: {
             Text((rules.id == stored.ruleSet(on: Date())?.id ? "In effect today. " : "")
-                 + "Downtime, App Limits, Blocked, limit warnings and breaks here are \(rules.name)'s own. Everything else on the Screen Time screen is the same in every ruleset.")
+                 + "Downtime, App Limits, limit warnings and breaks here are \(rules.name)'s own. Everything else on the Screen Time screen, Always Allowed and Blocked too, is the same in every ruleset.")
         }
         Section("Downtime") {
             ForEach(rules.downtime) { window in
@@ -241,20 +243,6 @@ struct RuleSetView: View {
             Text("App Limits")
         } footer: {
             Text("Always Allowed apps, ScreenThyme and Phone don't count toward limits. Extra time is what a parent gave today when \(kid.displayName) asked for more, plus any \(kid.displayName) approved for themselves when no parent answered; time asked from one app is for that app only.")
-        }
-        Section {
-            NavigationLink {
-                SelectedItemsView(title: "Blocked", items: items, footer: "These never open while \u{201C}\(rules.name)\u{201D} is in effect.",
-                                  groups: policy.groups, selection: Binding(get: { rules.blocked }, set: { blocked in
-                                      update(draft ?? policy) { $0.editRuleSet(rules.id) { $0.blocked = blocked } }
-                                  }))
-            } label: {
-                LabeledContent("Blocked", value: "\(rules.blocked.count)")
-            }
-        } header: {
-            Text("Blocked")
-        } footer: {
-            Text("Blocked apps never open. Always Allowed apps, on the Screen Time screen, are allowed in every ruleset.")
         }
         Section {
             // By position, checked: a swipe's delete can redraw a row whose index is gone.

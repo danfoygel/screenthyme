@@ -64,15 +64,31 @@ struct PolicyMergeTests {
         let first = withSets.ruleSets[0], second = withSets.ruleSets[1]
         var server = withSets
         server.ruleSets[0].limits[0].minutes = 75
-        server.ruleSets[1].blocked = [roblox]
+        server.blocked = [roblox]
         var ours = withSets
         ours.ruleSets[1].downtime = []
         ours.ruleSetChoice = RuleSetChoice(ruleSet: second, days: 2, at: at(10, 0), by: "Parent", calendar: utc)
         let merged = server.merging(ours, base: withSets)
         #expect(merged.ruleSets.first { $0.id == first.id }?.limits[0].minutes == 75)
-        #expect(merged.ruleSets.first { $0.id == second.id }?.blocked == [roblox])
+        #expect(merged.blocked == [roblox])
+        #expect(merged.ruleSets.allSatisfy { $0.blocked == [roblox] })
         #expect(merged.ruleSets.first { $0.id == second.id }?.downtime.isEmpty == true)
         #expect(merged.ruleSetChoice?.ruleSetID == second.id)
+    }
+
+    @Test func anUnblockSurvivesARulesetEditOnTheOtherPhone() {
+        let withSets = edited { $0.blocked = [roblox, youtube] }.withDefaultRuleSets()
+        var unblocked = withSets
+        unblocked.blocked.remove(roblox)
+        var downtime = withSets
+        downtime.ruleSets[1].downtime = []
+        // Either order: the unblock stays, in the policy and every ruleset's copy, and so does the Downtime edit.
+        for merged in [unblocked.merging(downtime, base: withSets), downtime.merging(unblocked, base: withSets)] {
+            #expect(merged.blocked == [youtube])
+            #expect(merged.ruleSets.allSatisfy { $0.blocked == [youtube] })
+            #expect(merged.ruleSets[1].downtime.isEmpty)
+            #expect(merged.ruleSets[0].downtime.map(\.name) == ["Bedtime"])
+        }
     }
 
     @Test func temporaryChangesFromBothPhonesAreKept() {

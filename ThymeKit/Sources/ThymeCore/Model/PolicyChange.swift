@@ -76,7 +76,7 @@ public enum PolicyEdit: Sendable, Hashable {
     case ruleSetRemoved(PolicyRuleSet)
     /// A ruleset renamed, or its weekdays changed. Changes to its rules are `inRuleSet`.
     case ruleSetChanged(from: PolicyRuleSet, to: PolicyRuleSet)
-    /// A change to one ruleset's Downtime, limits or Blocked, with the ruleset's name.
+    /// A change to one ruleset's Downtime, limits, limit warnings or breaks, with the ruleset's name.
     indirect case inRuleSet(String, PolicyEdit)
     /// A parent chose a ruleset for some days; nil: back to each weekday's own.
     case ruleSetChosen(RuleSetChoice?)
@@ -93,8 +93,8 @@ public enum PolicyEdit: Sendable, Hashable {
             }
             edits += ruleChanges(rules(old), rules(new))
         } else {
-            // With rulesets, the policy's own Downtime, limits, warnings, breaks and Blocked are only the ruleset in
-            // effect's.
+            // With rulesets, the policy's own Downtime, limits, warnings and breaks are only the ruleset in effect's.
+            // Blocked is the policy's, in every ruleset (each ruleset's copy is the same).
             var old = old
             if old.ruleSets.isEmpty {
                 old = old.withDefaultRuleSets()
@@ -105,7 +105,7 @@ public enum PolicyEdit: Sendable, Hashable {
                              changed: { $0.name == $1.name && $0.weekdays == $1.weekdays ? nil : .ruleSetChanged(from: $0, to: $1) })
             for set in new.ruleSets {
                 let previous = old.ruleSet(set.id) ?? PolicyRuleSet(id: set.id, name: set.name)
-                edits += ruleChanges(previous, set).map { .inRuleSet(set.name, $0) }
+                edits += ruleChanges(previous, set, blocked: false).map { .inRuleSet(set.name, $0) }
             }
         }
         edits += changes(old.groups.filter { !$0.isCategory }, new.groups.filter { !$0.isCategory },
@@ -118,6 +118,9 @@ public enum PolicyEdit: Sendable, Hashable {
         if old.uncounted != new.uncounted {
             edits.append(.uncounted(added: new.uncounted.subtracting(old.uncounted),
                                     removed: old.uncounted.subtracting(new.uncounted)))
+        }
+        if !new.ruleSets.isEmpty, old.blocked != new.blocked {
+            edits.append(.blocked(added: new.blocked.subtracting(old.blocked), removed: old.blocked.subtracting(new.blocked)))
         }
         let (oldSites, newSites) = (Self.sitesByApp(old), Self.sitesByApp(new))
         for app in Set(oldSites.keys).union(newSites.keys).sorted() {
@@ -141,14 +144,14 @@ public enum PolicyEdit: Sendable, Hashable {
         policy.inAppSites.reduce(into: [:]) { $0[$1.app, default: []].formUnion($1.sites) }
     }
 
-    /// Downtime, limits, Blocked, limit warnings and breaks, as a ruleset's screen shows them: the policy's own, or a
-    /// ruleset's.
-    private static func ruleChanges(_ old: PolicyRuleSet, _ new: PolicyRuleSet) -> [PolicyEdit] {
+    /// Downtime, limits, limit warnings and breaks, as a ruleset's screen shows them: the policy's own, or a ruleset's.
+    /// Blocked too for a policy from before rulesets; a ruleset's is only a copy of the policy's.
+    private static func ruleChanges(_ old: PolicyRuleSet, _ new: PolicyRuleSet, blocked: Bool = true) -> [PolicyEdit] {
         var edits = changes(old.downtime, new.downtime, added: PolicyEdit.downtimeAdded,
                             removed: PolicyEdit.downtimeRemoved, changed: PolicyEdit.downtimeChanged)
         edits += changes(old.limits, new.limits, added: PolicyEdit.limitAdded, removed: PolicyEdit.limitRemoved,
                          changed: PolicyEdit.limitChanged)
-        if old.blocked != new.blocked {
+        if blocked, old.blocked != new.blocked {
             edits.append(.blocked(added: new.blocked.subtracting(old.blocked), removed: old.blocked.subtracting(new.blocked)))
         }
         if Set(old.limitWarningPercents) != Set(new.limitWarningPercents) {

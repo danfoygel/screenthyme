@@ -1,9 +1,9 @@
 import Foundation
 
-/// One of a kid's rulesets (PLAN.md §15.15): the Downtime, App Limits, limit warnings, breaks and Blocked apps in effect
-/// on some days, like school days, weekends or a trip. Exactly one is in effect on each day (`Policy.ruleSet(on:)`): the
-/// one a parent chose for some days (`Policy.ruleSetChoice`), else the one for the weekday, else the first. Groups,
-/// custom categories, Always Allowed, Uncounted and Content & Privacy are the same under every ruleset.
+/// One of a kid's rulesets (PLAN.md §15.15): the Downtime, App Limits, limit warnings and breaks in effect on some days,
+/// like school days, weekends or a trip. Exactly one is in effect on each day (`Policy.ruleSet(on:)`): the one a parent
+/// chose for some days (`Policy.ruleSetChoice`), else the one for the weekday, else the first. Groups, custom
+/// categories, Always Allowed, Uncounted, Blocked and Content & Privacy are the same under every ruleset.
 public struct PolicyRuleSet: Codable, Sendable, Hashable, Identifiable {
     public var id: UUID
     public var name: String
@@ -12,6 +12,8 @@ public struct PolicyRuleSet: Codable, Sendable, Hashable, Identifiable {
     public var weekdays: Set<Int>
     public var downtime: [DowntimeWindow]
     public var limits: [AppLimit]
+    /// A copy of the policy's Blocked (`Policy.blocked`), kept by the policy: it was each ruleset's own before, and builds
+    /// from then read it here. Set it on the policy.
     public var blocked: Set<UUID>
     /// Percentages of a limit's day at which the kid's phone posts a notification (`LimitWarning`), for each of its
     /// limits.
@@ -61,10 +63,10 @@ public struct PolicyRuleSet: Codable, Sendable, Hashable, Identifiable {
         Self.days(weekdays, calendar: calendar)
     }
 
-    /// "1 Downtime · 2 limits · 3 blocked · 2 warnings · breaks", or "No rules".
+    /// "1 Downtime · 2 limits · 2 warnings · breaks", or "No rules".
     public var summary: String {
         let parts = [(downtime.count, "Downtime", "Downtime"), (limits.count, "limit", "limits"),
-                     (blocked.count, "blocked", "blocked"), (limitWarningPercents.count, "warning", "warnings")]
+                     (limitWarningPercents.count, "warning", "warnings")]
             .filter { $0.0 > 0 }.map { "\($0.0) \($0.0 == 1 ? $0.1 : $0.2)" } + (breaks.enabled ? ["breaks"] : [])
         return parts.isEmpty ? "No rules" : parts.joined(separator: " · ")
     }
@@ -122,8 +124,8 @@ extension Policy {
         Replay.stableUUID("rule-set", kid.uuidString, name)
     }
 
-    /// The policy with the default rulesets (`defaultRuleSets`), each holding the Downtime, limits, limit warnings, breaks
-    /// and Blocked it had, so nothing changes until a parent edits one. Weekday keeps their ids; the others' copies get ids
+    /// The policy with the default rulesets (`defaultRuleSets`), each holding the Downtime, limits, limit warnings and
+    /// breaks it had, so nothing changes until a parent edits one. Weekday keeps their ids; the others' copies get ids
     /// of their own. Temporary changes get them too, so they still change back. A policy with rulesets stays as it is.
     public func withDefaultRuleSets() -> Policy {
         guard ruleSets.isEmpty else { return self }
@@ -154,7 +156,7 @@ extension Policy {
     public func ruleSetSummary(on date: Date, calendar: Calendar = .current) -> String {
         guard enabled else { return "Not enforced" }
         if let set = ruleSet(on: date, calendar: calendar) { return "\(set.name): \(set.summary)" }
-        return PolicyRuleSet(name: "", downtime: downtime, limits: limits, blocked: blocked,
+        return PolicyRuleSet(name: "", downtime: downtime, limits: limits,
                              limitWarningPercents: limitWarningPercents, breaks: breaks ?? BreakRule(enabled: false)).summary
     }
 
@@ -174,8 +176,8 @@ extension Policy {
         return choice
     }
 
-    /// The policy with the Downtime, limits, limit warnings, breaks and Blocked of the ruleset in effect at `date`: what
-    /// the planner, Enforcer, block page and screens read. Limits, warnings, breaks and Blocked are today's ruleset's. A Downtime window that started yesterday
+    /// The policy with the Downtime, limits, limit warnings and breaks of the ruleset in effect at `date`: what the
+    /// planner, Enforcer, block page and screens read. Limits, warnings and breaks are today's ruleset's. A Downtime window that started yesterday
     /// is yesterday's ruleset's (a Friday's bedtime runs into Saturday morning), one that starts today today's, so on a
     /// day the ruleset changes each window is kept to the one day it starts. A choice that covers neither day is
     /// dropped. A policy without rulesets stays as it is.
@@ -188,7 +190,6 @@ extension Policy {
         policy.limits = current.limits
         policy.limitWarningPercents = current.limitWarningPercents
         policy.breaks = current.breaks
-        policy.blocked = current.blocked
         if previous.id == current.id {
             policy.downtime = current.downtime
         } else {
@@ -216,13 +217,13 @@ extension Policy {
         return policy
     }
 
-    /// The policy to save at `now`: in force then (`current(at:)`), but with the Downtime, limits, limit warnings, breaks
-    /// and Blocked of the ruleset in effect as they are, not kept to today. A kid's phone on a build from before rulesets
+    /// The policy to save at `now`: in force then (`current(at:)`), but with the Downtime, limits, limit warnings and
+    /// breaks of the ruleset in effect as they are, not kept to today. A kid's phone on a build from before rulesets
     /// enforces those every day.
     public func saving(at now: Date, calendar: Calendar = .current) -> Policy {
         var policy = current(at: now, calendar: calendar)
         if let set = policy.ruleSet(on: now, calendar: calendar) {
-            (policy.downtime, policy.limits, policy.blocked) = (set.downtime, set.limits, set.blocked)
+            (policy.downtime, policy.limits) = (set.downtime, set.limits)
             (policy.limitWarningPercents, policy.breaks) = (set.limitWarningPercents, set.breaks)
         }
         return policy
@@ -261,7 +262,10 @@ extension Policy {
 
     /// Changes Downtime, limits and Blocked everywhere they are: the policy's own and every ruleset's.
     mutating func editAllRules(_ change: (inout [DowntimeWindow], inout [AppLimit], inout Set<UUID>) -> Void) {
-        change(&downtime, &limits, &blocked)
+        // Copies: setting Blocked copies it to every ruleset, so it can't change while the rest is borrowed.
+        var (ownDowntime, ownLimits, ownBlocked) = (downtime, limits, blocked)
+        change(&ownDowntime, &ownLimits, &ownBlocked)
+        (downtime, limits, blocked) = (ownDowntime, ownLimits, ownBlocked)
         for index in ruleSets.indices {
             var set = ruleSets[index]
             change(&set.downtime, &set.limits, &set.blocked)
