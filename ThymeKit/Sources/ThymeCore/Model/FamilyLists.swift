@@ -39,11 +39,24 @@ public enum FamilyEntry: Hashable, Sendable {
 /// One kid, for comparing and changing the family's lists: their policy and their phone's items.
 public struct FamilyMember: Sendable {
     public var policy: Policy
-    public var items: [UUID: TrackedItem]
+    public let items: [UUID: TrackedItem]
+    /// Scanned items with a token, by what they're matched to: what lists can hold (`id(for:)`), found once rather than
+    /// by going through every item for each entry, on each redraw of the screens that compare.
+    private let live: [FamilyEntry: [UUID]]
 
     public init(policy: Policy, items: [UUID: TrackedItem]) {
         self.policy = policy
         self.items = items
+        var live: [FamilyEntry: [UUID]] = [:]
+        for item in items.values {
+            guard let match = item.liveMatch.flatMap({ items[$0] }) else { continue }
+            live[Self.entry(of: match), default: []].append(item.id)
+        }
+        self.live = live
+    }
+
+    private static func entry(of item: TrackedItem) -> FamilyEntry {
+        item.kind == .category ? .category(item.identifier) : .item(item.kind, item.identifier)
     }
 
     public var kidID: UUID { policy.kidID }
@@ -59,7 +72,7 @@ public struct FamilyMember: Sendable {
             guard let match = item.match.flatMap({ items[$0] }) else { return nil }
             item = match
         }
-        return item.kind == .category ? .category(item.identifier) : .item(item.kind, item.identifier)
+        return Self.entry(of: item)
     }
 
     /// The id that puts `entry` in a list of this kid's: the group, the custom category, or a scanned item with a token
@@ -74,7 +87,7 @@ public struct FamilyMember: Sendable {
         case .item:
             break
         }
-        let candidates = items.values.filter { $0.liveMatch != nil && self.entry(of: $0.id) == entry }.map(\.id)
+        let candidates = live[entry] ?? []
         let listed = list.map { policy[keyPath: $0.keyPath] } ?? []
         return candidates.filter(listed.contains).min { $0.uuidString < $1.uuidString }
             ?? candidates.min { $0.uuidString < $1.uuidString }

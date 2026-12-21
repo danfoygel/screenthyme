@@ -322,8 +322,8 @@ extension ScreenHelp {
             ),
             topic(
                 "How it works",
-                "A switch changes only Downtime, App Limits, Blocked, limit warnings and breaks. Everything else is "
-                    + "the same in every ruleset.",
+                "A switch changes only Downtime, App Limits, limit warnings and breaks. Everything else, Always "
+                    + "Allowed and Blocked included, is the same in every ruleset.",
                 "At the end, each day goes back to its own ruleset by itself, on your kid's phone too, even without "
                     + "internet. A Downtime that began on the last day, like a bedtime, still runs to its end.",
                 "The Screen Time screen shows the chosen ruleset in orange, with who chose it and until when. Each "
@@ -384,15 +384,15 @@ extension ScreenHelp {
                         "What you can do",
                         "Give it a **Name**.",
                         "**Start from** begins with **No rules**, or a copy of another ruleset's Downtime, limits, "
-                            + "Blocked, limit warnings and breaks. It starts as a copy of today's.",
+                            + "limit warnings and breaks. It starts as a copy of today's.",
                         "Under **In effect on**, turn on the days this ruleset is for."
                     )
                     : topic(
                         "What you can do",
                         "Change the **Name**.",
                         "Under **In effect on**, turn on the days this ruleset is for.",
-                        "Its Downtime, limits, Blocked, limit warnings and breaks are changed on its own screen, "
-                            + "where you came from."
+                        "Its Downtime, limits, limit warnings and breaks are changed on its own screen, where you "
+                            + "came from. Blocked is on the Screen Time screen, the same in every ruleset."
                     ),
                 topic(
                     "How it works",

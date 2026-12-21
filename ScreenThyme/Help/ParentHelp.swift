@@ -159,8 +159,8 @@ extension ScreenHelp {
         [
             topic(
                 "Kids",
-                "Each kid's row shows the ruleset in effect today and its rules (Downtime, limits, Blocked, warnings, "
-                    + "breaks), then their phone's health.",
+                "Each kid's row shows the ruleset in effect today and its rules (Downtime, limits, warnings, breaks), "
+                    + "then their phone's health.",
                 "A green check means all is well. An orange triangle names the problem, like Screen Time access "
                     + "turned off, the phone not reporting, or a low battery. The line also says when the phone was "
                     + "last seen and its battery.",
