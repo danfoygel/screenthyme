@@ -34,7 +34,7 @@ public struct LinkHello: Codable, Sendable, Hashable {
 
 /// Records one phone sends another: what the other phone would otherwise fetch from CloudKit. A kid phone sends its
 /// usage, heartbeat, alerts, requests for more time (and its own approvals of them) and one more minute; a parent phone
-/// sends that kid's rules, policy and answers.
+/// sends that kid's rules, policy, the family policies its schedule uses, and answers.
 /// Every record has the same id it has in CloudKit, so the CloudKit copy that arrives later just overwrites it.
 public struct LinkBundle: Codable, Sendable, Hashable {
     public var kids: [Kid] = []
@@ -59,6 +59,11 @@ public struct LinkBundle: Codable, Sendable, Hashable {
     public var receipts: [PolicyReceipt]?
     /// The kid phone's own build (`BuildCheck`). Optional, so a bundle from a build without it still opens.
     public var phoneBuilds: [PhoneBuild]?
+    /// The family policies the kid's schedule uses (`familyPolicies(for:from:)`), deleted ones too, so a utilization
+    /// change reaches the kid without the internet. The family's, not one kid's: `only(kid:)` keeps them all, and the
+    /// kid's phone keeps only the ones its own schedule uses (`KidSync.saveFamilyPolicies`). Optional, so a bundle
+    /// from a build without it still opens.
+    public var familyPolicies: [FamilyPolicy]?
     /// The sender is about to close this connection (a kid app's background wake is over): the other phone closes it
     /// too and dials again. Closing a Bluetooth channel from the kid's side alone goes unnoticed. Never filtered, not
     /// a record. Optional, so a bundle from a build without it still opens.
@@ -75,7 +80,13 @@ public struct LinkBundle: Codable, Sendable, Hashable {
         kids.count + items.count + epochs.count + fires.count + samples.count + heartbeats.count + alerts.count
             + requests.count + ruleSets.count + policies.count + grants.count
             + (extraMinutes?.count ?? 0) + (limitsReached?.count ?? 0) + (unlock?.count ?? 0) + (receipts?.count ?? 0)
-            + (phoneBuilds?.count ?? 0)
+            + (phoneBuilds?.count ?? 0) + (familyPolicies?.count ?? 0)
+    }
+
+    /// The family policies `policy`'s schedule uses (Default's and every mode's), as `all` has them, deleted ones too
+    /// (the kid's phone then stops enforcing one), by id.
+    public static func familyPolicies(for policy: Policy?, from all: [UUID: FamilyPolicy]) -> [FamilyPolicy] {
+        (policy?.schedule.familyPolicyIDs ?? []).compactMap { all[$0] }.sorted { $0.id.uuidString < $1.id.uuidString }
     }
 
     /// Keeps only the records about one kid: a phone accepts nothing about other kids from a peer.
@@ -96,6 +107,7 @@ public struct LinkBundle: Codable, Sendable, Hashable {
         copy.limitsReached = limitsReached?.filter { $0.kidID == kid }
         copy.receipts = receipts?.filter { $0.kidID == kid }
         copy.phoneBuilds = phoneBuilds?.filter { $0.kidID == kid && $0.role == .kid }
+        // `familyPolicies` are the family's, kept as they are.
         return copy
     }
 }
@@ -148,6 +160,7 @@ public struct LinkSentFilter: Sendable {
         out.receipts = bundle.receipts.map { filter($0, "PolicyReceipt", id: \.kidID) }
         // Saved again each day with only `seenAt` changed; that alone needn't go again.
         out.phoneBuilds = bundle.phoneBuilds.map { filter($0, "PhoneBuild", id: \.id, content: { $0.build }) }
+        out.familyPolicies = bundle.familyPolicies.map { filter($0, "FamilyPolicy", id: \.id) }
         return out
     }
 

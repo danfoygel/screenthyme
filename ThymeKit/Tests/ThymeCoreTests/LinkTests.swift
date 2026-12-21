@@ -182,4 +182,45 @@ struct LinkTests {
         #expect(only.requests.isEmpty)
         #expect(only.grants == grantBundle.grants)
     }
+
+    /// The family policies a parent's phone sends a kid: the ones the kid's schedule uses, deleted ones too.
+    @Test func familyPoliciesAreTheOnesTheScheduleUses() {
+        let school = FamilyPolicy(name: "School", utilization: Utilization(percent: 75), updatedAt: at(8, 0))
+        let swim = FamilyPolicy(name: "Swim", updatedAt: at(8, 0)).deleted(at: at(9, 0))
+        let unused = FamilyPolicy(name: "Unused", updatedAt: at(8, 0))
+        let all = Dictionary(uniqueKeysWithValues: [school, swim, unused].map { ($0.id, $0) })
+        let schedule = Schedule(modes: [ScheduleMode(name: "Swimming", policy: swim.id), ScheduleMode(name: "Skiing")],
+                                defaultPolicy: school.id)
+        #expect(schedule.familyPolicyIDs == [school.id, swim.id])
+        let policy = Policy(kidID: testKid.id, schedule: schedule)
+        #expect(Set(LinkBundle.familyPolicies(for: policy, from: all)) == [school, swim])
+
+        // One the parent's phone doesn't have yet is left out; no policy or no schedule, none.
+        #expect(LinkBundle.familyPolicies(for: policy, from: [unused.id: unused]).isEmpty)
+        #expect(LinkBundle.familyPolicies(for: nil, from: all).isEmpty)
+        #expect(LinkBundle.familyPolicies(for: Policy(kidID: testKid.id), from: all).isEmpty)
+    }
+
+    /// Family policies go once and again when changed, aren't any one kid's, and are absent from an older build's bundle.
+    @Test func familyPoliciesAreFilteredLikeRecords() throws {
+        let school = FamilyPolicy(name: "School", utilization: Utilization(percent: 75), updatedAt: at(8, 0))
+        var bundle = grantBundle
+        bundle.familyPolicies = [school]
+        #expect(bundle.count == 2)
+
+        var filter = LinkSentFilter()
+        #expect(filter.unsent(bundle) == bundle)
+        #expect(filter.unsent(bundle).isEmpty)
+        bundle.familyPolicies = [school.setting(utilization: Utilization(percent: 50), at: at(9, 0))]
+        let changed = filter.unsent(bundle)
+        #expect(changed.familyPolicies == bundle.familyPolicies && changed.count == 1)
+
+        #expect(bundle.only(kid: testKid.id).familyPolicies == bundle.familyPolicies)
+        #expect(bundle.only(kid: UUID()).familyPolicies == bundle.familyPolicies)
+
+        let decoded = try JSONDecoder.thyme.decode(LinkBundle.self, from: JSONEncoder.thyme.encode(grantBundle))
+        #expect(decoded.familyPolicies == nil)
+        let round = try JSONDecoder.thyme.decode(LinkBundle.self, from: JSONEncoder.thyme.encode(bundle))
+        #expect(round == bundle)
+    }
 }

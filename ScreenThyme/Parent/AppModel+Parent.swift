@@ -433,6 +433,53 @@ extension AppModel {
         Replay.stableUUID("test-rule", kid.id.uuidString, name)
     }
 
+    /// Development, for screenshots in the Simulator (`Tools/ScreenMap/shot.sh`'s launch arguments): made-up records
+    /// for a test kid's screens the replayed day leaves empty (`SampleData`). `-addTestGrants <kid name>`: requests for
+    /// more time and every kind of answer, today, on the kid's first limit (or a new "Games" limit);
+    /// `-addTestCategories <kid name>`: Apple's category items for the kid's apps, with their custom categories;
+    /// `-addTestPolicyChanges <kid name>`: change history, the newest saves, one changing only a ruleset. Any of them together.
+    /// Simulator builds only, and only for a test kid: the records go into this phone's mirror and nowhere else. A
+    /// real phone's mirror would keep them, and later send a test kid's phone the made-up approvals nearby, or save the
+    /// sample policy to iCloud with the next edit, so device builds leave this out. Stable ids, so a second launch
+    /// replaces them instead of adding more. Says nothing when it works: an alert would cover the screen being shot.
+    func handleSampleDataArguments(now: Date = Date()) {
+        #if targetEnvironment(simulator)
+        let arguments = ProcessInfo.processInfo.arguments
+        var batch = IngestBatch()
+        var refused: [String] = []
+        for flag in ["-addTestGrants", "-addTestCategories", "-addTestPolicyChanges"] where !sampleDataHandled.contains(flag) {
+            guard let index = arguments.firstIndex(of: flag), index + 1 < arguments.count else { continue }
+            let name = arguments[index + 1]
+            // No such kid yet (the screen tour's setup launches before it makes one): the next launch tries again.
+            guard let kid = data.sortedKids.first(where: { $0.displayName == name }) else { continue }
+            sampleDataHandled.insert(flag)
+            guard kid.isTest else {
+                refused.append("\(flag) \(name)")
+                continue
+            }
+            // Each on what the batch already holds for the kid, so the switches can be combined.
+            let policy = batch.policies.last { $0.kidID == kid.id } ?? data.storedPolicy(for: kid.id) ?? Policy(kidID: kid.id)
+            switch flag {
+            case "-addTestGrants":
+                let sample = SampleData.moreTime(kid: kid, policy: policy, now: now)
+                if sample.policy != policy { batch.policies.append(sample.policy) }
+                batch.requests += sample.requests
+                batch.grants += sample.grants
+            case "-addTestCategories":
+                let sample = SampleData.categories(kid: kid, items: data.items(for: kid.id), policy: policy, now: now)
+                if sample.policy != policy { batch.policies.append(sample.policy) }
+                batch.items += sample.items
+            default:
+                batch.policyChanges += SampleData.policyChanges(kid: kid, now: now)
+            }
+        }
+        if !batch.isEmpty { data.ingest(batch) }
+        if !refused.isEmpty {
+            message = "No sample data for \(refused.joined(separator: ", ")): only for a test kid."
+        }
+        #endif
+    }
+
     /// Deletes an alert rule, after Face ID: without one, a kid could stop an alert about them.
     func delete(_ rule: Rule) async {
         guard await unlockAlertEdits(kidID: rule.kidID) else { return }
@@ -612,6 +659,7 @@ extension HealthIssue {
 
 @MainActor private var testRulesHandled = false
 @MainActor private var categoryPlanHandled = false
+@MainActor private var sampleDataHandled: Set<String> = []
 
 extension FamilyData {
     /// A kid's policy on `day`: as it is now for today, as it was at the day's end before.

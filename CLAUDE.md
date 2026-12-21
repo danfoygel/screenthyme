@@ -90,8 +90,10 @@ Tools/phones.sh logs <phone> [minutes]           # sudo log collect: needs a cab
 (cd ThymeKit && swift run thyme-inspect show <any .json> [<items.json> | <mirror dir>])
 
 # One screen in the Simulator, without tapping by hand: the taps from launch, "/"-separated (about 1½ minutes; the
-# first run on a Simulator adds the tour's setup)
-Tools/ScreenMap/shot.sh "Kids/Leo/Day timeline" [out.jpg]
+# first run on a Simulator adds the tour's setup). The 4th argument adds launch arguments: sample data the replayed day
+# lacks, for the test kid (SampleData): -addTestGrants (requests and every kind of answer), -addTestCategories (Apple's
+# category items), -addTestPolicyChanges (Change history, one changing only a ruleset), together if need be
+Tools/ScreenMap/shot.sh "Kids/Leo/Day timeline" [out.jpg] [simulator] ["-addTestGrants Leo"]
 
 # Session worktrees that are merged, clean and unused for 2 days (each holds ~1 GB of build): dry run, then --delete
 Tools/prune-worktrees.sh [--delete]

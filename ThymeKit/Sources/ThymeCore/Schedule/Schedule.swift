@@ -30,6 +30,12 @@ public struct Schedule: Codable, Sendable, Hashable {
     /// The mode with `id`.
     public func mode(_ id: UUID) -> ScheduleMode? { modes.first { $0.id == id } }
 
+    /// The family policies the schedule uses: Default's and every mode's, so a mode starting finds its policy on the
+    /// kid's phone without the internet.
+    public var familyPolicyIDs: Set<UUID> {
+        Set(modes.compactMap(\.policy) + [defaultPolicy].compactMap { $0 })
+    }
+
     /// The modes scheduled at `date`, top first, with the occurrence of their times containing it. When two of a mode's
     /// times overlap, the one ending last.
     public func scheduled(at date: Date, calendar: Calendar = .current) -> [ScheduledMode] {
@@ -53,6 +59,19 @@ public struct Schedule: Codable, Sendable, Hashable {
             }
         }
         return result
+    }
+
+    /// The first moment after `date` when the clock can change which mode is in effect (`now`, the one at `date`): the
+    /// end of the one in effect, or the start of a mode above it (outside every mode, of any mode), today or tomorrow.
+    /// Geofences aren't checked: a mode starting where the phone isn't changes nothing, and crossings come by
+    /// themselves. Nil when nothing is scheduled until the end of tomorrow.
+    public func nextChange(after date: Date, now: ModeNow, calendar: Calendar = .current) -> Date? {
+        let above = now.inEffect.flatMap { current in modes.firstIndex { $0.id == current.mode.id } } ?? modes.count
+        let ids = Set(modes.prefix(above).map(\.id))
+        let tomorrow = calendar.date(byAdding: .day, value: 1, to: date)!
+        let starts = (slots(on: date, calendar: calendar) + slots(on: tomorrow, calendar: calendar))
+            .filter { ids.contains($0.mode.id) && $0.start > date }.map(\.start)
+        return (starts + [now.inEffect?.end].compactMap { $0 }.filter { $0 > date }).min()
     }
 
     /// Every time a mode is scheduled on the day starting at `day`'s midnight, by start: those starting that day, and

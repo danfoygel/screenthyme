@@ -37,7 +37,7 @@ struct KidScreenTimeSection: View {
                     LabeledContent(limit.name, value: plan.budgets[limit.id].map { "\(Format.minutes(used)) of \(Format.minutes($0))" }
                         ?? "no limit today")
                 }
-                let utilization = Enforcer.utilizationNow(policy: policy)
+                let utilization = Enforcer.utilizationNow(policy: policy)?.rule
                 if let utilization {
                     // The window's use as the Enforcer last took it in (each minute of use).
                     let used = Enforcer.loadState().breaks.used(at: Date(), windowMinutes: utilization.windowMinutes)

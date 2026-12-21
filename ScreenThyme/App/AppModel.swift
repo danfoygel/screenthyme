@@ -114,6 +114,7 @@ final class AppModel {
                 await setUpCustomCategories(for: kid, onlyStored: true)
             }
             await handleTestRuleArguments()
+            handleSampleDataArguments()
             await handleCategoryPlanArgument()
             await PushDiagnostics.write(family: config.family, kids: data.sortedKids)
         case .unset:

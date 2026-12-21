@@ -168,15 +168,40 @@ struct BreakTests {
         #expect(state.breaks.uses.isEmpty)
     }
 
+    @Test func noBreakIsLongerThanTheRulesRest() {
+        // 40 minutes reported at once at a wake a minute after the last, at 50% of 30 minutes: only the minute between
+        // the wakes counts, so no break, then or at a wake with no new use (packed into that minute, the 40 would have
+        // kept the window full until 12:30).
+        let half = Utilization(percent: 50, windowMinutes: 30)
+        var state = EnforcementDayState(day: testDay)
+        EnforcementPlanner.trackBreaks(policy: policy, utilization: half, items: items, usage: [:], state: &state,
+                                       now: at(12, 0))
+        #expect(!EnforcementPlanner.trackBreaks(policy: policy, utilization: half, items: items,
+                                                usage: [instagram.id: 40 * 60], state: &state, now: at(12, 1)))
+        #expect(state.breaks.used(at: at(12, 1), windowMinutes: 30) == 60)
+        #expect(!EnforcementPlanner.trackBreaks(policy: policy, utilization: half, items: items,
+                                                usage: [instagram.id: 40 * 60], state: &state, now: at(12, 16)))
+        // 5% of 4 hours, used without a rest: 12 minutes, then 3 h 48 min, its rest exactly; no schedule to cut it.
+        let five = Utilization(percent: 5, windowMinutes: 240)
+        let (long, breaks) = use([(0, 12)], rule: five)
+        #expect(breaks == [at(12, 12)])
+        #expect(long.breaks.breakUntil == at(16, 0))
+        #expect(BreakTracker.longest(five) == 228 * 60)
+    }
+
     @Test func lateNumbersSpreadOverTheGap() {
-        // Ten minutes of use reported at a wake two minutes after the last: all ten count, between the two wakes.
+        // Ten minutes of use reported at a wake two minutes after the last: only the two minutes between the wakes count.
         let (state, _) = use([(0, 1)])
         var next = state
         EnforcementPlanner.trackBreaks(policy: policy, utilization: rule, items: items,
                                        usage: [instagram.id: 11 * 60], state: &next, now: at(12, 3))
-        #expect(next.breaks.uses.last == BreakTracker.Use(start: at(12, 1), end: at(12, 3), seconds: 10 * 60))
-        #expect(next.breaks.used(at: at(12, 3), windowMinutes: 60) == 11 * 60)
-        #expect(next.breaks.used(at: at(13, 2), windowMinutes: 60) == 5 * 60)
+        #expect(next.breaks.uses.last == BreakTracker.Use(start: at(12, 1), end: at(12, 3), seconds: 2 * 60))
+        #expect(next.breaks.used(at: at(12, 3), windowMinutes: 60) == 3 * 60)
+        #expect(next.breaks.used(at: at(13, 2), windowMinutes: 60) == 60)
+        // The count went on from the reported total: the next minute's use is a minute.
+        EnforcementPlanner.trackBreaks(policy: policy, utilization: rule, items: items,
+                                       usage: [instagram.id: 12 * 60], state: &next, now: at(12, 4))
+        #expect(next.breaks.uses.last?.seconds == 60)
     }
 
     @Test func aGrantDuringTheBreakLiftsIt() {
@@ -217,6 +242,51 @@ struct BreakTests {
         #expect(both.downtime != nil)
         #expect(both.breakTime != nil)
         #expect(both.exhaustedLimits == Set(policy.limits.map(\.id)))
+    }
+
+    @Test func aBreakEndsByTheScheduleChange() {
+        // A mode at 25% of 2 hours ends at 13:00; its break, due to run to 14:00, ends then.
+        let quarter = Utilization(percent: 25, windowMinutes: 120)
+        var state = EnforcementDayState(day: testDay)
+        var usage: [UUID: Double] = [:]
+        var started: Date?
+        for minute in 0...40 where started == nil {
+            usage[instagram.id] = Double(minute) * 60
+            if EnforcementPlanner.trackBreaks(policy: policy, utilization: quarter, ruleEnds: at(13, 0), items: items,
+                                              usage: usage, state: &state, now: at(12, minute)) {
+                started = at(12, minute)
+            }
+        }
+        #expect(started == at(12, 30))
+        #expect(state.breaks.breakUntil == at(13, 0))
+        #expect(state.breaks.breakEnd(at: at(12, 30), rule: quarter) == at(14, 0))
+        // At its end Default's 75% of an hour is in effect, which the 30 minutes don't fill: no new break.
+        #expect(!EnforcementPlanner.trackBreaks(policy: policy, utilization: rule, items: items, usage: usage,
+                                                state: &state, now: at(13, 0)))
+        #expect(plan(state, at: at(13, 0)).breakTime == nil)
+        // The same rule after the change: the break starts again with no new use, to its own end.
+        var same = state
+        same.breaks.rule = quarter
+        same.breaks.breakUntil = at(13, 0)
+        #expect(EnforcementPlanner.trackBreaks(policy: policy, utilization: quarter, items: items, usage: usage,
+                                               state: &same, now: at(13, 0)))
+        #expect(same.breaks.breakUntil == at(14, 0))
+    }
+
+    @Test func anotherRuleDuringABreakDecidesAfresh() {
+        // 75% of an hour, on a break until 13:00; a stricter 50% of an hour comes at 12:50 with no new use.
+        var (state, _) = use([(0, 45)])
+        let usage = [instagram.id: 45 * 60.0]
+        let half = Utilization(percent: 50, windowMinutes: 60)
+        #expect(EnforcementPlanner.trackBreaks(policy: policy, utilization: half, items: items, usage: usage,
+                                               state: &state, now: at(12, 50)))
+        #expect(state.breaks.breakStart == at(12, 50))
+        // The hour must let go of 15 minutes more of use: until 13:15.
+        #expect(state.breaks.breakUntil == at(13, 15))
+        // A gentler one: the hour up to 12:52 holds less than 90%'s 54 minutes, so the break ends.
+        #expect(!EnforcementPlanner.trackBreaks(policy: policy, utilization: Utilization(percent: 90), items: items,
+                                                usage: usage, state: &state, now: at(12, 52)))
+        #expect(plan(state, at: at(12, 53)).breakTime == nil)
     }
 
     @Test func theRetiredBreakRuleIsntEnforced() {
@@ -294,6 +364,41 @@ struct UtilizationTests {
         let mine = base.setting(utilization: Utilization(percent: 50, windowMinutes: 30), at: at(9, 5))
         #expect(FamilyPolicy.toSave(mine, base: base, server: server, now: at(9, 5)).utilization
             == Utilization(percent: 50, windowMinutes: 30))
+    }
+
+    @Test func theScheduleNextChanges() {
+        let homework = ScheduleMode(name: "Homework", times: [ModeTime(startMinute: 15 * 60, endMinute: 17 * 60)])
+        let swim = ScheduleMode(name: "Swimming", times: [ModeTime(startMinute: 16 * 60, endMinute: 16 * 60 + 30)])
+        let later = ScheduleMode(name: "Reading", times: [ModeTime(startMinute: 20 * 60, endMinute: 21 * 60)])
+        let schedule = Schedule(modes: [swim, homework, later])
+        func change(at date: Date) -> Date? {
+            schedule.nextChange(after: date, now: schedule.now(at: date, location: nil, places: [], calendar: utc),
+                                calendar: utc)
+        }
+        // Outside every mode: the next start of any.
+        #expect(change(at: at(12, 0)) == at(15, 0))
+        // In Homework: Swimming above it starts first.
+        #expect(change(at: at(15, 30)) == at(16, 0))
+        // In Swimming: its own end.
+        #expect(change(at: at(16, 10)) == at(16, 30))
+        // Homework again, nothing above it to start: its end, not Reading's start.
+        #expect(change(at: at(16, 40)) == at(17, 0))
+        // After the last: tomorrow's first.
+        #expect(change(at: at(21, 30)) == at(39, 0))
+        #expect(Schedule().nextChange(after: at(12, 0), now: ModeNow(), calendar: utc) == nil)
+    }
+
+    @Test func aLongFilesTailReadsItsLastWholeLines() throws {
+        let url = FileManager.default.temporaryDirectory.appending(path: "tail-\(UUID().uuidString).jsonl")
+        defer { try? FileManager.default.removeItem(at: url) }
+        let file = JSONLinesFile<Int>(url: url)
+        try file.append(contentsOf: Array(1...1000))
+        let tail = file.readTail(maxBytes: 20)
+        #expect(tail.last == 1000)
+        #expect(tail.count >= 3 && tail.count <= 5)
+        #expect(tail == Array((1001 - tail.count)...1000))
+        #expect(file.readTail(maxBytes: 1 << 20) == Array(1...1000))
+        #expect(JSONLinesFile<Int>(url: url.appending(path: "none")).readTail(maxBytes: 100).isEmpty)
     }
 
     @Test func theOneInEffectIsTheModesOrDefaults() {
