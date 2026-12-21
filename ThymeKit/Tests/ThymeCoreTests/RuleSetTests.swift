@@ -167,6 +167,32 @@ struct RuleSetTests {
         #expect(undone.temporary.isEmpty)
     }
 
+    @Test func aTemporaryChangeFromWhenRulesetsBlockedApartChangesBack() throws {
+        // Saved when each ruleset had its own Blocked: Weekday blocked Roblox, Travel nothing; the change blocked
+        // YouTube on Weekday for some days.
+        func apart(_ policy: Policy, weekday: [UUID]) throws -> [String: Any] {
+            var object = try #require(try JSONSerialization.jsonObject(with: JSONEncoder().encode(policy)) as? [String: Any])
+            var sets = try #require(object["ruleSets"] as? [[String: Any]])
+            sets[0]["blocked"] = weekday.map(\.uuidString)
+            sets[2]["blocked"] = [String]()
+            object["ruleSets"] = sets
+            object["blocked"] = weekday.map(\.uuidString)
+            object["temporary"] = []
+            return object
+        }
+        let policy = legacy.withDefaultRuleSets()
+        let before = try apart(policy, weekday: [roblox])
+        let after = try apart(policy, weekday: [roblox, youtube])
+        var saved = after
+        saved["temporary"] = [["id": UUID().uuidString, "until": day(1, 0).timeIntervalSinceReferenceDate,
+                               "before": before, "after": after]]
+        let loaded = try JSONDecoder().decode(Policy.self, from: JSONSerialization.data(withJSONObject: saved))
+        #expect(loaded.blocked == [roblox, youtube])
+        let back = loaded.current(at: day(1, 0), calendar: utc)
+        #expect(back.blocked == [roblox])
+        #expect(back.ruleSets.allSatisfy { $0.blocked == [roblox] })
+    }
+
     @Test func savedRulesAreTheRulesetsAsTheyAre() {
         var policy = legacy.withDefaultRuleSets()
         policy.blocked = [youtube]

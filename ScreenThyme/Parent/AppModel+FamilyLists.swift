@@ -8,13 +8,7 @@ extension AppModel {
     /// policy of their own, and test kids only beside a test kid.
     func familyMembers(besides kid: Kid, edits: [FamilyListEdit]) -> [(kid: Kid, member: FamilyMember)] {
         data.sortedKids.filter { $0.id != kid.id && $0.isTest == kid.isTest && data.storedPolicy(for: $0.id) != nil }
-            .map { other in
-                var member = FamilyMember(policy: data.policy(for: other.id), items: data.items(for: other.id))
-                for edit in edits where edit.kidID == other.id {
-                    if let policy = member.applying(edit) { member.policy = policy }
-                }
-                return (other, member)
-            }
+            .map { ($0, FamilyMember(policy: data.policy(for: $0.id), items: data.items(for: $0.id)).applying(edits)) }
     }
 
     /// The other kids `edits` change, with their policies as changed.

@@ -131,6 +131,16 @@ public struct FamilyMember: Sendable {
         }
         return policy
     }
+
+    /// This kid with each of `edits` that's theirs made, in order: others' edits leave them as they are, and so does one
+    /// they can't have.
+    public func applying(_ edits: [FamilyListEdit]) -> FamilyMember {
+        var member = self
+        for edit in edits where edit.kidID == kidID {
+            if let policy = member.applying(edit) { member.policy = policy }
+        }
+        return member
+    }
 }
 
 /// One kid's list beside the rest of the family's, entry by entry. Another kid counts only for entries their phone has:

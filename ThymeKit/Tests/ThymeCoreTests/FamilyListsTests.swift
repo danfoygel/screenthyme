@@ -168,6 +168,28 @@ struct FamilyListsTests {
         #expect(benMember.applying(FamilyListEdit(kidID: ben.id, list: .blocked, entry: roblox, adding: false)) == policy)
     }
 
+    @Test func eachKidGetsOnlyTheirOwnEdits() {
+        let apps = ["com.google.ios.youtube", "com.spotify"]
+        let ben = FamilyMember(policy: Policy(kidID: self.ben.id), items: phone(self.ben, apps))
+        let cleo = FamilyMember(policy: Policy(kidID: self.cleo.id, blocked: [token(self.cleo, "com.google.ios.youtube")]),
+                                items: phone(self.cleo, apps))
+        let youtube = FamilyEntry.item(.app, "com.google.ios.youtube"), spotify = FamilyEntry.item(.app, "com.spotify")
+        let edits = [FamilyListEdit(kidID: self.ben.id, list: .blocked, entry: youtube, adding: true),
+                     FamilyListEdit(kidID: self.ben.id, list: .alwaysAllowed, entry: spotify, adding: true),
+                     FamilyListEdit(kidID: self.ben.id, list: .uncounted, entry: spotify, adding: true)]
+        let changed = ben.applying(edits).policy
+        #expect(changed.blocked == [token(self.ben, "com.google.ios.youtube")])
+        // In order: Uncounted after Always Allowed holds it.
+        #expect(changed.uncounted == [token(self.ben, "com.spotify")])
+        // Cleo has none of them: untouched.
+        #expect(cleo.applying(edits).policy == cleo.policy)
+        // Ticked and unticked before Save: no edit left, so Cleo, who blocked it already, keeps it.
+        var pending = FamilyListEdit.appending(FamilyListEdit(kidID: self.cleo.id, list: .blocked, entry: youtube, adding: true), to: [])
+        pending = FamilyListEdit.appending(FamilyListEdit(kidID: self.cleo.id, list: .blocked, entry: youtube, adding: false), to: pending)
+        #expect(pending.isEmpty)
+        #expect(cleo.applying(pending).policy == cleo.policy)
+    }
+
     @Test func theOppositeEditUndoesTheFirst() {
         let youtube = FamilyEntry.item(.app, "com.google.ios.youtube")
         let add = FamilyListEdit(kidID: ben.id, list: .blocked, entry: youtube, adding: true)
