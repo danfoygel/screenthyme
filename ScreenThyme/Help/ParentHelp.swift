@@ -396,7 +396,7 @@ extension ScreenHelp {
                 "What you see",
                 "Each one's name, with the identifier Apple uses for it underneath (an app's ID or a website's "
                     + "address).",
-                "Tap one for its details: its use, groups, limits and requests for more time."
+                "Tap one for its details: its use, lists, limits and requests for more time."
             ),
             topic(
                 "From the app scan",

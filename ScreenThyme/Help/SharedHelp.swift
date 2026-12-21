@@ -132,9 +132,9 @@ extension ScreenHelp {
                 ),
                 topic(
                     "Rules",
-                    "**Groups** shows the groups you made that hold it, and the lists it's in: **Always Allowed**, "
-                        + "**Uncounted**, **Blocked**. Its category is under **About**. "
-                        + "\"Through…\" means it's in because of a group or its category.",
+                    "**Lists** shows the lists it's in: the ones you added, and **Always Allowed**, "
+                        + "**Uncounted** and **Blocked**. Its category is under **About**. "
+                        + "\"Through…\" means it's in because of a list or its category.",
                     "**Downtime** and **Limits** list what covers it. Each limit shows the time used today across "
                         + "everything it counts, out of the limit plus any extra time given today.",
                     "**More time** lists requests for more time and **one more minute** from the last 30 days, with "
@@ -192,7 +192,8 @@ extension ScreenHelp {
             (family ? [familyTopic] : []) + [
                 topic(
                     "What you see",
-                    "Groups, categories, apps and websites, each by name. A category covers every app in it.",
+                    "Lists you added, categories, apps and websites, each by name. A list or category covers every app "
+                        + "in it.",
                     "Tap an app or website for its details.",
                     "**No longer on the phone**: deleted, or left out of the latest app scan. These no longer block "
                         + "or allow anything."
@@ -200,7 +201,7 @@ extension ScreenHelp {
                 canEdit
                     ? topic(
                         "What you can do",
-                        "**Edit** opens the full list of apps, websites, categories and groups to choose from.",
+                        "**Edit** opens the full list of apps, websites, categories and lists to choose from.",
                         "Swipe left on one that's no longer on the phone and tap **Remove**, or tap **Remove these** "
                             + "for all of them."
                     )

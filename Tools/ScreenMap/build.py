@@ -165,7 +165,7 @@ k.node("timeline", 2, 14.25, "Timeline", "KidTimelineView", "the day as parents 
 k.node("categories", 2, 15.1, "Categories", "CategoryTimeView", "the day by Apple's category")
 k.node("test", 2, 16, "Test mode", "TestModeView", "only with test mode on")
 
-k.node("appDetails", 3, 1, "‹app›", "AppDetailsView", "groups, limits, use, requests")
+k.node("appDetails", 3, 1, "‹app›", "AppDetailsView", "lists, limits, use, requests")
 k.node("choose", 3, 3, "Apple's app picker", "FamilyActivityPicker", "Choose the app", kind="apple")
 k.node("selfApprove", 3, 4, "Approve it yourself", "SelfApproveView", "a waiting request, no parent\nto answer; alerts parents", kind="sheet", h=72)
 k.node("photos", 3, 8, "Photos picker", "PhotosPicker", "screenshots", kind="apple")
@@ -268,7 +268,7 @@ p.node("rule", 4, 9, "‹alert name›", "RuleEditor", "Cancel / Save", kind="sh
 p.node("mode", 5, 0, "‹mode›", "ModeEditor", "name, times, where, policy;\nCancel / Done", h=72, kind="sheet")
 p.node("downtime", 5, 1, "Downtime", "DowntimeEditor", "Cancel / Done", kind="sheet")
 p.node("limit", 5, 2, "App Limit", "LimitEditor", "Cancel / Done", kind="sheet")
-p.node("group", 5, 3, "Group", "GroupEditor", "Cancel / Done", kind="sheet")
+p.node("group", 5, 3, "List", "GroupEditor", "Cancel / Done", kind="sheet")
 p.node("allowed", 5, 4, "Always Allowed", "SelectedItemsView", "list, Edit; other kids' differences\nin orange, swipe to match;\nUncounted chooses from it", h=72)
 p.node("blocked", 5, 5, "Blocked", "SelectedItemsView", "list, Edit; other kids'\ndifferences in orange", h=72)
 p.node("content", 5, 6, "Content & Privacy", "RestrictionsView")
@@ -278,11 +278,11 @@ p.node("inAppSites", 5, 10, "Websites inside apps", "InAppSitesView", "apps and 
 
 p.node("modeTime", 6, 0, "Time", "ModeTimeEditor", "From, Until, days")
 p.node("select", 6, 0, "‹list name›", "ItemSelectionView",
-       "Search and tick categories,\napps, websites and groups.\n\nTitled after what it edits:\nDowntime, Limit, the group's\nname, Always Allowed,\nUncounted, Blocked, an app's\nwebsites or Choose an app.",
+       "Search and tick categories,\napps, websites and lists.\n\nTitled after what it edits:\nDowntime, Limit, the list's\nname, Always Allowed,\nUncounted, Blocked, an app's\nwebsites or Choose an app.",
        rows=(1, 5))
 p.node("familyPolicy", 6, 9, "‹policy›", "FamilyPolicyView", "name; each category Allowed or\nProhibited, saved at once;\nmodes using it; Delete", h=88)
 p.node("domains", 6, 6, "‹website list›", "DomainListView", "Always allow, Never allow\nor Allowed websites", h=72)
-p.node("appDetails", 6, 7.5, "‹app›", "AppDetailsView", "✎ name and icon; groups, limits, use,\nrequests; hide from lists; Edit Screen Time › PolicyView", h=72)
+p.node("appDetails", 6, 7.5, "‹app›", "AppDetailsView", "✎ name and icon; lists, limits, use,\nrequests; hide from lists; Edit Screen Time › PolicyView", h=72)
 
 p.edge("welcome", "kids", "Set up as parent", kind="mode")
 p.edge("kids", "kidDay", "tap a kid's card")
@@ -314,7 +314,7 @@ p.edge("kidSettings", "raw", "Raw usage")
 p.edge("kidSettings", "matches", "‹Kind› matches")
 p.edge("kidSettings", "battery", "Earlier days")
 p.edge("kidSettings", "rule", "an alert, or Add alert ▾", kind="sheet")
-p.edge("policy", "group", "a group, Add group", kind="sheet")
+p.edge("policy", "group", "a list, Add list", kind="sheet")
 p.edge("policy", "allowed", "Always Allowed,\nUncounted")
 p.edge("policy", "blocked", "Blocked")
 p.edge("policy", "content", "Content & Privacy")
