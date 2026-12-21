@@ -156,9 +156,28 @@ struct CustomCategoriesTests {
         // Moving it back, from either kid, moves it back for both.
         var back = moves
         back.move(siblingSite, to: "Other")
-        #expect(back.categories.isEmpty)
+        #expect(back.category(of: siblingSite) == nil && back.category(of: site) == nil)
         #expect(shared.withFamilyMoves(back, items: siblingItems).groups.allSatisfy { $0.moved.isEmpty })
         #expect(movedPolicy().withFamilyMoves(back, items: items).groups.allSatisfy { $0.moved.isEmpty })
+    }
+
+    /// Apple can file one app differently on each kid's phone, or not at all: a move to one kid's Apple category still
+    /// moves it for the kid whose phone has it elsewhere.
+    @Test func aMoveToOneKidsAppleCategoryMovesTheOthers() throws {
+        let twin = UUID()
+        let unfiled = TrackedItem(kidID: twin, kind: .domain, identifier: site.identifier, firstSeen: dayStart)
+        let all = items.merging([unfiled.id: unfiled]) { a, _ in a }
+        var moves = FamilyCategoryMoves(policies: [], items: all)
+        moves.move(site, to: "Other")
+        #expect(moves.category(of: site) == nil)
+        #expect(moves.category(of: unfiled) == "Other")
+        let theirs = Policy(kidID: twin).withFamilyMoves(moves, items: all)
+        #expect(CustomCategories(policy: theirs, items: all).categoryName(of: unfiled) == "Other")
+        // The same through a plan.
+        let plan = CategoryPlan(moves: [.init(kind: .domain, identifier: site.identifier, to: "Other")])
+        let applied = try plan.applied(to: [Policy(kidID: kid), Policy(kidID: twin)], items: all, appNames: AppNames())
+        #expect(CustomCategories(policy: applied.policies[1], items: all).categoryName(of: unfiled) == "Other")
+        #expect(CustomCategories(policy: applied.policies[0], items: all).categoryName(of: site) == "Other")
     }
 
     @Test func disagreeingMovesGoToTheNewestPolicy() {

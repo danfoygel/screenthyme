@@ -81,12 +81,9 @@ public struct CategoryPlan: Codable, Sendable, Hashable {
         }
 
         var moves = FamilyCategoryMoves(policies: policies, items: items)
-        let byKey = Dictionary(items.values.filter(FamilyCategoryMoves.moves).map { (FamilyCategoryMoves.Key($0), $0) },
-                               uniquingKeysWith: { a, _ in a })
         for move in self.moves {
             let target = try move.to.map { try key(for: $0, existing: existing) }
-            let key = FamilyCategoryMoves.Key(kind: move.kind, identifier: move.identifier)
-            if let item = byKey[key] { moves.move(item, to: target) } else { moves.move(key, to: target) }
+            moves.move(FamilyCategoryMoves.Key(kind: move.kind, identifier: move.identifier), to: target)
         }
 
         let updated = policies.map { policy in

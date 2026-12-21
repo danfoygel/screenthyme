@@ -221,14 +221,15 @@ public struct FamilyCategoryMoves: Sendable, Hashable {
         return category
     }
 
-    /// Moves `item` (any kid's) to the custom category for Apple's `category`; nil, or Apple's own, moves it back.
+    /// Moves `item`'s app or website, for every kid, to the custom category with key `category`; nil moves it back to
+    /// Apple's. Kept even when it's Apple's own category for `item`: Apple can file one app differently on another kid's
+    /// phone, or not at all, and there it's a move (`category(of:)` tells each kid's apart).
     public mutating func move(_ item: TrackedItem, to category: String?) {
         guard Self.moves(item) else { return }
-        categories[Key(item)] = category == item.category ? nil : category
+        categories[Key(item)] = category
     }
 
-    /// Moves `key` (an app's or website's kind and identifier, for any kid) to `category`. Unlike `move(_:to:)` it
-    /// can't tell Apple's own category, so pass nil for that.
+    /// Moves `key` (an app's or website's kind and identifier, for every kid) to `category`; nil is Apple's.
     public mutating func move(_ key: Key, to category: String?) {
         guard key.kind != .category, !key.identifier.hasPrefix(TrackedItem.scannedPrefix) else { return }
         categories[key] = category
