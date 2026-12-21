@@ -112,7 +112,6 @@ final class AppModel {
             await refresh(.launch)
             for kid in data.sortedKids {
                 await setUpCustomCategories(for: kid, onlyStored: true)
-                await setUpRuleSets(for: kid)
             }
             await handleTestRuleArguments()
             await handleCategoryPlanArgument()

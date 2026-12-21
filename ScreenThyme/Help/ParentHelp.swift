@@ -19,8 +19,8 @@ extension ScreenHelp {
             ),
             topic(
                 "You may also see",
-                "The rules in effect today, like **School rules**. They're orange, with a hand, when a parent chose "
-                    + "them instead of the usual schedule.",
+                "The kid's mode now, like **Swimming**, from their **Schedule**, until when; **Normal** outside every "
+                    + "mode. A mode scheduled now that the kid isn't where it applies says so.",
                 "A moon with **Not used**: how long the phone rested overnight.",
                 "**Self-approved more time** (orange): your kid gave themselves more time when no parent answered.",
                 "**Waiting for** the kid's **phone** (orange): a change to Screen Time, or more time a parent "
@@ -81,6 +81,11 @@ extension ScreenHelp {
                     + "the **Places** tab."
             ),
             topic(
+                "Schedule",
+                "The day's modes from your kid's schedule, in order, with their times and where each applies. Today, "
+                    + "the one your kid is in now is marked **Now**. Tap **Schedule** to change it."
+            ),
+            topic(
                 "Apps and websites",
                 "Every app and website used that day, most used first. A browser's time on a website counts as the "
                     + "website's. Tap one for its details.",
@@ -91,7 +96,7 @@ extension ScreenHelp {
                 "More",
                 "**Day timeline**, **Time by category** and **Pickups and notifications** show the day other ways. "
                     + "**Change history** lists every change to this kid's Screen Time.",
-                "**Rules and health** opens this kid's Screen Time, phone health and alert rules."
+                "**Rules and health** opens this kid's Screen Time, Schedule, phone health and alert rules."
             ),
         ]
     )
@@ -159,12 +164,12 @@ extension ScreenHelp {
         [
             topic(
                 "Kids",
-                "Each kid's row shows the ruleset in effect today and its rules (Downtime, limits, Blocked, warnings, "
-                    + "breaks), then their phone's health.",
+                "Each kid's row shows their rules (Downtime, limits, Blocked, warnings, breaks), then their phone's "
+                    + "health.",
                 "A green check means all is well. An orange triangle names the problem, like Screen Time access "
                     + "turned off, the phone not reporting, or a low battery. The line also says when the phone was "
                     + "last seen and its battery.",
-                "Tap a kid for their Screen Time, phone health, parent controls and alert rules."
+                "Tap a kid for their Screen Time, Schedule, phone health, parent controls and alert rules."
             ),
             topic(
                 "Parents",
@@ -244,9 +249,15 @@ extension ScreenHelp {
 
     static let kidSettings = ScreenHelp(
         "Rules and health",
-        summary: "One kid's Screen Time, how their phone is doing, the parent controls on it, and the rules that "
-            + "alert you about their use.",
+        summary: "One kid's Screen Time and schedule, how their phone is doing, the parent controls on it, and the "
+            + "rules that alert you about their use.",
         [
+            topic(
+                "Screen Time and Schedule",
+                "**Screen Time** opens the kid's Downtime, limits, Blocked and Always Allowed apps and Content & "
+                    + "Privacy.",
+                "**Schedule** opens the kid's modes, like Swimming or Skiing, and shows the mode they're in now."
+            ),
             topic(
                 "Health",
                 "**All good** in green, or each problem in orange, like Screen Time access turned off, the phone "

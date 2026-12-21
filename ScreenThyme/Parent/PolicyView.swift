@@ -2,9 +2,8 @@ import BugFilerUI
 import SwiftUI
 import ThymeCore
 
-/// ScreenThyme's replacement for Apple's Screen Time settings for one kid (PLAN.md §15): the ruleset in effect and a
-/// switch (§15.15), the rulesets, each with a screen of its own (`RuleSetView`), then what's the same in every ruleset:
-/// categories, groups, Always Allowed and Content & Privacy. Edits a draft; Save asks whether it's for good or
+/// ScreenThyme's replacement for Apple's Screen Time settings for one kid (PLAN.md §15): Downtime, App Limits, Blocked,
+/// limit warnings and breaks, categories, groups, Always Allowed and Content & Privacy. Edits a draft; Save asks whether it's for good or
 /// for some days (PLAN.md §15.10), then sends it to the kid's phone.
 struct PolicyView: View {
     @Environment(AppModel.self) private var model
@@ -13,12 +12,11 @@ struct PolicyView: View {
     /// The kid's stored policy when the draft began, so a save fetched from another parent meanwhile isn't undone.
     @State private var draftBase: Policy?
     @State private var editingGroup: ItemGroup?
-    @State private var choosingRuleSet = false
-    @State private var addingRuleSet = false
+    @State private var editingWindow: DowntimeWindow?
+    @State private var editingLimit: AppLimit?
 
     var body: some View {
-        // A kid with no policy yet starts with the default rulesets.
-        let stored = model.data.policy(for: kid.id).withDefaultRuleSets()
+        let stored = model.data.policy(for: kid.id)
         let policy = draft ?? stored
         let items = model.data.items(for: kid.id)
         let dirty = draft != nil && draft != stored
@@ -29,36 +27,124 @@ struct PolicyView: View {
             } footer: {
                 Text("ScreenThyme blocks apps itself because it holds \(kid.displayName)'s usage data, which Apple's Screen Time then can't use. Don't set up Screen Time for \(kid.displayName) in Settings: it would take the data back.")
             }
-            RuleSetInEffectSection(policy: stored, dirty: dirty, choosing: $choosingRuleSet)
-            Section {
-                ForEach(policy.ruleSets) { set in
-                    NavigationLink { RuleSetView(kid: kid, ruleSetID: set.id, draft: $draft, draftBase: $draftBase) } label: {
-                        LabeledContent {
-                            Text(set.days())
-                        } label: {
-                            Text(set.name)
-                            Text(set.summary)
-                        }
+        Section("Downtime") {
+            ForEach(policy.downtime) { window in
+                Button { editingWindow = window } label: {
+                    LabeledContent {
+                        Text(window.schedule())
+                    } label: {
+                        Text(window.name)
+                        if !window.isWholePhone { Text(PolicyView.names(window.items, items: items, groups: policy.groups)) }
                     }
-                    .swipeActions {
-                        if policy.ruleSets.count > 1 {
-                            Button("Delete", role: .destructive) { update(policy) { $0.removeRuleSet(set.id) } }
+                }
+                .swipeActions {
+                    Button("Delete", role: .destructive) {
+                        update(policy) { $0.downtime.removeAll { $0.id == window.id } }
+                    }
+                }
+            }
+            Button("Add Downtime") {
+                editingWindow = DowntimeWindow(name: "Bedtime", startMinute: 21 * 60 + 30, endMinute: 7 * 60)
+            }
+        }
+        Section {
+            let today = model.data.grants.values.filter { $0.kidID == kid.id && Calendar.current.isDateInToday($0.at) }
+            ForEach(policy.limits) { limit in
+                Button { editingLimit = limit } label: {
+                    LabeledContent {
+                        Text(limit.enabled ? Format.minutes(limit.minutes) + " a day" : "Off")
+                    } label: {
+                        Text(limit.name)
+                        if limit.enabled {
+                            switch EnforcementPlanner.extraMinutes(for: limit.id, grants: today) {
+                            case 0?: EmptyView()
+                            case let extra?:
+                                let selfGiven = EnforcementPlanner.selfApprovedMinutes(for: limit.id, grants: today) ?? 0
+                                Text(selfGiven > 0
+                                     ? "\(Format.minutes(extra)) extra today, \(Format.minutes(selfGiven)) self-approved"
+                                     : "\(Format.minutes(extra)) extra today")
+                            case nil:
+                                Text(EnforcementPlanner.selfApprovedMinutes(for: limit.id, grants: today) == nil
+                                     ? "No limit for the rest of today, self-approved"
+                                     : "No limit for the rest of today")
+                            }
+                            let forApps = Set(today.filter { $0.approved && $0.reason == .limit(limit.id) }.compactMap(\.itemID))
+                            if !forApps.isEmpty {
+                                Text("More time today for \(PolicyView.names(forApps, items: items, groups: []))")
+                            }
                         }
                     }
                 }
-                Button("Add ruleset") { addingRuleSet = true }
-            } header: {
-                Text("Rulesets")
-            } footer: {
-                let free = policy.unscheduledWeekdays
-                Text("Each has its own Downtime, App Limits, Blocked, limit warnings and breaks. Each weekday has one ruleset; a ruleset with no days is in effect only when you switch to it."
-                     + (free.isEmpty ? "" : " \(PolicyRuleSet.days(free)) \(free.count == 1 ? "has" : "have") none, so \(free.count == 1 ? "it gets" : "they get") \u{201C}\(policy.ruleSets[0].name)\u{201D}."))
+                .swipeActions {
+                    Button("Delete", role: .destructive) {
+                        update(policy) { $0.limits.removeAll { $0.id == limit.id } }
+                    }
+                }
             }
+            Button("Add limit") { editingLimit = AppLimit(name: "", items: [], minutes: 60) }
+        } header: {
+            Text("App Limits")
+        } footer: {
+            Text("Always Allowed apps, ScreenThyme and Phone don't count toward limits. Extra time is what a parent gave today when \(kid.displayName) asked for more, plus any \(kid.displayName) approved for themselves when no parent answered; time asked from one app is for that app only.")
+        }
+        Section {
+            NavigationLink {
+                SelectedItemsView(title: "Blocked", items: items, footer: "These never open.",
+                                  groups: policy.groups, selection: binding(policy, \.blocked))
+            } label: {
+                LabeledContent("Blocked", value: "\(policy.blocked.count)")
+            }
+        } header: {
+            Text("Blocked")
+        } footer: {
+            Text("Blocked apps never open. Always Allowed apps, below, are allowed.")
+        }
+        Section {
+            // By position, checked: a swipe's delete can redraw a row whose index is gone.
+            ForEach(Array(policy.limitWarningPercents.enumerated()), id: \.offset) { index, percent in
+                Stepper {
+                    Text("When \(percent)% is used")
+                } onIncrement: {
+                    stepWarning(policy, index, up: true)
+                } onDecrement: {
+                    stepWarning(policy, index, up: false)
+                }
+                .swipeActions {
+                    Button("Delete", role: .destructive) {
+                        update(policy) {
+                            if $0.limitWarningPercents.indices.contains(index) { $0.limitWarningPercents.remove(at: index) }
+                        }
+                    }
+                }
+            }
+            if let next = policy.nextLimitWarning {
+                Button("Add a warning") { update(policy) { $0.limitWarningPercents.append(next) } }
+            }
+        } header: {
+            Text("Limit warnings")
+        } footer: {
+            Text("A notification on \(kid.displayName)'s phone once that much of a limit's time is used today, for each limit. Each comes once a day; more time starts them over.")
+        }
+        Section {
+            let rule = policy.breaks ?? BreakRule(enabled: false)
+            let breaks = Binding(get: { rule }, set: { rule in update(draft ?? policy) { $0.breaks = rule } })
+            Toggle("Take breaks", isOn: breaks.enabled)
+            if rule.enabled {
+                MinutesStepper("After \(Format.minutes(rule.useMinutes)) of use", minutes: breaks.useMinutes,
+                               range: 5...240)
+                MinutesStepper("A break of \(Format.minutes(rule.breakMinutes))", minutes: breaks.breakMinutes,
+                               range: 5...120)
+            }
+        } header: {
+            Text("Breaks")
+        } footer: {
+            Text("After that much use with no rest as long as the break, everything but Always Allowed apps is blocked for the break. A shorter pause doesn't start the count over. Always Allowed apps, ScreenThyme and Phone don't count. \(kid.displayName) can ask for more time or take one more minute, as in Downtime.")
+        }
             let reverts = stored.reverts(through: .distantFuture).filter { !$0.edits.isEmpty }
             if !reverts.isEmpty {
                 Section {
                     ForEach(reverts, id: \.change.id) { step in
-                        let name = PolicyHistoryRow.namer(groups: step.before.groups + step.after.groups, items: items)
+                        let name = PolicyHistoryRow.namer(groups: step.before.groups + step.after.groups, items: items, places: model.data.places)
                         VStack(alignment: .leading, spacing: 2) {
                             Label("Changes back \(PolicyHistoryRow.end(step.change.until))", systemImage: "timer")
                             ForEach(Array(step.edits.enumerated()), id: \.offset) { _, edit in
@@ -120,9 +206,9 @@ struct PolicyView: View {
                     LabeledContent("Websites inside apps", value: "\(policy.inAppSites.count)")
                 }
             } header: {
-                Text("Every ruleset")
+                Text("Allowed")
             } footer: {
-                Text("Always Allowed apps work during Downtime and don't count toward limits, in every ruleset. Uncounted ones, chosen from those, don't count toward the day's total either. Websites inside apps follow their app's rules there. ScreenThyme and Phone are always allowed.")
+                Text("Always Allowed apps work during Downtime and don't count toward limits. Uncounted ones, chosen from those, don't count toward the day's total either. Websites inside apps follow their app's rules there. ScreenThyme and Phone are always allowed.")
             }
             Section {
                 NavigationLink("Content & Privacy") { RestrictionsView(restrictions: binding(policy, \.restrictions)) }
@@ -138,14 +224,26 @@ struct PolicyView: View {
         .navigationTitle("Screen Time")
         .bugButton(help: .policy)
         .modifier(PolicyDraftToolbar(kid: kid, stored: stored, draft: $draft, draftBase: draftBase))
-        .sheet(isPresented: $addingRuleSet) {
-            RuleSetEditor(ruleSet: PolicyRuleSet(name: ""), isNew: true, policy: policy) { saved in
-                update(draft ?? policy) { $0.save(saved) }
+        .sheet(item: $editingWindow) { window in
+            DowntimeEditor(window: window, items: items, groups: policy.groups) { saved in
+                update(draft ?? policy) { policy in
+                    if let index = policy.downtime.firstIndex(where: { $0.id == saved.id }) {
+                        policy.downtime[index] = saved
+                    } else {
+                        policy.downtime.append(saved)
+                    }
+                }
             }
         }
-        .sheet(isPresented: $choosingRuleSet) {
-            ChooseRuleSetSheet(kidName: kid.displayName, policy: stored) { id, days in
-                Task { await model.chooseRuleSet(id, days: days, kid: kid) }
+        .sheet(item: $editingLimit) { limit in
+            LimitEditor(limit: limit, items: items, groups: policy.groups) { saved in
+                update(draft ?? policy) { policy in
+                    if let index = policy.limits.firstIndex(where: { $0.id == saved.id }) {
+                        policy.limits[index] = saved
+                    } else {
+                        policy.limits.append(saved)
+                    }
+                }
             }
         }
         .sheet(item: $editingGroup) { group in
@@ -169,18 +267,18 @@ struct PolicyView: View {
         return "\(names[0]), \(names[1]) and \(names.count - 2) more"
     }
 
-    /// What uses group `id`: each ruleset's Downtime windows, limits and Blocked, Always Allowed and Uncounted.
+    /// What uses group `id`: Downtime windows, limits, Blocked, Always Allowed and Uncounted.
     static func uses(of id: UUID, in policy: Policy) -> [String] {
-        let sets = policy.ruleSets.isEmpty
-            ? [PolicyRuleSet(name: "", downtime: policy.downtime, limits: policy.limits, blocked: policy.blocked)] : policy.ruleSets
-        return sets.flatMap { set in
-            let of = sets.count > 1 ? " (\(set.name))" : ""
-            return set.downtime.filter { $0.items.contains(id) }.map { "Downtime \u{201C}\($0.name)\u{201D}\(of)" }
-                + set.limits.filter { !$0.allApps && $0.items.contains(id) }.map { "Limit \u{201C}\($0.name)\u{201D}\(of)" }
-                + (set.blocked.contains(id) ? ["Blocked\(of)"] : [])
-        }
+        policy.downtime.filter { $0.items.contains(id) }.map { "Downtime \u{201C}\($0.name)\u{201D}" }
+            + policy.limits.filter { !$0.allApps && $0.items.contains(id) }.map { "Limit \u{201C}\($0.name)\u{201D}" }
+            + (policy.blocked.contains(id) ? ["Blocked"] : [])
             + (policy.alwaysAllowed.contains(id) ? ["Always Allowed"] : [])
             + (policy.uncounted.contains(id) ? ["Uncounted"] : [])
+    }
+
+    private func stepWarning(_ policy: Policy, _ index: Int, up: Bool) {
+        guard let percent = policy.steppingLimitWarning(index, up: up) else { return }
+        update(policy) { $0.limitWarningPercents[index] = percent }
     }
 
     private func update(_ policy: Policy, _ change: (inout Policy) -> Void) {
@@ -195,7 +293,7 @@ struct PolicyView: View {
     }
 }
 
-/// Save and Revert for the draft of a kid's policy, on the Screen Time screen and a ruleset's.
+/// Save and Revert for the draft of a kid's policy, on the Screen Time and Schedule screens.
 struct PolicyDraftToolbar: ViewModifier {
     @Environment(AppModel.self) private var model
     let kid: Kid
@@ -216,7 +314,8 @@ struct PolicyDraftToolbar: ViewModifier {
             }
             .sheet(isPresented: $saving) {
                 if let draft {
-                    let name = PolicyHistoryRow.namer(groups: draft.groups + stored.groups, items: model.data.items(for: kid.id))
+                    let name = PolicyHistoryRow.namer(groups: draft.groups + stored.groups, items: model.data.items(for: kid.id),
+                                                         places: model.data.places)
                     SavePolicySheet(kidName: kid.displayName,
                                     changes: PolicyEdit.between(stored, draft).map { $0.describe(name: name) }) { until in
                         Task {

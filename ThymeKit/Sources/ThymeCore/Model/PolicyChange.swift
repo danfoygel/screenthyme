@@ -70,44 +70,23 @@ public enum PolicyEdit: Sendable, Hashable {
     case websites(list: String, added: [String], removed: [String])
     case breaks(from: BreakRule?, to: BreakRule?)
     case limitWarnings(from: [Int], to: [Int])
-    /// The default rulesets set up (`Policy.withDefaultRuleSets`), by name.
-    case ruleSetsSetUp([String])
-    case ruleSetAdded(PolicyRuleSet)
-    case ruleSetRemoved(PolicyRuleSet)
-    /// A ruleset renamed, or its weekdays changed. Changes to its rules are `inRuleSet`.
-    case ruleSetChanged(from: PolicyRuleSet, to: PolicyRuleSet)
-    /// A change to one ruleset's Downtime, limits or Blocked, with the ruleset's name.
-    indirect case inRuleSet(String, PolicyEdit)
-    /// A parent chose a ruleset for some days; nil: back to each weekday's own.
-    case ruleSetChosen(RuleSetChoice?)
+    case modeAdded(ScheduleMode)
+    case modeRemoved(ScheduleMode)
+    case modeChanged(from: ScheduleMode, to: ScheduleMode)
+    /// The modes put in another order (their priority), by name.
+    case modesReordered([String])
 
     /// In the order the policy screen shows them.
     public static func between(_ old: Policy, _ new: Policy) -> [PolicyEdit] {
         var edits: [PolicyEdit] = []
         if old.enabled != new.enabled { edits.append(.enforcement(on: new.enabled)) }
-        if new.ruleSets.isEmpty {
-            func rules(_ policy: Policy) -> PolicyRuleSet {
-                PolicyRuleSet(name: "", downtime: policy.downtime, limits: policy.limits, blocked: policy.blocked,
-                              limitWarningPercents: policy.limitWarningPercents,
-                              breaks: policy.breaks ?? BreakRule(enabled: false))
-            }
-            edits += ruleChanges(rules(old), rules(new))
-        } else {
-            // With rulesets, the policy's own Downtime, limits, warnings, breaks and Blocked are only the ruleset in
-            // effect's.
-            var old = old
-            if old.ruleSets.isEmpty {
-                old = old.withDefaultRuleSets()
-                edits.append(.ruleSetsSetUp(old.ruleSets.map(\.name)))
-            }
-            if old.ruleSetChoice != new.ruleSetChoice { edits.append(.ruleSetChosen(new.ruleSetChoice)) }
-            edits += changes(old.ruleSets, new.ruleSets, added: PolicyEdit.ruleSetAdded, removed: PolicyEdit.ruleSetRemoved,
-                             changed: { $0.name == $1.name && $0.weekdays == $1.weekdays ? nil : .ruleSetChanged(from: $0, to: $1) })
-            for set in new.ruleSets {
-                let previous = old.ruleSet(set.id) ?? PolicyRuleSet(id: set.id, name: set.name)
-                edits += ruleChanges(previous, set).map { .inRuleSet(set.name, $0) }
-            }
-        }
+        edits += ruleChanges(old, new)
+        edits += changes(old.schedule.modes, new.schedule.modes, added: PolicyEdit.modeAdded,
+                         removed: PolicyEdit.modeRemoved, changed: PolicyEdit.modeChanged)
+        let kept = Set(old.schedule.modes.map(\.id)).intersection(new.schedule.modes.map(\.id))
+        let (oldOrder, newOrder) = (old.schedule.modes.filter { kept.contains($0.id) },
+                                    new.schedule.modes.filter { kept.contains($0.id) })
+        if oldOrder.map(\.id) != newOrder.map(\.id) { edits.append(.modesReordered(newOrder.map(\.name))) }
         edits += changes(old.groups.filter { !$0.isCategory }, new.groups.filter { !$0.isCategory },
                          added: PolicyEdit.groupAdded, removed: PolicyEdit.groupRemoved, changed: PolicyEdit.groupChanged)
         edits += categoryChanges(old.groups.filter(\.isCategory), new.groups.filter(\.isCategory))
@@ -141,9 +120,8 @@ public enum PolicyEdit: Sendable, Hashable {
         policy.inAppSites.reduce(into: [:]) { $0[$1.app, default: []].formUnion($1.sites) }
     }
 
-    /// Downtime, limits, Blocked, limit warnings and breaks, as a ruleset's screen shows them: the policy's own, or a
-    /// ruleset's.
-    private static func ruleChanges(_ old: PolicyRuleSet, _ new: PolicyRuleSet) -> [PolicyEdit] {
+    /// Downtime, limits, Blocked, limit warnings and breaks.
+    private static func ruleChanges(_ old: Policy, _ new: Policy) -> [PolicyEdit] {
         var edits = changes(old.downtime, new.downtime, added: PolicyEdit.downtimeAdded,
                             removed: PolicyEdit.downtimeRemoved, changed: PolicyEdit.downtimeChanged)
         edits += changes(old.limits, new.limits, added: PolicyEdit.limitAdded, removed: PolicyEdit.limitRemoved,
@@ -154,8 +132,9 @@ public enum PolicyEdit: Sendable, Hashable {
         if Set(old.limitWarningPercents) != Set(new.limitWarningPercents) {
             edits.append(.limitWarnings(from: old.limitWarningPercents, to: new.limitWarningPercents))
         }
-        if (old.breaks.enabled ? old.breaks : nil) != (new.breaks.enabled ? new.breaks : nil) {
-            edits.append(.breaks(from: old.breaks, to: new.breaks))
+        let (oldBreaks, newBreaks) = (old.breaks ?? BreakRule(enabled: false), new.breaks ?? BreakRule(enabled: false))
+        if (oldBreaks.enabled ? oldBreaks : nil) != (newBreaks.enabled ? newBreaks : nil) {
+            edits.append(.breaks(from: oldBreaks, to: newBreaks))
         }
         return edits
     }
@@ -287,24 +266,28 @@ public enum PolicyEdit: Sendable, Hashable {
         case let .websites(list, added, removed):
             return ("Changed \(list)", (added.isEmpty ? [] : ["Added \(added.joined(separator: ", "))"])
                 + (removed.isEmpty ? [] : ["Removed \(removed.joined(separator: ", "))"]))
-        case let .ruleSetsSetUp(names):
-            return ("Set up rulesets", [names.joined(separator: ", ")])
-        case let .ruleSetAdded(set):
-            return ("Added ruleset \u{201C}\(set.name)\u{201D}", [set.days(calendar: calendar)])
-        case let .ruleSetRemoved(set):
-            return ("Removed ruleset \u{201C}\(set.name)\u{201D}", [set.days(calendar: calendar)])
-        case let .ruleSetChanged(old, new):
+        case let .modeAdded(mode):
+            return ("Added mode \u{201C}\(mode.name)\u{201D}", Self.modeDetails(mode, calendar: calendar, name: name))
+        case let .modeRemoved(mode):
+            return ("Removed mode \u{201C}\(mode.name)\u{201D}", [mode.timesText(calendar: calendar)])
+        case let .modeChanged(old, new):
             var details: [String] = []
             if old.name != new.name { details.append("Renamed from \u{201C}\(old.name)\u{201D}") }
-            if old.weekdays != new.weekdays { details.append("\(old.days(calendar: calendar)) → \(new.days(calendar: calendar))") }
-            return ("Changed ruleset \u{201C}\(new.name)\u{201D}", details)
-        case let .inRuleSet(ruleSet, edit):
-            let inner = edit.describe(calendar: calendar, name: name)
-            return ("\(ruleSet): \(inner.title)", inner.details)
-        case let .ruleSetChosen(choice):
-            guard let choice else { return ("Back to each day's own ruleset", []) }
-            return ("Switched to \u{201C}\(choice.name)\u{201D}", [choice.span(calendar: calendar)])
+            let (from, to) = (old.timesText(calendar: calendar), new.timesText(calendar: calendar))
+            if from != to { details.append("\(from) → \(to)") }
+            if old.geofence != new.geofence {
+                let (from, to) = (old.geofence.map { $0.text(name: name($0.place)) } ?? "anywhere",
+                                  new.geofence.map { $0.text(name: name($0.place)) } ?? "anywhere")
+                details.append("\(from.capitalizedFirst) → \(to)")
+            }
+            return ("Changed mode \u{201C}\(new.name)\u{201D}", details)
+        case let .modesReordered(names):
+            return ("Reordered modes", [names.joined(separator: ", ")])
         }
+    }
+
+    private static func modeDetails(_ mode: ScheduleMode, calendar: Calendar, name: (UUID) -> String) -> [String] {
+        [mode.timesText(calendar: calendar)] + (mode.geofence.map { [$0.text(name: name($0.place)).capitalizedFirst] } ?? [])
     }
 
     static func minutes(_ minutes: Int) -> String {
@@ -384,4 +367,9 @@ extension WebFilter {
         case let .allowedOnly(allowed): [Self.listNames[2]: allowed]
         }
     }
+}
+
+extension String {
+    /// "at Home" → "At Home".
+    var capitalizedFirst: String { prefix(1).uppercased() + dropFirst() }
 }

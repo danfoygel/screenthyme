@@ -26,7 +26,7 @@ struct HealthSummaryRow: View {
     }
 }
 
-/// A kid's row on Settings: the ruleset in effect and its rules, and how the phone is doing.
+/// A kid's row on Settings: their rules, and how the phone is doing.
 struct KidSummaryRow: View {
     @Environment(AppModel.self) private var model
     let kid: Kid
@@ -35,7 +35,7 @@ struct KidSummaryRow: View {
         let now = Date()
         let lastSeen = [model.data.heartbeats[kid.id]?.at, model.data.lastFireAt[kid.id]].compactMap { $0 }.max()
         let rules = model.data.storedPolicy(for: kid.id) == nil
-            ? "No Screen Time rules yet" : model.data.policy(for: kid.id, now: now).ruleSetSummary(on: now)
+            ? "No Screen Time rules yet" : model.data.policy(for: kid.id, now: now).summary
         HealthSummaryRow(title: kid.displayName, tag: kid.isTest ? "TEST" : nil, detail: rules,
                          badge: HealthBadge.kid(issues: model.healthIssues(for: kid, now: now), lastSeen: lastSeen,
                                                 battery: model.battery(for: kid), now: now, relative: Format.relative))

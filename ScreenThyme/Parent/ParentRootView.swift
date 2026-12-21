@@ -215,8 +215,8 @@ struct KidCard: View {
                 }
             }
             .font(.subheadline)
-            if let policy = model.data.storedPolicy(for: kid.id)?.current(at: Date()), policy.enabled {
-                RuleSetBadge(policy: policy).font(.subheadline)
+            if let mode = model.modeNow(kid: kid.id) {
+                ModeLabel(now: mode, placeName: model.placeName).font(.subheadline)
             }
             if let night = Overnight.rest(yesterday: model.timeline(kid: kid.id, day: today.adding(days: -1)).timeline.runs,
                                           today: timeline.runs, dayStart: today.start()) {
@@ -295,6 +295,7 @@ struct KidDayView: View {
                     Text("Uncounted apps are left out of the day's total. Their time still shows under each one.")
                 }
             }
+            DayScheduleSection(kid: kid, day: day)
             Section {
                 NavigationLink { KidTimelineView(source: .family(kid), day: day) } label: {
                     Label("Day timeline", systemImage: "calendar.day.timeline.left")
@@ -569,9 +570,9 @@ struct RequestRow: View {
     static func describe(_ reason: BlockReason, itemID: UUID?, policy: Policy) -> String {
         switch reason {
         case let .downtime(id):
-            let name = policy.anyDowntime(id)?.name ?? "Downtime"
+            let name = policy.downtime.first { $0.id == id }?.name ?? "Downtime"
             return itemID == nil ? "during \(name), for the whole phone" : "during \(name)"
-        case let .limit(id): return policy.anyLimit(id).map { "over the \($0.name) limit" } ?? "over a deleted limit"
+        case let .limit(id): return policy.limits.first(where: { $0.id == id }).map { "over the \($0.name) limit" } ?? "over a deleted limit"
         case .blocked: return "for a blocked app"
         case .breakTime: return itemID == nil ? "during a break, for the whole phone" : "during a break"
         case .alwaysAllow: return "to always allow it"
@@ -581,7 +582,7 @@ struct RequestRow: View {
     /// For more time on a whole limit (no app named): what the limit covers, "Games, YouTube and 2 more". Nil for
     /// anything else, or a limit deleted since.
     static func limitApps(_ reason: BlockReason, itemID: UUID?, policy: Policy, items: [UUID: TrackedItem]) -> String? {
-        guard itemID == nil, case let .limit(id) = reason, let limit = policy.anyLimit(id) else { return nil }
+        guard itemID == nil, case let .limit(id) = reason, let limit = policy.limits.first(where: { $0.id == id }) else { return nil }
         if limit.allApps { return "All apps and websites" }
         let names = PolicyView.names(limit.items, items: items, groups: policy.groups)
         return names.isEmpty ? nil : names

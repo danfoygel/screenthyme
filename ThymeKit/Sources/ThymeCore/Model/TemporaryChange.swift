@@ -8,15 +8,14 @@ public struct TemporaryChange: Codable, Sendable, Hashable, Identifiable {
     /// The `PolicyChange` that made it.
     public var id: UUID
     public var until: Date
-    /// Both without temporary changes of their own. With rulesets after, `before` has them too: changing back must not
-    /// take them away.
+    /// Both without temporary changes of their own.
     public var before: Policy
     public var after: Policy
 
     public init(id: UUID, until: Date, before: Policy, after: Policy) {
         self.id = id
         self.until = until
-        self.before = after.ruleSets.isEmpty ? before : before.withDefaultRuleSets()
+        self.before = before
         self.after = after
         self.before.temporary = []
         self.after.temporary = []
@@ -38,11 +37,9 @@ public struct PolicyRevertStep: Sendable, Hashable {
 }
 
 extension Policy {
-    /// The policy in force at `date`: the temporary changes that ended by then changed back, and dropped, with the
-    /// Downtime, limits and Blocked of the ruleset in effect then (`applyingRuleSet`).
+    /// The policy in force at `date`: the temporary changes that ended by then changed back, and dropped.
     public func current(at date: Date, calendar: Calendar = .current) -> Policy {
-        let reverted = temporary.contains(where: { $0.until <= date }) ? reverts(through: date).last!.after : self
-        return reverted.applyingRuleSet(at: date, calendar: calendar)
+        temporary.contains(where: { $0.until <= date }) ? reverts(through: date).last!.after : self
     }
 
     /// Each temporary change that ends by `date`, in the order they change back: earliest end first, and of those
@@ -74,7 +71,7 @@ extension Policy {
     /// The edit from `from` to `to`, made again on this policy field by field: what it added comes, what it removed
     /// goes and what it changed takes its new value. With `onlyWhereUnchanged`, only where this policy still has
     /// `from`'s value (a revert: a later save wins); without, wherever the edit changed it (a merge: the edit wins).
-    /// `ruleSetChoice` and `temporary` are left as they are.
+    /// `temporary` is left as it is.
     func replaying(from: Policy, to: Policy, onlyWhereUnchanged: Bool) -> Policy {
         let (old, new, only) = (from, to, onlyWhereUnchanged)
         var policy = self
@@ -82,15 +79,6 @@ extension Policy {
         policy.downtime = replayElements(downtime, old.downtime, new.downtime, only, fields: replayWindow)
         policy.limits = replayElements(limits, old.limits, new.limits, only, fields: replayLimit)
         replaySet(&policy.blocked, old.blocked, new.blocked)
-        policy.ruleSets = replayElements(ruleSets, old.ruleSets, new.ruleSets, only) { set, old, new, only in
-            replayValue(&set, \.name, old, new, only)
-            replayValue(&set, \.weekdays, old, new, only)
-            set.downtime = replayElements(set.downtime, old.downtime, new.downtime, only, fields: replayWindow)
-            set.limits = replayElements(set.limits, old.limits, new.limits, only, fields: replayLimit)
-            replaySet(&set.blocked, old.blocked, new.blocked)
-            replayValue(&set, \.limitWarningPercents, old, new, only)
-            replayValue(&set, \.breaks, old, new, only)
-        }
         policy.groups = replayElements(groups, old.groups, new.groups, only) { group, old, new, only in
             replayValue(&group, \.name, old, new, only)
             replayValue(&group, \.isOwn, old, new, only)
@@ -104,6 +92,22 @@ extension Policy {
         replayValue(&policy, \.breaks, old, new, only)
         replayValue(&policy, \.limitWarningPercents, old, new, only)
         for field in Restrictions.fields { field(&policy.restrictions, old.restrictions, new.restrictions, only) }
+        policy.schedule.modes = replayElements(schedule.modes, old.schedule.modes, new.schedule.modes, only) {
+            mode, old, new, only in
+            replayValue(&mode, \.name, old, new, only)
+            replayValue(&mode, \.times, old, new, only)
+            replayValue(&mode, \.geofence, old, new, only)
+        }
+        // The order is the modes' priority: a reorder replays too, unless (reverting) the order was changed again since.
+        let (oldIDs, newIDs) = (old.schedule.modes.map(\.id), new.schedule.modes.map(\.id))
+        let kept = Set(oldIDs).intersection(newIDs)
+        if oldIDs.filter(kept.contains) != newIDs.filter(kept.contains),
+           !only || schedule.modes.map(\.id).filter(kept.contains) == oldIDs.filter(kept.contains) {
+            let rank = Dictionary(uniqueKeysWithValues: newIDs.enumerated().map { ($1, $0) })
+            var ranked = policy.schedule.modes.filter { rank[$0.id] != nil }.sorted { rank[$0.id]! < rank[$1.id]! }
+            // Modes `new` doesn't have keep their places; the ranked ones fill the others, in `new`'s order.
+            policy.schedule.modes = policy.schedule.modes.map { rank[$0.id] == nil ? $0 : ranked.removeFirst() }
+        }
         return policy
     }
 }

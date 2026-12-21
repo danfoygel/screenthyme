@@ -59,20 +59,19 @@ struct PolicyMergeTests {
         #expect(Set(merged.limits.map(\.id)) == [games.id, social.id, homework.id])
     }
 
-    @Test func rulesetsMergeByIDAndAChoiceSurvivesARulesetEdit() {
-        let withSets = base.withDefaultRuleSets()
-        let first = withSets.ruleSets[0], second = withSets.ruleSets[1]
-        var server = withSets
-        server.ruleSets[0].limits[0].minutes = 75
-        server.ruleSets[1].blocked = [roblox]
-        var ours = withSets
-        ours.ruleSets[1].downtime = []
-        ours.ruleSetChoice = RuleSetChoice(ruleSet: second, days: 2, at: at(10, 0), by: "Parent", calendar: utc)
-        let merged = server.merging(ours, base: withSets)
-        #expect(merged.ruleSets.first { $0.id == first.id }?.limits[0].minutes == 75)
-        #expect(merged.ruleSets.first { $0.id == second.id }?.blocked == [roblox])
-        #expect(merged.ruleSets.first { $0.id == second.id }?.downtime.isEmpty == true)
-        #expect(merged.ruleSetChoice?.ruleSetID == second.id)
+    @Test func modesMergeByIDAndKeepTheirOrder() {
+        let swim = ScheduleMode(name: "Swimming", times: [ModeTime(startMinute: 930, endMinute: 1005, weekdays: [3, 4, 5, 6])])
+        let ski = ScheduleMode(name: "Skiing")
+        var withModes = base
+        withModes.schedule.modes = [swim, ski]
+        var server = withModes
+        server.schedule.modes[0].name = "Swim team"
+        var ours = withModes
+        ours.schedule.modes = [ski, swim]
+        ours.schedule.modes[0].geofence = ModeGeofence(place: UUID(), miles: 2)
+        let merged = server.merging(ours, base: withModes)
+        #expect(merged.schedule.modes.map(\.name) == ["Skiing", "Swim team"])
+        #expect(merged.schedule.modes[0].geofence?.miles == 2)
     }
 
     @Test func temporaryChangesFromBothPhonesAreKept() {
@@ -89,7 +88,6 @@ struct PolicyMergeTests {
 
     @Test func withoutAnotherSaveTheResultIsOurs() {
         var ours = edited { $0.limits[0].minutes = 90; $0.enabled = false; $0.restrictions.denySiri = true }
-        ours.ruleSetChoice = nil
         #expect(base.merging(ours, base: base) == ours)
     }
 

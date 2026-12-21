@@ -1,0 +1,196 @@
+import Foundation
+import Testing
+@testable import ThymeCore
+
+/// A kid's schedule of modes: when each is scheduled, where it applies, which is in effect, and today's slots.
+/// `at(0, 0)` is Saturday 14 November 2026, in UTC.
+struct ScheduleTests {
+    let rec = Place(name: "Rec Center", latitude: 39.3280, longitude: -120.1833, radius: 150)
+    let resort = Place(name: "Resort", latitude: 39.1970, longitude: -120.2357, radius: 300)
+    var places: [Place] { [rec, resort] }
+
+    /// Swimming Tue–Fri 15:30–16:45 at the Rec Center; Skiing Fri 12–15 and Sat Sun 9–15 within 2 miles of the resort.
+    var swimming: ScheduleMode {
+        ScheduleMode(name: "Swimming", times: [ModeTime(startMinute: 15 * 60 + 30, endMinute: 16 * 60 + 45, weekdays: [3, 4, 5, 6])],
+                     geofence: ModeGeofence(place: rec.id))
+    }
+    var skiing: ScheduleMode {
+        ScheduleMode(name: "Skiing", times: [ModeTime(startMinute: 12 * 60, endMinute: 15 * 60, weekdays: [6]),
+                                             ModeTime(startMinute: 9 * 60, endMinute: 15 * 60, weekdays: [1, 7])],
+                     geofence: ModeGeofence(place: resort.id, miles: 2))
+    }
+    var schedule: Schedule { Schedule(modes: [swimming, skiing]) }
+
+    /// 2026-11-14 is a Saturday; `day` days later.
+    func on(_ day: Int, _ hour: Int, _ minute: Int = 0) -> Date { at(day * 24 + hour, minute) }
+
+    func location(at place: Place, _ date: Date) -> KnownLocation {
+        KnownLocation(place: place.id, latitude: place.latitude, longitude: place.longitude, at: date)
+    }
+
+    @Test func aModeIsScheduledAtItsTimesOnItsDays() {
+        #expect(schedule.scheduled(at: on(0, 10), calendar: utc).map(\.mode.name) == ["Skiing"])   // Saturday
+        #expect(schedule.scheduled(at: on(0, 15), calendar: utc).isEmpty)   // the end is out
+        #expect(schedule.scheduled(at: on(3, 16), calendar: utc).map(\.mode.name) == ["Swimming"])   // Tuesday
+        #expect(schedule.scheduled(at: on(2, 16), calendar: utc).isEmpty)   // Monday
+        let friday = schedule.scheduled(at: on(6, 13), calendar: utc)
+        #expect(friday.map(\.mode.name) == ["Skiing"])
+        #expect(friday.first?.end == on(6, 15))
+    }
+
+    @Test func aTimePastMidnightBelongsToTheDayItStarts() {
+        let sleepover = ScheduleMode(name: "Sleepover", times: [ModeTime(startMinute: 20 * 60, endMinute: 9 * 60, weekdays: [6])])
+        let schedule = Schedule(modes: [sleepover])
+        #expect(schedule.scheduled(at: on(7, 8), calendar: utc).first?.start == on(6, 20))   // Saturday morning
+        #expect(schedule.scheduled(at: on(1, 8), calendar: utc).isEmpty)   // Sunday morning: Saturday isn't a day of it
+        // No days means every day, as for Downtime.
+        let every = Schedule(modes: [ScheduleMode(name: "Reading", times: [ModeTime(startMinute: 0, endMinute: 60)])])
+        #expect(every.scheduled(at: on(4, 0, 30), calendar: utc).count == 1)
+    }
+
+    @Test func aGeofencedModeIsInEffectOnlyThere() {
+        let atRec = schedule.now(at: on(3, 16), location: location(at: rec, on(3, 16)), places: places, calendar: utc)
+        #expect(atRec.name == "Swimming")
+        #expect(atRec.inEffect?.end == on(3, 16, 45))
+        let atResort = schedule.now(at: on(3, 16), location: location(at: resort, on(3, 16)), places: places, calendar: utc)
+        #expect(atResort.name == Schedule.defaultModeName)
+        #expect(atResort.elsewhere.map(\.scheduled.mode.name) == ["Swimming"])
+        #expect(atResort.elsewhere.first?.locationUnknown == false)
+        let unknown = schedule.now(at: on(3, 16), location: nil, places: places, calendar: utc)
+        #expect(unknown.inEffect == nil)
+        #expect(unknown.elsewhere.first?.locationUnknown == true)
+    }
+
+    @Test func withinMilesGoesByDistanceFromThePlace() {
+        let fence = ModeGeofence(place: resort.id, miles: 2)
+        // About 1.4 miles north of the resort, outside its own fence.
+        let near = KnownLocation(latitude: resort.latitude + 0.02, longitude: resort.longitude, at: on(0, 10))
+        let far = KnownLocation(latitude: resort.latitude + 0.05, longitude: resort.longitude, at: on(0, 10))
+        #expect(fence.contains(near, places: places) == true)
+        #expect(fence.contains(far, places: places) == false)
+        #expect(ModeGeofence(place: resort.id).contains(near, places: places) == false)
+        // At a family place, its centre counts.
+        #expect(fence.contains(location(at: resort, on(0, 10)), places: places) == true)
+        // Inside a place's fence by coordinates alone (a visit there).
+        let visit = KnownLocation(latitude: rec.latitude + 0.0005, longitude: rec.longitude, at: on(0, 10))
+        #expect(ModeGeofence(place: rec.id).contains(visit, places: places) == true)
+        // A removed place can't be checked.
+        #expect(ModeGeofence(place: UUID()).contains(visit, places: places) == nil)
+    }
+
+    @Test func theTopModeWinsWhenTimesOverlap() {
+        var lunch = ScheduleMode(name: "Lunch", times: [ModeTime(startMinute: 12 * 60, endMinute: 13 * 60, weekdays: [6])])
+        var schedule = Schedule(modes: [lunch, skiing])
+        let here = location(at: resort, on(6, 12, 30))
+        #expect(schedule.now(at: on(6, 12, 30), location: here, places: places, calendar: utc).name == "Lunch")
+        schedule.modes = [skiing, lunch]
+        #expect(schedule.now(at: on(6, 12, 30), location: here, places: places, calendar: utc).name == "Skiing")
+        // A higher mode whose place the phone isn't at gives way.
+        lunch.geofence = ModeGeofence(place: rec.id)
+        schedule.modes = [lunch, skiing]
+        let now = schedule.now(at: on(6, 12, 30), location: here, places: places, calendar: utc)
+        #expect(now.name == "Skiing")
+        #expect(now.elsewhere.map(\.scheduled.mode.name) == ["Lunch"])
+    }
+
+    @Test func todaysSlotsComeByStartWithLastNightsCarryingOver() {
+        let sleepover = ScheduleMode(name: "Sleepover", times: [ModeTime(startMinute: 20 * 60, endMinute: 9 * 60, weekdays: [6])])
+        let schedule = Schedule(modes: [swimming, skiing, sleepover])
+        let saturday = schedule.slots(on: on(7, 12), calendar: utc)
+        #expect(saturday.map(\.mode.name) == ["Sleepover", "Skiing"])
+        #expect(saturday.first?.start == on(6, 20))
+        let friday = schedule.slots(on: on(6, 0), calendar: utc)
+        #expect(friday.map(\.mode.name) == ["Skiing", "Swimming", "Sleepover"])
+        #expect(schedule.slots(on: on(2, 0), calendar: utc).isEmpty)   // Monday
+    }
+
+    @Test func timesReadMondayFirstWithRanges() {
+        #expect(ModeTime.days([3, 4, 5, 6], calendar: utc) == "Tue–Fri")
+        #expect(ModeTime.days([6, 7, 1], calendar: utc) == "Fri–Sun")
+        #expect(ModeTime.days([7, 1], calendar: utc) == "Sat Sun")
+        #expect(ModeTime.days([3, 5], calendar: utc) == "Tue Thu")
+        #expect(ModeTime.days([], calendar: utc) == "Every day")
+        #expect(skiing.timesText(calendar: utc) == "Fri 12:00–15:00; Sat Sun 9:00–15:00")
+        #expect(ScheduleMode(name: "Later").timesText(calendar: utc) == "Never scheduled")
+        #expect(ModeGeofence(place: rec.id).text(name: "Rec Center") == "at Rec Center")
+        #expect(ModeGeofence(place: rec.id, miles: 0.5).text(name: "Home") == "within ½ mi of Home")
+    }
+
+    @Test func theLatestStayIsWhereThePhoneIs() {
+        let events = [PlaceEvent(kind: .enter, at: on(3, 15, 20), place: rec.id)]
+        #expect(KnownLocation.latest(events: events, places: places, now: on(3, 16))?.place == rec.id)
+        let left = events + [PlaceEvent(kind: .exit, at: on(3, 16, 50), place: rec.id)]
+        // Just left: still counts for a while, then not.
+        #expect(KnownLocation.latest(events: left, places: places, now: on(3, 16, 55))?.place == rec.id)
+        #expect(KnownLocation.latest(events: left, places: places, now: on(3, 17, 30)) == nil)
+        // A visit no place covers gives its coordinates.
+        let visit = PlaceEvent(kind: .visit, at: on(3, 18), place: nil, latitude: 39.2, longitude: -120.2, accuracy: 30)
+        let elsewhere = KnownLocation.latest(events: left + [visit], places: places, now: on(3, 18, 30))
+        #expect(elsewhere?.place == nil)
+        #expect(elsewhere?.latitude == 39.2)
+    }
+
+    @Test func historyNamesModeEdits() {
+        let old = Policy(kidID: testKid.id)
+        var new = old
+        new.schedule.modes = [swimming]
+        let name: (UUID) -> String = { $0 == self.rec.id ? "Rec Center" : "?" }
+        #expect(PolicyEdit.between(old, new).map { $0.describe(calendar: utc, name: name) }.map(\.title)
+            == ["Added mode \u{201C}Swimming\u{201D}"])
+        #expect(PolicyEdit.between(old, new)[0].describe(calendar: utc, name: name).details
+            == ["Tue–Fri 15:30–16:45", "At Rec Center"])
+        var moved = new
+        moved.schedule.modes[0].geofence = nil
+        moved.schedule.modes[0].times[0].endMinute = 17 * 60
+        #expect(PolicyEdit.between(new, moved)[0].describe(calendar: utc, name: name).details
+            == ["Tue–Fri 15:30–16:45 → Tue–Fri 15:30–17:00", "At Rec Center → anywhere"])
+        var both = new
+        both.schedule.modes.append(skiing)
+        var reordered = both
+        reordered.schedule.modes.reverse()
+        #expect(PolicyEdit.between(both, reordered) == [.modesReordered(["Skiing", "Swimming"])])
+    }
+
+    @Test func temporaryModeChangesChangeBack() {
+        let before = Policy(kidID: testKid.id, schedule: schedule)
+        var after = before
+        after.schedule.modes[0].name = "Swim meet"
+        after.schedule.modes.reverse()
+        after.schedule.modes.append(ScheduleMode(name: "Camp"))
+        let change = TemporaryChange(id: UUID(), until: on(1, 0), before: before, after: after)
+        #expect(after.reverting(change).schedule == before.schedule)
+    }
+
+    @Test func policiesSavedWithoutAScheduleLoadWithAnEmptyOne() throws {
+        var json = try #require(JSONSerialization.jsonObject(with: JSONEncoder().encode(Policy(kidID: testKid.id)))
+            as? [String: Any])
+        json["schedule"] = nil
+        let policy = try JSONDecoder().decode(Policy.self, from: JSONSerialization.data(withJSONObject: json))
+        #expect(policy.schedule.modes.isEmpty)
+        let saved = Policy(kidID: testKid.id, schedule: schedule)
+        #expect(try JSONDecoder().decode(Policy.self, from: JSONEncoder().encode(saved)) == saved)
+    }
+
+    /// Rulesets (Weekday, Weekend, Travel) were replaced by schedules: a policy saved with them has the first one's
+    /// rules, every day.
+    @Test func aPolicySavedWithRulesetsHasTheFirstOnesRules() throws {
+        let weekdayBedtime = DowntimeWindow(name: "Bedtime", startMinute: 21 * 60, endMinute: 7 * 60)
+        let weekendBedtime = DowntimeWindow(name: "Bedtime", startMinute: 23 * 60, endMinute: 9 * 60)
+        let limit = AppLimit(name: "Games", items: [UUID()], minutes: 60)
+        func set(_ name: String, _ window: DowntimeWindow, limits: [AppLimit]) throws -> Any {
+            struct Set: Encodable { var id = UUID(), name: String, weekdays: [Int] = [], downtime: [DowntimeWindow],
+                                    limits: [AppLimit], blocked: [UUID] = [] }
+            return try JSONSerialization.jsonObject(with: JSONEncoder().encode(Set(name: name, downtime: [window], limits: limits)))
+        }
+        // The policy's own fields held the ruleset in effect at its last save: Weekend's.
+        var json = try #require(JSONSerialization.jsonObject(
+            with: JSONEncoder().encode(Policy(kidID: testKid.id, downtime: [weekendBedtime]))) as? [String: Any])
+        json["ruleSets"] = [try set("Weekday", weekdayBedtime, limits: [limit]), try set("Weekend", weekendBedtime, limits: [])]
+        let policy = try JSONDecoder().decode(Policy.self, from: JSONSerialization.data(withJSONObject: json))
+        #expect(policy.downtime == [weekdayBedtime])
+        #expect(policy.limits == [limit])
+        // Saved again, the rulesets are gone.
+        let again = try #require(JSONSerialization.jsonObject(with: JSONEncoder().encode(policy)) as? [String: Any])
+        #expect(again["ruleSets"] == nil)
+    }
+}

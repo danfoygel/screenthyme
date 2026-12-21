@@ -160,7 +160,17 @@ enum Format {
         date.formatted(date: .omitted, time: .shortened)
     }
 
-    static func relative(_ date: Date) -> String {
+    /// A minute of the day as a time: "3:30 PM".
+    static func clock(_ minuteOfDay: Int) -> String {
+        time(Calendar.current.date(byAdding: .minute, value: minuteOfDay, to: Calendar.current.startOfDay(for: Date()))!)
+    }
+
+    /// A mode's time: "Tue–Fri 3:30 PM – 4:45 PM".
+    static func modeTime(_ time: ModeTime) -> String {
+        "\(ModeTime.days(time.weekdays)) \(clock(time.startMinute)) – \(clock(time.endMinute))"
+    }
+
+        static func relative(_ date: Date) -> String {
         date.formatted(.relative(presentation: .named))
     }
 }

@@ -27,7 +27,7 @@ extension ScreenHelp {
         [
             topic(
                 "Screen Time",
-                "The top shows the rules in effect now: Downtime, breaks, each limit with the time you've used, and "
+                "The top shows your mode now, if your parents set up a schedule, then the rules in effect now: Downtime, breaks, each limit with the time you've used, and "
                     + "the apps that are **Always Allowed**, **Uncounted** or **Blocked**. Tap a list to see its apps.",
                 "Your parents can have a limit warn you with a notification before it runs out, such as when 75% of "
                     + "its time is used.",

@@ -2,47 +2,34 @@ import Foundation
 import Testing
 @testable import ThymeCore
 
-/// The one-line summaries on a parent's Settings: a ruleset's rules, and each family phone's health.
+/// The one-line summaries on a parent's Settings: a kid's rules, and each family phone's health.
 struct SettingsSummaryTests {
     let bedtime = DowntimeWindow(name: "Bedtime", startMinute: 21 * 60, endMinute: 7 * 60)
     let games = AppLimit(name: "Games", items: [UUID()], minutes: 60)
     let relative: (Date) -> String = { date in "\(Int(at(12, 0).timeIntervalSince(date) / 60)) min ago" }
     let now = at(12, 0)
 
-    // MARK: Rulesets
+    // MARK: Policies
 
-    @Test func aRulesetWithNoRulesSaysSo() {
-        #expect(PolicyRuleSet(name: "Weekday").summary == "No rules")
+    @Test func aPolicyWithNoRulesSaysSo() {
+        #expect(Policy(kidID: UUID()).summary == "No rules")
     }
 
-    @Test func aRulesetCountsEachKindSingularOrPlural() {
-        let one = PolicyRuleSet(name: "Weekday", downtime: [bedtime], limits: [games], blocked: [UUID()],
-                                limitWarningPercents: [50])
+    @Test func aPolicyCountsEachKindSingularOrPlural() {
+        let one = Policy(kidID: UUID(), downtime: [bedtime], limits: [games], blocked: [UUID()], limitWarningPercents: [50])
         #expect(one.summary == "1 Downtime · 1 limit · 1 blocked · 1 warning")
-        let more = PolicyRuleSet(name: "Weekday", downtime: [bedtime, bedtime], limits: [games, games],
-                                 blocked: [UUID(), UUID()], limitWarningPercents: [50, 90])
+        let more = Policy(kidID: UUID(), downtime: [bedtime, bedtime], limits: [games, games], blocked: [UUID(), UUID()],
+                          limitWarningPercents: [50, 90])
         #expect(more.summary == "2 Downtime · 2 limits · 2 blocked · 2 warnings")
     }
 
     @Test func breaksShowLast() {
-        #expect(PolicyRuleSet(name: "Weekday", limits: [games], breaks: BreakRule()).summary == "1 limit · breaks")
-        #expect(PolicyRuleSet(name: "Weekday", breaks: BreakRule()).summary == "breaks")
-    }
-
-    @Test func aPolicyNamesTheRulesetInEffect() {
-        let policy = Policy(kidID: UUID(), downtime: [bedtime]).withDefaultRuleSets()
-        // 2026-11-14 is a Saturday: Weekend, a copy of the same rules.
-        #expect(policy.ruleSetSummary(on: at(12, 0), calendar: utc) == "Weekend: 1 Downtime")
-    }
-
-    @Test func aPolicyFromBeforeRulesetsUsesItsOwnRules() {
-        let policy = Policy(kidID: UUID(), limits: [games])
-        #expect(policy.ruleSetSummary(on: at(12, 0), calendar: utc) == "1 limit")
+        #expect(Policy(kidID: UUID(), limits: [games], breaks: BreakRule()).summary == "1 limit · breaks")
+        #expect(Policy(kidID: UUID(), breaks: BreakRule(enabled: false)).summary == "No rules")
     }
 
     @Test func aPolicyTurnedOffIsNotEnforced() {
-        let policy = Policy(kidID: UUID(), enabled: false, downtime: [bedtime]).withDefaultRuleSets()
-        #expect(policy.ruleSetSummary(on: at(12, 0), calendar: utc) == "Not enforced")
+        #expect(Policy(kidID: UUID(), enabled: false, downtime: [bedtime]).summary == "Not enforced")
     }
 
     // MARK: Kids' phones

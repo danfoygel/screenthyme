@@ -150,9 +150,11 @@ struct PolicyHistoryRow: View {
 
     /// Names items as matched apps and groups by `groups`; for edits and answers. A renamed app has Apple's name after
     /// the parent's ("Calculator (Gmail)"), so a name can't hide what an edit let through.
-    static func namer(groups: [ItemGroup], items: [UUID: TrackedItem]) -> (UUID) -> String {
+    static func namer(groups: [ItemGroup], items: [UUID: TrackedItem], places: [Place] = []) -> (UUID) -> String {
         { id in
             if let group = groups.first(where: { $0.id == id }) { return "group \u{201C}\(group.name)\u{201D}" }
+            // A mode's geofence names a family place.
+            if let place = places.first(where: { $0.id == id }) { return place.name }
             guard let item = items[id] else { return "a removed item" }
             return AppCatalog.shared.nameWithApple(of: item, in: items)
         }
@@ -167,7 +169,7 @@ struct PolicyHistoryRow: View {
             + model.data.policy(for: kid.id).groups
         case .grant: model.data.policy(for: kid.id).groups
         }
-        let name = Self.namer(groups: groups, items: items)
+        let name = Self.namer(groups: groups, items: items, places: model.data.places)
         switch entry {
         case let .change(change):
             return change.edits.map { $0.describe(name: name) }

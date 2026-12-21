@@ -1,8 +1,8 @@
 import Foundation
 
 /// What ScreenThyme enforces on one kid's phone (PLAN.md §15): Downtime, App Limits, Always Allowed (some of it
-/// Uncounted), blocked items and Content & Privacy restrictions. Downtime, limits and Blocked come in rulesets
-/// (`ruleSets`, PLAN.md §15.15), one in effect each day. Edited on parent phones and synced as one record, `Policy.<kid id>`.
+/// Uncounted), blocked items and Content & Privacy restrictions, and the kid's schedule of modes (`schedule`, PLAN.md
+/// "Schedule and modes"). Edited on parent phones and synced as one record, `Policy.<kid id>`.
 /// Items are `TrackedItem` ids (apps, websites and categories found in Apple's activity data) or `ItemGroup` ids, which
 /// stand for their items (`resolved`).
 public struct Policy: Codable, Sendable, Hashable {
@@ -10,8 +10,6 @@ public struct Policy: Codable, Sendable, Hashable {
     public var updatedAt: Date
     /// Off: nothing is blocked or restricted (the policy is kept).
     public var enabled: Bool
-    /// With rulesets, the ruleset's in effect (`current(at:)` sets them, and saves keep the ruleset in effect then, for
-    /// older builds); edit the rulesets instead.
     public var downtime: [DowntimeWindow]
     /// Leaving Always Allowed leaves Uncounted too.
     public var alwaysAllowed: Set<UUID> {
@@ -27,26 +25,20 @@ public struct Policy: Codable, Sendable, Hashable {
     public var groups: [ItemGroup]
     /// Saves made for some days only, each changing back at its end (`current(at:)`, PLAN.md §15.10).
     public var temporary: [TemporaryChange]
-    /// Mandatory breaks (PLAN.md §15.13); nil when never set up. With rulesets, each has its own
-    /// (`PolicyRuleSet.breaks`) and this is the one in effect's, like `downtime`, `limits` and `blocked`.
+    /// Mandatory breaks (PLAN.md §15.13); nil when never set up.
     public var breaks: BreakRule?
     /// Percentages of a limit's day at which the kid's phone posts a notification (`LimitWarning`), for every limit.
-    /// With rulesets, each has its own (`PolicyRuleSet.limitWarningPercents`) and these are the one in effect's, like
-    /// `downtime`, `limits` and `blocked`.
     public var limitWarningPercents: [Int]
-    /// Downtime, limits and Blocked for some days each (PLAN.md §15.15); empty for a policy saved before rulesets, whose
-    /// own `downtime`, `limits` and `blocked` are then in effect every day.
-    public var ruleSets: [PolicyRuleSet]
-    /// A ruleset a parent chose for some days, over the weekdays' own.
-    public var ruleSetChoice: RuleSetChoice?
-    /// Apps' own websites, which follow the app's rules in every ruleset (`InAppSites`).
+    /// Apps' own websites, which follow the app's rules (`InAppSites`).
     public var inAppSites: [InAppSite]
+    /// The kid's modes and when (and where) each is in effect. Modes have no rules yet.
+    public var schedule: Schedule
 
     public init(kidID: UUID, updatedAt: Date = Date(), enabled: Bool = true, downtime: [DowntimeWindow] = [],
                 alwaysAllowed: Set<UUID> = [], uncounted: Set<UUID> = [], limits: [AppLimit] = [], blocked: Set<UUID> = [],
                 restrictions: Restrictions = Restrictions(), groups: [ItemGroup] = [], temporary: [TemporaryChange] = [],
-                breaks: BreakRule? = nil, limitWarningPercents: [Int] = [], ruleSets: [PolicyRuleSet] = [],
-                ruleSetChoice: RuleSetChoice? = nil, inAppSites: [InAppSite] = []) {
+                breaks: BreakRule? = nil, limitWarningPercents: [Int] = [], inAppSites: [InAppSite] = [],
+                schedule: Schedule = Schedule()) {
         self.kidID = kidID
         self.updatedAt = updatedAt
         self.enabled = enabled
@@ -60,9 +52,8 @@ public struct Policy: Codable, Sendable, Hashable {
         self.temporary = temporary
         self.breaks = breaks
         self.limitWarningPercents = limitWarningPercents
-        self.ruleSets = ruleSets
-        self.ruleSetChoice = ruleSetChoice
         self.inAppSites = inAppSites
+        self.schedule = schedule
     }
 
     /// Policies saved before a field existed still load.
@@ -81,17 +72,30 @@ public struct Policy: Codable, Sendable, Hashable {
         temporary = try container.decodeIfPresent([TemporaryChange].self, forKey: .temporary) ?? []
         breaks = try container.decodeIfPresent(BreakRule.self, forKey: .breaks)
         limitWarningPercents = try container.decodeIfPresent([Int].self, forKey: .limitWarningPercents) ?? []
-        ruleSets = try container.decodeIfPresent([PolicyRuleSet].self, forKey: .ruleSets) ?? []
-        // Warnings and breaks were the policy's, for every ruleset, before each ruleset had its own: rulesets saved then
-        // get the policy's.
-        struct Saved: Decodable { var limitWarningPercents: [Int]?, breaks: BreakRule? }
-        let saved = try container.decodeIfPresent([Saved].self, forKey: .ruleSets) ?? []
-        for (index, set) in saved.enumerated() where ruleSets.indices.contains(index) {
-            if set.limitWarningPercents == nil { ruleSets[index].limitWarningPercents = limitWarningPercents }
-            if set.breaks == nil { ruleSets[index].breaks = breaks ?? BreakRule(enabled: false) }
-        }
-        ruleSetChoice = try container.decodeIfPresent(RuleSetChoice.self, forKey: .ruleSetChoice)
         inAppSites = try container.decodeIfPresent([InAppSite].self, forKey: .inAppSites) ?? []
+        schedule = try container.decodeIfPresent(Schedule.self, forKey: .schedule) ?? Schedule()
+        // Saved with rulesets (Weekday, Weekend, Travel), which schedules replaced: the first ruleset's rules, which kept
+        // the rules' own ids (Weekday's, unless a parent reordered them), are the policy's, every day.
+        let legacy = try decoder.container(keyedBy: LegacyKeys.self)
+        if let first = try legacy.decodeIfPresent([LegacyRuleSet].self, forKey: .ruleSets)?.first {
+            downtime = first.downtime ?? []
+            limits = first.limits ?? []
+            blocked = first.blocked ?? []
+            // Warnings and breaks saved before each ruleset had its own were the policy's.
+            if let percents = first.limitWarningPercents { limitWarningPercents = percents }
+            if let rule = first.breaks { breaks = rule }
+        }
+    }
+
+    private enum LegacyKeys: String, CodingKey { case ruleSets }
+
+    /// A ruleset's rules, as policies saved before schedules held them.
+    private struct LegacyRuleSet: Decodable {
+        var downtime: [DowntimeWindow]?
+        var limits: [AppLimit]?
+        var blocked: Set<UUID>?
+        var limitWarningPercents: [Int]?
+        var breaks: BreakRule?
     }
 
     /// `ids` with each group's id replaced by its items (a category's moved-in apps too).
@@ -176,11 +180,9 @@ public struct Policy: Codable, Sendable, Hashable {
         var policy = self
         policy.uncounted = follow(uncounted)
         policy.alwaysAllowed = follow(alwaysAllowed)
-        policy.editAllRules { downtime, limits, blocked in
-            blocked = follow(blocked)
-            for index in limits.indices { limits[index].items = follow(limits[index].items) }
-            for index in downtime.indices { downtime[index].items = follow(downtime[index].items) }
-        }
+        policy.blocked = follow(blocked)
+        for index in policy.limits.indices { policy.limits[index].items = follow(limits[index].items) }
+        for index in policy.downtime.indices { policy.downtime[index].items = follow(downtime[index].items) }
         for index in policy.groups.indices { policy.groups[index].items = follow(groups[index].items) }
         for index in policy.inAppSites.indices {
             policy.inAppSites[index].app = follow([inAppSites[index].app]).min() ?? inAppSites[index].app
@@ -199,14 +201,11 @@ public struct Policy: Codable, Sendable, Hashable {
         ids.filter { id in items[id].map { $0.isScanned && $0.tokenData == nil } ?? false }
     }
 
-    /// Every item id the policy names, in rulesets, groups, websites inside apps and temporary changes too.
+    /// Every item id the policy names, in groups, websites inside apps and temporary changes too.
     var allItemIDs: Set<UUID> {
-        var ids = alwaysAllowed
-        for rules in ruleSets + [PolicyRuleSet(name: "", downtime: downtime, limits: limits, blocked: blocked)] {
-            ids.formUnion(rules.blocked)
-            for limit in rules.limits { ids.formUnion(limit.items) }
-            for window in rules.downtime { ids.formUnion(window.items) }
-        }
+        var ids = alwaysAllowed.union(blocked)
+        for limit in limits { ids.formUnion(limit.items) }
+        for window in downtime { ids.formUnion(window.items) }
         for group in groups { ids.formUnion(group.items) }
         for entry in inAppSites { ids.formUnion(entry.sites.union([entry.app])) }
         for change in temporary { ids.formUnion(change.before.allItemIDs.union(change.after.allItemIDs)) }
@@ -233,12 +232,12 @@ public struct Policy: Codable, Sendable, Hashable {
     }
 
     /// The policy with an approved request to always allow an app applied: the app is Always Allowed, and no longer
-    /// Blocked in any ruleset. Any other grant leaves the policy as it is.
+    /// Blocked. Any other grant leaves the policy as it is.
     public func applying(_ grant: TimeGrant) -> Policy {
         guard grant.approved, grant.reason == .alwaysAllow, let itemID = grant.itemID else { return self }
         var policy = self
         policy.alwaysAllowed.insert(itemID)
-        policy.editAllRules { _, _, blocked in blocked.remove(itemID) }
+        policy.blocked.remove(itemID)
         return policy
     }
 
@@ -247,11 +246,9 @@ public struct Policy: Codable, Sendable, Hashable {
         groups.removeAll { $0.id == id }
         alwaysAllowed.remove(id)
         uncounted.remove(id)
-        editAllRules { downtime, limits, blocked in
-            blocked.remove(id)
-            for index in limits.indices { limits[index].items.remove(id) }
-            for index in downtime.indices { downtime[index].items.remove(id) }
-        }
+        blocked.remove(id)
+        for index in limits.indices { limits[index].items.remove(id) }
+        for index in downtime.indices { downtime[index].items.remove(id) }
     }
 }
 
@@ -658,5 +655,17 @@ public struct LimitReached: Codable, Sendable, Hashable, Identifiable {
         plan.exhaustedLimits.subtracting(previous?.exhaustedLimits ?? [])
             .sorted { $0.uuidString < $1.uuidString }
             .map { LimitReached(kidID: kidID, limitID: $0, name: names[$0] ?? "Daily", minutes: plan.budgets[$0] ?? 0, at: at) }
+    }
+}
+
+extension Policy {
+    /// The rules in one line, for a kid's row on a parent's Settings: "1 Downtime · 2 limits · 3 blocked · 2 warnings ·
+    /// breaks", "No rules", or "Not enforced" when the policy is off.
+    public var summary: String {
+        guard enabled else { return "Not enforced" }
+        let parts = [(downtime.count, "Downtime", "Downtime"), (limits.count, "limit", "limits"),
+                     (blocked.count, "blocked", "blocked"), (limitWarningPercents.count, "warning", "warnings")]
+            .filter { $0.0 > 0 }.map { "\($0.0) \($0.0 == 1 ? $0.1 : $0.2)" } + (breaks?.enabled == true ? ["breaks"] : [])
+        return parts.isEmpty ? "No rules" : parts.joined(separator: " · ")
     }
 }
