@@ -887,8 +887,11 @@ screen, modes are called **scheduled policies** ("Add scheduled policy"), and th
 - **Old policies:** a policy saved with rulesets loads with the rules of the one in effect on most weekdays (Weekday,
   which kept the rules' own ids, wherever a parent moved it; the first on a tie) as its own, every day, and with what
   any ruleset blocked added to Blocked, so nothing blocked before is let through. A ruleset chosen for some days ends.
-  The next save drops the rulesets. Change history entries about rulesets (switches, a ruleset's own edits) no longer
-  show: old saves read as that ruleset.
+  The next save drops the rulesets. The change history still shows old saves' ruleset edits (each ruleset's own,
+  "Weekend: Changed limit …", rulesets added, removed, renamed or moved to other days, a ruleset chosen for some days):
+  a `PolicyChange` keeps the rulesets its policies were saved with as `beforeRuleSets` and `afterRuleSets`
+  (`LegacyRuleSets`, saved under those keys from then on, never in a `Policy`), and compares them ruleset by ruleset.
+  A save whose edits this build can't tell shows "Changed settings this version no longer shows".
 
 #### The family's lists
 

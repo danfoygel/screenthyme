@@ -176,7 +176,9 @@ struct PolicyHistoryRow: View {
         let name = Self.namer(groups: groups, items: items, places: model.data.places, familyPolicies: model.data.familyPolicies)
         switch entry {
         case let .change(change):
-            return change.edits.map { $0.describe(name: name) }
+            // Every save changed something (`send` skips one with no edits), but this build may no longer compare what.
+            let lines = change.edits.map { $0.describe(name: name) }
+            return lines.isEmpty ? [("Changed settings this version no longer shows", [])] : lines
         case let .revert(revert):
             return revert.edits.map { $0.describe(name: name) }
         case let .grant(grant):
