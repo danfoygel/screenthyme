@@ -805,14 +805,15 @@ nor a parent's phone once the policy has arrived.
   a rest.
 - **Counting (`BreakTracker`, in `EnforcementDayState.breaks`):** use as all-apps limits count it (Apple's per-app use
   minus Always Allowed, ScreenThyme, Phone and mirrored apps). Each reconcile takes in the count's growth as a stretch
-  of use ending at the wake, from the wake before at the earliest (more seconds than the clock's length when Apple's
-  numbers came late, spread over the gap). The first wake on a phone only takes the count; a count restarting lower
+  of use ending at the wake, from the wake before at the earliest, and no more than the clock time between them:
+  more is Apple's numbers coming late for use at unknown times, left out in the kid's favour (packed into a short
+  span it would keep the window full long after, breaks chained one after another). The first wake on a phone only takes the count; a count restarting lower
   starts over from there. Use older than 4 hours is dropped. The tracker carries past midnight (`startDay`: Apple's
   count starts again from 0), so an hour from 23:30 to 00:30 is one hour.
 - **Starting and ending:** at a wake, if the window holds its budget (to half a second), the break lasts until the
   window, sliding on with no more use, starts to let go of use while holding no more than the budget (`breakEnd`). A
-  break is never longer than the rule's rest (window less budget, `BreakTracker.longest`: only Apple's numbers coming
-  late could ask for more), and one shorter than a minute isn't started: while use goes on as older use leaves the window, it stays at its budget
+  break is never longer than the rule's rest (window less budget, `BreakTracker.longest`, which with no more use than
+  the clock's the window never asks for anyway), and one shorter than a minute isn't started: while use goes on as older use leaves the window, it stays at its budget
   and Apple's numbers move by seconds; the most a window then holds is about a minute over. A wake with no new use
   starts a break too when the window is full (after a break cut short, or when a stricter rule came).
 - **A break ends with its rule:** nothing wakes the extension when a mode ends, and during a break there's no use to,

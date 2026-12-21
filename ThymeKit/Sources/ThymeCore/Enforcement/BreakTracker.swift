@@ -7,8 +7,7 @@ import Foundation
 /// break's end (`brk.end`), so all of a wake's new use is put just before it. Kept across midnight: the window doesn't
 /// start over with the day. A break ends by the schedule's next change at the latest, and at once when the rule changes.
 public struct BreakTracker: Codable, Sendable, Hashable {
-    /// `seconds` of counted use, spread evenly from `start` to `end`: more than the clock's length when Apple's numbers
-    /// came late.
+    /// `seconds` of counted use, spread evenly from `start` to `end` (never more than the clock's length, `takeIn`).
     public struct Use: Codable, Sendable, Hashable {
         public var start: Date
         public var end: Date
@@ -49,8 +48,8 @@ public struct BreakTracker: Codable, Sendable, Hashable {
 
     public init() {}
 
-    /// The longest break `rule` gives: its window less its budget (15 minutes at 75% of an hour). Only Apple's numbers
-    /// coming late, more seconds than the clock's, could make the window's arithmetic ask for more.
+    /// The longest break `rule` gives: its window less its budget (15 minutes at 75% of an hour). With no more use than
+    /// the clock's (`takeIn`) the window's arithmetic never asks for more; this keeps it so.
     public static func longest(_ rule: Utilization) -> TimeInterval {
         Double(rule.windowMinutes) * 60 - rule.budgetSeconds
     }
@@ -135,16 +134,17 @@ public struct BreakTracker: Codable, Sendable, Hashable {
         return breakStart != started
     }
 
-    /// Adds `grown` seconds of use between the wakes at `last` and `now`. Use during a break (Always Allowed apart,
-    /// it's what a grant let through) doesn't count against the window; only what came after it does.
+    /// Adds `grown` seconds of use between the wakes at `last` and `now`, at most the clock time between them: more is
+    /// Apple's numbers coming late for use whose time is unknown, and packed into a short span it would keep the window
+    /// full long after (breaks chained one after another). It's left out, in the kid's favour. Use during a break
+    /// (Always Allowed apart, it's what a grant let through) doesn't count against the window; only what came after it
+    /// does.
     private mutating func takeIn(_ grown: Double, from last: Date, to now: Date) {
         guard !isOnBreak(at: now) else { return }
-        var start = max(last, now.addingTimeInterval(-grown)), seconds = grown
-        if let until = breakUntil, until > start {
-            let after = now.timeIntervalSince(until)
-            guard after > 0 else { return }
-            (start, seconds) = (until, min(grown, after))
-        }
+        var start = max(last, now.addingTimeInterval(-grown))
+        if let until = breakUntil, until > start { start = until }
+        let seconds = min(grown, now.timeIntervalSince(start))
+        guard seconds > 0 else { return }
         uses.append(Use(start: start, end: now, seconds: seconds))
     }
 
