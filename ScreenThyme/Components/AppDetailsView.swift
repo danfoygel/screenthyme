@@ -177,10 +177,10 @@ struct AppDetailsView: View {
                 listRow("Blocked", systemImage: "nosign", via: details.blocked, details, data)
             }
             if details.groups.isEmpty && details.alwaysAllowed.isEmpty && details.blocked.isEmpty && !details.isExempt {
-                Text("Not in any group, Always Allowed or Blocked.").foregroundStyle(.secondary)
+                Text("Not in any list.").foregroundStyle(.secondary)
             }
         } header: {
-            Text("Groups")
+            Text("Lists")
         } footer: {
             let notes = (details.uncounted.isEmpty ? [] : ["Uncounted: its time shows here but is left out of the day's total."])
                 + (details.blocked.isEmpty ? [] : ["Blocked apps never open."])

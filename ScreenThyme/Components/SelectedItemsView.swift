@@ -10,7 +10,7 @@ struct SelectedItemsView: View {
     var ids: Set<UUID> = []
     let items: [UUID: TrackedItem]
     let footer: String
-    /// The parents' groups, which a selection may name (parents' phones only).
+    /// The parents' groups (their own lists), which a selection may name (parents' phones only).
     var groups: [ItemGroup] = []
     var selection: Binding<Set<UUID>>?
     /// What Edit may choose from (items and groups); nil for every scanned item and group.
@@ -28,7 +28,7 @@ struct SelectedItemsView: View {
         let comparison = family.map(\.comparison) ?? FamilyListComparison()
         List {
             if !chosenGroups.isEmpty {
-                Section("Groups") {
+                Section("Lists") {
                     ForEach(chosenGroups) { group in entryRow(group.id, comparison) { GroupName(group: group) } }
                 }
             }

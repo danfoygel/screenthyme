@@ -153,7 +153,9 @@ struct PolicyHistoryRow: View {
     static func namer(groups: [ItemGroup], items: [UUID: TrackedItem], places: [Place] = [],
                       familyPolicies: FamilyPolicies = FamilyPolicies()) -> (UUID) -> String {
         { id in
-            if let group = groups.first(where: { $0.id == id }) { return "group \u{201C}\(group.name)\u{201D}" }
+            if let group = groups.first(where: { $0.id == id }) {
+                return "\(group.isCategory ? "category" : "list") \u{201C}\(group.name)\u{201D}"
+            }
             // A mode's geofence names a family place, and its policy one of the family's (deleted ones too).
             if let place = places.first(where: { $0.id == id }) { return place.name }
             if let policy = familyPolicies.all[id] { return "\u{201C}\(policy.name)\u{201D}" }

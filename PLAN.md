@@ -681,6 +681,8 @@ changes with each parent's answers to requests, by day, opening on the latest. O
   several; groups don't nest. Limits, Always Allowed, Blocked and Downtime windows name groups by id beside items, so
   a change to a group changes everything that uses it. `Policy.resolved` replaces group ids with their items for the
   planner, Enforcer and block page. Deleting a group removes its uses.
+  On screen they're **lists**, beside Always Allowed, Uncounted, Blocked and Websites inside apps in the Screen Time
+  screen's one Lists section ("Add list"); the code and stored data keep the name group.
 - **Downtime for some apps:** a window with items blocks only those. Whole-phone Downtime is the first window that's
   on; every window for some apps that's on is applied at once (`EnforcementPlan.scopedDowntime`) in `downtime.some`:
   app and website tokens one by one, categories as `.specific(except:)` Always Allowed and granted apps. A window of an
@@ -852,15 +854,16 @@ A parent can make the kid take breaks (`Policy.breaks`, a `BreakRule`; the Scree
 Rulesets (Weekday, Weekend, Travel: Downtime, limits, warnings, breaks and Blocked for some days each, one in effect
 each day) were replaced by a schedule of modes. A kid has one schedule (`Policy.schedule`, `Schedule`), with modes
 like Swimming (Tue–Fri 15:30–16:45, at the Rec Center) or Skiing (Fri 12–15 and Sat Sun 9–15, within 2 miles of the
-resort). Each mode can use one of the family's policies ("Family policies"), which **isn't enforced yet**: for now
-modes say which one a kid is in, and which policy that would be.
+resort). Each mode can use one of the family's policies ("Family policies"), and so can **Default**, the rest of the
+time; policies **aren't enforced yet**: for now modes say which one a kid is in, and which policy that would be.
 - **Model (`ThymeCore/Schedule`):** a `ScheduleMode` has a name, `times` (`ModeTime`: start and end minute, past
   midnight when the end is earlier, on weekdays of the day it starts; none means every day, as for Downtime) and an
   optional `ModeGeofence`: a family place (§19), and either inside its own fence (`miles` nil) or within `miles` of its
   centre (½ to 50). Its `policy` is a `FamilyPolicy` id, or nil for none; a deleted policy stays named (shown as
-  deleted) until a parent chooses another. `ModeNow.policy` is the mode in effect's; Normal has none.
+  deleted) until a parent chooses another. `Schedule.defaultPolicy` is Default's, the same way. `ModeNow.policy` is
+  the mode in effect's (none for a mode without one, whatever Default's), or outside every mode Default's.
 - **In effect (`Schedule.now`):** the top mode scheduled now whose geofence holds the phone; the order is the
-  priority. Outside every mode the kid is in **Normal** (`Schedule.defaultModeName`). The modes above it that are
+  priority. Outside every mode the kid is in **Default** (`Schedule.defaultModeName`; it was called Normal). The modes above it that are
   scheduled but whose place the phone isn't at (or isn't known to be at) come back as `ModeNow.elsewhere`, so screens
   can say why.
 - **Where the phone is (`KnownLocation.latest`):** from the same crossings and visits as Places (`PlaceStays`): the
@@ -870,13 +873,14 @@ modes say which one a kid is in, and which policy that would be.
   (`Places/events.jsonl`). No new fences: "within X miles" is checked against those coordinates. When modes get rules,
   the kid's phone may need fences of X miles to hear about crossings promptly.
 - **Saving:** the schedule is part of the policy, so it syncs with it, saves with Face ID, permanent or for some days,
-  merges field by field (`replaying`: modes by id, then their order), and has change history entries (mode added,
-  removed, changed, reordered; places named by the parents' mirror).
+  merges field by field (`replaying`: modes by id, then their order, and the default policy on its own), and has change
+  history entries (mode added, removed, changed, reordered, default policy changed; places and policies named by the
+  parents' mirror).
 - **Screens:** the Kids screen's card shows the mode now and until when (`ModeLabel`); a kid's page shows the day's
   slots (`Schedule.slots`, last night's carrying over), the one now marked, and links to the Schedule; Settings › Kids
-  › the kid › Schedule (`ScheduleView`) shows the mode now and the modes in order (Edit to reorder, swipe to delete),
+  › the kid › Schedule (`ScheduleView`) shows the mode now, Default's policy and the modes in order (Edit to reorder, swipe to delete),
   each in a sheet (`ModeEditor`: name, times, where, policy; a time pushes `ModeTimeEditor`). A policy's own screen
-  (Settings › Policies › the policy) lists the kids' modes that use it. The kid's own phone shows its
+  (Settings › Policies › the policy) lists the kids' modes and Defaults that use it. The kid's own phone shows its
   mode at the top of Screen Time.
 - **Old policies:** a policy saved with rulesets loads with the rules of the one in effect on most weekdays (Weekday,
   which kept the rules' own ids, wherever a parent moved it; the first on a tie) as its own, every day, and with what

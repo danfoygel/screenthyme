@@ -310,6 +310,8 @@ final class ScreenTour: XCTestCase {
         choose("New policy", from: "Policy")
         snap("p-mode")
         tap("Done")
+        // The same policy for Default, outside every mode, so the policy's Used by lists both.
+        choose("New policy", from: "Policy")
         snap("p-schedule")
         tap("Save")
         tap("Save")
@@ -385,7 +387,7 @@ final class ScreenTour: XCTestCase {
         back()
         tap("Cancel")
         snap("p-policy")
-        tap("Add group")
+        tap("Add list")
         snap("p-group")
         tap("Cancel")
         tap("Always Allowed")

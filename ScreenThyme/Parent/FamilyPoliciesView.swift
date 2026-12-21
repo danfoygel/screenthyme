@@ -100,10 +100,10 @@ struct FamilyPolicyView: View {
                 }
             }
         } message: {
-            let count = model.modes(using: id).count
+            let count = model.uses(of: id).count
             Text("It's deleted on every parent's phone." + (count == 0 ? ""
-                : " \(count == 1 ? "A kid's mode uses" : "\(count) kids' modes use") it, and will show it as deleted until "
-                + "you choose another."))
+                : " \(count == 1 ? "A kid's schedule uses" : "Kids' schedules use") it \(count == 1 ? "once" : "\(count) times"), "
+                + "and will show it as deleted until you choose another."))
         }
     }
 
@@ -123,20 +123,20 @@ struct FamilyPolicyView: View {
             }
         }
         PolicyCategoriesSection(id: id, policy: policy)
-        let users = model.modes(using: id)
+        let users = model.uses(of: id)
         Section {
             if users.isEmpty {
-                Text("No kid's mode uses this policy.").foregroundStyle(.secondary)
+                Text("No kid's schedule uses this policy.").foregroundStyle(.secondary)
             }
-            ForEach(users, id: \.mode.id) { use in
+            ForEach(users) { use in
                 NavigationLink { ScheduleView(kid: use.kid) } label: {
-                    LabeledContent(use.mode.name, value: use.kid.displayName)
+                    LabeledContent(use.name, value: use.kid.displayName)
                 }
             }
         } header: {
             Text("Used by")
         } footer: {
-            Text("Modes choose their policy in Settings › Kids › the kid › Schedule.")
+            Text("\(Schedule.defaultModeName) and each mode choose their policy in Settings › Kids › the kid › Schedule.")
         }
         Section {
             Button("Delete policy", role: .destructive) { confirmingDelete = true }

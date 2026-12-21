@@ -151,19 +151,6 @@ struct PolicyView: View {
                 }
             }
             Section {
-                ForEach(policy.groups.filter { !$0.isCategory }) { group in
-                    Button { editingGroup = group } label: {
-                        LabeledContent { Text("\(group.items.count)") } label: { GroupName(group: group) }
-                    }
-                    .swipeActions { Button("Delete", role: .destructive) { update(policy) { $0.removeGroup(group.id) } } }
-                }
-                Button("Add group") { editingGroup = ItemGroup(name: "") }
-            } header: {
-                Text("Groups")
-            } footer: {
-                Text("Your own collections of apps, websites and categories, for Downtime, limits, Always Allowed, Uncounted and Blocked. A change to a group changes everything that uses it.")
-            }
-            Section {
                 let others = model.familyMembers(besides: kid, edits: familyEdits)
                 listLink(.alwaysAllowed, policy: policy, items: items, others: others,
                          footer: "These work during Downtime and don't count toward limits. ScreenThyme and Phone are always allowed too.")
@@ -178,10 +165,18 @@ struct PolicyView: View {
                 } label: {
                     LabeledContent("Websites inside apps", value: "\(policy.inAppSites.count)")
                 }
+                // The family's own lists (`ItemGroup`, PLAN.md §15.8): stored as groups, shown as lists.
+                ForEach(policy.groups.filter { !$0.isCategory }) { group in
+                    Button { editingGroup = group } label: {
+                        LabeledContent { Text("\(group.items.count)") } label: { GroupName(group: group) }
+                    }
+                    .swipeActions { Button("Delete", role: .destructive) { update(policy) { $0.removeGroup(group.id) } } }
+                }
+                Button("Add list") { editingGroup = ItemGroup(name: "") }
             } header: {
                 Text("Lists")
             } footer: {
-                Text("Always Allowed apps work during Downtime and don't count toward limits. Uncounted ones, chosen from those, don't count toward the day's total either. Blocked apps never open. Websites inside apps follow their app's rules there. ScreenThyme and Phone are always allowed.")
+                Text("Always Allowed apps work during Downtime and don't count toward limits. Uncounted ones, chosen from those, don't count toward the day's total either. Blocked apps never open. Websites inside apps follow their app's rules there. ScreenThyme and Phone are always allowed. Lists you add do nothing by themselves: choose one in Downtime, a limit, Always Allowed, Uncounted or Blocked to use all of it at once, and a change to it changes everything that uses it.")
             }
             Section {
                 NavigationLink("Content & Privacy") { RestrictionsView(restrictions: binding(policy, \.restrictions)) }
@@ -537,7 +532,7 @@ struct LimitEditor: View {
                         SelectionRows(ids: limit.items, items: items, groups: groups)
                     }
                 } header: {
-                    Text("Apps, websites, categories and groups")
+                    Text("Apps, websites, categories and lists")
                 } footer: {
                     if limit.allApps {
                         Text("Everything but Always Allowed, ScreenThyme and Phone. Checked every minute of use.")
@@ -593,7 +588,7 @@ struct SelectionRows: View {
     }
 }
 
-/// A group: a name and apps, websites and Apple's categories (PLAN.md §15.8).
+/// One of the family's own lists (a group, `ItemGroup`): a name and apps, websites and Apple's categories (PLAN.md §15.8).
 struct GroupEditor: View {
     @Environment(\.dismiss) private var dismiss
     @State var group: ItemGroup
@@ -608,7 +603,7 @@ struct GroupEditor: View {
                 TextField("Name", text: $group.name, prompt: Text("Games"))
                 Section {
                     NavigationLink {
-                        ItemSelectionView(title: group.name.isEmpty ? "Group" : group.name, items: items, selection: $group.items)
+                        ItemSelectionView(title: group.name.isEmpty ? "List" : group.name, items: items, selection: $group.items)
                     } label: {
                         LabeledContent("Included", value: "\(group.items.count)")
                     }
@@ -616,11 +611,11 @@ struct GroupEditor: View {
                 } header: {
                     Text("Apps, websites and categories")
                 } footer: {
-                    Text(usedBy.isEmpty ? "Use the group in Downtime, limits, Always Allowed or Blocked."
+                    Text(usedBy.isEmpty ? "Choose the list in Downtime, limits, Always Allowed, Uncounted or Blocked."
                          : "Used by \(usedBy.joined(separator: ", ")).")
                 }
             }
-            .navigationTitle("Group")
+            .navigationTitle("List")
             .bugButton(help: .groupEditor)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
@@ -682,7 +677,7 @@ struct ItemSelectionView: View {
             ForEach([true, false], id: \.self) { categories in
                 let section = shownGroups.filter { $0.isCategory == categories }
                 if !section.isEmpty {
-                    Section(categories ? "Categories" : "Groups") {
+                    Section(categories ? "Categories" : "Lists") {
                         ForEach(section) { group in
                             Button { toggle(group.id) } label: {
                                 HStack {

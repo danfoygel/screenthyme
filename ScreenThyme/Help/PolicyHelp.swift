@@ -1,7 +1,7 @@
 import BugFilerUI
 import Foundation
 
-/// Help for a kid's Screen Time policy on a parent's phone and its editors: Downtime, App Limits, groups, choosing
+/// Help for a kid's Screen Time policy on a parent's phone and its editors: Downtime, App Limits, lists, choosing
 /// apps, Content & Privacy and saving; and a kid's schedule of modes.
 extension ScreenHelp {
     // MARK: - The policy
@@ -13,9 +13,9 @@ extension ScreenHelp {
         [
             topic(
                 "What you see",
-                "**Downtime**, **App Limits**, **Limit warnings** and **Breaks**, then **Groups**, "
-                    + "the lists (**Always Allowed**, **Uncounted**, **Blocked**, **Websites inside apps**) and "
-                    + "**Content & Privacy**.",
+                "**Downtime**, **App Limits**, **Limit warnings** and **Breaks**, then **Lists** "
+                    + "(**Always Allowed**, **Uncounted**, **Blocked**, **Websites inside apps** and the lists you "
+                    + "add) and **Content & Privacy**.",
                 "**Always Allowed**, **Uncounted** and **Blocked** say in orange how many entries aren't the same as "
                     + "your other kids' lists.",
                 "A limit can show extra time a parent gave today, when your kid asked for more, and how much of it "
@@ -31,6 +31,9 @@ extension ScreenHelp {
                 "**Uncounted** apps, chosen from Always Allowed, are also left out of the day's total.",
                 "**Websites inside apps** opened in an app's own browser follow that app's rules instead of their "
                     + "own.",
+                "Lists you add with **Add list** do nothing by themselves: each names some apps, websites and "
+                    + "categories, so you can choose them all at once in Downtime, a limit, Always Allowed, "
+                    + "Uncounted or Blocked. A change to one changes everything that uses it.",
                 "**Limit warnings** post a notification on your kid's phone once a share of a limit's time is used, "
                     + "such as 75%: add one, step it 5% a tap, swipe it left to delete it. Each comes once a day per "
                     + "limit.",
@@ -57,7 +60,7 @@ extension ScreenHelp {
                     + "Privacy included.",
                 "Don't set up Screen Time for your kid in the iPhone's Settings: it would take back the usage data "
                     + "ScreenThyme needs.",
-                "Swipe a Downtime, limit, limit warning or group left to delete it.",
+                "Swipe a Downtime, limit, limit warning or a list you added left to delete it.",
                 "Modes, like Swimming or Skiing, are on the kid's **Schedule** screen, under Settings."
             ),
         ]
@@ -148,7 +151,7 @@ extension ScreenHelp {
             topic(
                 "What it limits",
                 "**All apps and websites** counts everything but Always Allowed apps, ScreenThyme and Phone.",
-                "Otherwise, tap **Included** to choose apps, websites, categories and groups. Their time adds up "
+                "Otherwise, tap **Included** to choose apps, websites, categories and lists. Their time adds up "
                     + "toward the one limit.",
                 "An iPhone blocks at most 50 apps one by one, for limits, Downtime and Blocked together; the note "
                     + "below warns you past that. Categories and **All apps and websites** have no such cap."
@@ -195,20 +198,20 @@ extension ScreenHelp {
     )
 
     static let groupEditor = ScreenHelp(
-        "Group",
-        summary: "Your own collection of apps, websites and categories, so you can name them all at once in "
-            + "Downtime, limits, Always Allowed, Uncounted and Blocked.",
+        "List",
+        summary: "Your own list of apps, websites and categories, so you can choose them all at once in "
+            + "Downtime, limits, Always Allowed, Uncounted and Blocked. By itself it does nothing.",
         [
             topic(
                 "Setting it up",
-                "Give the group a **Name**, then tap **Included** to choose what's in it.",
-                "An app can be in several groups. A group can't hold other groups."
+                "Give the list a **Name**, then tap **Included** to choose what's in it.",
+                "An app can be in several lists. A list you add can't hold other lists."
             ),
             topic(
                 "How it works",
-                "Everything that uses the group follows it: add an app here, and every Downtime, limit and list that "
-                    + "names the group covers it too.",
-                "The note under the list says what uses the group now.",
+                "Everything that uses the list follows it: add an app here, and every Downtime, limit, Always "
+                    + "Allowed, Uncounted and Blocked that names the list covers it too.",
+                "The note at the bottom says what uses the list now.",
                 "Deleting one, by swiping it left on the Screen Time screen, takes it out of everything that used it."
             ),
             topic(
@@ -218,11 +221,11 @@ extension ScreenHelp {
         ]
     )
 
-    /// Choosing apps, websites, categories and groups for a Downtime, limit, group or list, titled as the screen is.
+    /// Choosing apps, websites, categories and lists for a Downtime, limit or list, titled as the screen is.
     static func itemSelection(_ title: String) -> ScreenHelp {
         ScreenHelp(
             title,
-            summary: "Tap the apps, websites, categories and groups to include. A checkmark shows each one that's "
+            summary: "Tap the apps, websites, categories and lists to include. A checkmark shows each one that's "
                 + "chosen.",
             [
                 topic(
@@ -230,7 +233,7 @@ extension ScreenHelp {
                     "Only what's on your kid's phone is listed: the apps, websites and categories ScreenThyme found "
                         + "there.",
                     "**Categories** are Apple's, or the family's own sorting of them from **Settings** › "
-                        + "**Categories**. **Groups** are your own collections.",
+                        + "**Categories**. **Lists** are the ones you added under Lists on the Screen Time screen.",
                     "**Not matched yet** holds apps ScreenThyme can't search or sort by name yet. They get a name the "
                         + "first time they're used for a minute."
                 ),
@@ -309,12 +312,15 @@ extension ScreenHelp {
     static let schedule = ScreenHelp(
         "Schedule",
         summary: "Your kid's modes, like Swimming or Skiing: when each is scheduled, where it applies and which of "
-            + "the family's policies it uses. Policies aren't enforced yet: modes show which one your kid is in.",
+            + "the family's policies it uses, and the policy for the rest of the time (**Default**). Policies aren't "
+            + "enforced yet: modes show which one your kid is in.",
         [
             topic(
                 "What you see",
-                "**Now** is the mode your kid is in, and until when. Outside every mode it's **Normal**. A mode "
+                "**Now** is the mode your kid is in, and until when. Outside every mode it's **Default**. A mode "
                     + "scheduled now whose place your kid isn't at says so.",
+                "**Default** is the policy your kid follows outside every mode: **None**, or one of the family's from "
+                    + "**Settings** › **Policies**.",
                 "**Modes** lists each with its times, where it applies and its policy. Tap one to change it.",
                 "The Kids screen shows each kid's mode now, and a kid's page shows the day's schedule."
             ),
@@ -328,11 +334,12 @@ extension ScreenHelp {
                 "When two modes' times overlap, the higher one in the list wins. **Edit** lets you drag them into "
                     + "order.",
                 "A mode's policy, one of the family's from **Settings** › **Policies**, says which categories are "
-                    + "allowed in it. Kids' phones don't use it yet."
+                    + "allowed in it; outside every mode, **Default**'s does. A mode without a policy has none, even "
+                    + "when **Default** has one. Kids' phones don't use policies yet."
             ),
             topic(
                 "Saving changes",
-                "**Add mode** and your changes to modes wait until you tap **Save**, which asks for Face ID and "
+                "**Add mode** and your changes to modes and **Default** wait until you tap **Save**, which asks for Face ID and "
                     + "whether they're permanent or for some days. **Revert** throws them away.",
                 "Swipe a mode left to delete it. Each change is noted in **Change history**."
             ),

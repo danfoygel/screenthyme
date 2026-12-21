@@ -190,6 +190,61 @@ struct ScheduleTests {
         #expect(try JSONDecoder().decode(ScheduleMode.self, from: JSONEncoder().encode(swim)) == swim)
     }
 
+    /// Default's family policy: in effect outside every mode, never inside one (even a mode without a policy), named
+    /// in history, merged and reverted on its own, and absent from schedules saved before it existed.
+    @Test func defaultHasAFamilyPolicyOfItsOwn() throws {
+        let (strict, relaxed) = (FamilyPolicy(name: "Strict"), FamilyPolicy(name: "Relaxed"))
+        var swim = swimming
+        swim.policy = strict.id
+        let schedule = Schedule(modes: [swim, skiing], defaultPolicy: relaxed.id)
+        let poolside = location(at: rec, on(3, 16))
+        let swimmingNow = schedule.now(at: on(3, 16), location: poolside, places: places, calendar: utc)
+        #expect(swimmingNow.name == "Swimming")
+        #expect(swimmingNow.policy == strict.id)
+        let later = schedule.now(at: on(3, 18), location: poolside, places: places, calendar: utc)
+        #expect(later.name == Schedule.defaultModeName)
+        #expect(later.policy == relaxed.id)
+        // Skiing has no policy: none applies while it's in effect.
+        let slopes = location(at: resort, on(0, 10))
+        #expect(schedule.now(at: on(0, 10), location: slopes, places: places, calendar: utc).policy == nil)
+        #expect(Schedule().now(at: on(3, 18), location: nil, places: places).policy == nil)
+
+        let names = [strict.id: "Strict", relaxed.id: "Relaxed"]
+        let name: (UUID) -> String = { names[$0] ?? "?" }
+        let none = Policy(kidID: testKid.id)
+        var chosen = none
+        chosen.schedule.defaultPolicy = strict.id
+        var changed = chosen
+        changed.schedule.defaultPolicy = relaxed.id
+        #expect(PolicyEdit.between(none, chosen) == [.defaultPolicy(from: nil, to: strict.id)])
+        let described = PolicyEdit.between(none, chosen)[0].describe(calendar: utc, name: name)
+        #expect(described.title == "Changed the default policy")
+        #expect(described.details == ["None → Strict"])
+        #expect(PolicyEdit.between(chosen, changed)[0].describe(calendar: utc, name: name).details == ["Strict → Relaxed"])
+        #expect(PolicyEdit.between(changed, none)[0].describe(calendar: utc, name: name).details == ["Relaxed → none"])
+
+        // Another parent added a mode meanwhile: both edits stay.
+        var withMode = chosen
+        withMode.schedule.modes = [skiing]
+        let merged = withMode.merging(changed, base: chosen)
+        #expect(merged.schedule.modes.map(\.name) == ["Skiing"])
+        #expect(merged.schedule.defaultPolicy == relaxed.id)
+        // And one the other way: the mode stays, and so does our default policy.
+        #expect(changed.merging(withMode, base: chosen).schedule.defaultPolicy == relaxed.id)
+        // For some days: it changes back, unless it was changed again since.
+        let change = TemporaryChange(id: UUID(), until: on(1, 0), before: chosen, after: changed)
+        #expect(changed.reverting(change).schedule.defaultPolicy == strict.id)
+        var since = changed
+        since.schedule.defaultPolicy = nil
+        #expect(since.reverting(change).schedule.defaultPolicy == nil)
+
+        let saved = Schedule(modes: [swimming])
+        let json = try #require(JSONSerialization.jsonObject(with: JSONEncoder().encode(saved)) as? [String: Any])
+        #expect(json["defaultPolicy"] == nil)
+        #expect(try JSONDecoder().decode(Schedule.self, from: JSONSerialization.data(withJSONObject: json)) == saved)
+        #expect(try JSONDecoder().decode(Schedule.self, from: JSONEncoder().encode(schedule)) == schedule)
+    }
+
     @Test func temporaryModeChangesChangeBack() {
         let before = Policy(kidID: testKid.id, schedule: schedule)
         var after = before
