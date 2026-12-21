@@ -75,7 +75,7 @@ public enum SampleData {
         let declined = TimeGrant(request: declinedRequest, approved: false, minutes: nil, at: ago(90), by: dad)
 
         let passedRequest = request("passed", minecraft(kid.id), minutes: 15, at: ago(121))
-        let passed = TimeGrant(request: passedRequest, approved: true, minutes: 15, at: ago(120), by: mom)
+        let passed = TimeGrant(request: passedRequest, approved: true, minutes: 15, at: ago(4), by: mom)
 
         return MoreTime(policy: policy,
                         requests: [waiting, runningRequest, selfRequest, changedRequest, endedRequest, declinedRequest,
@@ -114,10 +114,10 @@ public enum SampleData {
 
     // MARK: Change history
 
-    /// A few saves of the kid's policy in the last two hours, by both parents: the first policy, a limit changed and
+    /// A few saves of the kid's policy in the last four minutes, by both parents: the first policy, a limit changed and
     /// an app blocked, one saved before schedules replaced rulesets that changed only its Weekend ruleset
     /// (`LegacyRuleSets`), and Always Allowed and a Content & Privacy setting changed. The newest saves, so they're at
-    /// the end of Change history, where it opens.
+    /// the end of Change history, where it opens, after the screen tour's own and any sample answers (`moreTime`).
     public static func policyChanges(kid: Kid, now: Date) -> [PolicyChange] {
         let (mom, dad) = parents
         func ago(_ minutes: Int) -> Date { now.addingTimeInterval(Double(-minutes * 60)) }
@@ -125,10 +125,10 @@ public enum SampleData {
                                      startMinute: 21 * 60, endMinute: 7 * 60)
         let games = AppLimit(id: id("limit", "games", kid: kid.id), name: "Games",
                              items: [roblox(kid.id), minecraft(kid.id)], minutes: 60)
-        let first = Policy(kidID: kid.id, updatedAt: ago(120), downtime: [bedtime], limits: [games])
+        let first = Policy(kidID: kid.id, updatedAt: ago(4), downtime: [bedtime], limits: [games])
 
         var second = first
-        second.updatedAt = ago(90)
+        second.updatedAt = ago(3)
         second.limits[0].minutes = 45
         second.blocked = [tiktok(kid.id)]
 
@@ -143,10 +143,10 @@ public enum SampleData {
         weekend.limits[0].enabled = false
         let afterSets = LegacyRuleSets(ruleSets: [weekday, weekend])
         var third = second
-        third.updatedAt = ago(60)
+        third.updatedAt = ago(2)
 
         var fourth = third
-        fourth.updatedAt = ago(30)
+        fourth.updatedAt = ago(1)
         fourth.alwaysAllowed = [classroom(kid.id)]
         fourth.restrictions.denyInAppPurchases = true
 
