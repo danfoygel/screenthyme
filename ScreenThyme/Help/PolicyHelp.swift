@@ -13,7 +13,7 @@ extension ScreenHelp {
         [
             topic(
                 "What you see",
-                "**Downtime**, **App Limits**, **Limit warnings** and **Breaks**, then **Categories**, **Lists** "
+                "**Downtime**, **App Limits**, **Limit warnings** and **Breaks**, then **Lists** "
                     + "(**Always Allowed**, **Uncounted**, **Blocked**, **Websites inside apps** and the lists you "
                     + "add) and **Content & Privacy**.",
                 "**Always Allowed**, **Uncounted** and **Blocked** say in orange how many entries aren't the same as "
@@ -52,8 +52,7 @@ extension ScreenHelp {
                 "Saved changes go to iCloud, and your kid's phone picks them up at its next check-in, usually within "
                     + "a minute or two of use; sooner when your phones are near each other with ScreenThyme open.",
                 "Temporary changes are listed under **Temporary changes** until they change back by themselves at "
-                    + "midnight. **Change history** lists every change and who made it.",
-                "**Categories** saves at once, so it's off while you have unsaved edits."
+                    + "midnight. **Change history** lists every change and who made it."
             ),
             topic(
                 "Good to know",
@@ -233,8 +232,8 @@ extension ScreenHelp {
                     "What you see",
                     "Only what's on your kid's phone is listed: the apps, websites and categories ScreenThyme found "
                         + "there.",
-                    "**Categories** are Apple's, or your own sorting of them once you've set up Categories on the "
-                        + "Screen Time screen. **Lists** are the ones you added under Lists there.",
+                    "**Categories** are Apple's, or the family's own sorting of them from **Settings** › "
+                        + "**Categories**. **Lists** are the ones you added under Lists on the Screen Time screen.",
                     "**Not matched yet** holds apps ScreenThyme can't search or sort by name yet. They get a name the "
                         + "first time they're used for a minute."
                 ),
@@ -313,13 +312,15 @@ extension ScreenHelp {
     static let schedule = ScreenHelp(
         "Schedule",
         summary: "Your kid's scheduled policies, like Swimming or Skiing: when each is scheduled, where it applies and "
-            + "which of the family's policies it uses. Policies aren't enforced yet: the schedule shows which one "
-            + "your kid is in.",
+            + "which of the family's policies it uses, and the policy for the rest of the time (**Default**). Policies "
+            + "aren't enforced yet: the schedule shows which one your kid is in.",
         [
             topic(
                 "What you see",
-                "**Now** is the scheduled policy your kid is in, and until when. Outside them all it's **No scheduled "
-                    + "policy**. One scheduled now whose place your kid isn't at says so.",
+                "**Now** is the scheduled policy your kid is in, and until when. Outside them all it's **Default**. "
+                    + "One scheduled now whose place your kid isn't at says so.",
+                "**Default** is the policy your kid follows outside every scheduled policy: **None**, or one of the "
+                    + "family's from **Settings** › **Policies**.",
                 "**Scheduled policies** lists each with its times, where it applies and its policy. Tap one to "
                     + "change it.",
                 "The Kids screen shows each kid's scheduled policy now, and a kid's page shows the day's schedule."
@@ -334,11 +335,13 @@ extension ScreenHelp {
                 "When two scheduled policies' times overlap, the higher one in the list wins. **Edit** lets you drag them into "
                     + "order.",
                 "Each one's policy, one of the family's from **Settings** › **Policies**, says which categories are "
-                    + "allowed in it. Kids' phones don't use it yet."
+                    + "allowed in it; outside them all, **Default**'s does. A scheduled policy without a family policy "
+                    + "has none, even when **Default** has one. Kids' phones don't use policies yet."
             ),
             topic(
                 "Saving changes",
-                "**Add scheduled policy** and your other changes wait until you tap **Save**, which asks for Face ID and "
+                "**Add scheduled policy** and your changes to scheduled policies and **Default** wait until you tap "
+                    + "**Save**, which asks for Face ID and "
                     + "whether they're permanent or for some days. **Revert** throws them away.",
                 "Swipe one left to delete it. Each change is noted in **Change history**."
             ),

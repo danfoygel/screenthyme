@@ -58,7 +58,7 @@ struct CategoryTimeView: View {
                         }
                     }
                 } footer: {
-                    Text("Apple puts each app and website in one category, mostly by its App Store category; parents can move one to another in Screen Time › Categories. A browser's time on a website is the website's.")
+                    Text("Apple puts each app and website in one category, mostly by its App Store category; parents can move one to another in Settings › Categories. A browser's time on a website is the website's.")
                 }
             }
         }

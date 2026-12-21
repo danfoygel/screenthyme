@@ -428,4 +428,33 @@ struct CustomCategoriesTests {
             try CategoryPlan(renamed: ["Fun": "More fun"]).applied(to: policies, items: all, appNames: AppNames())
         }
     }
+
+    /// A Screen Time draft saved after the family's categories changed keeps those changes and its own edits; with no
+    /// edits of its own it's the saved policy as it is now.
+    @Test func aDraftKeepsTheCategoriesSavedSince() {
+        let fun = ItemGroup(name: "Fun", items: [roblox.id])
+        var start = Policy(kidID: kid, groups: [fun]).withCustomCategories(items: items)
+        start.addOwnCategory("Homework")
+        let homeworkID = Policy.categoryGroupID(kid: kid, category: "Homework")
+        start.limits = [AppLimit(name: "Homework", items: [homeworkID], minutes: 30)]
+        // Settings › Categories, while the draft is open: a move, a rename and the family's own category removed.
+        var current = start
+        current.move(site.id, to: gamesID, items: items)
+        current.renameCategory("Games", to: "Gaming")
+        current.removeOwnCategory("Homework")
+        // The draft's own edits: a new group and a limit.
+        var draft = start
+        draft.groups.append(ItemGroup(name: "School", items: [maps.id]))
+        draft.limits.append(AppLimit(name: "Fun", items: [fun.id], minutes: 60))
+
+        let saved = draft.keepingCategories(of: current)
+
+        #expect(saved.groups.filter(\.isCategory) == current.groups.filter(\.isCategory))
+        #expect(saved.groups.first { $0.id == gamesID }?.moved == [site.id])
+        #expect(saved.groups.map(\.name).contains("School"))
+        #expect(saved.groups.contains { $0.id == fun.id })
+        #expect(!saved.groups.contains { $0.id == homeworkID })
+        #expect(saved.limits.map(\.items) == [[], [fun.id]])
+        #expect(start.keepingCategories(of: current) == current)
+    }
 }

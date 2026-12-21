@@ -100,10 +100,10 @@ struct FamilyPolicyView: View {
                 }
             }
         } message: {
-            let count = model.modes(using: id).count
+            let count = model.uses(of: id).count
             Text("It's deleted on every parent's phone." + (count == 0 ? ""
-                : " \(count == 1 ? "A kid's scheduled policy uses" : "\(count) kids' scheduled policies use") it, and will show it as deleted until "
-                + "you choose another."))
+                : " \(count == 1 ? "A kid's schedule uses" : "Kids' schedules use") it \(count == 1 ? "once" : "\(count) times"), "
+                + "and will show it as deleted until you choose another."))
         }
     }
 
@@ -123,20 +123,20 @@ struct FamilyPolicyView: View {
             }
         }
         PolicyCategoriesSection(id: id, policy: policy)
-        let users = model.modes(using: id)
+        let users = model.uses(of: id)
         Section {
             if users.isEmpty {
-                Text("No kid's scheduled policy uses this policy.").foregroundStyle(.secondary)
+                Text("No kid's schedule uses this policy.").foregroundStyle(.secondary)
             }
-            ForEach(users, id: \.mode.id) { use in
+            ForEach(users) { use in
                 NavigationLink { ScheduleView(kid: use.kid) } label: {
-                    LabeledContent(use.mode.name, value: use.kid.displayName)
+                    LabeledContent(use.name, value: use.kid.displayName)
                 }
             }
         } header: {
             Text("Used by")
         } footer: {
-            Text("Scheduled policies choose their family policy in Settings › Kids › the kid › Schedule.")
+            Text("\(Schedule.defaultModeName) and each scheduled policy choose their family policy in Settings › Kids › the kid › Schedule.")
         }
         Section {
             Button("Delete policy", role: .destructive) { confirmingDelete = true }
@@ -193,7 +193,7 @@ private struct PolicyCategoriesSection: View {
             Text("Categories")
         } footer: {
             Text("Under each category, the apps and websites your kids used most in it in the last 7 days. Rename "
-                 + "categories and add your own in a kid's Screen Time › Categories. A category added later starts "
+                 + "categories and add your own in Settings › Categories. A category added later starts "
                  + "allowed.")
         }
     }

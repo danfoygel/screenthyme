@@ -2,9 +2,10 @@ import BugFilerUI
 import SwiftUI
 import ThymeCore
 
-/// A kid's schedule (PLAN.md "Schedule and modes"): the scheduled policy in effect now, then their scheduled policies
-/// (modes in the code) in order (the higher wins where times overlap), each with a sheet of its own (`ModeEditor`). Edits a draft of the kid's policy, saved like the
-/// Screen Time screen's (Face ID, permanent or for some days, change history).
+/// A kid's schedule (PLAN.md "Schedule and modes"): the scheduled policy in effect now, Default's policy (outside every
+/// scheduled policy), then their scheduled policies (modes in the code) in order (the higher wins where times overlap),
+/// each with a sheet of its own (`ModeEditor`). Edits a draft of the kid's policy, saved like the Screen Time screen's
+/// (Face ID, permanent or for some days, change history).
 struct ScheduleView: View {
     @Environment(AppModel.self) private var model
     let kid: Kid
@@ -30,6 +31,17 @@ struct ScheduleView: View {
                 }
             }
             Section {
+                FamilyPolicyPicker(selection: Binding(
+                    get: { policy.schedule.defaultPolicy },
+                    set: { chosen in update(draft ?? stored) { $0.schedule.defaultPolicy = chosen } }
+                ), policies: model.data.familyPolicies.listed, policyName: model.familyPolicyName)
+            } header: {
+                Text(Schedule.defaultModeName)
+            } footer: {
+                Text(model.data.familyPolicies.listed.isEmpty ? "Add the family's policies in Settings › Policies first."
+                     : "The policy \(kid.displayName) follows outside every scheduled policy, from the family's policies in Settings › Policies. Not enforced yet.")
+            }
+            Section {
                 ForEach(modes) { mode in
                     Button { editingMode = mode } label: {
                         ModeRow(mode: mode, placeName: model.placeName, policyName: model.familyPolicyName)
@@ -42,7 +54,7 @@ struct ScheduleView: View {
             } header: {
                 Text("Scheduled policies")
             } footer: {
-                Text("A scheduled policy is in effect at its times, and only at its place if it has one. Where times overlap, the higher one wins. Outside them all, \(kid.displayName) has no scheduled policy. The family policy each one uses isn't enforced yet.")
+                Text("A scheduled policy is in effect at its times, and only at its place if it has one. Where times overlap, the higher one wins. Outside them all, \(kid.displayName) is in \(Schedule.defaultModeName), with its policy above. The family policy each one uses isn't enforced yet.")
             }
             Section {
                 NavigationLink { PolicyHistoryView(kid: kid) } label: {
@@ -185,13 +197,7 @@ struct ModeEditor: View {
                     Text(whereFooter)
                 }
                 Section {
-                    Picker("Policy", selection: $mode.policy) {
-                        Text("None").tag(UUID?.none)
-                        ForEach(policies) { Text($0.name).tag(Optional($0.id)) }
-                        if let policy = mode.policy, !policies.contains(where: { $0.id == policy }) {
-                            Text(policyName(policy)).tag(Optional(policy))
-                        }
-                    }
+                    FamilyPolicyPicker(selection: $mode.policy, policies: policies, policyName: policyName)
                 } header: {
                     Text("Policy")
                 } footer: {
@@ -236,6 +242,24 @@ struct ModeEditor: View {
             : "Only while the phone is inside the place's own fence, as set on the Places tab."
         case .near: places.isEmpty ? "Name places on the Places tab first."
             : "Only while the phone is within this distance of the place."
+        }
+    }
+}
+
+/// One of the family's policies, or none: a mode's, or Default's. A policy since deleted stays listed, named as such.
+struct FamilyPolicyPicker: View {
+    @Binding var selection: UUID?
+    /// The family's policies, by name (`FamilyPolicies.listed`).
+    let policies: [FamilyPolicy]
+    let policyName: (UUID) -> String
+
+    var body: some View {
+        Picker("Policy", selection: $selection) {
+            Text("None").tag(UUID?.none)
+            ForEach(policies) { Text($0.name).tag(Optional($0.id)) }
+            if let selection, !policies.contains(where: { $0.id == selection }) {
+                Text(policyName(selection)).tag(Optional(selection))
+            }
         }
     }
 }

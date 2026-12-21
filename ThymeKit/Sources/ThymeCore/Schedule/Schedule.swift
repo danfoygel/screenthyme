@@ -2,17 +2,29 @@ import Foundation
 
 /// A kid's schedule (PLAN.md "Schedule and modes"): modes like Swimming or Skiing, each in effect at its times, and
 /// only somewhere if it has a geofence (inside a family place, or within some miles of one). One per kid, in the kid's
-/// policy (`Policy.schedule`), so it syncs, saves and keeps history with it. Modes have no rules yet: parents see the
-/// mode in effect on the Kids screen and today's schedule on the kid's page. On screen, modes are "scheduled policies".
+/// policy (`Policy.schedule`), so it syncs, saves and keeps history with it. Outside every mode the kid is in Default,
+/// which can have a family policy of its own (`defaultPolicy`). Modes have no rules yet: parents see the mode in effect
+/// on the Kids screen and today's schedule on the kid's page. On screen, modes are "scheduled policies".
 public struct Schedule: Codable, Sendable, Hashable {
     /// Top first: when two modes' times overlap, the higher one is in effect.
     public var modes: [ScheduleMode]
+    /// The family policy (`FamilyPolicy.id`) that applies when no mode is in effect; none when nil. Like a mode's, a
+    /// deleted one stays named until a parent chooses another. Not enforced yet.
+    public var defaultPolicy: UUID?
 
-    /// What a kid is in when no mode is, as screens show it.
-    public static let defaultModeName = "No scheduled policy"
+    /// What a kid is in when no mode is.
+    public static let defaultModeName = "Default"
 
-    public init(modes: [ScheduleMode] = []) {
+    public init(modes: [ScheduleMode] = [], defaultPolicy: UUID? = nil) {
         self.modes = modes
+        self.defaultPolicy = defaultPolicy
+    }
+
+    /// Schedules saved before a field existed still load.
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        modes = try container.decodeIfPresent([ScheduleMode].self, forKey: .modes) ?? []
+        defaultPolicy = try container.decodeIfPresent(UUID.self, forKey: .defaultPolicy)
     }
 
     /// The mode with `id`.
@@ -31,7 +43,7 @@ public struct Schedule: Codable, Sendable, Hashable {
     /// The mode in effect at `date` where the phone is (`location`, nil when unknown): the top one scheduled then whose
     /// geofence, if it has one, holds the phone. The others scheduled then say why they aren't.
     public func now(at date: Date, location: KnownLocation?, places: [Place], calendar: Calendar = .current) -> ModeNow {
-        var result = ModeNow()
+        var result = ModeNow(defaultPolicy: defaultPolicy)
         for scheduled in scheduled(at: date, calendar: calendar) {
             let verdict = scheduled.mode.geofence.map { $0.contains(location, places: places) } ?? true
             if result.inEffect == nil, verdict == true {
@@ -224,15 +236,19 @@ public struct ModeNow: Sendable, Hashable {
     public var inEffect: ScheduledMode?
     /// Scheduled now, above the one in effect, but the phone isn't (or isn't known to be) where they apply.
     public var elsewhere: [Elsewhere] = []
+    /// The schedule's `defaultPolicy`, for when no mode is in effect.
+    public var defaultPolicy: UUID?
 
-    public init(inEffect: ScheduledMode? = nil, elsewhere: [Elsewhere] = []) {
+    public init(inEffect: ScheduledMode? = nil, elsewhere: [Elsewhere] = [], defaultPolicy: UUID? = nil) {
         self.inEffect = inEffect
         self.elsewhere = elsewhere
+        self.defaultPolicy = defaultPolicy
     }
 
     public var name: String { inEffect?.mode.name ?? Schedule.defaultModeName }
-    /// The family policy of the mode in effect; nil in the default mode or a mode without one.
-    public var policy: UUID? { inEffect?.mode.policy }
+    /// The family policy that applies now: the mode in effect's (nil for a mode without one), or outside every mode
+    /// the default policy (nil when there's none).
+    public var policy: UUID? { inEffect.map { $0.mode.policy } ?? defaultPolicy }
 }
 
 /// Where the kid's phone last was, for modes' geofences: a family place it's inside, and its coordinates (the
