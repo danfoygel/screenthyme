@@ -30,6 +30,12 @@ public struct Schedule: Codable, Sendable, Hashable {
     /// The mode with `id`.
     public func mode(_ id: UUID) -> ScheduleMode? { modes.first { $0.id == id } }
 
+    /// The family policies the schedule uses: Default's and every mode's, so a mode starting finds its policy on the
+    /// kid's phone without the internet.
+    public var familyPolicyIDs: Set<UUID> {
+        Set(modes.compactMap(\.policy) + [defaultPolicy].compactMap { $0 })
+    }
+
     /// The modes scheduled at `date`, top first, with the occurrence of their times containing it. When two of a mode's
     /// times overlap, the one ending last.
     public func scheduled(at date: Date, calendar: Calendar = .current) -> [ScheduledMode] {
