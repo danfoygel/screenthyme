@@ -195,42 +195,41 @@ extension AppModel {
         if updated != policy { await send(updated) }
     }
 
-    /// Moves an app or website to custom category `groupID` of `kid`'s (nil: back to Apple's category) for every kid:
-    /// the same bundle ID or domain moves in each kid's policy (`FamilyCategoryMoves`), saved for each it changes. Kids
-    /// with no policy yet get it at set-up.
-    func move(_ itemID: UUID, to groupID: UUID?, kid: Kid) async {
-        guard !refuseWhileRebuilding(), let item = data.items(for: kid.id)[itemID],
-              await unlockPolicyEdits(kidName: nil) else { return }
-        let category = groupID.flatMap { id in data.policy(for: kid.id).groups.first { $0.id == id } }?.category
+    /// Moves an app or website to the custom category with key `category` for every kid: the same bundle ID or domain
+    /// moves in each kid's policy (`FamilyCategoryMoves`), saved for each it changes. Kids with no policy yet get it at
+    /// set-up. `item` is any kid's copy of it (the family Categories screen shows the most used one).
+    func move(_ item: TrackedItem, to category: String) async {
+        guard !refuseWhileRebuilding(), await unlockPolicyEdits(kidName: nil) else { return }
         var moves = data.categoryMoves
-        // "<category> (Apple's)", Apple's own category for this kid's copy, is back to Apple's for every kid: another
-        // kid's phone may file the app elsewhere, and there it goes back to that.
+        // "<category> (Apple's)", Apple's own category for this copy, is back to Apple's for every kid: another kid's
+        // phone may file the app elsewhere, and there it goes back to that.
         moves.move(item, to: category == item.category ? nil : category)
         // A category a kid's phone hasn't seen is added with the family's name: saved under its key, that kid's newer
         // policy would undo a rename for every kid (`FamilyCategories` goes by the newest).
         let family = data.categoryFamily
-        for other in data.sortedKids where other.id == kid.id || data.storedPolicy(for: other.id) != nil {
+        for other in categoryKids() {
             let policy = data.policy(for: other.id)
             let updated = policy.withFamilyMoves(moves, items: data.items(for: other.id)).withFamilyCategories(family)
             if updated != policy { await save(updated) }
         }
     }
 
-    /// Kids whose policies hold the family's categories: those with a saved policy, and `kid`.
-    private func categoryKids(with kid: Kid) -> [Kid] {
-        data.sortedKids.filter { $0.id == kid.id || data.storedPolicy(for: $0.id) != nil }
+    /// Kids whose policies hold the family's categories: those with a saved policy, or every kid while none has one.
+    private func categoryKids() -> [Kid] {
+        let stored = data.sortedKids.filter { data.storedPolicy(for: $0.id) != nil }
+        return stored.isEmpty ? data.sortedKids : stored
     }
 
     /// Adds a category of the family's own for every kid (PLAN.md §15.14); nil when the name is taken. It changes no
     /// rule, so no Face ID.
     @discardableResult
-    func addCategory(_ name: String, kid: Kid) async -> Bool {
+    func addCategory(_ name: String) async -> Bool {
         guard !refuseWhileRebuilding() else { return false }
         guard !data.categoryFamily.isTaken(name) else {
             message = "There's already a category called \u{201C}\(name.trimmingCharacters(in: .whitespaces))\u{201D}."
             return false
         }
-        for other in categoryKids(with: kid) {
+        for other in categoryKids() {
             var policy = data.policy(for: other.id)
             guard policy.addOwnCategory(name) != nil else { continue }
             await save(policy)
@@ -240,14 +239,14 @@ extension AppModel {
 
     /// Renames category `key` for every kid; blank goes back to its key (Apple's name, or the one it was made with).
     @discardableResult
-    func renameCategory(_ key: String, to name: String, kid: Kid) async -> Bool {
+    func renameCategory(_ key: String, to name: String) async -> Bool {
         guard !refuseWhileRebuilding() else { return false }
         let blank = name.trimmingCharacters(in: .whitespaces).isEmpty
         guard blank || !data.categoryFamily.isTaken(name, except: key) else {
             message = "There's already a category called \u{201C}\(name.trimmingCharacters(in: .whitespaces))\u{201D}."
             return false
         }
-        for other in categoryKids(with: kid) {
+        for other in categoryKids() {
             var policy = data.policy(for: other.id)
             policy.renameCategory(key, to: name)
             if policy != data.policy(for: other.id) { await save(policy) }
@@ -257,13 +256,13 @@ extension AppModel {
 
     /// Removes a category of the family's own for every kid, with Downtime, limits and lists that name it; its apps go
     /// back to Apple's categories. Asks for Face ID: rules change.
-    func removeCategory(_ key: String, kid: Kid) async {
+    func removeCategory(_ key: String) async {
         guard !refuseWhileRebuilding(), await unlockPolicyEdits(kidName: nil) else { return }
         var moves = data.categoryMoves
         moves.emptying(key)
         var family = data.categoryFamily
         family.remove(key)
-        for other in categoryKids(with: kid) {
+        for other in categoryKids() {
             let policy = data.policy(for: other.id)
             var updated = policy
             updated.removeOwnCategory(key)
@@ -601,9 +600,21 @@ extension FamilyData {
         return mirror.mirrored(items: items, today: today, lastImport: heartbeats[kid]?.lastTokenPairing)
     }
 
+    /// Every kid's policy, items and use in the week to `today`, for the family's Categories screen
+    /// (`FamilyCategoryList`).
+    func categoryUses(today: DayKey = DayKey(Date())) -> [FamilyCategoryList.KidUse] {
+        kids.keys.sorted { $0.uuidString < $1.uuidString }.map { kid in
+            let items = items(for: kid)
+            let days = (0..<7).map { samples(kid: kid, day: today.adding(days: -$0)) }
+            return FamilyCategoryList.KidUse(policy: policy(for: kid), items: items,
+                                             seconds: CategoryUsage.seconds(days: days, items: items),
+                                             mirrored: webMirrored(kid: kid, items: items, today: today))
+        }
+    }
+
     /// Each category's most used apps and websites in the week to `today`, across every kid (`CategoryExamples`), by
-    /// category key: what the family policy screen shows under each category. Counted as a kid's Categories screen
-    /// counts (`CategoryUsage.seconds`), with each kid's moves.
+    /// category key: what the family policy screen shows under each category. Counted as the Categories screen counts
+    /// (`CategoryUsage.seconds`), with each kid's moves.
     func categoryExamples(today: DayKey = DayKey(Date())) -> [String: [CategoryExamples.Example]] {
         let uses = kids.keys.sorted { $0.uuidString < $1.uuidString }.map { kid in
             let items = items(for: kid)

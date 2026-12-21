@@ -801,12 +801,15 @@ A parent can make the kid take breaks (`Policy.breaks`, a `BreakRule`; the Scree
 - Apple's categories, as the parents sort them (`CustomCategories`): a group per Apple category (`ItemGroup.category`),
   holding Apple's category items for it (`items`, its own and scanned ones) and the apps and websites moved into it
   from another (`moved`, Apple's items). Ids are stable (kid + name), so parents' phones agree. A parent's phone sets
-  them up at launch for kids with a policy, and when Screen Time › Categories opens (`Policy.withCustomCategories`):
+  them up at launch for kids with a policy, and for every kid when Settings › Categories opens
+  (`Policy.withCustomCategories`):
   one per category the kid's phone has seen, and every use of an Apple category in Downtime, limits, Always Allowed,
   Uncounted and Blocked (and what temporary changes change back to) then names its custom category. The parents' own
   groups keep Apple's categories (groups don't nest); those stand for the custom ones anyway.
-- Screen Time › Categories lists each with its last 7 days' use (a browser's time on websites is the sites'), opening
-  to its apps and websites, most used first; a tap moves one to another category, saved at once. Moves are in the
+- Settings › Categories, the family's one Categories screen (a kid's Screen Time screen has none: categories are the
+  family's), lists each with every kid's last 7 days' use added up (`FamilyCategoryList`: a browser's time on websites
+  is the sites', and the same app on two kids' phones is one row, by bundle ID or domain), opening to its apps and
+  websites, most used first; a tap moves one to another category for every kid, saved at once. Moves are in the
   change history (`PolicyEdit.categoryMove`). Pickers offer the custom categories, not Apple's.
 - Moves are the family's, not one kid's (`FamilyCategoryMoves`): an app or website, by bundle ID or domain, is in the
   same custom category for every kid. Each kid's policy keeps its own copy (what its phone enforces, so kid phones

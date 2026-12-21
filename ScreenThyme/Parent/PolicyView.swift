@@ -22,7 +22,6 @@ struct PolicyView: View {
         let stored = model.data.policy(for: kid.id)
         let policy = draft ?? stored
         let items = model.data.items(for: kid.id)
-        let dirty = draft != nil && draft != stored
         Form {
             RebuildingNotice()
             Section {
@@ -149,18 +148,6 @@ struct PolicyView: View {
                 } footer: {
                     Text("Each changes back by itself at midnight, on \(kid.displayName)'s phone too. What's changed again before then stays.")
                 }
-            }
-            Section {
-                let categories = policy.groups.filter(\.isCategory).count
-                NavigationLink { CustomCategoriesView(kid: kid) } label: {
-                    LabeledContent("Categories", value: categories > 0 ? "\(categories)" : "")
-                }
-                // The categories screen saves moves itself: a draft saved after them would undo them.
-                .disabled(dirty)
-            } header: {
-                Text("Categories")
-            } footer: {
-                Text("Apple's categories and your own, as you sort and name them: move an app or website to another category, and Downtime, limits, Always Allowed and Blocked treat it as that category's." + (dirty ? " Save or revert your changes first." : ""))
             }
             Section {
                 ForEach(policy.groups.filter { !$0.isCategory }) { group in

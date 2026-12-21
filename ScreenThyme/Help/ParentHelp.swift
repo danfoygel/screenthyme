@@ -177,6 +177,13 @@ extension ScreenHelp {
                     + "Tap **Policies** to add, rename, edit or delete them. None is applied to a kid yet."
             ),
             topic(
+                "Categories",
+                "Apple's categories and your own, the same for every kid, with how many there are. Tap "
+                    + "**Categories** to move apps and websites between them, rename them, or add and remove your own.",
+                "A moved app counts toward its new category's Downtime, limits, Always Allowed and Blocked, for "
+                    + "every kid."
+            ),
+            topic(
                 "Parents",
                 "**You** is this phone: when it last synced with iCloud, changes waiting for the internet, and its "
                     + "battery. Tap it for your name, the nearby link, notifications, permissions and test mode.",
@@ -235,7 +242,7 @@ extension ScreenHelp {
                 "Under each category are up to three of the apps and websites your kids used most in it in the last "
                     + "7 days, all kids together, with your moves between categories. Apps hidden from lists, and "
                     + "anything used less than a minute, aren't shown; a category nobody used shows none.",
-                "Rename categories and add your own in a kid's **Screen Time** › **Categories**. A category added "
+                "Rename categories and add your own in **Settings** › **Categories**. A category added "
                     + "later starts out allowed in every policy.",
                 "Kids' phones don't use policies yet: nothing is blocked because of one."
             ),
@@ -455,15 +462,18 @@ extension ScreenHelp {
 
     static let categories = ScreenHelp(
         "Categories",
-        summary: "Your kid's apps and websites sorted into categories, with each one's use over the last 7 days. "
-            + "Move an app to another category to change which Downtime and limits cover it.",
+        summary: "Every kid's apps and websites sorted into categories, the same for the whole family, with each "
+            + "one's use over the last 7 days. Move an app to another category to change which Downtime and limits "
+            + "cover it.",
         [
             topic(
                 "What you see",
-                "Each category with its use over the last 7 days, most used first. Tap one to see its apps and "
-                    + "websites.",
-                "A browser's time on a website counts as the website's. Apps used less than a minute in the week "
-                    + "are left out."
+                "Each category with its use over the last 7 days, all kids together, most used first. Tap one to "
+                    + "see its apps and websites.",
+                "Categories are the family's, not one kid's: each kid's phone sorts apps and websites the same way, "
+                    + "so there's one Categories screen, here in **Settings**.",
+                "A browser's time on a website counts as the website's. Apps used less than a minute in the week, "
+                    + "all kids together, are left out."
             ),
             topic(
                 "Moving an app",
@@ -492,7 +502,7 @@ extension ScreenHelp {
             ),
             topic(
                 "Good to know",
-                "Categories come from your kid's use: a new one appears once an app in it is used.",
+                "Categories come from your kids' use: a new one appears once an app in it is used on a kid's phone.",
                 "While ScreenThyme is syncing with iCloud, moves wait until it finishes."
             ),
         ]

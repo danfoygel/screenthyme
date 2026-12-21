@@ -193,7 +193,7 @@ private struct PolicyCategoriesSection: View {
             Text("Categories")
         } footer: {
             Text("Under each category, the apps and websites your kids used most in it in the last 7 days. Rename "
-                 + "categories and add your own in a kid's Screen Time › Categories. A category added later starts "
+                 + "categories and add your own in Settings › Categories. A category added later starts "
                  + "allowed.")
         }
     }
