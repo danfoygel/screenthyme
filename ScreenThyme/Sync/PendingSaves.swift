@@ -23,12 +23,13 @@ enum PendingSaves {
         try await save(values.map { try $0.record(in: store.zoneID) }, to: store)
     }
 
-    /// Policies wait in `PolicySaves`, with the copy they started from.
-    static var count: Int { load().count + PolicySaves.count }
+    /// Policies wait in `PolicySaves` and `FamilyPolicySaves`, with the copy they started from.
+    static var count: Int { load().count + PolicySaves.count + FamilyPolicySaves.count }
 
     /// Sends what's kept; keeps it again if still offline.
     static func retry(store: CloudStore) async {
         await PolicySaves.retry(store: store)
+        await FamilyPolicySaves.retry(store: store)
         let records = load()
         guard !records.isEmpty else { return }
         try? FileManager.default.removeItem(at: url)
