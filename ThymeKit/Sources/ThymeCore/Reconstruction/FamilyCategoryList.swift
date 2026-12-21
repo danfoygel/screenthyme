@@ -128,7 +128,9 @@ public enum FamilyCategoryList {
         func members(_ key: String?, listSmall: Bool = false) -> [Member] {
             let all = Array((totals[key] ?? [:]).values)
             var shown = all.filter { $0.moved || $0.seconds >= minimumSeconds }
-            if shown.isEmpty, listSmall { shown = all.filter { $0.seconds > 0 } }
+            if listSmall, !shown.contains(where: { $0.seconds >= minimumSeconds }) {
+                shown = all.filter { $0.moved || $0.seconds > 0 }
+            }
             return shown
                 .sorted { ($0.seconds, $1.item.identifier) > ($1.seconds, $0.item.identifier) }
                 .map { Member(item: $0.item, seconds: $0.seconds, isMoved: $0.moved) }

@@ -134,4 +134,17 @@ struct FamilyCategoryListTests {
         #expect(rows[0].seconds == 30)
         #expect(rows[0].members.isEmpty)
     }
+
+    /// A moved, unused app doesn't stop the little-used ones listing when none reaches the minimum.
+    @Test func movedUnusedAppDoesNotHideSmallUse() {
+        let small = item(first, .app, "com.example.small", category: "Other")
+        let moved = item(first, .app, "com.example.moved", category: "Games")
+        let kids = [kid(first, [item(first, .category, "Other"), item(first, .category, "Games"), small, moved],
+                        seconds: [(small, 40)]) { policy, items in
+            policy.move(moved.id, to: Policy.categoryGroupID(kid: first, category: "Other"), items: items)
+        }]
+        let rows = FamilyCategoryList.build(kids, family: FamilyCategories(policies: kids.map(\.policy)))
+        let other = rows.first { $0.key == "Other" }
+        #expect(other?.members.contains { $0.item.id == small.id } == true)
+    }
 }
