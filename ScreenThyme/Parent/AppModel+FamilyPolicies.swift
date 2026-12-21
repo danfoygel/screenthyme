@@ -12,12 +12,19 @@ extension AppModel {
         return policy
     }
 
-    /// Saves a policy, a deleted one included. Phones get it with the zone's changes; offline, it goes out later.
+    /// Saves a policy, a deleted one included, made from this phone's copy. Merged with another parent's save made
+    /// since, if there was one (`FamilyPolicySaves`). Phones get it with the zone's changes; offline, it goes out later.
     func save(familyPolicy policy: FamilyPolicy) async {
         guard !refuseWhileRebuilding() else { return }
+        let base = data.familyPolicies.all[policy.id]
         data.ingest(IngestBatch(familyPolicies: [policy]))
         guard let store else { return }
-        do { try await PendingSaves.save([policy], to: store) } catch { show(error) }
+        do {
+            let saved = try await FamilyPolicySaves.save(policy, base: base, store: store)
+            if saved != policy { data.ingest(IngestBatch(familyPolicies: [saved])) }
+        } catch {
+            show(error)
+        }
     }
 
     /// Deletes a policy on every parent's phone (`FamilyPolicy.deletedAt`).

@@ -89,4 +89,53 @@ struct FamilyPolicyTests {
         #expect(categories.first == "Education")
         #expect(categories.firstIndex(of: "Music")! < categories.firstIndex(of: "Other")!)
     }
+
+    @Test func twoParentsEditingOnePolicyKeepBothEdits() {
+        let base = FamilyPolicy(name: "School", settings: ["Games": .prohibited], updatedAt: t0)
+        let theirs = base.setting("Social", to: .prohibited, at: t0 + 10)   // saved first, in iCloud
+        let ours = base.setting("Games", to: .allowed, at: t0 + 20).renamed("School days", at: t0 + 20)!
+        let saved = FamilyPolicy.toSave(ours, base: base, server: theirs, now: t0 + 30)
+        #expect(saved.name == "School days")
+        #expect(saved.settings == ["Games": .allowed, "Social": .prohibited])
+        // Newer than both, so every phone's mirror takes it.
+        #expect(saved.updatedAt > theirs.updatedAt && saved.updatedAt > ours.updatedAt)
+    }
+
+    @Test func theLaterSaveWinsWhereBothChangedOneCategory() {
+        let base = FamilyPolicy(name: "School", updatedAt: t0)
+        let theirs = base.setting("Games", to: .prohibited, at: t0 + 10)
+        let ours = base.setting("Games", to: .allowed, at: t0 + 5).setting("Games", to: .allowed, at: t0 + 20)
+        #expect(FamilyPolicy.toSave(ours, base: base, server: theirs, now: t0 + 30).setting(for: "Games") == .allowed)
+    }
+
+    @Test func savesOursAsItIsWhenNothingChangedInICloud() {
+        let base = FamilyPolicy(name: "School", updatedAt: t0)
+        let ours = base.setting("Games", to: .prohibited, at: t0 + 20)
+        #expect(FamilyPolicy.toSave(ours, base: base, server: base, now: t0 + 30) == ours)
+        #expect(FamilyPolicy.toSave(ours, base: nil, server: nil, now: t0 + 30) == ours)
+        // Another phone saved the same edit: nothing of theirs to keep.
+        #expect(FamilyPolicy.toSave(ours, base: base, server: ours, now: t0 + 30) == ours)
+    }
+
+    @Test func aDeletionOnEitherPhoneStandsOverAnEdit() {
+        let base = FamilyPolicy(name: "School", updatedAt: t0)
+        let deleted = base.deleted(at: t0 + 10)
+        let edited = base.setting("Games", to: .prohibited, at: t0 + 20)
+        // An offline edit sent after the other parent deleted it.
+        #expect(FamilyPolicy.toSave(edited, base: base, server: deleted, now: t0 + 30).isDeleted)
+        // A deletion sent after the other parent edited it.
+        let ourDeletion = base.deleted(at: t0 + 25)
+        #expect(FamilyPolicy.toSave(ourDeletion, base: base, server: edited, now: t0 + 30).isDeleted)
+    }
+
+    @Test func anOldOfflineSaveDoesntUndoANewerOne() {
+        // Ours, made offline at t0+10 from base; theirs saved at t0+20 while we were offline.
+        let base = FamilyPolicy(name: "School", updatedAt: t0)
+        let ours = base.setting("Games", to: .prohibited, at: t0 + 10)
+        let theirs = base.renamed("Weekdays", at: t0 + 20)!.setting("Social", to: .prohibited, at: t0 + 20)
+        let saved = FamilyPolicy.toSave(ours, base: base, server: theirs, now: t0 + 60)
+        #expect(saved.name == "Weekdays")
+        #expect(saved.settings == ["Games": .prohibited, "Social": .prohibited])
+        #expect(saved.updatedAt > theirs.updatedAt)
+    }
 }

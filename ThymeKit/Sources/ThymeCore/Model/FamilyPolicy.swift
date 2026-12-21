@@ -93,6 +93,34 @@ public struct FamilyPolicy: Codable, Sendable, Hashable, Identifiable {
         return words.isEmpty ? nil : words.joined(separator: " ")
     }
 
+    /// This policy, the one in iCloud, with another phone's save made on top of it: that phone started from `base` (nil
+    /// for a policy it added) and saved `ours`. The name and each category `ours` changed from `base` take its value;
+    /// everything else keeps this one's, so two parents editing one policy close together keep both edits, and the
+    /// later save wins where both changed the same thing. A deletion on either phone stands.
+    public func merging(_ ours: FamilyPolicy, base: FamilyPolicy?) -> FamilyPolicy {
+        var policy = self
+        if ours.name != base?.name { policy.name = ours.name }
+        // Settings are only ever set, never cleared, so what `ours` changed is what it holds unlike `base`.
+        for (key, setting) in ours.settings where setting != base?.settings[key] { policy.settings[key] = setting }
+        if policy.deletedAt == nil, let deleted = ours.deletedAt { policy.deletedAt = deleted }
+        policy.updatedAt = Swift.max(updatedAt, ours.updatedAt)
+        return policy
+    }
+
+    /// What a phone saves for `ours` (made from `base`) when iCloud has `server`: `ours` when nothing was saved there
+    /// since `base`, else the two merged (`merging`), stamped later than both so every phone's mirror takes it
+    /// (`FamilyPolicies.merge` keeps the newer copy).
+    public static func toSave(_ ours: FamilyPolicy, base: FamilyPolicy?, server: FamilyPolicy?,
+                              now: Date = Date()) -> FamilyPolicy {
+        guard let server, server != base else { return ours }
+        var policy = server.merging(ours, base: base)
+        policy.updatedAt = ours.updatedAt
+        // Nothing of another phone's to keep: ours as it is.
+        guard policy != ours else { return ours }
+        policy.updatedAt = Swift.max(now, ours.updatedAt, server.updatedAt).addingTimeInterval(1)
+        return policy
+    }
+
     /// The newer of two copies of one policy (an edit and a deletion included): the later save, else the deletion.
     public static func newer(_ a: FamilyPolicy?, _ b: FamilyPolicy) -> FamilyPolicy {
         guard let a else { return b }

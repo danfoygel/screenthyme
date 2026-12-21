@@ -975,9 +975,12 @@ spacing ignored (`FamilyPolicies.isTaken`).
 - **Built standalone for now:** parents add, rename, edit and delete them under ScreenThyme › Settings › Policies
   (`FamilyPoliciesView`), but no kid is given one and nothing is enforced from one yet.
 - **Sync:** one record each, `FamilyPolicy.<id>`, belonging to no kid; phones get them with the zone's changes and
-  keep the newer copy of each by `updatedAt`. Deleting marks it (`deletedAt`) and saves it like any edit rather than
-  deleting the record, so a deletion made offline goes out later (`PendingSaves`), and an edit and a deletion on two
-  phones end as the later one (a deletion wins a tie).
+  keep the newer copy of each by `updatedAt`. Saves merge onto iCloud's copy as a kid's policy's do
+  (`PolicySaves`): `FamilyPolicySaves` saves with `.ifServerRecordUnchanged`, and when another parent saved since this
+  phone's copy, keeps the name and each category the other changed (`FamilyPolicy.merging`), stamped later than
+  both. Saves run one at a time, so quick taps each find the one before in iCloud; offline ones wait with the copy
+  they started from. Deleting marks it (`deletedAt`) and saves it like any edit rather than deleting the record, so
+  a deletion made offline goes out later, and a deletion on either phone stands over an edit.
 - **Categories shown:** Apple's 13 and the family's own (`FamilyPolicies.categories`), by the family's names.
 
 ## 16. Losing data access, and iOS's count restarting
