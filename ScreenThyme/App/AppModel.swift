@@ -220,8 +220,11 @@ final class AppModel {
                 }
                 let policy = data.storedPolicy(for: kid.id)
                 let grants = batch.grants.filter { $0.kidID == kid.id }
+                let familyPolicies = Array(data.familyPolicies.all.values)
                 await Enforcer.offMain {
                     if let policy { KidSync.savePolicy(policy) }
+                    // After the policy: its schedule says which ones this phone keeps.
+                    KidSync.saveFamilyPolicies(familyPolicies)
                     for grant in grants { Enforcer.apply(grant) }
                 }
                 // Parents see what arrived without waiting for the next upload.

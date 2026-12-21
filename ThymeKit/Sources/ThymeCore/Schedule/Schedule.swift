@@ -55,6 +55,19 @@ public struct Schedule: Codable, Sendable, Hashable {
         return result
     }
 
+    /// The first moment after `date` when the clock can change which mode is in effect (`now`, the one at `date`): the
+    /// end of the one in effect, or the start of a mode above it (outside every mode, of any mode), today or tomorrow.
+    /// Geofences aren't checked: a mode starting where the phone isn't changes nothing, and crossings come by
+    /// themselves. Nil when nothing is scheduled until the end of tomorrow.
+    public func nextChange(after date: Date, now: ModeNow, calendar: Calendar = .current) -> Date? {
+        let above = now.inEffect.flatMap { current in modes.firstIndex { $0.id == current.mode.id } } ?? modes.count
+        let ids = Set(modes.prefix(above).map(\.id))
+        let tomorrow = calendar.date(byAdding: .day, value: 1, to: date)!
+        let starts = (slots(on: date, calendar: calendar) + slots(on: tomorrow, calendar: calendar))
+            .filter { ids.contains($0.mode.id) && $0.start > date }.map(\.start)
+        return (starts + [now.inEffect?.end].compactMap { $0 }.filter { $0 > date }).min()
+    }
+
     /// Every time a mode is scheduled on the day starting at `day`'s midnight, by start: those starting that day, and
     /// those from the day before running past midnight into it. Geofences aren't checked.
     public func slots(on day: Date, calendar: Calendar = .current) -> [ScheduledMode] {

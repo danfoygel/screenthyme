@@ -37,10 +37,18 @@ struct KidScreenTimeSection: View {
                     LabeledContent(limit.name, value: plan.budgets[limit.id].map { "\(Format.minutes(used)) of \(Format.minutes($0))" }
                         ?? "no limit today")
                 }
-                if let rule = policy.breaks, rule.enabled {
-                    LabeledContent("Breaks", value: "\(Format.minutes(rule.breakMinutes)) after \(Format.minutes(rule.useMinutes))")
+                let utilization = Enforcer.utilizationNow(policy: policy)?.rule
+                if let utilization {
+                    // The window's use as the Enforcer last took it in (each minute of use).
+                    let used = Enforcer.loadState().breaks.used(at: Date(), windowMinutes: utilization.windowMinutes)
+                    LabeledContent {
+                        Text(utilization.summary)
+                    } label: {
+                        Text("Utilization")
+                        Text("\(Utilization.duration((min(used, utilization.budgetSeconds) / 60).rounded(.down) * 60)) of \(Utilization.duration(utilization.budgetSeconds)) used in the last \(Utilization.windowName(utilization.windowMinutes))")
+                    }
                 }
-                if !plan.hasDowntime && policy.limits.isEmpty && policy.breaks?.enabled != true {
+                if !plan.hasDowntime && policy.limits.isEmpty && utilization == nil {
                     Text("No Downtime now and no limits.").foregroundStyle(.secondary)
                 }
                 itemList("Always Allowed", ids: policy.alwaysAllowed, items: items,

@@ -103,6 +103,13 @@ enum AppGroup {
     /// The family's places, as parents named them (`FamilyPlaces`): `KidSync` fetches them, `PlaceWatcher` fences them.
     static var familyPlacesURL: URL { container.appending(path: "Places/family-places.json") }
     static func familyPlaces() -> FamilyPlaces? { load(FamilyPlaces.self, from: familyPlacesURL) }
+    /// The family policies this kid's schedule uses (`[FamilyPolicy]`), under the "family-policies" lock: `KidSync`
+    /// and the app's fetch write them, the `Enforcer` takes the utilization in effect from them.
+    static var familyPoliciesURL: URL { container.appending(path: "family-policies.json") }
+    static func familyPolicies() -> [UUID: FamilyPolicy] {
+        Dictionary((load([FamilyPolicy].self, from: familyPoliciesURL) ?? []).map { ($0.id, $0) },
+                   uniquingKeysWith: { a, _ in a })
+    }
     /// Names parents gave apps (`AppNames`): `KidSync` fetches them for the kid's screens and the block page.
     static var appNamesURL: URL { container.appending(path: "app-names.json") }
     static func appNames() -> AppNames? { load(AppNames.self, from: appNamesURL) }

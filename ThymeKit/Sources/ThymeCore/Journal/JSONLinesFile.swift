@@ -75,6 +75,18 @@ public struct JSONLinesFile<Element: Codable & Sendable>: Sendable {
         return Self.decode(data)
     }
 
+    /// The records in the file's last `maxBytes` (whole lines only): the latest ones, without reading a long file whole.
+    public func readTail(maxBytes: Int) -> [Element] {
+        guard let handle = try? FileHandle(forReadingFrom: url) else { return [] }
+        defer { try? handle.close() }
+        guard let size = try? handle.seekToEnd() else { return [] }
+        let start = size > UInt64(maxBytes) ? size - UInt64(maxBytes) : 0
+        guard (try? handle.seek(toOffset: start)) != nil, var data = try? handle.readToEnd() else { return [] }
+        // Started inside a line: drop what's before its end.
+        if start > 0, let newline = data.firstIndex(of: 0x0A) { data = data[data.index(after: newline)...] }
+        return Self.decode(Data(data))
+    }
+
     static func decode(_ data: Data) -> [Element] {
         let decoder = JSONDecoder.thyme
         return data.split(separator: 0x0A).compactMap { try? decoder.decode(Element.self, from: $0) }

@@ -2,8 +2,8 @@ import BugFilerUI
 import SwiftUI
 import ThymeCore
 
-/// The family's policies (PLAN.md, "Family policies"), by name: each opens to its setting for every category. Shared by
-/// every kid; none is applied to a kid yet.
+/// The family's policies (PLAN.md, "Family policies"), by name: each opens to its utilization and its setting for every
+/// category. Shared by every kid; of the one in effect for a kid, only the utilization is enforced yet.
 struct FamilyPoliciesView: View {
     @Environment(AppModel.self) private var model
     @State private var opened: FamilyPolicyID?
@@ -35,9 +35,10 @@ struct FamilyPoliciesView: View {
                     Task { for policy in deleting { await model.delete(familyPolicy: policy) } }
                 }
             } footer: {
-                Text("A policy sets each category, Apple's and your own, to allowed or prohibited. Policies are for "
-                     + "the whole family: give one to a kid's scheduled policy in Settings › Kids › the kid › Schedule. None is "
-                     + "enforced yet.")
+                Text("A policy sets how much of the time a phone can be used, and each category, Apple's and your "
+                     + "own, to allowed or prohibited. Policies are for the whole family: give one to a kid's Default "
+                     + "or scheduled policy in Settings › Kids › the kid › Schedule. Only the utilization is enforced "
+                     + "yet, not the categories.")
             }
         }
         .navigationTitle("Policies")
@@ -55,11 +56,12 @@ struct FamilyPoliciesView: View {
         .navigationDestination(item: $opened) { FamilyPolicyView(id: $0.id) }
     }
 
-    /// "Prohibits Games and Social", or that it allows everything.
+    /// "75% of each hour · Prohibits Games and Social", or that it allows everything.
     static func summary(_ policy: FamilyPolicy, categories: [String], family: FamilyCategories) -> String {
         let prohibited = policy.prohibited(of: categories).map(family.name(of:))
-        return prohibited.isEmpty ? "Allows every category"
+        let settings = prohibited.isEmpty ? "Allows every category"
             : "Prohibits " + prohibited.formatted(.list(type: .and))
+        return policy.utilization.isLimited ? "\(policy.utilization.summary) · \(settings)" : settings
     }
 }
 
@@ -68,7 +70,7 @@ struct FamilyPolicyID: Hashable, Identifiable {
     let id: UUID
 }
 
-/// One family policy: its name and its setting for each category, each saved at once.
+/// One family policy: its name, utilization and setting for each category, each saved at once.
 struct FamilyPolicyView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
@@ -122,6 +124,7 @@ struct FamilyPolicyView: View {
                 Text("Another policy has this name.").foregroundStyle(.orange)
             }
         }
+        UtilizationSection(id: id, policy: policy)
         PolicyCategoriesSection(id: id, policy: policy)
         let users = model.uses(of: id)
         Section {
@@ -150,6 +153,55 @@ struct FamilyPolicyView: View {
         guard let policy = policies.all[id], !policy.isDeleted, !policies.isTaken(nameText, except: id),
               FamilyPolicy.cleaned(nameText) != policy.name, let renamed = policy.renamed(nameText) else { return }
         Task { await model.save(familyPolicy: renamed) }
+    }
+}
+
+/// A policy's Utilization section (PLAN.md "Utilization"): how much of any window of the clock the phone can be used,
+/// enforced with breaks on the kid's phone. Each change is saved at once, as the categories' are.
+private struct UtilizationSection: View {
+    @Environment(AppModel.self) private var model
+    let id: UUID
+    let policy: FamilyPolicy
+
+    var body: some View {
+        let utilization = policy.utilization
+        Section {
+            Picker("Use", selection: binding(\.percent)) {
+                ForEach(Utilization.percents.reversed(), id: \.self) { percent in
+                    Text(percent == 100 ? "No limit" : "\(percent)% of the time").tag(percent)
+                }
+            }
+            .disabled(model.editsBlocked)
+            if utilization.isLimited {
+                Picker("Measured over", selection: binding(\.windowMinutes)) {
+                    ForEach(Utilization.windows, id: \.self) { Text("Any \(Utilization.windowName($0))").tag($0) }
+                }
+                .disabled(model.editsBlocked)
+            }
+        } header: {
+            Text("Utilization")
+        } footer: {
+            if utilization.isLimited {
+                Text("At most \(Utilization.duration(utilization.budgetSeconds)) of use in any "
+                     + "\(Utilization.windowName(utilization.windowMinutes)): \(utilization.example) when used without a rest. "
+                     + "A shorter break comes after rests too short to make room. During a break everything but "
+                     + "Always Allowed apps is blocked; Always Allowed apps, ScreenThyme and Phone don't count. "
+                     + "Kids can ask for more time or take one more minute. The kid's phone enforces it itself, "
+                     + "even offline, whenever this policy is in effect.")
+            } else {
+                Text("Choose less than all of the time for breaks: at 75% of any hour, 45 minutes of use means a 15 minute break.")
+            }
+        }
+    }
+
+    /// One of the utilization's parts, saved on change.
+    private func binding(_ part: WritableKeyPath<Utilization, Int>) -> Binding<Int> {
+        Binding(get: { policy.utilization[keyPath: part] }, set: { value in
+            guard let current = model.data.familyPolicies.all[id], current.utilization[keyPath: part] != value else { return }
+            var utilization = current.utilization
+            utilization[keyPath: part] = value
+            Task { await model.save(familyPolicy: current.setting(utilization: utilization)) }
+        })
     }
 }
 

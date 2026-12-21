@@ -307,6 +307,15 @@ import UIKit
         revision += 1
         EnergyMeter.record(.app, isCallback: true)
         upload(config)
+        // Reaching or leaving a mode's place can change the utilization in effect (PLAN.md "Utilization"): a break the
+        // old one started ends now, not at its alarm, since there's no use to wake the extension meanwhile.
+        if config.role == .kid, Enforcer.loadState().breaks.isOnBreak(at: Date()) {
+            let background = UIApplication.shared.beginBackgroundTask(withName: "places enforce")
+            Task {
+                await Enforcer.offMain { Enforcer.reconcile() }
+                UIApplication.shared.endBackgroundTask(background)
+            }
+        }
     }
 
     /// Sends the events now, while iOS keeps the app awake for this one (the monitor extension sends any it misses).

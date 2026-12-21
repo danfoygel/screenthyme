@@ -177,7 +177,7 @@ Apple's Screen Time.
 | `PolicyReceipt` | `kidID`, the stored policy's `updatedAt` and when it arrived, the answers applied (request, when); one per kid, overwritten (§15.17) |
 | `Alert` | `kidID`, `ruleID?`, `itemID?`, `at`, `title`, `body` |
 | `Rule`, `RuleSet` | a rule's `condition` (§4.6) and `enabled`; `RuleSet.<kid>` holds all of a kid's rules |
-| `Policy` | one per kid: Downtime, limits, limit warnings, breaks, Blocked, Always Allowed, Uncounted, restrictions, groups, temporary changes and the schedule of modes (§15.1, "Schedule and modes") |
+| `Policy` | one per kid: Downtime, limits, limit warnings, Blocked, Always Allowed, Uncounted, restrictions, groups, temporary changes and the schedule of modes (§15.1, "Schedule and modes") |
 | `PolicyChange` | the kid, time, parent's name, the policy before and after, `until?` (§15.7, §15.10) |
 | `TimeRequest`, `TimeGrant` | a request for more time or to always allow (item, reason, minutes, note) and its answer (`TimeGrant.<request id>`) |
 | `ExtraMinuteUse` | one more minute taken on the kid's phone (§15.5) |
@@ -508,7 +508,7 @@ the data back (§16). So ScreenThyme rebuilds the limits. Nothing usage-based st
 | Limit warnings | percentages of a limit's day, for every limit |
 | Blocked | items never allowed |
 | Groups | the parents' own categories (§15.8) |
-| Schedule | modes, each with times, an optional geofence and a family policy (not enforced yet; "Schedule and modes") |
+| Schedule | modes, each with times, an optional geofence and a family policy (only its utilization is enforced yet; "Schedule and modes", "Utilization") |
 | Restrictions | App Store (install, delete, in-app purchases, password, max rating), media (explicit, movie/TV ratings, books, Apple Music), web filter (unrestricted / limit adult with allow and block lists / allowed sites only), Siri, Game Center (multiplayer, friends), account and passcode locks, cellular locks, automatic date and time |
 | Temporary changes | §15.10 |
 
@@ -784,26 +784,64 @@ it lasts, longer or shorter.
   "‹parent› changed it to 45 minutes" in Alerts, Change history, the app's details, the day's events and the kid's
   Screen Time section.
 
-### 15.13 Mandatory breaks
+### 15.13 Mandatory breaks (retired)
 
-A parent can make the kid take breaks (`Policy.breaks`, a `BreakRule`; the Screen Time screen's Breaks section): after
-`useMinutes` of use (45 by default) with no rest of `breakMinutes` (15), everything but Always Allowed is blocked for
-`breakMinutes` of the clock.
-- **Counting:** use as all-apps limits count it (Apple's per-app use minus Always Allowed, ScreenThyme, Phone and
-  mirrored apps). `BreakTracker` (in `EnforcementDayState`) takes in each reconcile's count: a stretch begins at the
-  first growth after a rest and ends only with a rest as long as the break, measured as clock time between wakes that
-  saw the count grow; shorter pauses don't start it over. Use during a break starts no stretch, and a stretch after a
-  break counts from its end. A new day starts over.
-- **Shield:** while `EnforcementPlan.breakTime` is on, the `breaks` store shields every category but
-  `breakExceptions`, like whole-phone Downtime. Its block page says "Break time" until the end (`BlockReason.breakTime`);
-  Downtime, limits and Blocked explain a shield first, since they last longer.
-- **Ending:** with no use there are no wakes, so `brk.end` is an alarm at the break's end, built like one more
-  minute's `om.end` (an end warning; a longer interval when the break is longer than 15 minutes). Its callback ends a
-  break due within 30 s and reconciles.
-- **More time:** as for whole-phone Downtime: a request, self-approval or one more minute that names an app lets it
-  through; one that names nothing lifts the break while it has time left (the break still ends on time). One more
-  minute is once per break. Grants and minutes from an earlier break don't count.
-- Changes show in the change history and go back with temporary changes. Parents' phones don't see the kid's breaks
+A kid's policy had a break rule (`Policy.breaks`, a `BreakRule`): after `useMinutes` of use with no rest of
+`breakMinutes`, a break of `breakMinutes`. Family policies' utilization ("Utilization") replaced it: the rule is no
+longer edited or enforced, and stays in `Policy` only so old saves and their change history still read ("Turned breaks
+on"). A kid's Screen Time screen has no Breaks section, and the kid's row on Settings no longer says "breaks".
+
+### Utilization
+
+A family policy can limit how much of the time the phone is used (`FamilyPolicy.utilization`, a `Utilization`):
+`percent` of any `windowMinutes` of the clock, a **rolling** window, 5–100% in steps of 5 over 15 minutes to 4 hours.
+100% (the default, and every policy saved before) is no limit. The kid's phone enforces the utilization of the family
+policy in effect (`ModeNow.policy`: the mode's, else Default's) itself, with breaks; it needs neither the internet
+nor a parent's phone once the policy has arrived.
+- **What it means:** at 75% of an hour, no hour may hold more than 45 minutes of use. 45 minutes in a row mean a
+  15-minute break. 30 minutes, a 10-minute rest and 15 more mean a 5-minute break: the hour up to then holds 15
+  minutes of rest. After a break, use goes on as the window's oldest use leaves it, and the next break comes when the
+  window holds its budget again, as long as the rest that is about to leave it: the same 45-on, 15-off when used without
+  a rest.
+- **Counting (`BreakTracker`, in `EnforcementDayState.breaks`):** use as all-apps limits count it (Apple's per-app use
+  minus Always Allowed, ScreenThyme, Phone and mirrored apps). Each reconcile takes in the count's growth as a stretch
+  of use ending at the wake, from the wake before at the earliest, and no more than the clock time between them:
+  more is Apple's numbers coming late for use at unknown times, left out in the kid's favour (packed into a short
+  span it would keep the window full long after, breaks chained one after another). The first wake on a phone only takes the count; a count restarting lower
+  starts over from there. Use older than 4 hours is dropped. The tracker carries past midnight (`startDay`: Apple's
+  count starts again from 0), so an hour from 23:30 to 00:30 is one hour.
+- **Starting and ending:** at a wake, if the window holds its budget (to half a second), the break lasts until the
+  window, sliding on with no more use, starts to let go of use while holding no more than the budget (`breakEnd`). A
+  break is never longer than the rule's rest (window less budget, `BreakTracker.longest`, which with no more use than
+  the clock's the window never asks for anyway), and one shorter than a minute isn't started: while use goes on as older use leaves the window, it stays at its budget
+  and Apple's numbers move by seconds; the most a window then holds is about a minute over. A wake with no new use
+  starts a break too when the window is full (after a break cut short, or when a stricter rule came).
+- **A break ends with its rule:** nothing wakes the extension when a mode ends, and during a break there's no use to,
+  so a break ends by the schedule's next change at the latest (`Schedule.nextChange`: the end of the mode in effect, or
+  the start of one above it; outside every mode, of any), and its `brk.end` alarm comes then. A wake that finds another
+  rule in effect ends the break at once and decides afresh; one that finds the same rule starts it again to its own
+  end. Reaching or leaving a place during a break reconciles from the app (`PlaceWatcher`), so a geofenced mode's
+  break ends with the crossing.
+- **During a break:** use (what a grant or one more minute lets through) doesn't count against the window, nor does
+  the part of a wake's use that falls in it.
+- **Which one:** `Enforcer.utilizationNow` takes the kid's schedule from the stored policy (temporary changes
+  applied), where the phone is (`KnownLocation.latest` from its own place events, read only when a mode has a geofence,
+  and only the file's last 256 KB, `JSONLinesFile.readTail`: it's never trimmed)
+  and the stored family policies (App Group `family-policies.json`); `ModeNow.utilization` gives the limit of the one
+  in effect, none for a deleted policy. A policy that's off takes no breaks. The tracker keeps the rule of the last wake;
+  the planner shields a break only while there is one, so a parent choosing No limit lifts it at the next reconcile
+  (the change's arrival reconciles).
+- **Arriving:** `KidSync` fetches by name the family policies the schedule uses (Default's and every mode's, so a mode
+  starting needs no internet) at each wake, and the kid app saves them from its zone fetch; the file keeps only the
+  ones the schedule uses. A change of utilization reconciles at once. The nearby link doesn't carry family policies yet.
+- **Shield, block page, ending, more time:** as before (`EnforcementPlan.breakTime`): the `breaks` store shields
+  every category but `breakExceptions`; the block page says "Time for a break, until …" (`BlockReason.breakTime`);
+  `brk.end` ends it with no use; a request, self-approval or one more minute naming an app lets it through, naming
+  nothing lifts the break while it has time left; one more minute is once per break.
+- **Screens:** Settings › Policies › a policy › Utilization (`UtilizationSection`): **Use** ("No limit" or "75% of the
+  time") and **Measured over** ("Any 1 hour"), each saved at once like the categories; the policies list puts it first
+  in each row's summary ("75% of each hour · Prohibits Games"). The kid's own Screen Time shows the utilization in
+  effect and the window's use ("32 min of 45 min used in the last 1 hour"). Parents' phones don't see the kid's breaks
   yet: the state stays on the kid's phone.
 
 ### 15.14 Custom categories
@@ -867,7 +905,7 @@ Rulesets (Weekday, Weekend, Travel: Downtime, limits, warnings, breaks and Block
 each day) were replaced by a schedule of modes. A kid has one schedule (`Policy.schedule`, `Schedule`), with modes
 like Swimming (Tue–Fri 15:30–16:45, at the Rec Center) or Skiing (Fri 12–15 and Sat Sun 9–15, within 2 miles of the
 resort). Each mode can use one of the family's policies ("Family policies"), and so can **Default**, the rest of the
-time; policies **aren't enforced yet**: for now modes say which one a kid is in, and which policy that would be. On
+time; of policies only their **utilization** is enforced yet ("Utilization"): otherwise modes say which one a kid is in, and which policy that would be. On
 screen, modes are called **scheduled policies** ("Add scheduled policy"), and the time outside them all is
 **Default**; the code and synced records keep the names `ScheduleMode` and `Policy.schedule`.
 - **Model (`ThymeCore/Schedule`):** a `ScheduleMode` has a name, `times` (`ModeTime`: start and end minute, past
@@ -989,13 +1027,15 @@ not one kid's like `Policy`. It holds a setting for each category, keyed by the 
 family category's key, which renaming keeps, §15.14): `allowed` or `prohibited`. A category the policy doesn't name,
 one added after it was saved say, is allowed (`FamilyPolicy.defaultSetting`). Names are one per policy, case and
 spacing ignored (`FamilyPolicies.isTaken`).
-- **Not enforced yet:** parents add, rename, edit and delete them under ScreenThyme › Settings › Policies
+- **Utilization:** a policy also says how much of the time the phone can be used ("Utilization"), the one part
+  enforced: the kid's phone takes breaks by the policy in effect.
+- **Categories not enforced yet:** parents add, rename, edit and delete them under ScreenThyme › Settings › Policies
   (`FamilyPoliciesView`), and give one to each of a kid's modes (`ScheduleMode.policy`, "Schedule and modes"), but
-  nothing is enforced from one yet.
+  no category's setting is enforced yet.
 - **Sync:** one record each, `FamilyPolicy.<id>`, belonging to no kid; phones get them with the zone's changes and
   keep the newer copy of each by `updatedAt`. Saves merge onto iCloud's copy as a kid's policy's do
   (`PolicySaves`): `FamilyPolicySaves` saves with `.ifServerRecordUnchanged`, and when another parent saved since this
-  phone's copy, keeps the name and each category the other changed (`FamilyPolicy.merging`), stamped later than
+  phone's copy, keeps the name, the utilization and each category the other changed (`FamilyPolicy.merging`), stamped later than
   both. Saves run one at a time, so quick taps each find the one before in iCloud; offline ones wait with the copy
   they started from. Deleting marks it (`deletedAt`) and saves it like any edit rather than deleting the record, so
   a deletion made offline goes out later, and a deletion on either phone stands over an edit.

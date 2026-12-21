@@ -74,7 +74,8 @@ public struct EnforcementDayState: Codable, Sendable, Hashable {
     public var limitFires: [UUID: Int] = [:]
     public var grants: [AppliedGrant] = []
     public var extraMinutes: [ExtraMinute] = []
-    /// Mandatory breaks: today's stretch of use and the break that's on (PLAN.md §15.13).
+    /// Breaks: the use in the utilization's rolling window and the break that's on (PLAN.md "Utilization"). Carried
+    /// into the next day.
     public var breaks = BreakTracker()
     /// Limit id → the last warning its use set off today (`LimitWarning`).
     public var limitWarnings: [UUID: LimitWarning.Sent] = [:]
@@ -114,11 +115,16 @@ public struct EnforcementDayState: Codable, Sendable, Hashable {
     }
 
     /// The state for `day`: `stored` when it's that day's, else a new day's. A new day keeps the day before's one more
-    /// minute for Downtime (a window can run past midnight: `canTakeExtraMinute`, and one still running stays on).
+    /// minute for Downtime (a window can run past midnight: `canTakeExtraMinute`, and one still running stays on), and
+    /// the breaks' window and break, which don't start over at midnight.
     public static func current(_ stored: EnforcementDayState?, day: DayKey, calendar: Calendar = .current)
         -> EnforcementDayState {
         if let stored, stored.day == day { return stored }
         var state = EnforcementDayState(day: day)
+        if let stored {
+            state.breaks = stored.breaks
+            state.breaks.startDay(at: day.start(in: calendar))
+        }
         if let stored, stored.day == day.adding(days: -1, calendar: calendar) {
             state.extraMinutes = stored.extraMinutes.filter { minute in
                 guard case .downtime = minute.reason else { return false }
@@ -327,9 +333,9 @@ public enum EnforcementPlanner {
             }
         }
 
-        // A mandatory break: a grant or one more minute that names an app lets it through; one that names nothing
-        // (the shield names only a category) lifts the break while it has time left.
-        if policy.breaks?.enabled == true, state.day == today, let start = state.breaks.breakStart,
+        // A break, while a utilization is in effect: a grant or one more minute that names an app lets it through;
+        // one that names nothing (the shield names only a category) lifts the break while it has time left.
+        if policy.enabled, state.breaks.rule != nil, state.day == today, let start = state.breaks.breakStart,
            let until = state.breaks.breakUntil, start <= now, now < until {
             plan.breakTime = DateInterval(start: start, end: until)
             plan.breakExceptions = policy.alwaysAllowed
@@ -371,16 +377,19 @@ public enum EnforcementPlanner {
         return plan
     }
 
-    /// Takes in a wake for mandatory breaks (`BreakTracker`): today's use as all-apps limits count it, so Always
-    /// Allowed and `exempt` apps don't count. Returns true when a break starts. Call it before `plan`.
+    /// Takes in a wake for breaks (`BreakTracker`): today's use as all-apps limits count it, so Always Allowed and
+    /// `exempt` apps don't count, under `utilization`, the one in effect (the family policy's that applies now,
+    /// `ModeNow.utilization`). Returns true when a break starts. Call it before `plan`.
     @discardableResult
-    public static func trackBreaks(policy: Policy, items: [UUID: TrackedItem], usage: [UUID: Double],
-                                   state: inout EnforcementDayState, now: Date, exempt: Set<UUID> = []) -> Bool {
-        let rule = policy.enabled ? policy.breaks : nil
+    /// `ruleEnds`: when the schedule may next change the policy in effect (`Schedule.nextChange`); a break ends by then.
+    public static func trackBreaks(policy: Policy, utilization: Utilization?, ruleEnds: Date? = nil,
+                                   items: [UUID: TrackedItem], usage: [UUID: Double], state: inout EnforcementDayState,
+                                   now: Date, exempt: Set<UUID> = []) -> Bool {
+        let rule = policy.enabled ? utilization : nil
         let policy = policy.resolved(items: items)
         let items = CustomCategories(policy: policy, items: items).categorizing(items)
         let counted = totalSeconds(items: items, usage: usage, excluding: policy.alwaysAllowed.union(exempt))
-        return state.breaks.observe(counted: counted, at: now, rule: rule)
+        return state.breaks.observe(counted: counted, at: now, rule: rule, ruleEnds: ruleEnds)
     }
 
     /// Whether `limit` counts `item` (an app, website or category, or a scanned one through its match): it's in the

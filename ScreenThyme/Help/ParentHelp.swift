@@ -164,7 +164,7 @@ extension ScreenHelp {
         [
             topic(
                 "Kids",
-                "Each kid's row shows their rules (Downtime, limits, Blocked, warnings, breaks), then their phone's "
+                "Each kid's row shows their rules (Downtime, limits, Blocked, warnings), then their phone's "
                     + "health.",
                 "A green check means all is well. An orange triangle names the problem, like Screen Time access "
                     + "turned off, the phone not reporting, or a low battery. The line also says when the phone was "
@@ -211,30 +211,49 @@ extension ScreenHelp {
 
     static let familyPolicies = ScreenHelp(
         "Policies",
-        summary: "The family's policies: each sets every category to allowed or prohibited. They're for the whole "
+        summary: "The family's policies: each sets how much of the time a phone can be used, and every category "
+            + "to allowed or prohibited. They're for the whole "
             + "family: each of a kid's scheduled policies can use one, and so can the rest of the kid's time, "
             + "**Default** (Settings › Kids › the kid › Schedule).",
         [
             topic(
                 "Policies",
-                "Each row says which categories the policy prohibits. Tap one to edit it.",
-                "**+** adds a policy, every category allowed. Swipe left on one to delete it."
+                "Each row says the policy's utilization, if it has one, and which categories it prohibits. Tap one "
+                    + "to edit it.",
+                "**+** adds a policy with no utilization limit, every category allowed. Swipe left on one to delete "
+                    + "it."
             ),
             topic(
                 "Good to know",
                 "Policies are saved to iCloud at once and show on the other parent's phone with its next sync.",
-                "Kids' phones don't use policies yet: nothing is blocked because of one."
+                "Kids' phones enforce only a policy's utilization yet, with breaks: its categories block nothing."
             ),
         ]
     )
 
     static let familyPolicy = ScreenHelp(
         "Policy",
-        summary: "One of the family's policies: its name and whether each category is allowed or prohibited.",
+        summary: "One of the family's policies: its name, how much of the time a phone can be used, and whether each "
+            + "category is allowed or prohibited.",
         [
             topic(
                 "Name",
                 "Each policy has a name of its own. Type a new one and tap **Done**, or go back, to save it."
+            ),
+            topic(
+                "Utilization",
+                "**Use** is how much of the time the phone can be used, and **Measured over** the stretch of the clock "
+                    + "it's counted in. At 75% of any hour, 45 minutes of use in a row means a 15 minute break; 30 "
+                    + "minutes, a 10 minute rest and 15 minutes more mean a 5 minute break, since the hour before "
+                    + "then had 15 minutes of rest.",
+                "The hour is any hour, not the clock's: after a break, use can go on as the oldest use leaves the "
+                    + "window, and a break comes once the window is full again.",
+                "During a break everything but Always Allowed apps is blocked, and the block page says until when. "
+                    + "Always Allowed apps, ScreenThyme and Phone don't count. Your kid can ask for more time or take "
+                    + "one more minute, as in Downtime.",
+                "Your kid's phone enforces it itself, offline too, whenever this policy is in effect: as its "
+                    + "Default, or during a scheduled policy that uses it. **No limit** turns it off. Each change is "
+                    + "saved at once and reaches the kid's phone with its next check, about a minute while it's used."
             ),
             topic(
                 "Categories",
@@ -245,7 +264,7 @@ extension ScreenHelp {
                     + "anything used less than a minute, aren't shown; a category nobody used shows none.",
                 "Rename categories and add your own in **Settings** › **Categories**. A category added "
                     + "later starts out allowed in every policy.",
-                "Kids' phones don't use policies yet: nothing is blocked because of one."
+                "Kids' phones don't use categories' settings yet: nothing is blocked because of one."
             ),
             topic(
                 "Used by",

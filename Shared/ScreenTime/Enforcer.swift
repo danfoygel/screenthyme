@@ -43,9 +43,12 @@ enum Enforcer {
             let policy = (AppGroup.loadPolicy(now: now) ?? Policy(kidID: kid.id, enabled: false)).resolved(items: items)
             let usage = UsageSnapshot.todayUsage(kid: kid, now: now)
             let exempt = exemptItems(items).union(webMirrored(items, now: now))
-            if EnforcementPlanner.trackBreaks(policy: policy, items: items, usage: usage, state: &state, now: now,
-                                              exempt: exempt), let until = state.breaks.breakUntil {
-                try? AppGroup.journal.append(.note("break until \(until.formatted(date: .omitted, time: .shortened))"))
+            let inEffect = utilizationNow(policy: policy, now: now)
+            if EnforcementPlanner.trackBreaks(policy: policy, utilization: inEffect?.rule, ruleEnds: inEffect?.until,
+                                              items: items, usage: usage, state: &state, now: now, exempt: exempt),
+               let until = state.breaks.breakUntil, let utilization = inEffect?.rule {
+                let used = Int(state.breaks.used(at: now, windowMinutes: utilization.windowMinutes) / 60)
+                try? AppGroup.journal.append(.note("break until \(until.formatted(date: .omitted, time: .shortened)): \(used) min used of \(utilization.percent)% of \(utilization.windowMinutes) min"))
             }
             clearRetiredStores(now: now)
             let plan = EnforcementPlanner.plan(policy: policy, items: items, usage: usage, state: state, now: now,
@@ -82,6 +85,29 @@ enum Enforcer {
         content.sound = .default
         let id = "limit-warning.\(warning.limitID.uuidString)"
         UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: id, content: content, trigger: nil))
+    }
+
+    /// The utilization in effect (PLAN.md "Utilization"): the one of the family policy that applies now by the kid's
+    /// schedule, where the phone is, as this phone knows them, and until when at most (the schedule's next change). Nil
+    /// when none limits use, or the policy is off.
+    static func utilizationNow(policy: Policy, now: Date = Date()) -> (rule: Utilization, until: Date?)? {
+        guard policy.enabled else { return nil }
+        let schedule = policy.schedule
+        let policies = AppGroup.familyPolicies()
+        let used = Set(schedule.modes.compactMap(\.policy) + [schedule.defaultPolicy].compactMap { $0 })
+        // Most wakes: no policy the schedule uses limits use, so where the phone is doesn't matter.
+        guard used.contains(where: { policies[$0]?.utilization.isLimited == true }) else { return nil }
+        let places = AppGroup.familyPlaces()?.places ?? []
+        var location: KnownLocation?
+        if schedule.modes.contains(where: { $0.geofence != nil }) {
+            // The file's end, not all of it: it's never trimmed, and the extension's memory is small.
+            let since = now.addingTimeInterval(-Double(LocationDay.lookbackDays) * 86_400)
+            let events = AppGroup.placeEvents.readTail(maxBytes: 256 * 1024).filter { $0.at >= since }
+            location = KnownLocation.latest(events: events, places: places, now: now)
+        }
+        let mode = schedule.now(at: now, location: location, places: places)
+        guard let rule = mode.utilization(policies: policies) else { return nil }
+        return (rule, schedule.nextChange(after: now, now: mode))
     }
 
     static func loadState(now: Date = Date()) -> EnforcementDayState {
