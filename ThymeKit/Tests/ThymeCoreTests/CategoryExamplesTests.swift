@@ -102,4 +102,25 @@ struct CategoryExamplesTests {
 
         #expect(seconds == [phone.id: 210])
     }
+
+    /// A category with fewer than three recent examples is filled from the longer window, without repeating an app;
+    /// one with three keeps them, and one used only in the longer window shows it.
+    @Test func fillsFromTheLongerWindow() {
+        let a = item(first, .app, "com.a", category: "Games")
+        let b = item(first, .app, "com.b", category: "Games")
+        let c = item(first, .app, "com.c", category: "Games")
+        let d = item(first, .app, "com.d", category: "Games")
+        let e = item(first, .app, "com.e", category: "Social")
+        let f = item(first, .app, "com.f", category: "Music")
+        let recent = CategoryExamples.build([use([(a, 300), (f, 100), (item(first, .app, "com.g", category: "Music"), 90),
+                                                  (item(first, .app, "com.h", category: "Music"), 80)])])
+        let older = CategoryExamples.build([use([(a, 900), (b, 800), (c, 700), (d, 600), (e, 500), (f, 400)])])
+
+        let filled = CategoryExamples.filling(recent, from: older)
+
+        #expect(filled["Games"]?.map(\.item.identifier) == ["com.a", "com.b", "com.c"])
+        #expect(filled["Games"]?.first?.seconds == 300)
+        #expect(filled["Music"]?.map(\.item.identifier) == ["com.f", "com.g", "com.h"])
+        #expect(filled["Social"]?.map(\.item.identifier) == ["com.e"])
+    }
 }

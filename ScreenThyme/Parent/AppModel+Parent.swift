@@ -619,17 +619,23 @@ extension FamilyData {
     }
 
     /// Each category's most used apps and websites in the week to `today`, across every kid (`CategoryExamples`), by
-    /// category key: what the family policy screen shows under each category. Counted as the Categories screen counts
-    /// (`CategoryUsage.seconds`), with each kid's moves.
+    /// category key: what the family policy screen shows under each category. A category with fewer than three that
+    /// week is filled up from the 30 days to `today`. Counted as the Categories screen counts
+    /// (`CategoryUsage.seconds`), with each kid's moves. Each kid's days are read once, for both windows.
     func categoryExamples(today: DayKey = DayKey(Date())) -> [String: [CategoryExamples.Example]] {
-        let uses = kids.keys.sorted { $0.uuidString < $1.uuidString }.map { kid in
+        var week: [CategoryExamples.KidUse] = []
+        var month: [CategoryExamples.KidUse] = []
+        for kid in kids.keys.sorted(by: { $0.uuidString < $1.uuidString }) {
             let items = items(for: kid)
-            let days = (0..<7).map { samples(kid: kid, day: today.adding(days: -$0)) }
-            return CategoryExamples.KidUse(
-                seconds: CategoryUsage.seconds(days: days, items: items),
-                items: CustomCategories(policy: policy(for: kid), items: items).categorizing(items),
-                mirrored: webMirrored(kid: kid, items: items, today: today))
+            let days = (0..<30).map { samples(kid: kid, day: today.adding(days: -$0)) }
+            let categorized = CustomCategories(policy: policy(for: kid), items: items).categorizing(items)
+            let mirrored = webMirrored(kid: kid, items: items, today: today)
+            week.append(CategoryExamples.KidUse(seconds: CategoryUsage.seconds(days: Array(days.prefix(7)), items: items),
+                                                items: categorized, mirrored: mirrored))
+            month.append(CategoryExamples.KidUse(seconds: CategoryUsage.seconds(days: days, items: items),
+                                                 items: categorized, mirrored: mirrored))
         }
-        return CategoryExamples.build(uses, hidden: appNames)
+        let recent = CategoryExamples.build(week, hidden: appNames)
+        return CategoryExamples.filling(recent, from: CategoryExamples.build(month, hidden: appNames))
     }
 }
