@@ -331,8 +331,8 @@ extension ScreenHelp {
                     + "within the miles you chose of it. Where the phone is comes from the places watched on it "
                     + "(the Places tab), so it can be a few minutes behind; while it's on the move or unknown, such a "
                     + "mode isn't in effect.",
-                "When two modes' times overlap, the higher one in the list wins. **Edit** lets you drag them into "
-                    + "order.",
+                "When two modes' times overlap, the higher one in the list wins. **Reorder** (shown when nothing "
+                    + "is waiting to be saved) lets you drag them into order.",
                 "A mode's policy, one of the family's from **Settings** › **Policies**, says which categories are "
                     + "allowed in it; outside every mode, **Default**'s does. A mode without a policy has none, even "
                     + "when **Default** has one. Kids' phones don't use policies yet."

@@ -12,6 +12,8 @@ struct ScheduleView: View {
     /// The kid's stored policy when the draft began, so a save fetched from another parent meanwhile isn't undone.
     @State private var draftBase: Policy?
     @State private var editingMode: ScheduleMode?
+    /// Reordering the modes (the list's edit mode, with only the move handles).
+    @State private var editMode: EditMode = .inactive
 
     var body: some View {
         let stored = model.data.policy(for: kid.id)
@@ -48,6 +50,7 @@ struct ScheduleView: View {
                     .foregroundStyle(.primary)
                 }
                 .onDelete { offsets in update(policy) { $0.schedule.modes.remove(atOffsets: offsets) } }
+                .deleteDisabled(editMode.isEditing)
                 .onMove { from, to in update(policy) { $0.schedule.modes.move(fromOffsets: from, toOffset: to) } }
                 Button("Add mode") { editingMode = ScheduleMode(name: "") }
             } header: {
@@ -66,9 +69,18 @@ struct ScheduleView: View {
         .navigationTitle("Schedule")
         .bugButton(help: .schedule)
         .toolbar {
-            if modes.count > 1 {
-                ToolbarItem(placement: .primaryAction) { EditButton() }
+            // Unsaved changes show Save (below); without them, Reorder, which only moves modes.
+            if modes.count > 1 && !hasUnsavedChanges {
+                ToolbarItem(placement: .primaryAction) {
+                    Button(editMode.isEditing ? "Done" : "Reorder") {
+                        withAnimation { editMode = editMode.isEditing ? .inactive : .active }
+                    }
+                }
             }
+        }
+        .environment(\.editMode, $editMode)
+        .onChange(of: hasUnsavedChanges) { _, changed in
+            if changed { editMode = .inactive }
         }
         .modifier(PolicyDraftToolbar(kid: kid, stored: stored, draft: $draft, draftBase: draftBase,
                                        familyEdits: .constant([])))
@@ -84,6 +96,12 @@ struct ScheduleView: View {
                 }
             }
         }
+    }
+
+    /// Whether the draft differs from the stored policy, as the Save button decides it.
+    private var hasUnsavedChanges: Bool {
+        let stored = model.data.policy(for: kid.id)
+        return draft.map { $0.keepingCategories(of: stored) != stored } ?? false
     }
 
     private func update(_ policy: Policy, _ change: (inout Policy) -> Void) {
