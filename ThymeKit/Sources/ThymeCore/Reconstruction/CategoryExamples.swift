@@ -74,4 +74,21 @@ public enum CategoryExamples {
         }
         .filter { !$0.value.isEmpty }
     }
+
+    /// `recent`'s examples, with each category that has fewer than `limit` filled up from `older` (a longer window's
+    /// examples), most used first, leaving out those it already shows (the same kind and identifier).
+    public static func filling(_ recent: [String: [Example]], from older: [String: [Example]],
+                               limit: Int = limit) -> [String: [Example]] {
+        var result = recent
+        for (key, extra) in older {
+            var shown = result[key] ?? []
+            guard shown.count < limit else { continue }
+            var seen = Set(shown.map { FamilyCategoryMoves.Key($0.item) })
+            for example in extra where shown.count < limit {
+                if seen.insert(FamilyCategoryMoves.Key(example.item)).inserted { shown.append(example) }
+            }
+            if !shown.isEmpty { result[key] = shown }
+        }
+        return result
+    }
 }

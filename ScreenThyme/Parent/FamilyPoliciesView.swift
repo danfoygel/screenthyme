@@ -36,7 +36,7 @@ struct FamilyPoliciesView: View {
                 }
             } footer: {
                 Text("A policy sets each category, Apple's and your own, to allowed or prohibited. Policies are for "
-                     + "the whole family: give one to a kid's mode in Settings › Kids › the kid › Schedule. None is "
+                     + "the whole family: give one to a kid's scheduled policy in Settings › Kids › the kid › Schedule. None is "
                      + "enforced yet.")
             }
         }
@@ -136,7 +136,7 @@ struct FamilyPolicyView: View {
         } header: {
             Text("Used by")
         } footer: {
-            Text("\(Schedule.defaultModeName) and each mode choose their policy in Settings › Kids › the kid › Schedule.")
+            Text("\(Schedule.defaultModeName) and each scheduled policy choose their family policy in Settings › Kids › the kid › Schedule.")
         }
         Section {
             Button("Delete policy", role: .destructive) { confirmingDelete = true }
@@ -192,7 +192,8 @@ private struct PolicyCategoriesSection: View {
         } header: {
             Text("Categories")
         } footer: {
-            Text("Under each category, the apps and websites your kids used most in it in the last 7 days. Rename "
+            Text("Under each category, the apps and websites your kids used most in it in the last 7 days, or 30 when "
+                 + "a category has few. Rename "
                  + "categories and add your own in Settings › Categories. A category added later starts "
                  + "allowed.")
         }

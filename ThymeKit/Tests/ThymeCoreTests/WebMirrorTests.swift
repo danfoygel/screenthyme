@@ -41,6 +41,18 @@ struct WebMirrorTests {
         #expect(mirror.used(today: today.adding(days: WebMirror.days)).isEmpty)
     }
 
+    /// An app whose use was all Safari's, but 10 days ago, is a website's over 30 days, not over the week.
+    @Test func aLongerWindowSeesOlderUse() {
+        let safari = app(WebMirror.browser)
+        let amazon = app("com.amazon.Amazon")
+        let items = Dictionary(uniqueKeysWithValues: [safari, amazon].map { ($0.id, $0) })
+        let old = today.adding(days: -10)
+        var mirror = WebMirror()
+        mirror.add([sample(safari, 100, minute: 0, day: old), sample(amazon, 100, minute: 0, day: old)], items: items)
+        #expect(mirror.mirrored(items: items, today: today).isEmpty)
+        #expect(mirror.mirrored(items: items, today: today, days: 30) == [amazon.id])
+    }
+
     @Test func aFewUncoveredSecondsAreSlack() {
         let safari = app(WebMirror.browser)
         let amazon = app("com.amazon.Amazon")
