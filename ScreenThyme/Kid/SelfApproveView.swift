@@ -165,7 +165,7 @@ struct SelfApproveCountdown<Open: View>: View {
 }
 
 extension SelfApprovalRule {
-    /// As the parents set it in this kid's policy; as before the switch existed when there's no policy.
+    /// As the parents set it in this kid's policy; the default (on, after 10 minutes) when there's no policy.
     static var onThisPhone: SelfApprovalRule { AppGroup.loadPolicy()?.selfApproval ?? SelfApprovalRule() }
 }
 

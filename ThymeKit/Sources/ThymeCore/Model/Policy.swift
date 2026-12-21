@@ -324,13 +324,16 @@ public struct BreakRule: Codable, Sendable, Hashable {
 
 /// Whether the kid may approve their own requests for more time, and after how long (PLAN.md §15.11). The wait is
 /// the parents' time to answer first: the kid's phone shows a countdown from the request, and offers self-approval
-/// only once it ends. Policies saved before it existed allow it at once, as before.
+/// only once it ends. On by default, after 10 minutes, for policies saved before it existed too.
 public struct SelfApprovalRule: Codable, Sendable, Hashable {
     public var enabled: Bool
     /// Minutes from the request until the kid can approve it themself.
     public var waitMinutes: Int
 
-    public init(enabled: Bool = true, waitMinutes: Int = 0) {
+    /// The wait a kid starts with: time for a parent to see the request and answer.
+    public static let defaultWaitMinutes = 10
+
+    public init(enabled: Bool = true, waitMinutes: Int = SelfApprovalRule.defaultWaitMinutes) {
         self.enabled = enabled
         self.waitMinutes = waitMinutes
     }

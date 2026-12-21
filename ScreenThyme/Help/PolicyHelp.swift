@@ -44,7 +44,7 @@ extension ScreenHelp {
                     + "for more time (Downtime, breaks and limits, never Blocked apps or Always Allow) when no parent "
                     + "answers, with a reason; you're alerted at once. Set a wait, in steps of 5 minutes, to answer "
                     + "first: your kid's phone counts it down from the request, and your request alert says when it "
-                    + "ends. Turn it off and requests only wait for a parent."
+                    + "ends. It starts on, with a 10-minute wait. Turn it off and requests only wait for a parent."
             ),
             topic(
                 "Saving changes",

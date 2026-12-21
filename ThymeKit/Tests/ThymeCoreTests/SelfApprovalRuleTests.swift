@@ -7,7 +7,12 @@ struct SelfApprovalRuleTests {
     let request = TimeRequest(kidID: testKid.id, itemID: UUID(), reason: .limit(UUID()), minutes: 30, at: at(16, 40))
 
     @Test func withNoWaitItOpensAtOnce() {
-        #expect(SelfApprovalRule().availability(for: request, at: at(16, 40)) == .now)
+        #expect(SelfApprovalRule(waitMinutes: 0).availability(for: request, at: at(16, 40)) == .now)
+    }
+
+    @Test func byDefaultItOpensAfterTenMinutes() {
+        #expect(SelfApprovalRule().availability(for: request, at: at(16, 40)) == .after(at(16, 50)))
+        #expect(Policy(kidID: testKid.id).selfApproval == SelfApprovalRule(enabled: true, waitMinutes: 10))
     }
 
     @Test func aWaitCountsFromTheRequest() {
@@ -30,17 +35,17 @@ struct SelfApprovalRuleTests {
         #expect(SelfApprovalRule().availability(for: always, at: at(17, 0)) == .never)
     }
 
-    @Test func policiesSavedBeforeTheSwitchAllowItAtOnce() throws {
+    @Test func policiesSavedBeforeTheSwitchGetTheDefaultWait() throws {
         let policy = Policy(kidID: testKid.id, selfApproval: SelfApprovalRule(enabled: false, waitMinutes: 15))
         var json = try #require(try JSONSerialization.jsonObject(with: JSONEncoder().encode(policy)) as? [String: Any])
         json["selfApproval"] = nil
         let decoded = try JSONDecoder().decode(Policy.self, from: JSONSerialization.data(withJSONObject: json))
-        #expect(decoded.selfApproval == SelfApprovalRule(enabled: true, waitMinutes: 0))
+        #expect(decoded.selfApproval == SelfApprovalRule(enabled: true, waitMinutes: 10))
         #expect(try JSONDecoder().decode(Policy.self, from: JSONEncoder().encode(policy)).selfApproval == policy.selfApproval)
     }
 
     @Test func changesShowInTheHistory() {
-        let old = Policy(kidID: testKid.id)
+        let old = Policy(kidID: testKid.id, selfApproval: SelfApprovalRule(waitMinutes: 0))
         var waits = old
         waits.selfApproval.waitMinutes = 15
         var off = waits
