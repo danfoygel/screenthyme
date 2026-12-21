@@ -475,7 +475,7 @@ extension ScreenHelp {
                 "Categories are the family's, not one kid's: each kid's phone sorts apps and websites the same way, "
                     + "so there's one Categories screen, here in **Settings**.",
                 "A browser's time on a website counts as the website's. Apps used less than a minute in the week, "
-                    + "all kids together, are left out."
+                    + "all kids together, are left out, unless that is all a category of yours has."
             ),
             topic(
                 "Moving an app",
