@@ -171,8 +171,7 @@ enum KidSync {
     /// The family policies the stored policy's schedule uses: Default's and every mode's, so a mode starting finds its
     /// policy here without the internet.
     static func familyPolicyIDs() -> Set<UUID> {
-        guard let schedule = AppGroup.loadPolicy()?.schedule else { return [] }
-        return Set(schedule.modes.compactMap(\.policy) + [schedule.defaultPolicy].compactMap { $0 })
+        AppGroup.loadPolicy()?.schedule.familyPolicyIDs ?? []
     }
 
     /// Stores the newer copy of each family policy the schedule uses, dropping the ones it no longer uses, and

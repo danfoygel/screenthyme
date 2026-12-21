@@ -134,7 +134,9 @@ extension AppModel {
         // Only the rule set this phone published: an older one would be refused anyway, and a mirror still loading
         // has no rules to speak for.
         bundle.ruleSets = publishedRuleSet(kid: kid).map { [$0] } ?? []
-        bundle.policies = data.storedPolicy(for: kid).map { [$0] } ?? []
+        let policy = data.storedPolicy(for: kid)
+        bundle.policies = policy.map { [$0] } ?? []
+        bundle.familyPolicies = LinkBundle.familyPolicies(for: policy, from: data.familyPolicies.all)
         let since = DayKey(Date()).adding(days: -1).start()
         bundle.grants = data.grants.values.filter { $0.kidID == kid && $0.at >= since }
         return bundle
@@ -166,11 +168,14 @@ extension AppModel {
         case (.kid, .parent):
             guard let kid = config.kid else { return }
             let answers = bundle.only(kid: kid.id)
-            data.ingest(IngestBatch(policies: answers.policies, grants: answers.grants))
+            let familyPolicies = answers.familyPolicies ?? []
+            data.ingest(IngestBatch(policies: answers.policies, grants: answers.grants, familyPolicies: familyPolicies))
             Task {
                 await Enforcer.offMain {
                     for set in answers.ruleSets { KidSync.saveRules(set) }
                     for policy in answers.policies { KidSync.savePolicy(policy) }
+                    // After the policy: its schedule says which ones this phone keeps.
+                    if !familyPolicies.isEmpty { KidSync.saveFamilyPolicies(familyPolicies) }
                     for grant in answers.grants { Enforcer.apply(grant) }
                     // Noted now, so the next bundle tells the parent's phone it arrived.
                     _ = KidSync.pendingReceipt(kid: kid.id)

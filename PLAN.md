@@ -833,7 +833,8 @@ nor a parent's phone once the policy has arrived.
   (the change's arrival reconciles).
 - **Arriving:** `KidSync` fetches by name the family policies the schedule uses (Default's and every mode's, so a mode
   starting needs no internet) at each wake, and the kid app saves them from its zone fetch; the file keeps only the
-  ones the schedule uses. A change of utilization reconciles at once. The nearby link doesn't carry family policies yet.
+  ones the schedule uses. A change of utilization reconciles at once. A parent's phone nearby also sends them
+  (`LinkBundle.familyPolicies`, §17), so a change reaches the kid without the internet.
 - **Shield, block page, ending, more time:** as before (`EnforcementPlan.breakTime`): the `breaks` store shields
   every category but `breakExceptions`; the block page says "Time for a break, until …" (`BlockReason.breakTime`);
   `brk.end` ends it with no use; a request, self-approval or one more minute naming an app lets it through, naming
@@ -1149,8 +1150,10 @@ the background, as does a kid's Wi-Fi side. A kid phone's Bluetooth side stays u
   alerts, requests and extra-minute uses. Every 15 s the kid sends what changed (`LinkSentFilter`)
   and samples Apple's data every 60 s. The parent ingests it into its mirror and shows a banner for alerts under an
   hour old.
-- Parent → kid: the kid's policy (newer `updatedAt` wins), the last rule set this phone published (an older set from a
-  parent nearby can't replace a newer one from CloudKit), and answers from the last two days.
+- Parent → kid: the kid's policy (newer `updatedAt` wins), the family policies its schedule uses (Default's and every
+  mode's, deleted ones too; newer `updatedAt` wins, and the kid keeps only the ones its stored schedule uses, so the
+  policy is saved first), the last rule set this phone published (an older set from a parent nearby can't replace a
+  newer one from CloudKit), and answers from the last two days.
 - Parent controls (§4.9): a parent's phone sends `.unlock` or `.lock` to one kid's phone at once; the kid's phone
   says whether they're unlocked (`.state`) in every bundle and whenever that changes.
 
