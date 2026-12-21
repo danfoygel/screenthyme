@@ -221,7 +221,9 @@ extension AppModel {
               await unlockPolicyEdits(kidName: nil) else { return }
         let category = groupID.flatMap { id in data.policy(for: kid.id).groups.first { $0.id == id } }?.category
         var moves = data.categoryMoves
-        moves.move(item, to: category)
+        // "<category> (Apple's)", Apple's own category for this kid's copy, is back to Apple's for every kid: another
+        // kid's phone may file the app elsewhere, and there it goes back to that.
+        moves.move(item, to: category == item.category ? nil : category)
         // A category a kid's phone hasn't seen is added with the family's name: saved under its key, that kid's newer
         // policy would undo a rename for every kid (`FamilyCategories` goes by the newest).
         let family = data.categoryFamily

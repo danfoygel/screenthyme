@@ -93,6 +93,7 @@ extension Policy {
         }
         policy.groups = replayElements(groups, old.groups, new.groups, only) { group, old, new, only in
             replayValue(&group, \.name, old, new, only)
+            replayValue(&group, \.isOwn, old, new, only)
             replaySet(&group.items, old.items, new.items)
             replaySet(&group.moved, old.moved, new.moved)
         }

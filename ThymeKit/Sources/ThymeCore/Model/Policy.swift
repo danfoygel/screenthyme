@@ -136,11 +136,16 @@ public struct Policy: Codable, Sendable, Hashable {
         policy.alwaysAllowed = withMovedIn(policy.alwaysAllowed, named: base.alwaysAllowed)
         policy.uncounted = uncounted
         policy.blocked = withMovedIn(policy.blocked, named: base.blocked)
+        // By id: `resolved` keeps them in order, but nothing here should depend on that.
+        let namedLimits = Dictionary(base.limits.map { ($0.id, $0.items) }, uniquingKeysWith: { a, _ in a })
+        let namedWindows = Dictionary(base.downtime.map { ($0.id, $0.items) }, uniquingKeysWith: { a, _ in a })
         for index in policy.limits.indices {
-            policy.limits[index].items = withMovedIn(policy.limits[index].items, named: base.limits[index].items)
+            let limit = policy.limits[index]
+            policy.limits[index].items = withMovedIn(limit.items, named: namedLimits[limit.id] ?? [])
         }
         for index in policy.downtime.indices where !policy.downtime[index].isWholePhone {
-            policy.downtime[index].items = withMovedIn(policy.downtime[index].items, named: base.downtime[index].items)
+            let window = policy.downtime[index]
+            policy.downtime[index].items = withMovedIn(window.items, named: namedWindows[window.id] ?? window.items)
         }
         return policy
     }

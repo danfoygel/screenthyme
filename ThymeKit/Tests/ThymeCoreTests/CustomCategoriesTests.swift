@@ -352,6 +352,26 @@ struct CustomCategoriesTests {
         #expect(CustomCategories(policy: policy, items: items).categoryName(of: site) == "Games")
     }
 
+    /// Two parents saving at once (`Policy.merging`): one's rename and own category survive the other's save.
+    @Test func renamesAndOwnCategoriesSurviveAMerge() {
+        let base = movedPolicy()
+        var ours = base
+        ours.renameCategory("Games", to: "Video games")
+        ours.addOwnCategory("Music")
+        var theirs = base
+        theirs.limits[1].minutes = 45
+        let merged = theirs.merging(ours, base: base)
+        #expect(merged.groups.first { $0.id == gamesID }?.name == "Video games")
+        #expect(merged.groups.contains { $0.category == "Music" && $0.isOwn })
+        #expect(merged.limits[1].minutes == 45)
+        // A rule listed after another still finds its own category's apps (rules go by id, not place).
+        var policy = Policy(kidID: kid).withCustomCategories(items: items)
+        let toys = policy.addOwnCategory("Toys")!
+        policy.move(site.id, to: toys, items: items)
+        policy.limits = [AppLimit(name: "Games", items: [gamesID], minutes: 60), AppLimit(name: "Toys", items: [toys], minutes: 5)]
+        #expect(policy.resolved(items: items).limits[1].items == [site.id, scannedSite.id])
+    }
+
     @Test func hiddenAppsLeaveListsOnly() throws {
         let names = AppNames().hiding(true, scannedSite, in: items, at: dayStart)
         // Hiding a scanned item hides its match, and the other way round.
