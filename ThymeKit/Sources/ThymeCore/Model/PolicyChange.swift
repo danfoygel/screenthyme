@@ -75,6 +75,8 @@ public enum PolicyEdit: Sendable, Hashable {
     case modeChanged(from: ScheduleMode, to: ScheduleMode)
     /// The modes put in another order (their priority), by name.
     case modesReordered([String])
+    /// The family policy outside every mode (`Schedule.defaultPolicy`); nil for none.
+    case defaultPolicy(from: UUID?, to: UUID?)
 
     /// In the order the policy screen shows them.
     public static func between(_ old: Policy, _ new: Policy) -> [PolicyEdit] {
@@ -87,6 +89,9 @@ public enum PolicyEdit: Sendable, Hashable {
         let (oldOrder, newOrder) = (old.schedule.modes.filter { kept.contains($0.id) },
                                     new.schedule.modes.filter { kept.contains($0.id) })
         if oldOrder.map(\.id) != newOrder.map(\.id) { edits.append(.modesReordered(newOrder.map(\.name))) }
+        if old.schedule.defaultPolicy != new.schedule.defaultPolicy {
+            edits.append(.defaultPolicy(from: old.schedule.defaultPolicy, to: new.schedule.defaultPolicy))
+        }
         edits += changes(old.groups.filter { !$0.isCategory }, new.groups.filter { !$0.isCategory },
                          added: PolicyEdit.groupAdded, removed: PolicyEdit.groupRemoved, changed: PolicyEdit.groupChanged)
         edits += categoryChanges(old.groups.filter(\.isCategory), new.groups.filter(\.isCategory))
@@ -286,6 +291,8 @@ public enum PolicyEdit: Sendable, Hashable {
             return ("Changed mode \u{201C}\(new.name)\u{201D}", details)
         case let .modesReordered(names):
             return ("Reordered modes", [names.joined(separator: ", ")])
+        case let .defaultPolicy(from, to):
+            return ("Changed the default policy", ["\(from.map(name) ?? "None") → \(to.map(name) ?? "none")"])
         }
     }
 

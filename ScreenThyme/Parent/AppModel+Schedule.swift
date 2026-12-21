@@ -25,11 +25,24 @@ extension AppModel {
         return policy.isDeleted ? "\(policy.name) (deleted)" : policy.name
     }
 
-    /// The kids' modes that use a family policy: kids by name, each kid's modes in their order.
-    func modes(using policy: UUID) -> [(kid: Kid, mode: ScheduleMode)] {
+    /// Where a kid's schedule uses a family policy: its Default (`mode` nil) or one of its modes.
+    struct FamilyPolicyUse: Identifiable {
+        let kid: Kid
+        let mode: ScheduleMode?
+        var id: String { "\(kid.id)/\(mode?.id.uuidString ?? "default")" }
+        var name: String { mode?.name ?? Schedule.defaultModeName }
+    }
+
+    /// The kids' schedules that use a family policy: kids by name, each kid's Default first, then its modes in their
+    /// order.
+    func uses(of policy: UUID) -> [FamilyPolicyUse] {
         data.kids.values
             .sorted { $0.displayName.localizedCaseInsensitiveCompare($1.displayName) == .orderedAscending }
-            .flatMap { kid in data.policy(for: kid.id).schedule.modes.filter { $0.policy == policy }.map { (kid, $0) } }
+            .flatMap { kid in
+                let schedule = data.policy(for: kid.id).schedule
+                return (schedule.defaultPolicy == policy ? [FamilyPolicyUse(kid: kid, mode: nil)] : [])
+                    + schedule.modes.filter { $0.policy == policy }.map { FamilyPolicyUse(kid: kid, mode: $0) }
+            }
     }
 
     /// A family place's name, for a mode's geofence.

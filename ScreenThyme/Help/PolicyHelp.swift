@@ -313,12 +313,15 @@ extension ScreenHelp {
     static let schedule = ScreenHelp(
         "Schedule",
         summary: "Your kid's modes, like Swimming or Skiing: when each is scheduled, where it applies and which of "
-            + "the family's policies it uses. Policies aren't enforced yet: modes show which one your kid is in.",
+            + "the family's policies it uses, and the policy for the rest of the time (**Default**). Policies aren't "
+            + "enforced yet: modes show which one your kid is in.",
         [
             topic(
                 "What you see",
-                "**Now** is the mode your kid is in, and until when. Outside every mode it's **Normal**. A mode "
+                "**Now** is the mode your kid is in, and until when. Outside every mode it's **Default**. A mode "
                     + "scheduled now whose place your kid isn't at says so.",
+                "**Default** is the policy your kid follows outside every mode: **None**, or one of the family's from "
+                    + "**Settings** › **Policies**.",
                 "**Modes** lists each with its times, where it applies and its policy. Tap one to change it.",
                 "The Kids screen shows each kid's mode now, and a kid's page shows the day's schedule."
             ),
@@ -332,11 +335,12 @@ extension ScreenHelp {
                 "When two modes' times overlap, the higher one in the list wins. **Edit** lets you drag them into "
                     + "order.",
                 "A mode's policy, one of the family's from **Settings** › **Policies**, says which categories are "
-                    + "allowed in it. Kids' phones don't use it yet."
+                    + "allowed in it; outside every mode, **Default**'s does. A mode without a policy has none, even "
+                    + "when **Default** has one. Kids' phones don't use policies yet."
             ),
             topic(
                 "Saving changes",
-                "**Add mode** and your changes to modes wait until you tap **Save**, which asks for Face ID and "
+                "**Add mode** and your changes to modes and **Default** wait until you tap **Save**, which asks for Face ID and "
                     + "whether they're permanent or for some days. **Revert** throws them away.",
                 "Swipe a mode left to delete it. Each change is noted in **Change history**."
             ),
