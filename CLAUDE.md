@@ -103,6 +103,11 @@ Tools/ScreenMap/publish.sh /tmp/screen-map
 # On a parent phone (unlocked): save one test rule of each kind for a kid, set to fire soon (stable ids);
 # -removeTestRules <kid name> deletes them
 xcrun devicectl device process launch --device <udid> --terminate-existing com.danfoygel.screenthyme -- -addTestRules <kid name>
+# On a parent phone: apply a whole category plan (names, own categories, moves, hidden; CategoryPlan, PLAN.md §15.14)
+# for every kid, then the app deletes the file. Plans list the kids' apps and sites: keep them out of the repo
+xcrun devicectl device copy to --device <udid> --domain-type appDataContainer \
+  --domain-identifier com.danfoygel.screenthyme --source plan.json --destination Documents/category-plan.json
+xcrun devicectl device process launch --device <udid> --terminate-existing com.danfoygel.screenthyme -- -applyCategoryPlan
 # Parent phones write notification settings and installed subscriptions to
 # Library/Application Support/push-diagnostics.txt (copy with --domain-type appDataContainer)
 # Every phone writes each family fetch's timing (pages, records, CloudKit vs keeping, main-thread stalls) to

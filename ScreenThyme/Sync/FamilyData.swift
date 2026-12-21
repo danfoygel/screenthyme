@@ -156,7 +156,7 @@ final class FamilyData {
     private struct Snapshot: Codable {
         /// Bump when stored types change: a snapshot of another version (or an unreadable one) is rebuilt from the
         /// raw records (`rebuildLocally`), or when those aren't whole, fetched again from scratch, shown meanwhile.
-        static let currentVersion = 25
+        static let currentVersion = 26
         var version = currentVersion
         var kids: [UUID: Kid] = [:]
         var items: [UUID: TrackedItem] = [:]
@@ -267,6 +267,11 @@ final class FamilyData {
     /// The family's custom category moves, from every kid's policy in force now (PLAN.md §15.14).
     var categoryMoves: FamilyCategoryMoves {
         FamilyCategoryMoves(policies: snapshot.policies.keys.map { policy(for: $0) }, items: snapshot.items)
+    }
+
+    /// The family's category names and its own categories, from every kid's policy in force now (PLAN.md §15.14).
+    var categoryFamily: FamilyCategories {
+        FamilyCategories(policies: snapshot.policies.keys.map { policy(for: $0) })
     }
 
     /// As saved: with temporary changes that ended, until the next save drops them.

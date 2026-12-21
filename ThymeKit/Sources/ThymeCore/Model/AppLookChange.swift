@@ -10,6 +10,8 @@ public struct AppLookChange: Codable, Sendable, Hashable, Identifiable {
         case name(from: String?, to: String?)
         /// A picture chosen (`true`) or Apple's icon back (`false`), with the parent's name for it then, if any.
         case icon(chosen: Bool, name: String?)
+        /// Hidden from lists (`true`) or shown again (`false`), with the parent's name for it then, if any.
+        case hidden(Bool, name: String?)
     }
 
     public var id: UUID
@@ -59,6 +61,10 @@ public struct AppLookChange: Codable, Sendable, Hashable, Identifiable {
         case let .icon(chosen, name):
             let shown = AppNames.shown(name, apple: appleName)
             return (chosen ? "Changed the icon of \(shown)" : "Put back Apple's icon for \(shown)", [])
+        case let .hidden(hidden, name):
+            let shown = AppNames.shown(name, apple: appleName)
+            return (hidden ? "Hid \(shown) from lists" : "Showed \(shown) in lists again",
+                    hidden ? ["Its time still counts"] : [])
         }
     }
 }

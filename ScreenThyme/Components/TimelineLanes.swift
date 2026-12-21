@@ -10,6 +10,7 @@ import ThymeCore
 /// the place they were used at (`PlaceColors`, the day's top places), changing colour where the phone moved, with a
 /// legend naming them (outside the scrolling lanes).
 struct TimelineLanes: View {
+    @Environment(AppModel.self) private var model
     let timeline: DayTimeline
     let items: [UUID: TrackedItem]
     let dayStart: Date
@@ -185,8 +186,12 @@ struct TimelineLanes: View {
     }
 
     /// Items with blocks drawn, most used first (a website seen only inside an app has none).
+    /// The apps with blocks, most used first, without those parents hid from lists (`AppNames.hidden`): their time
+    /// stays in the in-use lane.
     private func lanes(_ blocks: [UUID: [UsageBlock]]) -> [UUID] {
-        timeline.items.filter { blocks[$0.key] != nil }.sorted { $0.value.seconds > $1.value.seconds }.map(\.key)
+        let hidden = model.isParent ? model.data.appNames : AppGroup.appNames() ?? AppNames()
+        return timeline.items.filter { blocks[$0.key] != nil && items[$0.key].map { !hidden.isHidden($0, in: items) } ?? true }
+            .sorted { $0.value.seconds > $1.value.seconds }.map(\.key)
     }
 
     private var span: DateInterval {

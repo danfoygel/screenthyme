@@ -176,7 +176,9 @@ struct KidCard: View {
         let items = model.data.items(for: kid.id)
         let live = LiveStatus.compute(timeline, input: input, now: Date())
         let issues = model.healthIssues(for: kid)
-        let top = timeline.attributed.sorted { $0.value.seconds > $1.value.seconds }.prefix(3)
+        let hidden = model.data.appNames
+        let top = timeline.attributed.filter { items[$0.key].map { !hidden.isHidden($0, in: items) } ?? true }
+            .sorted { $0.value.seconds > $1.value.seconds }.prefix(3)
         VStack(alignment: .leading, spacing: 6) {
             HStack {
                 Circle().fill(kid.color).frame(width: 10, height: 10)
@@ -266,8 +268,10 @@ struct KidDayView: View {
     var body: some View {
         let (_, timeline) = model.timeline(kid: kid.id, day: day)
         let items = model.data.items(for: kid.id)
-        // A browser's time on a website is the site's.
-        let used = timeline.attributed.sorted { $0.value.seconds > $1.value.seconds }
+        // A browser's time on a website is the site's. Apps parents hid aren't listed; their time still counts.
+        let hidden = model.data.appNames
+        let used = timeline.attributed.filter { items[$0.key].map { !hidden.isHidden($0, in: items) } ?? true }
+            .sorted { $0.value.seconds > $1.value.seconds }
         List {
             Section {
                 HStack {

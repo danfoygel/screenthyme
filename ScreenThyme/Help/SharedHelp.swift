@@ -70,7 +70,8 @@ extension ScreenHelp {
             topic(
                 "Good to know",
                 "Apple puts each app and website in one category, mostly by its App Store category. Parents can "
-                    + "move one to another in Screen Time › Categories.",
+                    + "move one to another, rename categories and add their own in Screen Time › Categories.",
+                "Apps parents hid from lists aren't shown, but their time is in their category's.",
                 "Time a browser spent on a website counts as that website's, not the browser's."
             ),
         ]
@@ -165,6 +166,9 @@ extension ScreenHelp {
                             + "phone and for every kid. **Use Apple's icon** takes it back.",
                         "**Where**, when the kid's location is shared, shows where it was used, today or over the "
                             + "last 7 days.",
+                        "**Hide from lists**, for ads, trackers and sign-in pages, leaves it out of the lists of apps on "
+                            + "every phone. Its time still counts. **Show in lists** brings it back, as does Screen Time › "
+                            + "Categories › Hidden.",
                         "**Change** and **End now**, under time you gave that's still running, make it longer or "
                             + "shorter, or end it early: what it let through is blocked again once its time is up.",
                         "**Edit Screen Time** opens the kid's Downtime, limits and lists.",

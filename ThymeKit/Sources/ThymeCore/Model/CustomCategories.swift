@@ -15,7 +15,9 @@ public struct CustomCategories: Sendable {
     public init(policy: Policy, items: [UUID: TrackedItem]) {
         groups = policy.groups.filter(\.isCategory).sorted { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending }
         var moved: [UUID: ItemGroup] = [:]
-        for group in groups {
+        // Where an app sits in two groups' `moved` (never by a move, which takes it out of every other), the first by
+        // key wins: by name, renaming a category, which needs no Face ID, could change what an app counts under.
+        for group in groups.sorted(by: { ($0.category ?? "", $0.id.uuidString) < ($1.category ?? "", $1.id.uuidString) }) {
             for id in group.moved.sorted(by: { $0.uuidString < $1.uuidString }) where moved[id] == nil {
                 moved[id] = group
                 if let match = items[id]?.match, moved[match] == nil { moved[match] = group }
@@ -66,6 +68,19 @@ public struct CustomCategories: Sendable {
         guard !categories.isEmpty else { return [] }
         return Set(moved.filter { $0.value.category.map(categories.contains) == true }.keys)
     }
+
+    /// The name a category shows with: its custom category's, which parents can change, else `key` itself (what
+    /// `TrackedItem.category` and `ItemGroup.category` hold).
+    public func name(of key: String) -> String {
+        groups.first { $0.category == key }?.name ?? key
+    }
+
+    /// Apple's categories, as Apple's data names them. A category of the parents' own can't take one of these names,
+    /// even one the kids' phones haven't seen yet.
+    public static let appleCategories: Set<String> = [
+        "Creativity", "Education", "Entertainment", "Games", "Health & Fitness", "Information & Reading", "Other",
+        "Productivity & Finance", "Shopping & Food", "Social", "System", "Travel", "Utilities",
+    ]
 }
 
 extension Policy {
@@ -121,6 +136,30 @@ extension Policy {
         }
     }
 
+    /// Adds a category of the parents' own named `name`, which is also its key; nil when the policy already has a
+    /// category by that name or key (check `FamilyCategories.isTaken` across the family first).
+    @discardableResult
+    public mutating func addOwnCategory(_ name: String) -> UUID? {
+        guard let name = FamilyCategories.cleaned(name),
+              !groups.contains(where: { $0.isCategory && ($0.category == name || $0.name == name) }) else { return nil }
+        let id = Self.categoryGroupID(kid: kidID, category: name)
+        groups.append(ItemGroup(id: id, name: name, category: name, isOwn: true))
+        return id
+    }
+
+    /// Renames the category with key `key`; an empty name, or the key itself, goes back to the key.
+    public mutating func renameCategory(_ key: String, to name: String) {
+        let name = FamilyCategories.cleaned(name) ?? key
+        for index in groups.indices where groups[index].category == key { groups[index].name = name }
+    }
+
+    /// Removes a category of the parents' own and every use of it; its apps go back to Apple's categories. Never one of
+    /// Apple's, even one marked own by mistake.
+    public mutating func removeOwnCategory(_ key: String) {
+        guard !CustomCategories.appleCategories.contains(key) else { return }
+        for group in groups where group.isOwn && group.category == key { removeGroup(group.id) }
+    }
+
     /// Moves an app or website (Apple's item) to custom category `groupID`, or with nil back to Apple's category. Moving
     /// one to the custom category of Apple's own category for it is moving it back.
     public mutating func move(_ itemID: UUID, to groupID: UUID?, items: [UUID: TrackedItem]) {
@@ -142,6 +181,11 @@ public struct FamilyCategoryMoves: Sendable, Hashable {
         public init(_ item: TrackedItem) {
             kind = item.kind
             identifier = item.identifier
+        }
+
+        public init(kind: ItemKind, identifier: String) {
+            self.kind = kind
+            self.identifier = identifier
         }
     }
 
@@ -177,10 +221,24 @@ public struct FamilyCategoryMoves: Sendable, Hashable {
         return category
     }
 
-    /// Moves `item` (any kid's) to the custom category for Apple's `category`; nil, or Apple's own, moves it back.
+    /// Moves `item`'s app or website, for every kid, to the custom category with key `category`; nil moves it back to
+    /// Apple's, on each kid's phone the category Apple files it in there. A category that's Apple's own for `item` is
+    /// kept, a move for kids whose phones file it elsewhere (`category(of:)` tells each kid's apart): to send it back
+    /// for everyone, pass nil.
     public mutating func move(_ item: TrackedItem, to category: String?) {
         guard Self.moves(item) else { return }
-        categories[Key(item)] = category == item.category ? nil : category
+        categories[Key(item)] = category
+    }
+
+    /// Moves `key` (an app's or website's kind and identifier, for every kid) to `category`; nil is Apple's.
+    public mutating func move(_ key: Key, to category: String?) {
+        guard key.kind != .category, !key.identifier.hasPrefix(TrackedItem.scannedPrefix) else { return }
+        categories[key] = category
+    }
+
+    /// Moves everything in `category` back to Apple's categories: it's being removed.
+    public mutating func emptying(_ category: String) {
+        categories = categories.filter { $0.value != category }
     }
 }
 
@@ -200,8 +258,82 @@ extension Policy {
             if let index = policy.groups.firstIndex(where: { $0.id == id }) {
                 policy.groups[index].moved.insert(item.id)
             } else {
+                // Named with its key: callers follow with `withFamilyCategories`, which gives it the family's name
+                // and marks one of its own. Saved without that, this newer policy would undo a rename for every kid.
                 policy.groups.append(ItemGroup(id: id, name: category, category: category, moved: [item.id]))
             }
+        }
+        return policy
+    }
+}
+
+/// The family's category names and its own categories (PLAN.md §15.14), the same for every kid. Each kid's policy holds
+/// its own copy (each category group's `name`, and a group for each own category), which parents save to every kid at
+/// once; kids who get a policy later get them at set-up (`Policy.withFamilyCategories`).
+public struct FamilyCategories: Sendable, Hashable {
+    /// Category key → the name parents gave it, where it isn't the key.
+    public private(set) var names: [String: String]
+    /// The keys of the family's own categories.
+    public private(set) var own: Set<String>
+
+    /// From the kids' policies: a key's name from the newest policy that has the category, own categories from any.
+    public init(policies: [Policy]) {
+        var named: [String: String] = [:]
+        var own: Set<String> = []
+        for policy in policies.sorted(by: { ($0.updatedAt, $0.kidID.uuidString) > ($1.updatedAt, $1.kidID.uuidString) }) {
+            for group in policy.groups {
+                guard let key = group.category else { continue }
+                if named[key] == nil { named[key] = group.name }
+                // One of Apple's is never the family's own, whatever a policy says.
+                if group.isOwn, !CustomCategories.appleCategories.contains(key) { own.insert(key) }
+            }
+        }
+        names = named.filter { $0.key != $0.value }
+        self.own = own
+    }
+
+    /// The name category `key` shows with.
+    public func name(of key: String) -> String { names[key] ?? key }
+
+    /// Without category `key`: it's being removed, so set-up mustn't add it back or keep its name.
+    public mutating func remove(_ key: String) {
+        own.remove(key)
+        names[key] = nil
+    }
+
+    /// Whether `name` is already a category's name or key, Apple's or the family's (case and spacing ignored), other
+    /// than category `except`'s own.
+    public func isTaken(_ name: String, except: String? = nil) -> Bool {
+        guard let name = Self.cleaned(name)?.lowercased() else { return true }
+        let keys = CustomCategories.appleCategories.union(own).union(names.keys)
+        return keys.contains { key in
+            key != except && (key.lowercased() == name || self.name(of: key).lowercased() == name)
+        }
+    }
+
+    /// Trimmed, with runs of spaces made one; nil when nothing's left.
+    static func cleaned(_ name: String) -> String? {
+        let words = name.split(whereSeparator: \.isWhitespace)
+        return words.isEmpty ? nil : words.joined(separator: " ")
+    }
+}
+
+extension Policy {
+    /// The policy with the family's own categories (added where the kid lacks one) and every category's name as the
+    /// family has it. Doing it twice changes nothing.
+    public func withFamilyCategories(_ family: FamilyCategories) -> Policy {
+        var policy = self
+        for key in family.own.sorted() {
+            if let index = policy.groups.firstIndex(where: { $0.category == key }) {
+                policy.groups[index].isOwn = true
+            } else {
+                policy.groups.append(ItemGroup(id: Self.categoryGroupID(kid: kidID, category: key), name: key,
+                                               category: key, isOwn: true))
+            }
+        }
+        for index in policy.groups.indices {
+            guard let key = policy.groups[index].category else { continue }
+            policy.groups[index].name = family.name(of: key)
         }
         return policy
     }

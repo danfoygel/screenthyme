@@ -71,6 +71,21 @@ extension AppModel {
         } catch { show(error) }
     }
 
+    /// Hides an app or website from lists on every phone, or shows it again (`AppNames.hidden`); its time still counts.
+    func setHidden(_ hidden: Bool, _ item: TrackedItem) async {
+        guard !refuseWhileRebuilding(), data.appNames.isHidden(item, in: data.items) != hidden else { return }
+        let names = data.appNames.hiding(hidden, item, in: data.items)
+        let named = AppNames.named(item, in: data.items)
+        let change = AppLookChange(at: names.updatedAt, by: senderName, kind: named.kind, identifier: named.identifier,
+                                   appleName: AppCatalog.shared.appleName(of: item, in: data.items),
+                                   what: .hidden(hidden, name: data.appNames.name(for: item, in: data.items)))
+        data.ingest(IngestBatch(appNames: [names], appLookChanges: [change]))
+        guard let store else { return }
+        do {
+            try await PendingSaves.save([names.record(in: store.zoneID), change.record(in: store.zoneID)], to: store)
+        } catch { show(error) }
+    }
+
     // MARK: - Summaries
 
     /// Writes the family's summary of the item's app or website when it has none (its details screen is open), on a
@@ -176,6 +191,7 @@ extension AppModel {
         let policy = data.policy(for: kid.id)
         let items = data.items(for: kid.id)
         let updated = policy.withCustomCategories(items: items).withFamilyMoves(data.categoryMoves, items: items)
+            .withFamilyCategories(data.categoryFamily)
         if updated != policy { await send(updated) }
     }
 
@@ -205,11 +221,101 @@ extension AppModel {
               await unlockPolicyEdits(kidName: nil) else { return }
         let category = groupID.flatMap { id in data.policy(for: kid.id).groups.first { $0.id == id } }?.category
         var moves = data.categoryMoves
-        moves.move(item, to: category)
+        // "<category> (Apple's)", Apple's own category for this kid's copy, is back to Apple's for every kid: another
+        // kid's phone may file the app elsewhere, and there it goes back to that.
+        moves.move(item, to: category == item.category ? nil : category)
+        // A category a kid's phone hasn't seen is added with the family's name: saved under its key, that kid's newer
+        // policy would undo a rename for every kid (`FamilyCategories` goes by the newest).
+        let family = data.categoryFamily
         for other in data.sortedKids where other.id == kid.id || data.storedPolicy(for: other.id) != nil {
             let policy = data.policy(for: other.id)
-            let updated = policy.withFamilyMoves(moves, items: data.items(for: other.id))
+            let updated = policy.withFamilyMoves(moves, items: data.items(for: other.id)).withFamilyCategories(family)
             if updated != policy { await save(updated) }
+        }
+    }
+
+    /// Kids whose policies hold the family's categories: those with a saved policy, and `kid`.
+    private func categoryKids(with kid: Kid) -> [Kid] {
+        data.sortedKids.filter { $0.id == kid.id || data.storedPolicy(for: $0.id) != nil }
+    }
+
+    /// Adds a category of the family's own for every kid (PLAN.md §15.14); nil when the name is taken. It changes no
+    /// rule, so no Face ID.
+    @discardableResult
+    func addCategory(_ name: String, kid: Kid) async -> Bool {
+        guard !refuseWhileRebuilding() else { return false }
+        guard !data.categoryFamily.isTaken(name) else {
+            message = "There's already a category called \u{201C}\(name.trimmingCharacters(in: .whitespaces))\u{201D}."
+            return false
+        }
+        for other in categoryKids(with: kid) {
+            var policy = data.policy(for: other.id)
+            guard policy.addOwnCategory(name) != nil else { continue }
+            await save(policy)
+        }
+        return true
+    }
+
+    /// Renames category `key` for every kid; blank goes back to its key (Apple's name, or the one it was made with).
+    @discardableResult
+    func renameCategory(_ key: String, to name: String, kid: Kid) async -> Bool {
+        guard !refuseWhileRebuilding() else { return false }
+        let blank = name.trimmingCharacters(in: .whitespaces).isEmpty
+        guard blank || !data.categoryFamily.isTaken(name, except: key) else {
+            message = "There's already a category called \u{201C}\(name.trimmingCharacters(in: .whitespaces))\u{201D}."
+            return false
+        }
+        for other in categoryKids(with: kid) {
+            var policy = data.policy(for: other.id)
+            policy.renameCategory(key, to: name)
+            if policy != data.policy(for: other.id) { await save(policy) }
+        }
+        return true
+    }
+
+    /// Removes a category of the family's own for every kid, with Downtime, limits and lists that name it; its apps go
+    /// back to Apple's categories. Asks for Face ID: rules change.
+    func removeCategory(_ key: String, kid: Kid) async {
+        guard !refuseWhileRebuilding(), await unlockPolicyEdits(kidName: nil) else { return }
+        var moves = data.categoryMoves
+        moves.emptying(key)
+        var family = data.categoryFamily
+        family.remove(key)
+        for other in categoryKids(with: kid) {
+            let policy = data.policy(for: other.id)
+            var updated = policy
+            updated.removeOwnCategory(key)
+            updated = updated.withFamilyMoves(moves, items: data.items(for: other.id)).withFamilyCategories(family)
+            if updated != policy { await save(updated) }
+        }
+    }
+
+    /// Development: launched with `-applyCategoryPlan`, applies Documents/category-plan.json (`CategoryPlan`: names,
+    /// own categories, moves, hidden apps) for every kid, then deletes it. Once per process; like `-addTestRules` it
+    /// skips Face ID. Copy the file with `xcrun devicectl device copy to --domain-type appDataContainer`.
+    func handleCategoryPlanArgument(now: Date = Date()) async {
+        guard ProcessInfo.processInfo.arguments.contains("-applyCategoryPlan"), !categoryPlanHandled else { return }
+        guard !editsBlocked else {
+            message = "Category plan not applied: still syncing with iCloud. Launch again once it finishes."
+            return
+        }
+        categoryPlanHandled = true
+        let url = URL.documentsDirectory.appending(path: "category-plan.json")
+        do {
+            let plan = try JSONDecoder().decode(CategoryPlan.self, from: Data(contentsOf: url))
+            let kids = data.sortedKids.filter { data.storedPolicy(for: $0.id) != nil }
+            let before = kids.map { data.policy(for: $0.id) }
+            let (after, names) = try plan.applied(to: before, items: data.items, appNames: data.appNames, now: now)
+            for (old, new) in zip(before, after) where old != new { await save(new) }
+            if names != data.appNames {
+                data.ingest(IngestBatch(appNames: [names]))
+                if let store { try await PendingSaves.save([names.record(in: store.zoneID)], to: store) }
+            }
+            try? FileManager.default.removeItem(at: url)
+            message = "Category plan applied: \(plan.moves.count) moves, \(plan.custom.count) new categories, "
+                + "\(plan.renamed.count) renamed, \(plan.hidden.count) hidden."
+        } catch {
+            message = "Category plan not applied: \(error)"
         }
     }
 
@@ -496,6 +602,7 @@ extension HealthIssue {
 }
 
 @MainActor private var testRulesHandled = false
+@MainActor private var categoryPlanHandled = false
 
 extension FamilyData {
     /// A kid's policy on `day`: as it is now for today, as it was at the day's end before.

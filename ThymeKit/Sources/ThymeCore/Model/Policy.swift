@@ -117,21 +117,35 @@ public struct Policy: Codable, Sendable, Hashable {
 
     /// `resolved`, following new tokens first (`followingNewTokens`). An Apple category named anywhere (a group of the
     /// parents' own, say) stands for its custom category: the apps moved into it come along, with the scanned items
-    /// that hold their tokens (`CustomCategories`).
+    /// that hold their tokens (`CustomCategories`). So does a custom category named itself, a category of the parents'
+    /// own included, which has no Apple category item to go by.
     public func resolved(items: [UUID: TrackedItem]) -> Policy {
-        var policy = followingNewTokens(items: items).resolved
-        let custom = CustomCategories(policy: policy, items: items)
+        let base = followingNewTokens(items: items)
+        var policy = base.resolved
+        let custom = CustomCategories(policy: base, items: items)
         guard !custom.moved.isEmpty else { return policy }
-        func withMovedIn(_ ids: Set<UUID>) -> Set<UUID> {
-            ids.union(custom.movedIn(to: EnforcementPlanner.categoryNames(policy.expandingGroups(ids), items: items)))
+        let keyOf = Dictionary(base.groups.compactMap { group in group.category.map { (group.id, $0) } },
+                               uniquingKeysWith: { a, _ in a })
+        // `named`: the list as the parents set it, before its groups were expanded.
+        func withMovedIn(_ ids: Set<UUID>, named: Set<UUID>) -> Set<UUID> {
+            let categories = EnforcementPlanner.categoryNames(base.expandingGroups(ids), items: items)
+                .union(named.compactMap { keyOf[$0] })
+            return ids.union(custom.movedIn(to: categories))
         }
-        let uncounted = withMovedIn(policy.uncounted)
-        policy.alwaysAllowed = withMovedIn(policy.alwaysAllowed)
+        let uncounted = withMovedIn(policy.uncounted, named: base.uncounted)
+        policy.alwaysAllowed = withMovedIn(policy.alwaysAllowed, named: base.alwaysAllowed)
         policy.uncounted = uncounted
-        policy.blocked = withMovedIn(policy.blocked)
-        for index in policy.limits.indices { policy.limits[index].items = withMovedIn(policy.limits[index].items) }
+        policy.blocked = withMovedIn(policy.blocked, named: base.blocked)
+        // By id: `resolved` keeps them in order, but nothing here should depend on that.
+        let namedLimits = Dictionary(base.limits.map { ($0.id, $0.items) }, uniquingKeysWith: { a, _ in a })
+        let namedWindows = Dictionary(base.downtime.map { ($0.id, $0.items) }, uniquingKeysWith: { a, _ in a })
+        for index in policy.limits.indices {
+            let limit = policy.limits[index]
+            policy.limits[index].items = withMovedIn(limit.items, named: namedLimits[limit.id] ?? [])
+        }
         for index in policy.downtime.indices where !policy.downtime[index].isWholePhone {
-            policy.downtime[index].items = withMovedIn(policy.downtime[index].items)
+            let window = policy.downtime[index]
+            policy.downtime[index].items = withMovedIn(window.items, named: namedWindows[window.id] ?? window.items)
         }
         return policy
     }
@@ -245,7 +259,8 @@ public struct Policy: Codable, Sendable, Hashable {
 /// distractions". An app may be in several groups. Groups don't contain groups.
 ///
 /// A custom category (`category` set, PLAN.md §15.14) is one of Apple's categories as the parents sort it: `items` are
-/// Apple's category items (its own and scanned ones), `moved` the apps and websites moved into it from another.
+/// Apple's category items (its own and scanned ones), `moved` the apps and websites moved into it from another. A
+/// category of the parents' own (`isOwn`) has no Apple category behind it: no `items`, only apps moved into it.
 public struct ItemGroup: Codable, Sendable, Hashable, Identifiable {
     public var id: UUID
     public var name: String
@@ -255,13 +270,18 @@ public struct ItemGroup: Codable, Sendable, Hashable, Identifiable {
     public var category: String?
     /// For a custom category: apps and websites (Apple's items, from its data) moved into it from another category.
     public var moved: Set<UUID>
+    /// A category of the parents' own, not one of Apple's: `category` is its key, the name it was made with, which
+    /// stays when it's renamed.
+    public var isOwn: Bool
 
-    public init(id: UUID = UUID(), name: String, items: Set<UUID> = [], category: String? = nil, moved: Set<UUID> = []) {
+    public init(id: UUID = UUID(), name: String, items: Set<UUID> = [], category: String? = nil, moved: Set<UUID> = [],
+                isOwn: Bool = false) {
         self.id = id
         self.name = name
         self.items = items
         self.category = category
         self.moved = moved
+        self.isOwn = isOwn
     }
 
     /// Groups saved before a field existed still load.
@@ -272,6 +292,7 @@ public struct ItemGroup: Codable, Sendable, Hashable, Identifiable {
         items = try container.decode(Set<UUID>.self, forKey: .items)
         category = try container.decodeIfPresent(String.self, forKey: .category)
         moved = try container.decodeIfPresent(Set<UUID>.self, forKey: .moved) ?? []
+        isOwn = try container.decodeIfPresent(Bool.self, forKey: .isOwn) ?? false
     }
 
     public var isCategory: Bool { category != nil }

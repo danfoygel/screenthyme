@@ -409,6 +409,23 @@ extension ScreenHelp {
                 "**Moved from** (orange) marks an app or website that was moved."
             ),
             topic(
+                "Your own categories and names",
+                "**+** adds a category of your own (\"Music\", say), for every kid. Move apps and websites into it, "
+                    + "then pick it in Downtime, limits, Always Allowed and Blocked like one of Apple's.",
+                "Open a category and tap **Rename** to give it your own name, for every kid. A renamed one of "
+                    + "Apple's shows Apple's name under yours; leave the name empty to go back to Apple's.",
+                "**Remove category**, in one of your own, moves its apps back to Apple's categories and takes it out "
+                    + "of every rule that names it. It asks for Face ID.",
+                "A rule on one of your categories blocks its apps one by one: iOS lets ScreenThyme block at most 50 "
+                    + "apps and 50 websites that way, while one of Apple's categories counts as one."
+            ),
+            topic(
+                "Hidden",
+                "**Hidden** lists apps and websites hidden from lists (ads, trackers, sign-in pages). Hide one from its "
+                    + "details screen; tap one here to show it again.",
+                "Their time still counts toward the day's total, their category and limits."
+            ),
+            topic(
                 "Good to know",
                 "Categories come from your kid's use: a new one appears once an app in it is used.",
                 "While ScreenThyme is syncing with iCloud, moves wait until it finishes."

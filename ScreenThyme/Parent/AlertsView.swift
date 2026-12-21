@@ -403,7 +403,8 @@ private struct NewAppRow: View {
         }
         // Websites aren't in the App Store.
         let listing = details.usageItem.flatMap { $0.kind == .app ? AppCatalog.shared.listing(forBundle: $0.identifier) : nil }
-        let facts = [item.kind == .domain ? "Website" : nil, details.categoryName, listing?.ageRating.map { "Rated \($0)" }]
+        let category = details.categoryName.map(CustomCategories(policy: kid.policy, items: kid.items).name)
+        let facts = [item.kind == .domain ? "Website" : nil, category, listing?.ageRating.map { "Rated \($0)" }]
             .compactMap { $0 }
         if !facts.isEmpty {
             Text(facts.joined(separator: " · ")).font(.subheadline).foregroundStyle(.secondary)
