@@ -35,6 +35,8 @@ enum KidSync {
         }
         do {
             let results = try await store.database.records(for: ids)
+            // Saved after the loop: the policy's schedule, maybe in this same fetch, says which ones the phone keeps.
+            var families: [FamilyPolicy] = []
             for (recordID, result) in results {
                 switch result {
                 case let .success(record):
@@ -49,7 +51,7 @@ enum KidSync {
                     } else if let names = AppNames.decode(record) {
                         saveAppNames(names)
                     } else if let family = FamilyPolicy.decode(record) {
-                        saveFamilyPolicies([family])
+                        families.append(family)
                     }
                 case let .failure(error as CKError) where error.code == .unknownItem:
                     // No RuleSet yet: keep what we have. No Policy: nothing to enforce. No grant: still waiting.
@@ -58,6 +60,7 @@ enum KidSync {
                     try? AppGroup.journal.append(.note("kid sync: \(recordID.recordName): \(error)"))
                 }
             }
+            if !families.isEmpty { saveFamilyPolicies(families) }
         } catch {
             try? AppGroup.journal.append(.note("kid sync failed: \(error)"))
         }
