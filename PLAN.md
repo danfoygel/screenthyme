@@ -681,6 +681,8 @@ changes with each parent's answers to requests, by day, opening on the latest. O
   several; groups don't nest. Limits, Always Allowed, Blocked and Downtime windows name groups by id beside items, so
   a change to a group changes everything that uses it. `Policy.resolved` replaces group ids with their items for the
   planner, Enforcer and block page. Deleting a group removes its uses.
+  On screen they're **lists**, beside Always Allowed, Uncounted, Blocked and Websites inside apps in the Screen Time
+  screen's one Lists section ("Add list"); the code and stored data keep the name group.
 - **Downtime for some apps:** a window with items blocks only those. Whole-phone Downtime is the first window that's
   on; every window for some apps that's on is applied at once (`EnforcementPlan.scopedDowntime`) in `downtime.some`:
   app and website tokens one by one, categories as `.specific(except:)` Always Allowed and granted apps. A window of an

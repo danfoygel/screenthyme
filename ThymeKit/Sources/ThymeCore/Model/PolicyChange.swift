@@ -221,14 +221,14 @@ public enum PolicyEdit: Sendable, Hashable {
             details += listChange(new.items.subtracting(old.items), old.items.subtracting(new.items))
             return ("Changed limit \u{201C}\(new.name)\u{201D}", details)
         case let .groupAdded(group):
-            return ("Added group \u{201C}\(group.name)\u{201D}", group.items.isEmpty ? [] : [names(group.items)])
+            return ("Added list \u{201C}\(group.name)\u{201D}", group.items.isEmpty ? [] : [names(group.items)])
         case let .groupRemoved(group):
-            return ("Removed group \u{201C}\(group.name)\u{201D}", group.items.isEmpty ? [] : [names(group.items)])
+            return ("Removed list \u{201C}\(group.name)\u{201D}", group.items.isEmpty ? [] : [names(group.items)])
         case let .groupChanged(old, new):
             var details: [String] = []
             if old.name != new.name { details.append("Renamed from \u{201C}\(old.name)\u{201D}") }
             details += listChange(new.items.subtracting(old.items), old.items.subtracting(new.items))
-            return ("Changed group \u{201C}\(new.name)\u{201D}", details)
+            return ("Changed list \u{201C}\(new.name)\u{201D}", details)
         case let .categoriesAdded(names):
             return (names.count == 1 ? "Added category \u{201C}\(names[0])\u{201D}" : "Set up categories",
                     names.count == 1 ? [] : [names.joined(separator: ", ")])

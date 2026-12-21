@@ -21,7 +21,7 @@ struct PolicyChangeTests {
         new.groups.append(ItemGroup(name: "School", items: []))
         let edits = PolicyEdit.between(old, new)
         #expect(edits.map { describe($0).title } == ["Changed Downtime \u{201C}Homework\u{201D}",
-                                                     "Changed group \u{201C}Fun\u{201D}", "Added group \u{201C}School\u{201D}"])
+                                                     "Changed list \u{201C}Fun\u{201D}", "Added list \u{201C}School\u{201D}"])
         #expect(describe(edits[0]).details == ["Now only Games"])
         #expect(describe(edits[1]).details == ["Added YouTube"])
     }
