@@ -15,7 +15,9 @@ public struct CustomCategories: Sendable {
     public init(policy: Policy, items: [UUID: TrackedItem]) {
         groups = policy.groups.filter(\.isCategory).sorted { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending }
         var moved: [UUID: ItemGroup] = [:]
-        for group in groups {
+        // Where an app sits in two groups' `moved` (never by a move, which takes it out of every other), the first by
+        // key wins: by name, renaming a category, which needs no Face ID, could change what an app counts under.
+        for group in groups.sorted(by: { ($0.category ?? "", $0.id.uuidString) < ($1.category ?? "", $1.id.uuidString) }) {
             for id in group.moved.sorted(by: { $0.uuidString < $1.uuidString }) where moved[id] == nil {
                 moved[id] = group
                 if let match = items[id]?.match, moved[match] == nil { moved[match] = group }
@@ -151,8 +153,10 @@ extension Policy {
         for index in groups.indices where groups[index].category == key { groups[index].name = name }
     }
 
-    /// Removes a category of the parents' own and every use of it; its apps go back to Apple's categories.
+    /// Removes a category of the parents' own and every use of it; its apps go back to Apple's categories. Never one of
+    /// Apple's, even one marked own by mistake.
     public mutating func removeOwnCategory(_ key: String) {
+        guard !CustomCategories.appleCategories.contains(key) else { return }
         for group in groups where group.isOwn && group.category == key { removeGroup(group.id) }
     }
 
@@ -278,7 +282,8 @@ public struct FamilyCategories: Sendable, Hashable {
             for group in policy.groups {
                 guard let key = group.category else { continue }
                 if named[key] == nil { named[key] = group.name }
-                if group.isOwn { own.insert(key) }
+                // One of Apple's is never the family's own, whatever a policy says.
+                if group.isOwn, !CustomCategories.appleCategories.contains(key) { own.insert(key) }
             }
         }
         names = named.filter { $0.key != $0.value }

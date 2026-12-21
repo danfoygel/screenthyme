@@ -285,6 +285,54 @@ struct CustomCategoriesTests {
         #expect(applied.policies.allSatisfy { $0.groups.first { $0.category == "Games" }?.name == "Video games" })
     }
 
+    /// A rule on an own category shields its apps by their tokens, Downtime included; Apple's category the app came
+    /// from lets it through (its moved-out apps are its exceptions).
+    @Test func ownCategoryRulesShieldByToken() {
+        var policy = Policy(kidID: kid).withCustomCategories(items: items)
+        let toys = policy.addOwnCategory("Web toys")!
+        policy.move(site.id, to: toys, items: items)
+        policy.blocked = [toys]
+        policy.limits = [AppLimit(name: "Toys", items: [toys], minutes: 30)]
+        let ownWindow = DowntimeWindow(name: "Toys", startMinute: 11 * 60, endMinute: 13 * 60, items: [toys])
+        let otherWindow = DowntimeWindow(name: "Other", startMinute: 11 * 60, endMinute: 13 * 60, items: [otherID])
+        policy.downtime = [ownWindow, otherWindow]
+        let plan = EnforcementPlanner.plan(policy: policy, items: items, usage: [site.id: 40 * 60.0],
+                                           state: EnforcementDayState(day: testDay), now: at(12, 0), calendar: utc)
+        #expect(plan.blockedItems.contains(scannedSite.id))
+        #expect(plan.exhaustedLimits == [policy.limits[0].id] && plan.limitedItems.contains(scannedSite.id))
+        let own = plan.scopedDowntime.first(where: { $0.windowID == ownWindow.id })?.items ?? []
+        #expect(own.contains(scannedSite.id))
+        // Other's window shields Apple's Other category; the website left it, so it's that shield's exception.
+        let other = plan.scopedDowntime.first(where: { $0.windowID == otherWindow.id })?.items ?? []
+        #expect(other.contains(scannedOther.id) && !other.contains(scannedSite.id))
+        let custom = CustomCategories(policy: policy, items: items)
+        let movedOut = custom.movedOut(of: EnforcementPlanner.categoryNames(other, items: items), items: items)
+        #expect(movedOut.contains(scannedSite.id))
+    }
+
+    @Test func applesCategoriesAreNeverOwn() {
+        var policy = movedPolicy()
+        policy.limits[0].items = [gamesID]
+        // Marked own by mistake: still not removable, and not the family's own.
+        if let index = policy.groups.firstIndex(where: { $0.id == gamesID }) { policy.groups[index].isOwn = true }
+        var removed = policy
+        removed.removeOwnCategory("Games")
+        #expect(removed == policy)
+        #expect(FamilyCategories(policies: [policy]).own.isEmpty)
+    }
+
+    @Test func renamingDoesntChangeWhereAnAppCounts() {
+        var policy = movedPolicy()
+        // The website in two categories' moved, as only a merge could leave it: the first by key wins, whatever
+        // their names.
+        let toys = policy.addOwnCategory("Toys")!
+        if let index = policy.groups.firstIndex(where: { $0.id == toys }) { policy.groups[index].moved.insert(site.id) }
+        #expect(CustomCategories(policy: policy, items: items).categoryName(of: site) == "Games")
+        policy.renameCategory("Games", to: "Zzz")
+        policy.renameCategory("Toys", to: "Aaa")
+        #expect(CustomCategories(policy: policy, items: items).categoryName(of: site) == "Games")
+    }
+
     @Test func hiddenAppsLeaveListsOnly() throws {
         let names = AppNames().hiding(true, scannedSite, in: items, at: dayStart)
         // Hiding a scanned item hides its match, and the other way round.
