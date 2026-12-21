@@ -61,7 +61,7 @@ extension ScreenHelp {
                 "Don't set up Screen Time for your kid in the iPhone's Settings: it would take back the usage data "
                     + "ScreenThyme needs.",
                 "Swipe a Downtime, limit, limit warning or a list you added left to delete it.",
-                "Modes, like Swimming or Skiing, are on the kid's **Schedule** screen, under Settings."
+                "Scheduled policies, like Swimming or Skiing, are on the kid's **Schedule** screen, under Settings."
             ),
         ]
     )
@@ -311,46 +311,48 @@ extension ScreenHelp {
 
     static let schedule = ScreenHelp(
         "Schedule",
-        summary: "Your kid's modes, like Swimming or Skiing: when each is scheduled, where it applies and which of "
-            + "the family's policies it uses, and the policy for the rest of the time (**Default**). Policies aren't "
-            + "enforced yet: modes show which one your kid is in.",
+        summary: "Your kid's scheduled policies, like Swimming or Skiing: when each is scheduled, where it applies and "
+            + "which of the family's policies it uses, and the policy for the rest of the time (**Default**). Policies "
+            + "aren't enforced yet: the schedule shows which one your kid is in.",
         [
             topic(
                 "What you see",
-                "**Now** is the mode your kid is in, and until when. Outside every mode it's **Default**. A mode "
-                    + "scheduled now whose place your kid isn't at says so.",
-                "**Default** is the policy your kid follows outside every mode: **None**, or one of the family's from "
-                    + "**Settings** › **Policies**.",
-                "**Modes** lists each with its times, where it applies and its policy. Tap one to change it.",
-                "The Kids screen shows each kid's mode now, and a kid's page shows the day's schedule."
+                "**Now** is the scheduled policy your kid is in, and until when. Outside them all it's **Default**. "
+                    + "One scheduled now whose place your kid isn't at says so.",
+                "**Default** is the policy your kid follows outside every scheduled policy: **None**, or one of the "
+                    + "family's from **Settings** › **Policies**.",
+                "**Scheduled policies** lists each with its times, where it applies and its policy. Tap one to "
+                    + "change it.",
+                "The Kids screen shows each kid's scheduled policy now, and a kid's page shows the day's schedule."
             ),
             topic(
                 "How it works",
-                "A mode is in effect at its times, on its days. A time past midnight belongs to the day it starts.",
-                "A mode with a place applies only while your kid's phone is there: inside the place's own fence, or "
+                "A scheduled policy is in effect at its times, on its days. A time past midnight belongs to the day it starts.",
+                "One with a place applies only while your kid's phone is there: inside the place's own fence, or "
                     + "within the miles you chose of it. Where the phone is comes from the places watched on it "
-                    + "(the Places tab), so it can be a few minutes behind; while it's on the move or unknown, such a "
-                    + "mode isn't in effect.",
-                "When two modes' times overlap, the higher one in the list wins. **Edit** lets you drag them into "
+                    + "(the Places tab), so it can be a few minutes behind; while it's on the move or unknown, it "
+                    + "isn't in effect.",
+                "When two scheduled policies' times overlap, the higher one in the list wins. **Edit** lets you drag them into "
                     + "order.",
-                "A mode's policy, one of the family's from **Settings** › **Policies**, says which categories are "
-                    + "allowed in it; outside every mode, **Default**'s does. A mode without a policy has none, even "
-                    + "when **Default** has one. Kids' phones don't use policies yet."
+                "Each one's policy, one of the family's from **Settings** › **Policies**, says which categories are "
+                    + "allowed in it; outside them all, **Default**'s does. A scheduled policy without a family policy "
+                    + "has none, even when **Default** has one. Kids' phones don't use policies yet."
             ),
             topic(
                 "Saving changes",
-                "**Add mode** and your changes to modes and **Default** wait until you tap **Save**, which asks for Face ID and "
+                "**Add scheduled policy** and your changes to scheduled policies and **Default** wait until you tap "
+                    + "**Save**, which asks for Face ID and "
                     + "whether they're permanent or for some days. **Revert** throws them away.",
-                "Swipe a mode left to delete it. Each change is noted in **Change history**."
+                "Swipe one left to delete it. Each change is noted in **Change history**."
             ),
         ]
     )
 
-    /// One mode: its name, times and place.
+    /// One mode (a scheduled policy, on screen): its name, times and place.
     static func modeEditor(isNew: Bool) -> ScreenHelp {
         ScreenHelp(
-            isNew ? "New mode" : "Mode",
-            summary: "A mode's name, when it's scheduled, where it applies and its policy.",
+            isNew ? "New scheduled policy" : "Scheduled policy",
+            summary: "A scheduled policy's name, when it's scheduled, where it applies and its policy.",
             [
                 topic(
                     "What you can do",
@@ -367,8 +369,8 @@ extension ScreenHelp {
                 topic(
                     "Good to know",
                     "**Done** adds this to your edits. Tap **Save** on the Schedule screen to keep it.",
-                    "With no times, a mode is never in effect.",
-                    "Kids' phones don't use a mode's policy yet: nothing is blocked because of one."
+                    "With no times, it's never in effect.",
+                    "Kids' phones don't use its policy yet: nothing is blocked because of one."
                 ),
             ]
         )
@@ -376,13 +378,13 @@ extension ScreenHelp {
 
     static let modeTime = ScreenHelp(
         "Time",
-        summary: "When a mode is scheduled: its days, and when it starts and ends.",
+        summary: "When a scheduled policy is scheduled: its days, and when it starts and ends.",
         [
             topic(
                 "What you can do",
                 "Choose **From** and **Until**. A time can run past midnight; it belongs to the day it starts.",
                 "Under **Days**, turn on the days it's for. With none on, it's every day.",
-                "**Done** goes back to the mode."
+                "**Done** goes back to the scheduled policy."
             ),
         ]
     )

@@ -272,9 +272,9 @@ public enum PolicyEdit: Sendable, Hashable {
             return ("Changed \(list)", (added.isEmpty ? [] : ["Added \(added.joined(separator: ", "))"])
                 + (removed.isEmpty ? [] : ["Removed \(removed.joined(separator: ", "))"]))
         case let .modeAdded(mode):
-            return ("Added mode \u{201C}\(mode.name)\u{201D}", Self.modeDetails(mode, calendar: calendar, name: name))
+            return ("Added scheduled policy \u{201C}\(mode.name)\u{201D}", Self.modeDetails(mode, calendar: calendar, name: name))
         case let .modeRemoved(mode):
-            return ("Removed mode \u{201C}\(mode.name)\u{201D}", [mode.timesText(calendar: calendar)])
+            return ("Removed scheduled policy \u{201C}\(mode.name)\u{201D}", [mode.timesText(calendar: calendar)])
         case let .modeChanged(old, new):
             var details: [String] = []
             if old.name != new.name { details.append("Renamed from \u{201C}\(old.name)\u{201D}") }
@@ -288,9 +288,9 @@ public enum PolicyEdit: Sendable, Hashable {
             if old.policy != new.policy {
                 details.append("Policy: \(old.policy.map(name) ?? "none") → \(new.policy.map(name) ?? "none")")
             }
-            return ("Changed mode \u{201C}\(new.name)\u{201D}", details)
+            return ("Changed scheduled policy \u{201C}\(new.name)\u{201D}", details)
         case let .modesReordered(names):
-            return ("Reordered modes", [names.joined(separator: ", ")])
+            return ("Reordered scheduled policies", [names.joined(separator: ", ")])
         case let .defaultPolicy(from, to):
             return ("Changed the default policy", ["\(from.map(name) ?? "None") → \(to.map(name) ?? "none")"])
         }

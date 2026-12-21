@@ -855,7 +855,9 @@ Rulesets (Weekday, Weekend, Travel: Downtime, limits, warnings, breaks and Block
 each day) were replaced by a schedule of modes. A kid has one schedule (`Policy.schedule`, `Schedule`), with modes
 like Swimming (Tue–Fri 15:30–16:45, at the Rec Center) or Skiing (Fri 12–15 and Sat Sun 9–15, within 2 miles of the
 resort). Each mode can use one of the family's policies ("Family policies"), and so can **Default**, the rest of the
-time; policies **aren't enforced yet**: for now modes say which one a kid is in, and which policy that would be.
+time; policies **aren't enforced yet**: for now modes say which one a kid is in, and which policy that would be. On
+screen, modes are called **scheduled policies** ("Add scheduled policy"), and the time outside them all is
+**Default**; the code and synced records keep the names `ScheduleMode` and `Policy.schedule`.
 - **Model (`ThymeCore/Schedule`):** a `ScheduleMode` has a name, `times` (`ModeTime`: start and end minute, past
   midnight when the end is earlier, on weekdays of the day it starts; none means every day, as for Downtime) and an
   optional `ModeGeofence`: a family place (§19), and either inside its own fence (`miles` nil) or within `miles` of its
