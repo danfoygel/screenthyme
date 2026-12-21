@@ -93,10 +93,10 @@ struct SampleDataTests {
     }
 
     @Test func policyChangesShowEditsIncludingARulesetOnly() {
-        let changes = SampleData.policyChanges(kid: kid, now: now, calendar: utc)
+        let changes = SampleData.policyChanges(kid: kid, now: now)
         #expect(changes.count == 4)
-        #expect(changes.allSatisfy { $0.kidID == kid.id && $0.at < dayStart })
-        #expect(changes.map(\.at) == changes.map(\.at).sorted())
+        #expect(changes.allSatisfy { $0.kidID == kid.id && $0.at < now })
+        #expect(changes.map(\.at) == changes.map(\.at).sorted() && Set(changes.map(\.at)).count == changes.count)
         #expect(changes.allSatisfy { !$0.edits.isEmpty })
         #expect(changes[0].before == nil)
         // The ruleset save changed nothing in the policy itself, only its Weekend ruleset.
@@ -108,7 +108,7 @@ struct SampleDataTests {
             return
         }
         #expect(name == "Weekend" && from.enabled && !to.enabled)
-        let again = SampleData.policyChanges(kid: kid, now: now.addingTimeInterval(3600), calendar: utc)
+        let again = SampleData.policyChanges(kid: kid, now: now.addingTimeInterval(3600))
         #expect(again.map(\.id) == changes.map(\.id))
     }
 }

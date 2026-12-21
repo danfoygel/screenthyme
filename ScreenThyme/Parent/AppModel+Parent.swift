@@ -423,7 +423,7 @@ extension AppModel {
     /// for a test kid's screens the replayed day leaves empty (`SampleData`). `-addTestGrants <kid name>`: requests for
     /// more time and every kind of answer, today, on the kid's first limit (or a new "Games" limit);
     /// `-addTestCategories <kid name>`: Apple's category items for the kid's apps, with their custom categories;
-    /// `-addTestPolicyChanges <kid name>`: change history, one entry changing only a ruleset. Any of them together.
+    /// `-addTestPolicyChanges <kid name>`: change history, the newest saves, one changing only a ruleset. Any of them together.
     /// Simulator builds only, and only for a test kid: the records go into this phone's mirror and nowhere else. A
     /// real phone's mirror would keep them, and later send a test kid's phone the made-up approvals nearby, or save the
     /// sample policy to iCloud with the next edit, so device builds leave this out. Stable ids, so a second launch
