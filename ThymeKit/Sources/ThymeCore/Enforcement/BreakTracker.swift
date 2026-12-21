@@ -49,6 +49,12 @@ public struct BreakTracker: Codable, Sendable, Hashable {
 
     public init() {}
 
+    /// The longest break `rule` gives: its window less its budget (15 minutes at 75% of an hour). Only Apple's numbers
+    /// coming late, more seconds than the clock's, could make the window's arithmetic ask for more.
+    public static func longest(_ rule: Utilization) -> TimeInterval {
+        Double(rule.windowMinutes) * 60 - rule.budgetSeconds
+    }
+
     /// Files written before a field existed (or by the stretch tracker this replaced) still load.
     public init(from decoder: Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
@@ -143,10 +149,11 @@ public struct BreakTracker: Codable, Sendable, Hashable {
     }
 
     /// Starts a break when the window holds the rule's budget, to its end or `ruleEnds`, whichever comes first; none
-    /// shorter than `shortest`.
+    /// shorter than `shortest`, and none longer than the rule's rest (`longest`).
     private mutating func startBreakIfDue(at now: Date, ruleEnds: Date?) {
         guard let rule, !isOnBreak(at: now) else { return }
-        let end = min(breakEnd(at: now, rule: rule), ruleEnds ?? .distantFuture)
+        let end = min(breakEnd(at: now, rule: rule), ruleEnds ?? .distantFuture,
+                      now.addingTimeInterval(Self.longest(rule)))
         guard end.timeIntervalSince(now) >= Self.shortest else { return }
         breakStart = now
         breakUntil = end

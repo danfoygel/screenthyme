@@ -168,6 +168,24 @@ struct BreakTests {
         #expect(state.breaks.uses.isEmpty)
     }
 
+    @Test func noBreakIsLongerThanTheRulesRest() {
+        // 40 minutes reported at once at a wake a minute after the last, at 50% of 30 minutes: the window's
+        // arithmetic would ask for 30 minutes of break, but the rule's rest is 15.
+        let half = Utilization(percent: 50, windowMinutes: 30)
+        var state = EnforcementDayState(day: testDay)
+        EnforcementPlanner.trackBreaks(policy: policy, utilization: half, items: items, usage: [:], state: &state,
+                                       now: at(12, 0))
+        #expect(EnforcementPlanner.trackBreaks(policy: policy, utilization: half, items: items,
+                                               usage: [instagram.id: 40 * 60], state: &state, now: at(12, 1)))
+        #expect(state.breaks.breakUntil == at(12, 16))
+        // 5% of 4 hours, used without a rest: 12 minutes, then 3 h 48 min, its rest exactly; no schedule to cut it.
+        let five = Utilization(percent: 5, windowMinutes: 240)
+        let (long, breaks) = use([(0, 12)], rule: five)
+        #expect(breaks == [at(12, 12)])
+        #expect(long.breaks.breakUntil == at(16, 0))
+        #expect(BreakTracker.longest(five) == 228 * 60)
+    }
+
     @Test func lateNumbersSpreadOverTheGap() {
         // Ten minutes of use reported at a wake two minutes after the last: all ten count, between the two wakes.
         let (state, _) = use([(0, 1)])

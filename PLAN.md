@@ -811,7 +811,8 @@ nor a parent's phone once the policy has arrived.
   count starts again from 0), so an hour from 23:30 to 00:30 is one hour.
 - **Starting and ending:** at a wake, if the window holds its budget (to half a second), the break lasts until the
   window, sliding on with no more use, starts to let go of use while holding no more than the budget (`breakEnd`). A
-  break shorter than a minute isn't started: while use goes on as older use leaves the window, it stays at its budget
+  break is never longer than the rule's rest (window less budget, `BreakTracker.longest`: only Apple's numbers coming
+  late could ask for more), and one shorter than a minute isn't started: while use goes on as older use leaves the window, it stays at its budget
   and Apple's numbers move by seconds; the most a window then holds is about a minute over. A wake with no new use
   starts a break too when the window is full (after a break cut short, or when a stricter rule came).
 - **A break ends with its rule:** nothing wakes the extension when a mode ends, and during a break there's no use to,
