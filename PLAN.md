@@ -809,8 +809,11 @@ A parent can make the kid take breaks (`Policy.breaks`, a `BreakRule`; the Scree
   Uncounted and Blocked (and what temporary changes change back to) then names its custom category. The parents' own
   groups keep Apple's categories (groups don't nest); those stand for the custom ones anyway.
 - Settings › Categories, the family's one Categories screen (a kid's Screen Time screen has none: categories are the
-  family's), lists each with every kid's last 7 days' use added up (`FamilyCategoryList`: a browser's time on websites
-  is the sites', and the same app on two kids' phones is one row, by bundle ID or domain), opening to its apps and
+  family's), lists each with the use over the last 7, 30 or 365 days (`CategoryRange`, Week by default) of every kid
+  or one, added up (`FamilyCategoryList`: a browser's time on websites is the sites', and the same app on two kids'
+  phones is one row, by bundle ID or domain). A year is 365 day files a kid, so the totals are worked out off the main
+  thread when a filter or the data changes (`CategoryTallies`, reading the files without rewriting them,
+  `DayRecordFile.read`); the heading says the first day kept when the phone has less. Each opens to its apps and
   websites, most used first; a tap moves one to another category for every kid, saved at once. A Screen Time draft
   open meanwhile follows it (`Policy.keepingCategories`), so saving the draft doesn't undo a category edit. Moves are in the
   change history (`PolicyEdit.categoryMove`). Pickers offer the custom categories, not Apple's.

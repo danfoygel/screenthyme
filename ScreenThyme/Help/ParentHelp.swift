@@ -465,17 +465,20 @@ extension ScreenHelp {
     static let categories = ScreenHelp(
         "Categories",
         summary: "Every kid's apps and websites sorted into categories, the same for the whole family, with each "
-            + "one's use over the last 7 days. Move an app to another category to change which Downtime and limits "
-            + "cover it.",
+            + "one's use over the last week, month or year. Move an app to another category to change which "
+            + "Downtime and limits cover it.",
         [
             topic(
                 "What you see",
-                "Each category with its use over the last 7 days, all kids together, most used first. Tap one to "
-                    + "see its apps and websites.",
+                "Each category with its use over the range you pick at the top, all kids together or one kid, most "
+                    + "used first. Tap one to see its apps and websites.",
+                "**Week**, **Month** and **Year** are the last 7, 30 and 365 days, today included. When this phone "
+                    + "has less than that, the heading says the first day it has. **All kids** or one kid's name "
+                    + "picks whose use adds up; moving an app still moves it for every kid.",
                 "Categories are the family's, not one kid's: each kid's phone sorts apps and websites the same way, "
                     + "so there's one Categories screen, here in **Settings**.",
-                "A browser's time on a website counts as the website's. Apps used less than a minute in the week, "
-                    + "all kids together, are left out."
+                "A browser's time on a website counts as the website's. Apps used less than a minute in the range "
+                    + "are left out."
             ),
             topic(
                 "Moving an app",

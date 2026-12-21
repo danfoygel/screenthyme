@@ -80,6 +80,24 @@ struct DayRecordFileTests {
         #expect(try lineCount() == 50)
     }
 
+    /// Read off the thread that appends, so it never rewrites: piled-up copies and an older build's array stay.
+    @Test func readGivesWhatLoadDoesWithoutRewriting() throws {
+        let a = Record(id: UUID(), value: 1), b = Record(id: UUID(), value: 2)
+        try FileManager.default.createDirectory(at: file.base.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try JSONEncoder.thyme.encode([a]).write(to: file.arrayURL)
+        let records = (0..<50).map { Record(id: UUID(), value: $0) }
+        for _ in 0..<5 { try file.append(records) }
+        try file.append([b, Record(id: a.id, value: 10)])
+        let read = file.read()
+        #expect(read.count == 52)
+        #expect(read[a.id]?.value == 10)
+        #expect(read[b.id] == b)
+        #expect(FileManager.default.fileExists(atPath: file.arrayURL.path))
+        #expect(try lineCount() == 252)
+        #expect(file.load() == read)
+        #expect(!FileManager.default.fileExists(atPath: file.arrayURL.path))
+    }
+
     @Test func fileNamesGiveTheirDayInEitherFormat() {
         #expect(DayRecordFile<Record>.day(fromFileName: "2026-12-14.jsonl") == DayKey(string: "2026-12-14"))
         #expect(DayRecordFile<Record>.day(fromFileName: "2026-12-14.json") == DayKey(string: "2026-12-14"))

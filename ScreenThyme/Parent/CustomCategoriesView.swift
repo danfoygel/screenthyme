@@ -3,8 +3,9 @@ import SwiftUI
 import ThymeCore
 
 /// The family's custom categories (PLAN.md §15.14), in ScreenThyme › Settings › Categories: each of Apple's categories,
-/// and the family's own, with every kid's last 7 days' use added up (`FamilyCategoryList`), opening to its apps and
-/// websites, most used first. Tapping one moves it to another category for every kid (`FamilyCategoryMoves`), saved at
+/// and the family's own, with the use over the last week, month or year of every kid or one (`CategoryRange`, the
+/// filters at the top) added up (`FamilyCategoryList`), opening to its apps and websites, most used first. The use is
+/// worked out off the main thread (`CategoryTallies`) when a filter or the data changes. Tapping one moves it to another category for every kid (`FamilyCategoryMoves`), saved at
 /// once and noted in each kid's change history; moved ones are marked. Categories can be renamed and added (the
 /// family's own, removable), and apps hidden from lists come last, to show again.
 struct CustomCategoriesView: View {
@@ -15,9 +16,34 @@ struct CustomCategoriesView: View {
     @State private var nameText = ""
     /// The family's own category being removed: its key and name.
     @State private var removing: (key: String, name: String)?
+    /// The range shown: the last week when the screen opens.
+    @State private var range: CategoryRange = .week
+    /// The kid shown; nil for every kid.
+    @State private var kidFilter: UUID?
+    /// The use last worked out, and for which filters and data.
+    @State private var loaded: Loaded?
+
+    private struct Loaded {
+        var key: TallyKey
+        var tallies: [UUID: FamilyCategoryList.KidTally]
+        var keptSince: DayKey?
+    }
+
+    /// What the use is worked out for: a change to any of it works it out again.
+    private struct TallyKey: Hashable {
+        var range: CategoryRange
+        var kid: UUID?
+        var today: DayKey
+        var revision: Int
+    }
 
     var body: some View {
-        let uses = model.data.categoryUses()
+        let kid = kidFilter.flatMap { model.data.kids[$0] }
+        let key = TallyKey(range: range, kid: kid?.id, today: DayKey(Date()), revision: model.data.revision)
+        // Numbers worked out for other filters aren't shown: until this range and kid's are, the list waits. A newer
+        // sync's are worked out while the last ones stay.
+        let current = loaded.flatMap { $0.key.range == key.range && $0.key.kid == key.kid ? $0 : nil }
+        let uses = model.data.categoryUses(kid: kid?.id, tallies: current?.tallies ?? [:])
         let rows = FamilyCategoryList.build(uses, family: model.data.categoryFamily, hidden: model.data.appNames)
         let targets = rows.filter(\.isSetUp).sorted {
             ($0.name ?? "").localizedCaseInsensitiveCompare($1.name ?? "") == .orderedAscending
@@ -28,52 +54,61 @@ struct CustomCategoriesView: View {
             if targets.isEmpty {
                 Section { Text("No categories yet: they come from the kids' use.").foregroundStyle(.secondary) }
             } else {
-                Section {
-                    ForEach(rows) { row in
-                        DisclosureGroup(isExpanded: isExpanded(row.id)) {
-                            if row.members.isEmpty {
-                                Text("Nothing used in the last 7 days.").foregroundStyle(.secondary)
-                            }
-                            ForEach(row.members) { member in
-                                memberRow(member, in: row, targets: targets)
-                            }
-                            if row.isSetUp, let key = row.key {
-                                Button("Rename\u{2026}", systemImage: "pencil") {
-                                    nameText = row.name ?? key
-                                    naming = key
+                filters
+                if current == nil {
+                    Section {
+                        ProgressView("Adding up the last \(range.dayCount) days\u{2026}")
+                            .frame(maxWidth: .infinity)
+                    }
+                } else {
+                    Section {
+                        ForEach(rows) { row in
+                            DisclosureGroup(isExpanded: isExpanded(row.id)) {
+                                if row.members.isEmpty {
+                                    Text("Nothing used \(current?.keptSince.map { "since \(Self.date($0))" } ?? "in the last \(range.dayCount) days").")
+                                        .foregroundStyle(.secondary)
                                 }
-                                if row.isOwn {
-                                    Button("Remove category\u{2026}", systemImage: "trash", role: .destructive) {
-                                        removing = (key, row.name ?? key)
+                                ForEach(row.members) { member in
+                                    memberRow(member, in: row, targets: targets)
+                                }
+                                if row.isSetUp, let key = row.key {
+                                    Button("Rename\u{2026}", systemImage: "pencil") {
+                                        nameText = row.name ?? key
+                                        naming = key
                                     }
-                                }
-                            }
-                        } label: {
-                            VStack(spacing: 6) {
-                                LabeledContent {
-                                    Text(Format.minutes(Int((row.seconds / 60).rounded()))).monospacedDigit()
-                                } label: {
-                                    if row.isSetUp, let key = row.key {
-                                        Label(row.name ?? key, systemImage: "square.grid.2x2.fill")
-                                        if row.isOwn {
-                                            Text("Your category").font(.caption)
-                                        } else if key != row.name {
-                                            Text("Apple's \(key)").font(.caption)
+                                    if row.isOwn {
+                                        Button("Remove category\u{2026}", systemImage: "trash", role: .destructive) {
+                                            removing = (key, row.name ?? key)
                                         }
-                                    } else {
-                                        Text(row.name ?? "No category").foregroundStyle(.secondary)
                                     }
                                 }
-                                ProgressView(value: min(row.seconds / max(most, 1), 1))
+                            } label: {
+                                VStack(spacing: 6) {
+                                    LabeledContent {
+                                        Text(Format.minutes(Int((row.seconds / 60).rounded()))).monospacedDigit()
+                                    } label: {
+                                        if row.isSetUp, let key = row.key {
+                                            Label(row.name ?? key, systemImage: "square.grid.2x2.fill")
+                                            if row.isOwn {
+                                                Text("Your category").font(.caption)
+                                            } else if key != row.name {
+                                                Text("Apple's \(key)").font(.caption)
+                                            }
+                                        } else {
+                                            Text(row.name ?? "No category").foregroundStyle(.secondary)
+                                        }
+                                    }
+                                    ProgressView(value: min(row.seconds / max(most, 1), 1))
+                                }
                             }
                         }
+                    } header: {
+                        Text(header(kid: kid, keptSince: current?.keptSince))
+                    } footer: {
+                        Text("For the whole family: each kid's phone sorts apps and websites the same way. Tap one to move it to another category, for every kid; Downtime, limits, Always Allowed and Blocked then treat it as that category's, and the move is in each kid's change history. \(Image(systemName: "arrow.uturn.right")) marks one moved. A browser's time on a website is the website's.")
                     }
-                } header: {
-                    Text("Last 7 days, every kid")
-                } footer: {
-                    Text("For the whole family: each kid's phone sorts apps and websites the same way. Tap one to move it to another category; Downtime, limits, Always Allowed and Blocked then treat it as that category's, and the move is in each kid's change history. \(Image(systemName: "arrow.uturn.right")) marks one moved. A browser's time on a website is the website's.")
                 }
-                hiddenSection(uses: uses)
+                hiddenSection(uses: model.data.categoryUses())
             }
         }
         .disabled(model.editsBlocked)
@@ -115,7 +150,39 @@ struct CustomCategoriesView: View {
             // What a kid's Categories screen set up for that kid when it opened, for every kid.
             for kid in model.data.sortedKids { await model.setUpCustomCategories(for: kid) }
         }
+        .task(id: key) {
+            let inputs = model.data.categoryTallyInputs(kid: key.kid, range: key.range, today: key.today)
+            guard let tallies = await CategoryTallies.load(inputs) else { return }
+            loaded = Loaded(key: key, tallies: tallies, keptSince: inputs.keptSince)
+        }
         .refreshable { await model.refresh() }
+    }
+
+    /// The range and kid to show.
+    private var filters: some View {
+        Section {
+            Picker("Range", selection: $range) {
+                ForEach(CategoryRange.allCases) { Text($0.title).tag($0) }
+            }
+            .pickerStyle(.segmented)
+            .labelsHidden()
+            if model.data.sortedKids.count > 1 {
+                Picker("Kid", selection: $kidFilter) {
+                    Text("All kids").tag(UUID?.none)
+                    ForEach(model.data.sortedKids) { Text($0.displayName).tag(UUID?.some($0.id)) }
+                }
+            }
+        }
+    }
+
+    /// "Last 30 days, every kid", or from the first day this phone has use for when that's later than the range's.
+    private func header(kid: Kid?, keptSince: DayKey?) -> String {
+        let period = keptSince.map { "Since \(Self.date($0)) (all this phone has)" } ?? "Last \(range.dayCount) days"
+        return period + ", " + (kid?.displayName ?? "every kid")
+    }
+
+    private static func date(_ day: DayKey) -> String {
+        day.start().formatted(date: .abbreviated, time: .omitted)
     }
 
     private func memberRow(_ member: FamilyCategoryList.Member, in row: FamilyCategoryList.Row,

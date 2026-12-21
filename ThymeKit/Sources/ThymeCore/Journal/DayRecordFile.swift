@@ -27,22 +27,34 @@ public struct DayRecordFile<Value: Codable & Sendable & Identifiable>: Sendable 
 
     /// The day's records, the last copy of each.
     public func load() -> [UUID: Value] {
-        var values: [UUID: Value] = [:]
-        let array = (try? Data(contentsOf: arrayURL)).flatMap { try? JSONDecoder.thyme.decode([Value].self, from: $0) }
-        for value in array ?? [] { values[value.id] = value }
-        // Lines are newer than the array they replaced.
-        let lines = JSONLinesFile<Value>(url: linesURL).readAll()
-        for value in lines { values[value.id] = value }
+        let (values, array, lines) = contents()
         if let array {
             // The array goes only once every record in it reads back from the lines.
             if rewrite(values) {
                 let readBack = Set(JSONLinesFile<Value>(url: linesURL).readAll().map(\.id))
                 if array.allSatisfy({ readBack.contains($0.id) }) { try? FileManager.default.removeItem(at: arrayURL) }
             }
-        } else if lines.count > max(2 * values.count, values.count + Self.slack) {
+        } else if lines > max(2 * values.count, values.count + Self.slack) {
             rewrite(values)
         }
         return values
+    }
+
+    /// The day's records, the last copy of each, as `load` gives them but never rewriting the file: for reading off
+    /// the thread that appends to it (the family Categories screen's year), where a rewrite could drop an append.
+    public func read() -> [UUID: Value] {
+        contents().values
+    }
+
+    /// The records, the older build's array if there is one, and how many lines there are.
+    private func contents() -> (values: [UUID: Value], array: [Value]?, lines: Int) {
+        var values: [UUID: Value] = [:]
+        let array = (try? Data(contentsOf: arrayURL)).flatMap { try? JSONDecoder.thyme.decode([Value].self, from: $0) }
+        for value in array ?? [] { values[value.id] = value }
+        // Lines are newer than the array they replaced.
+        let lines = JSONLinesFile<Value>(url: linesURL).readAll()
+        for value in lines { values[value.id] = value }
+        return (values, array, lines.count)
     }
 
     /// Replaces the lines with one copy of each record. False when it couldn't.
