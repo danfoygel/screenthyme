@@ -310,12 +310,25 @@ final class ScreenTour: XCTestCase {
         choose("New policy", from: "Policy")
         snap("p-mode")
         tap("Done")
+        // A second one, so the list has two to put in order (Reorder shows from two).
+        tap("Add scheduled policy")
+        let secondName = app.textFields.firstMatch
+        if appear(secondName) {
+            secondName.tap()
+            appear(app.keyboards.firstMatch, 15)
+            secondName.typeText("Weekends")
+        }
+        tap("Add a time")
+        back()
+        tap("Done")
         // The same policy for Default, outside every mode, so the policy's Used by lists both.
         choose("New policy", from: "Policy")
         snap("p-schedule")
         tap("Save")
         tap("Save")
         wait(5) { !app.navigationBars.buttons["Revert"].exists }
+        // Nothing unsaved and two scheduled policies: Reorder, then Done while moving them.
+        if tap("Reorder") { snap("p-scheduleReorder"); tap("Done") }
     }
 
     /// One screen, to look at a change without the whole tour (Tools/ScreenMap/shot.sh): `SCREEN_TOUR_PATH` holds the
