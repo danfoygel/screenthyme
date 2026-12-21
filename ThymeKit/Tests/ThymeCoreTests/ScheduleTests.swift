@@ -171,30 +171,59 @@ struct ScheduleTests {
         #expect(try JSONDecoder().decode(Policy.self, from: JSONEncoder().encode(saved)) == saved)
     }
 
-    /// Rulesets (Weekday, Weekend, Travel) were replaced by schedules: a policy saved with them has the first one's
-    /// rules, every day, and what any of them blocked.
-    @Test func aPolicySavedWithRulesetsHasTheFirstOnesRules() throws {
+    /// Rulesets (Weekday, Weekend, Travel) were replaced by schedules: a policy saved with them has the rules of the
+    /// one in effect on most days, wherever it was in the list, every day, and what any of them blocked. A ruleset
+    /// chosen for some days ends.
+    @Test func aPolicySavedWithRulesetsHasTheWeekdayOnesRules() throws {
         let weekdayBedtime = DowntimeWindow(name: "Bedtime", startMinute: 21 * 60, endMinute: 7 * 60)
         let weekendBedtime = DowntimeWindow(name: "Bedtime", startMinute: 23 * 60, endMinute: 9 * 60)
+        let travelBedtime = DowntimeWindow(name: "Bedtime", startMinute: 22 * 60, endMinute: 8 * 60)
         let limit = AppLimit(name: "Games", items: [UUID()], minutes: 60)
-        let (roblox, tiktok) = (UUID(), UUID())
-        func set(_ name: String, _ window: DowntimeWindow, limits: [AppLimit], blocked: [UUID]) throws -> Any {
-            struct Set: Encodable { var id = UUID(), name: String, weekdays: [Int] = [], downtime: [DowntimeWindow],
+        let (roblox, tiktok, chess) = (UUID(), UUID(), UUID())
+        let travelID = UUID()
+        func set(_ name: String, _ weekdays: [Int], _ window: DowntimeWindow, limits: [AppLimit] = [],
+                 blocked: [UUID], id: UUID = UUID()) throws -> Any {
+            struct Set: Encodable { var id: UUID, name: String, weekdays: [Int], downtime: [DowntimeWindow],
                                     limits: [AppLimit], blocked: [UUID] }
-            return try JSONSerialization.jsonObject(
-                with: JSONEncoder().encode(Set(name: name, downtime: [window], limits: limits, blocked: blocked)))
+            return try JSONSerialization.jsonObject(with: JSONEncoder().encode(
+                Set(id: id, name: name, weekdays: weekdays, downtime: [window], limits: limits, blocked: blocked)))
         }
-        // The policy's own fields held the ruleset in effect at its last save: Weekend's.
+        // The policy's own fields held the ruleset in effect at its last save: Travel, chosen for some days.
         var json = try #require(JSONSerialization.jsonObject(
-            with: JSONEncoder().encode(Policy(kidID: testKid.id, downtime: [weekendBedtime]))) as? [String: Any])
-        json["ruleSets"] = [try set("Weekday", weekdayBedtime, limits: [limit], blocked: [roblox]),
-                            try set("Weekend", weekendBedtime, limits: [], blocked: [tiktok])]
+            with: JSONEncoder().encode(Policy(kidID: testKid.id, downtime: [travelBedtime]))) as? [String: Any])
+        json["ruleSets"] = [try set("Travel", [], travelBedtime, blocked: [chess], id: travelID),
+                            try set("Weekend", [1, 7], weekendBedtime, blocked: [tiktok]),
+                            try set("Weekday", [2, 3, 4, 5, 6], weekdayBedtime, limits: [limit], blocked: [roblox])]
+        json["ruleSetChoice"] = ["ruleSetID": travelID.uuidString, "by": "A parent"]
         let policy = try JSONDecoder().decode(Policy.self, from: JSONSerialization.data(withJSONObject: json))
         #expect(policy.downtime == [weekdayBedtime])
         #expect(policy.limits == [limit])
-        #expect(policy.blocked == [roblox, tiktok])
-        // Saved again, the rulesets are gone.
+        #expect(policy.blocked == [roblox, tiktok, chess])
+        // Saved again, the rulesets and the choice are gone.
         let again = try #require(JSONSerialization.jsonObject(with: JSONEncoder().encode(policy)) as? [String: Any])
         #expect(again["ruleSets"] == nil)
+        #expect(again["ruleSetChoice"] == nil)
+    }
+
+    /// With no days anywhere (rulesets only ever chosen), the first ruleset's rules are the policy's.
+    @Test func rulesetsWithoutDaysGiveTheFirstOnesRules() throws {
+        let first = DowntimeWindow(name: "Bedtime", startMinute: 21 * 60, endMinute: 7 * 60)
+        let second = DowntimeWindow(name: "Bedtime", startMinute: 23 * 60, endMinute: 9 * 60)
+        var json = try #require(JSONSerialization.jsonObject(
+            with: JSONEncoder().encode(Policy(kidID: testKid.id))) as? [String: Any])
+        json["ruleSets"] = try [first, second].map {
+            try JSONSerialization.jsonObject(with: JSONEncoder().encode(["downtime": [$0]]))
+        }
+        let policy = try JSONDecoder().decode(Policy.self, from: JSONSerialization.data(withJSONObject: json))
+        #expect(policy.downtime == [first])
+    }
+
+    /// Duplicate ids in an order to replay don't crash a merge: each mode is kept once.
+    @Test func replayingAnOrderWithARepeatedIDKeepsEveryMode() {
+        let (a, b, c) = (ScheduleMode(name: "A"), ScheduleMode(name: "B"), ScheduleMode(name: "C"))
+        let old = Policy(kidID: testKid.id, schedule: Schedule(modes: [a, b, c]))
+        let new = Policy(kidID: testKid.id, schedule: Schedule(modes: [c, b, a, c]))
+        let merged = old.replaying(from: old, to: new, onlyWhereUnchanged: false)
+        #expect(Set(merged.schedule.modes.map(\.id)) == [a.id, b.id, c.id])
     }
 }

@@ -231,7 +231,7 @@ xcrun devicectl device process launch --device <udid> --terminate-existing com.d
 - **Schedules** (PLAN.md "Schedule and modes"): a kid's modes (Swimming, Skiing) live in `Policy.schedule`, each with
   times and an optional geofence around a family place; the top one scheduled where the phone is (`Schedule.now`,
   `KnownLocation.latest` from place events) is in effect, else Normal. They have no rules yet. Rulesets are gone: a
-  policy saved with them loads with the first one's rules.
+  policy saved with them loads with the rules of the one in effect on most days.
 - Token `Label`s don't render inside menus (menu-style `Picker`); use lists.
 - Quick simulator taps don't flip SwiftUI `Toggle`s; use a ~0.2 s press.
 - `DeviceActivityEvent` with no tokens means all activity (the wake alarm).

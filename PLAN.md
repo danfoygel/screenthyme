@@ -871,10 +871,11 @@ resort). Modes have **no rules yet**: for now they say which one a kid is in. Ru
   › the kid › Schedule (`ScheduleView`) shows the mode now and the modes in order (Edit to reorder, swipe to delete),
   each in a sheet (`ModeEditor`: name, times, where; a time pushes `ModeTimeEditor`). The kid's own phone shows its
   mode at the top of Screen Time.
-- **Old policies:** a policy saved with rulesets loads with the first ruleset's rules (Weekday by default, which kept
-  the rules' own ids) as its own, every day, and with what any ruleset blocked added to Blocked, so nothing blocked
-  before is let through; the next save drops the rulesets. Change history entries about rulesets
-  (switches, a ruleset's own edits) no longer show: old saves read as their first ruleset.
+- **Old policies:** a policy saved with rulesets loads with the rules of the one in effect on most weekdays (Weekday,
+  which kept the rules' own ids, wherever a parent moved it; the first on a tie) as its own, every day, and with what
+  any ruleset blocked added to Blocked, so nothing blocked before is let through. A ruleset chosen for some days ends.
+  The next save drops the rulesets. Change history entries about rulesets (switches, a ruleset's own edits) no longer
+  show: old saves read as that ruleset.
 
 #### The family's lists
 

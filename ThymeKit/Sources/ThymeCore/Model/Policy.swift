@@ -74,13 +74,14 @@ public struct Policy: Codable, Sendable, Hashable {
         limitWarningPercents = try container.decodeIfPresent([Int].self, forKey: .limitWarningPercents) ?? []
         inAppSites = try container.decodeIfPresent([InAppSite].self, forKey: .inAppSites) ?? []
         schedule = try container.decodeIfPresent(Schedule.self, forKey: .schedule) ?? Schedule()
-        // Saved with rulesets (Weekday, Weekend, Travel), which schedules replaced: the first ruleset's rules, which kept
-        // the rules' own ids (Weekday's, unless a parent reordered them), are the policy's, every day. Blocked is what
-        // any of them blocked, as when Blocked became the kid's in every ruleset, so nothing blocked before is let
-        // through.
+        // Saved with rulesets (Weekday, Weekend, Travel), which schedules replaced: the rules of the one in effect on
+        // most days (Weekday, which kept the rules' own ids, wherever a parent moved it; the first on a tie) are the
+        // policy's, every day. A ruleset chosen for some days (`ruleSetChoice`) ends. Blocked is what any of them
+        // blocked, as when Blocked became the kid's in every ruleset, so nothing blocked before is let through.
         let legacy = try decoder.container(keyedBy: LegacyKeys.self)
         let sets = try legacy.decodeIfPresent([LegacyRuleSet].self, forKey: .ruleSets) ?? []
-        if let first = sets.first {
+        let most = sets.map { $0.weekdays?.count ?? 0 }.max() ?? 0
+        if let first = sets.first(where: { ($0.weekdays?.count ?? 0) == most }) {
             downtime = first.downtime ?? []
             limits = first.limits ?? []
             blocked = sets.reduce(blocked) { $0.union($1.blocked ?? []) }
@@ -94,6 +95,7 @@ public struct Policy: Codable, Sendable, Hashable {
 
     /// A ruleset's rules, as policies saved before schedules held them.
     private struct LegacyRuleSet: Decodable {
+        var weekdays: Set<Int>?
         var downtime: [DowntimeWindow]?
         var limits: [AppLimit]?
         var blocked: Set<UUID>?

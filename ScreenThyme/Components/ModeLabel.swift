@@ -43,7 +43,13 @@ struct KidModeRow: View {
         Group {
             if let now { ModeLabel(now: now, placeName: Self.placeName) }
         }
-        .task(id: schedule) { now = compute() }
+        // Again each minute while shown, so a mode starting or ending with the app open shows.
+        .task(id: schedule) {
+            while !Task.isCancelled {
+                now = compute()
+                try? await Task.sleep(for: .seconds(60))
+            }
+        }
     }
 
     private func compute() -> ModeNow? {

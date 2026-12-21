@@ -103,10 +103,10 @@ extension Policy {
         let kept = Set(oldIDs).intersection(newIDs)
         if oldIDs.filter(kept.contains) != newIDs.filter(kept.contains),
            !only || schedule.modes.map(\.id).filter(kept.contains) == oldIDs.filter(kept.contains) {
-            let rank = Dictionary(uniqueKeysWithValues: newIDs.enumerated().map { ($1, $0) })
-            var ranked = policy.schedule.modes.filter { rank[$0.id] != nil }.sorted { rank[$0.id]! < rank[$1.id]! }
+            let rank = Dictionary(newIDs.enumerated().map { ($1, $0) }, uniquingKeysWith: { first, _ in first })
+            var ranked = policy.schedule.modes.filter { rank[$0.id] != nil }.sorted { rank[$0.id]! < rank[$1.id]! }[...]
             // Modes `new` doesn't have keep their places; the ranked ones fill the others, in `new`'s order.
-            policy.schedule.modes = policy.schedule.modes.map { rank[$0.id] == nil ? $0 : ranked.removeFirst() }
+            policy.schedule.modes = policy.schedule.modes.map { rank[$0.id] == nil ? $0 : ranked.popFirst() ?? $0 }
         }
         return policy
     }
