@@ -75,7 +75,7 @@ public enum SampleData {
         let declined = TimeGrant(request: declinedRequest, approved: false, minutes: nil, at: ago(90), by: dad)
 
         let passedRequest = request("passed", minecraft(kid.id), minutes: 15, at: ago(121))
-        let passed = TimeGrant(request: passedRequest, approved: true, minutes: 15, at: ago(4), by: mom)
+        let passed = TimeGrant(request: passedRequest, approved: true, minutes: 15, at: ago(120), by: mom)
 
         return MoreTime(policy: policy,
                         requests: [waiting, runningRequest, selfRequest, changedRequest, endedRequest, declinedRequest,
