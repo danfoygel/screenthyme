@@ -109,7 +109,6 @@ struct FamilyPolicyView: View {
 
     @ViewBuilder
     private func content(_ policy: FamilyPolicy, policies: FamilyPolicies) -> some View {
-        let family = model.data.categoryFamily
         Section {
             TextField("Name", text: $nameText)
                 .onSubmit(saveName)
@@ -123,6 +122,46 @@ struct FamilyPolicyView: View {
                 Text("Another policy has this name.").foregroundStyle(.orange)
             }
         }
+        PolicyCategoriesSection(id: id, policy: policy)
+        let users = model.modes(using: id)
+        Section {
+            if users.isEmpty {
+                Text("No kid's mode uses this policy.").foregroundStyle(.secondary)
+            }
+            ForEach(users, id: \.mode.id) { use in
+                NavigationLink { ScheduleView(kid: use.kid) } label: {
+                    LabeledContent(use.mode.name, value: use.kid.displayName)
+                }
+            }
+        } header: {
+            Text("Used by")
+        } footer: {
+            Text("Modes choose their policy in Settings › Kids › the kid › Schedule.")
+        }
+        Section {
+            Button("Delete policy", role: .destructive) { confirmingDelete = true }
+                .disabled(model.editsBlocked)
+        }
+    }
+
+    /// Saves the name typed, when it's a new one that's not blank or another policy's.
+    private func saveName() {
+        let policies = model.data.familyPolicies
+        guard let policy = policies.all[id], !policy.isDeleted, !policies.isTaken(nameText, except: id),
+              FamilyPolicy.cleaned(nameText) != policy.name, let renamed = policy.renamed(nameText) else { return }
+        Task { await model.save(familyPolicy: renamed) }
+    }
+}
+
+/// A policy's Categories section: each category's setting, with its most used apps and websites under it. A view of
+/// its own, so typing the policy's name doesn't recount the family's week (`FamilyData.categoryExamples`).
+private struct PolicyCategoriesSection: View {
+    @Environment(AppModel.self) private var model
+    let id: UUID
+    let policy: FamilyPolicy
+
+    var body: some View {
+        let family = model.data.categoryFamily
         let examples = model.data.categoryExamples()
         Section {
             ForEach(FamilyPolicies.categories(family: family), id: \.self) { key in
@@ -157,33 +196,6 @@ struct FamilyPolicyView: View {
                  + "categories and add your own in a kid's Screen Time › Categories. A category added later starts "
                  + "allowed.")
         }
-        let users = model.modes(using: id)
-        Section {
-            if users.isEmpty {
-                Text("No kid's mode uses this policy.").foregroundStyle(.secondary)
-            }
-            ForEach(users, id: \.mode.id) { use in
-                NavigationLink { ScheduleView(kid: use.kid) } label: {
-                    LabeledContent(use.mode.name, value: use.kid.displayName)
-                }
-            }
-        } header: {
-            Text("Used by")
-        } footer: {
-            Text("Modes choose their policy in Settings › Kids › the kid › Schedule.")
-        }
-        Section {
-            Button("Delete policy", role: .destructive) { confirmingDelete = true }
-                .disabled(model.editsBlocked)
-        }
-    }
-
-    /// Saves the name typed, when it's a new one that's not blank or another policy's.
-    private func saveName() {
-        let policies = model.data.familyPolicies
-        guard let policy = policies.all[id], !policy.isDeleted, !policies.isTaken(nameText, except: id),
-              FamilyPolicy.cleaned(nameText) != policy.name, let renamed = policy.renamed(nameText) else { return }
-        Task { await model.save(familyPolicy: renamed) }
     }
 }
 
