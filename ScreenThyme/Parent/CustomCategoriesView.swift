@@ -65,8 +65,11 @@ struct CustomCategoriesView: View {
                         ForEach(rows) { row in
                             DisclosureGroup(isExpanded: isExpanded(row.id)) {
                                 if row.members.isEmpty {
-                                    Text("Nothing used \(current?.keptSince.map { "since \(Self.date($0))" } ?? "in the last \(range.dayCount) days").")
-                                        .foregroundStyle(.secondary)
+                                    let span = current?.keptSince.map { "since \(Self.date($0))" }
+                                        ?? "in the last \(range.dayCount) days"
+                                    Text(row.seconds > 0
+                                         ? "Its use \(span) was in apps hidden from lists."
+                                         : "Nothing used \(span).").foregroundStyle(.secondary)
                                 }
                                 ForEach(row.members) { member in
                                     memberRow(member, in: row, targets: targets)
