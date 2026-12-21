@@ -887,8 +887,8 @@ nor a parent's phone once the policy has arrived.
   since an own category has none. Shielding goes by the moved apps' tokens, one by one, so it draws on
   `ShieldBudget`'s 50 apps and 50 websites where one of Apple's categories costs a single token. Names and own
   categories are the family's (`FamilyCategories`, read from the policies, newest wins; `Policy.withFamilyCategories`
-  at set-up), saved to every kid's policy at once; adding and renaming change no rule and don't ask for Face ID,
-  removing one (its apps go back, rules stop naming it) does. Renames and removals are in the change history
+  at set-up), saved to every kid's policy at once; adding, renaming and removing one (its apps go back, rules stop
+  naming it) ask for Face ID (§15.16). Renames and removals are in the change history
   (`PolicyEdit.categoryRenamed`, `.categoriesRemoved`). A renamed Apple category shows Apple's name under the
   parents' on the Categories screen; the block page and kids' token labels still show Apple's.
 - **Hidden.** Parents can hide an app or website from lists (`AppNames.hidden`, by kind and identifier, on its
@@ -965,19 +965,33 @@ categories by name (its item, or the custom category for it), a group of the par
 
 ### 15.16 Face ID for policy changes
 
-A kid's policy changes on a parent's phone only with the parent's face (`PolicyEditLock`, `AppModel.unlockPolicyEdits`):
-Save on the policy and Schedule screens, moving an app to a category, approving a request (more time, or always
-allowing an app) and unlocking a kid phone's parent controls (§17) ask for Face ID (Touch ID on a phone with a home
-button) first, and so does changing running more time to longer. Declining a request, ending more time early or
-making it shorter, and locking parent controls don't. Once it matches, more changes need nothing more
-until ScreenThyme leaves the foreground, which locking the phone does too; it's kept in memory only.
+The family's settings change on a parent's phone only with the parent's face (`PolicyEditLock`,
+`AppModel.unlockPolicyEdits`): a kid holding a parent's unlocked phone can't change anything. Face ID (Touch ID on a
+phone with a home button) comes first for:
+- Save on a kid's policy and Schedule screens; approving a request (more time, or always allowing an app) and
+  changing running more time to longer; unlocking a kid phone's parent controls (§17).
+- Every change to a family policy ("Family policies"): adding, renaming, its utilization, each category, deleting.
+  Renaming asks too, though it changes nothing enforced: one rule for every change is easier to trust, and it's
+  once per foreground anyway.
+- Categories (§15.14): adding, renaming, removing, moving an app or website. An app's or website's name, icon, and
+  hiding it from lists (`AppNames`, `AppIcon`): either could hide what an app is.
+- Alerts (adding, editing, deleting a rule: deleting one would stop an alert about the kid), the family's places
+  (their geofences place schedules), where bug reports go (`IssueTracker`) and inviting someone to the family (whoever
+  joins can read and change everything).
+
+What only takes away doesn't ask: declining a request, ending more time early or making it shorter, locking parent
+controls. Nor does this phone's own settings screen (the parent's name, nearby link, notifications, test mode). Once
+it matches, more changes need nothing more until ScreenThyme leaves the foreground, which locking the phone does too;
+it's kept in memory only.
 - **Not the passcode:** a kid may know a parent's passcode, so the prompt has no "Enter Password". When Face ID is
   locked out after too many tries the save is refused until the phone is unlocked with its passcode, which turns
   Face ID back on. Turning Face ID off for ScreenThyme in Settings asks nothing, so then it's refused too, until it's
   turned back on. Only a phone with no Face ID or Touch ID set up asks for its passcode, and one with no passcode asks
   nothing.
-- A refused or cancelled Save keeps the draft. Setting up what a newer build adds to a policy (custom categories,
-  §15.14) changes no rule and saves without asking. Alert rules and places don't ask.
+- A refused or cancelled change keeps the old value: Save keeps the draft, and the rule and place editors stay open;
+  a picker that saves at once (a family policy's) shows the old setting again, and a name field its old name.
+  Setting up what a newer build adds to a policy (custom categories, §15.14) changes no rule and saves without
+  asking.
 
 ### 15.17 Has it arrived? (`PolicyReceipt`)
 
@@ -1033,6 +1047,8 @@ spacing ignored (`FamilyPolicies.isTaken`).
 - **Categories not enforced yet:** parents add, rename, edit and delete them under ScreenThyme › Settings › Policies
   (`FamilyPoliciesView`), and give one to each of a kid's modes (`ScheduleMode.policy`, "Schedule and modes"), but
   no category's setting is enforced yet.
+- **Face ID:** every change (adding, renaming, utilization, a category, deleting) asks first, once per foreground,
+  as a kid's policy's Save does (§15.16); refused, nothing is saved and the screen shows the old value.
 - **Sync:** one record each, `FamilyPolicy.<id>`, belonging to no kid; phones get them with the zone's changes and
   keep the newer copy of each by `updatedAt`. Saves merge onto iCloud's copy as a kid's policy's do
   (`PolicySaves`): `FamilyPolicySaves` saves with `.ifServerRecordUnchanged`, and when another parent saved since this

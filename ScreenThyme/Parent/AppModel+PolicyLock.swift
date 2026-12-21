@@ -2,8 +2,10 @@ import Foundation
 import LocalAuthentication
 import ThymeCore
 
-/// Face ID before a parent's phone changes a kid's policy, gives more time or unlocks a kid phone's parent controls
-/// (`PolicyEditLock`, PLAN.md §15.16).
+/// Face ID before a parent's phone changes anything of the family's: a kid's policy, family policies, categories, app
+/// names, icons and hiding, alerts, places, where bug reports go, an invitation to the family; before it gives more
+/// time or unlocks a kid phone's parent controls (`PolicyEditLock`, PLAN.md §15.16). Not for this phone's own
+/// settings, nor for what only takes away: declining a request, ending or shortening a grant, locking a kid's phone.
 extension AppModel {
     /// Whether the change may go ahead now: asks for Face ID, unless it matched since ScreenThyme came to the
     /// foreground. A refusal says why in `message`; cancelling the prompt says nothing. `kidName`: whose Screen Time,

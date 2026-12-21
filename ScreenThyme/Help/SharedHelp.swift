@@ -169,6 +169,7 @@ extension ScreenHelp {
                         "**Hide from lists**, for ads, trackers and sign-in pages, leaves it out of the lists of apps on "
                             + "every phone. Its time still counts. **Show in lists** brings it back, as does Screen Time › "
                             + "Categories › Hidden.",
+                        "Changing its name or icon, and hiding it, ask for Face ID, unless it matched since you opened ScreenThyme.",
                         "**Change** and **End now**, under time you gave that's still running, make it longer or "
                             + "shorter, or end it early: what it let through is blocked again once its time is up.",
                         "**Edit Screen Time** opens the kid's Downtime, limits and lists.",

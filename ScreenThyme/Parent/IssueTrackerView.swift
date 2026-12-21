@@ -58,8 +58,11 @@ struct IssueTrackerView: View {
         }
     }
 
+    /// After Face ID (PLAN.md §15.16): the token is the family's.
     private func save() async {
-        guard let store = model.store else { return }
+        guard let store = model.store,
+              await model.unlockPolicyEdits(kidName: nil, reason: "Confirm it's you to change where bug reports go.")
+        else { return }
         saving = true
         defer { saving = false }
         let newToken = token.trimmingCharacters(in: .whitespacesAndNewlines)

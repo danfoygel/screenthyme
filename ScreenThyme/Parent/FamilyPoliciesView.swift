@@ -97,8 +97,7 @@ struct FamilyPolicyView: View {
             Button("Delete policy", role: .destructive) {
                 guard let policy = policies.all[id] else { return }
                 Task {
-                    await model.delete(familyPolicy: policy)
-                    dismiss()
+                    if await model.delete(familyPolicy: policy) { dismiss() }
                 }
             }
         } message: {
@@ -147,12 +146,15 @@ struct FamilyPolicyView: View {
         }
     }
 
-    /// Saves the name typed, when it's a new one that's not blank or another policy's.
+    /// Saves the name typed, when it's a new one that's not blank or another policy's. Without Face ID the old name
+    /// comes back.
     private func saveName() {
         let policies = model.data.familyPolicies
         guard let policy = policies.all[id], !policy.isDeleted, !policies.isTaken(nameText, except: id),
               FamilyPolicy.cleaned(nameText) != policy.name, let renamed = policy.renamed(nameText) else { return }
-        Task { await model.save(familyPolicy: renamed) }
+        Task {
+            if await !model.save(familyPolicy: renamed) { nameText = model.data.familyPolicies.all[id]?.name ?? policy.name }
+        }
     }
 }
 
