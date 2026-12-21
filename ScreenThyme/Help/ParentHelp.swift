@@ -232,6 +232,9 @@ extension ScreenHelp {
                 "Categories",
                 "Every one of Apple's categories and the family's own, by the names you gave them. Tap one's setting "
                     + "to choose **Allowed** or **Prohibited**; each change is saved at once.",
+                "Under each category are up to three of the apps and websites your kids used most in it in the last "
+                    + "7 days, all kids together, with your moves between categories. Apps hidden from lists, and "
+                    + "anything used less than a minute, aren't shown; a category nobody used shows none.",
                 "Rename categories and add your own in a kid's **Screen Time** › **Categories**. A category added "
                     + "later starts out allowed in every policy.",
                 "Kids' phones don't use policies yet: nothing is blocked because of one."

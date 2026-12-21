@@ -600,4 +600,19 @@ extension FamilyData {
         for days in 0..<WebMirror.days { mirror.add(samples(kid: kid, day: today.adding(days: -days)), items: items) }
         return mirror.mirrored(items: items, today: today, lastImport: heartbeats[kid]?.lastTokenPairing)
     }
+
+    /// Each category's most used apps and websites in the week to `today`, across every kid (`CategoryExamples`), by
+    /// category key: what the family policy screen shows under each category. Counted as a kid's Categories screen
+    /// counts (`CategoryUsage.seconds`), with each kid's moves.
+    func categoryExamples(today: DayKey = DayKey(Date())) -> [String: [CategoryExamples.Example]] {
+        let uses = kids.keys.sorted { $0.uuidString < $1.uuidString }.map { kid in
+            let items = items(for: kid)
+            let days = (0..<7).map { samples(kid: kid, day: today.adding(days: -$0)) }
+            return CategoryExamples.KidUse(
+                seconds: CategoryUsage.seconds(days: days, items: items),
+                items: CustomCategories(policy: policy(for: kid), items: items).categorizing(items),
+                mirrored: webMirrored(kid: kid, items: items, today: today))
+        }
+        return CategoryExamples.build(uses, hidden: appNames)
+    }
 }

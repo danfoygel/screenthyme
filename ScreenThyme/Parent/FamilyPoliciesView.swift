@@ -109,7 +109,6 @@ struct FamilyPolicyView: View {
 
     @ViewBuilder
     private func content(_ policy: FamilyPolicy, policies: FamilyPolicies) -> some View {
-        let family = model.data.categoryFamily
         Section {
             TextField("Name", text: $nameText)
                 .onSubmit(saveName)
@@ -123,32 +122,7 @@ struct FamilyPolicyView: View {
                 Text("Another policy has this name.").foregroundStyle(.orange)
             }
         }
-        Section {
-            ForEach(FamilyPolicies.categories(family: family), id: \.self) { key in
-                Picker(selection: Binding(
-                    get: { policy.setting(for: key) },
-                    set: { setting in
-                        guard let current = model.data.familyPolicies.all[id], current.setting(for: key) != setting else { return }
-                        Task { await model.save(familyPolicy: current.setting(key, to: setting)) }
-                    }
-                )) {
-                    ForEach(FamilyPolicy.Setting.allCases, id: \.self) { Text($0.label).tag($0) }
-                } label: {
-                    Text(family.name(of: key))
-                    if family.own.contains(key) {
-                        Text("Your category").font(.caption)
-                    } else if family.name(of: key) != key {
-                        Text("Apple's \(key)").font(.caption)
-                    }
-                }
-                .disabled(model.editsBlocked)
-            }
-        } header: {
-            Text("Categories")
-        } footer: {
-            Text("Rename categories and add your own in a kid's Screen Time › Categories. A category added later starts "
-                 + "allowed.")
-        }
+        PolicyCategoriesSection(id: id, policy: policy)
         let users = model.modes(using: id)
         Section {
             if users.isEmpty {
@@ -176,5 +150,68 @@ struct FamilyPolicyView: View {
         guard let policy = policies.all[id], !policy.isDeleted, !policies.isTaken(nameText, except: id),
               FamilyPolicy.cleaned(nameText) != policy.name, let renamed = policy.renamed(nameText) else { return }
         Task { await model.save(familyPolicy: renamed) }
+    }
+}
+
+/// A policy's Categories section: each category's setting, with its most used apps and websites under it. A view of
+/// its own, so typing the policy's name doesn't recount the family's week (`FamilyData.categoryExamples`).
+private struct PolicyCategoriesSection: View {
+    @Environment(AppModel.self) private var model
+    let id: UUID
+    let policy: FamilyPolicy
+
+    var body: some View {
+        let family = model.data.categoryFamily
+        let examples = model.data.categoryExamples()
+        Section {
+            ForEach(FamilyPolicies.categories(family: family), id: \.self) { key in
+                VStack(alignment: .leading, spacing: 6) {
+                    Picker(selection: Binding(
+                        get: { policy.setting(for: key) },
+                        set: { setting in
+                            guard let current = model.data.familyPolicies.all[id], current.setting(for: key) != setting else { return }
+                            Task { await model.save(familyPolicy: current.setting(key, to: setting)) }
+                        }
+                    )) {
+                        ForEach(FamilyPolicy.Setting.allCases, id: \.self) { Text($0.label).tag($0) }
+                    } label: {
+                        Text(family.name(of: key))
+                        if family.own.contains(key) {
+                            Text("Your category").font(.caption)
+                        } else if family.name(of: key) != key {
+                            Text("Apple's \(key)").font(.caption)
+                        }
+                    }
+                    .disabled(model.editsBlocked)
+                    // Under the picker, not in its label: token labels don't render inside menus.
+                    if let examples = examples[key] {
+                        CategoryExamplesList(examples: examples)
+                    }
+                }
+            }
+        } header: {
+            Text("Categories")
+        } footer: {
+            Text("Under each category, the apps and websites your kids used most in it in the last 7 days. Rename "
+                 + "categories and add your own in a kid's Screen Time › Categories. A category added later starts "
+                 + "allowed.")
+        }
+    }
+}
+
+/// A category's most used apps and websites (`CategoryExamples`), icon and name, one to a line.
+private struct CategoryExamplesList: View {
+    let examples: [CategoryExamples.Example]
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            ForEach(examples, id: \.item.id) { example in
+                ItemName(item: example.item, iconSlot: 22)
+                    .lineLimit(1)
+            }
+        }
+        .font(.footnote)
+        .foregroundStyle(.secondary)
+        .accessibilityElement(children: .combine)
     }
 }

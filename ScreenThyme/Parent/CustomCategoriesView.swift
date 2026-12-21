@@ -154,17 +154,8 @@ struct CustomCategoriesView: View {
     /// when unused. Websites take a browser's time on them; iOS's sheets over an app are left out.
     private func rows(custom: CustomCategories, items: [UUID: TrackedItem]) -> [Row] {
         let today = DayKey(Date())
-        let websites = Set(items.values.filter { $0.kind == .domain }.map(\.id))
-        let browsers = Set(items.values.filter { $0.kind == .app && BuiltInApps.showsWebsites($0.identifier) }.map(\.id))
-        let aliases = ItemAliases.build(items.values)
-        var seconds: [UUID: Double] = [:]
-        for offset in 0..<7 {
-            let samples = ItemAliases.apply(aliases, to: model.data.samples(kid: kid.id, day: today.adding(days: -offset)))
-            for sample in BrowserSites.attributed(samples, websites: websites, browsers: browsers)
-            where items[sample.itemID]?.isOverlay != true {
-                seconds[sample.itemID, default: 0] += sample.seconds
-            }
-        }
+        let seconds = CategoryUsage.seconds(days: (0..<7).map { model.data.samples(kid: kid.id, day: today.adding(days: -$0)) },
+                                            items: items)
         let mirrored = model.data.webMirrored(kid: kid.id, items: items, today: today)
         // Under a minute in a week isn't worth listing, unless it was moved.
         let used = CategoryUsage.build(seconds, items: custom.categorizing(items), excluding: mirrored)
