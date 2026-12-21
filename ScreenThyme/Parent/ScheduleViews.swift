@@ -50,8 +50,8 @@ struct ScheduleView: View {
                     .foregroundStyle(.primary)
                 }
                 .onDelete { offsets in update(policy) { $0.schedule.modes.remove(atOffsets: offsets) } }
-                .deleteDisabled(editMode.isEditing)
                 .onMove { from, to in update(policy) { $0.schedule.modes.move(fromOffsets: from, toOffset: to) } }
+                .deleteDisabled(editMode.isEditing)
                 Button("Add mode") { editingMode = ScheduleMode(name: "") }
             } header: {
                 Text("Modes")
@@ -69,8 +69,8 @@ struct ScheduleView: View {
         .navigationTitle("Schedule")
         .bugButton(help: .schedule)
         .toolbar {
-            // Unsaved changes show Save (below); without them, Reorder, which only moves modes.
-            if modes.count > 1 && !hasUnsavedChanges {
+            // Unsaved changes show Save (below); without them, Reorder, which only moves modes. It stays (as Done) through the moves made in it.
+            if modes.count > 1 && (!hasUnsavedChanges || editMode.isEditing) {
                 ToolbarItem(placement: .primaryAction) {
                     Button(editMode.isEditing ? "Done" : "Reorder") {
                         withAnimation { editMode = editMode.isEditing ? .inactive : .active }
@@ -79,9 +79,6 @@ struct ScheduleView: View {
             }
         }
         .environment(\.editMode, $editMode)
-        .onChange(of: hasUnsavedChanges) { _, changed in
-            if changed { editMode = .inactive }
-        }
         .modifier(PolicyDraftToolbar(kid: kid, stored: stored, draft: $draft, draftBase: draftBase,
                                        familyEdits: .constant([])))
         .sheet(item: $editingMode) { mode in
