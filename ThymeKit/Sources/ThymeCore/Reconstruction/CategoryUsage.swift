@@ -43,3 +43,23 @@ public struct CategoryUsage: Sendable, Hashable, Identifiable {
         .sorted { ($0.seconds, $1.name ?? "") > ($1.seconds, $0.name ?? "") }
     }
 }
+
+extension CategoryUsage {
+    /// Each item's seconds over `days` (each one day's samples), as category lists count them: a browser's time on
+    /// websites is the sites' (`BrowserSites`), the call screen's is Phone's (`ItemAliases`), and iOS's sheets over an
+    /// app are left out.
+    public static func seconds(days: [[UsageSample]], items: [UUID: TrackedItem]) -> [UUID: Double] {
+        let websites = Set(items.values.filter { $0.kind == .domain }.map(\.id))
+        let browsers = Set(items.values.filter { $0.kind == .app && BuiltInApps.showsWebsites($0.identifier) }.map(\.id))
+        let aliases = ItemAliases.build(items.values)
+        var seconds: [UUID: Double] = [:]
+        for samples in days {
+            let samples = ItemAliases.apply(aliases, to: samples)
+            for sample in BrowserSites.attributed(samples, websites: websites, browsers: browsers)
+            where items[sample.itemID]?.isOverlay != true {
+                seconds[sample.itemID, default: 0] += sample.seconds
+            }
+        }
+        return seconds
+    }
+}
