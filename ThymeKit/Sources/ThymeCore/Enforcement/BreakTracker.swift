@@ -5,7 +5,7 @@ import Foundation
 /// window, sliding on with no more use, holds less than the budget: 15 minutes after 45 minutes of use in a row at 75% of
 /// an hour, 5 minutes after 30 minutes, a 10-minute rest and 15 more. Wakes come with use (the wake alarm) and with the
 /// break's end (`brk.end`), so all of a wake's new use is put just before it. Kept across midnight: the window doesn't
-/// start over with the day.
+/// start over with the day. A break ends by the schedule's next change at the latest, and at once when the rule changes.
 public struct BreakTracker: Codable, Sendable, Hashable {
     /// `seconds` of counted use, spread evenly from `start` to `end`: more than the clock's length when Apple's numbers
     /// came late.
@@ -96,10 +96,16 @@ public struct BreakTracker: Codable, Sendable, Hashable {
     }
 
     /// Takes in a wake: `counted` is today's use as breaks count it, `rule` the utilization in effect (nil or 100%: no
-    /// breaks). Returns true when a break starts.
+    /// breaks), and `ruleEnds` the first moment another may be (the schedule's next change, `Schedule.nextChange`): a
+    /// break started now ends by then at the latest, since nothing may wake the phone to lift it while it shields
+    /// everything. Wakes with no new use start a break too when the window is full: the one after a break cut short
+    /// that way, or after a stricter rule came. Returns true when a break starts.
     @discardableResult
-    public mutating func observe(counted: Double, at now: Date, rule: Utilization?) -> Bool {
-        self.rule = rule?.isLimited == true ? rule : nil
+    public mutating func observe(counted: Double, at now: Date, rule: Utilization?, ruleEnds: Date? = nil) -> Bool {
+        let rule = rule?.isLimited == true ? rule : nil
+        // A break under another rule (another mode, a parent's change) ends now; the window decides afresh below.
+        if rule != self.rule, isOnBreak(at: now) { breakUntil = now }
+        self.rule = rule
         uses.removeAll { $0.end <= now.addingTimeInterval(-Self.kept) }
         guard let last = lastAt else {
             // The first wake: today's use so far happened who knows when.
@@ -109,31 +115,41 @@ public struct BreakTracker: Codable, Sendable, Hashable {
         }
         let grown = counted - lastSeconds
         // Apple's count can restart lower (a new grant): go on from there.
-        guard grown >= 0 else {
+        if grown < 0 {
             lastSeconds = counted
             lastAt = now
-            return false
+        } else if grown > 1, now > last {
+            // Less than a second is Apple's numbers rounding, not use: it's taken in with the next wake's.
+            lastSeconds = counted
+            lastAt = now
+            takeIn(grown, from: last, to: now)
         }
-        // Less than a second: Apple's numbers rounding, not use. It's taken in with the next wake's.
-        guard grown > 1, now > last else { return false }
-        lastSeconds = counted
-        lastAt = now
-        // Use during a break (Always Allowed apart, it's what a grant let through) doesn't count against the window;
-        // only what came after it does.
-        guard !isOnBreak(at: now) else { return false }
+        let started = breakStart
+        startBreakIfDue(at: now, ruleEnds: ruleEnds)
+        return breakStart != started
+    }
+
+    /// Adds `grown` seconds of use between the wakes at `last` and `now`. Use during a break (Always Allowed apart,
+    /// it's what a grant let through) doesn't count against the window; only what came after it does.
+    private mutating func takeIn(_ grown: Double, from last: Date, to now: Date) {
+        guard !isOnBreak(at: now) else { return }
         var start = max(last, now.addingTimeInterval(-grown)), seconds = grown
         if let until = breakUntil, until > start {
             let after = now.timeIntervalSince(until)
-            guard after > 0 else { return false }
+            guard after > 0 else { return }
             (start, seconds) = (until, min(grown, after))
         }
         uses.append(Use(start: start, end: now, seconds: seconds))
-        guard let rule = self.rule else { return false }
-        let end = breakEnd(at: now, rule: rule)
-        guard end.timeIntervalSince(now) >= Self.shortest else { return false }
+    }
+
+    /// Starts a break when the window holds the rule's budget, to its end or `ruleEnds`, whichever comes first; none
+    /// shorter than `shortest`.
+    private mutating func startBreakIfDue(at now: Date, ruleEnds: Date?) {
+        guard let rule, !isOnBreak(at: now) else { return }
+        let end = min(breakEnd(at: now, rule: rule), ruleEnds ?? .distantFuture)
+        guard end.timeIntervalSince(now) >= Self.shortest else { return }
         breakStart = now
         breakUntil = end
-        return true
     }
 
     /// A new day: Apple's count starts again from 0 at `dayStart`, so the day's first wake puts its use after it.

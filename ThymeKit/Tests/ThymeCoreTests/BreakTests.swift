@@ -219,6 +219,51 @@ struct BreakTests {
         #expect(both.exhaustedLimits == Set(policy.limits.map(\.id)))
     }
 
+    @Test func aBreakEndsByTheScheduleChange() {
+        // A mode at 25% of 2 hours ends at 13:00; its break, due to run to 14:00, ends then.
+        let quarter = Utilization(percent: 25, windowMinutes: 120)
+        var state = EnforcementDayState(day: testDay)
+        var usage: [UUID: Double] = [:]
+        var started: Date?
+        for minute in 0...40 where started == nil {
+            usage[instagram.id] = Double(minute) * 60
+            if EnforcementPlanner.trackBreaks(policy: policy, utilization: quarter, ruleEnds: at(13, 0), items: items,
+                                              usage: usage, state: &state, now: at(12, minute)) {
+                started = at(12, minute)
+            }
+        }
+        #expect(started == at(12, 30))
+        #expect(state.breaks.breakUntil == at(13, 0))
+        #expect(state.breaks.breakEnd(at: at(12, 30), rule: quarter) == at(14, 0))
+        // At its end Default's 75% of an hour is in effect, which the 30 minutes don't fill: no new break.
+        #expect(!EnforcementPlanner.trackBreaks(policy: policy, utilization: rule, items: items, usage: usage,
+                                                state: &state, now: at(13, 0)))
+        #expect(plan(state, at: at(13, 0)).breakTime == nil)
+        // The same rule after the change: the break starts again with no new use, to its own end.
+        var same = state
+        same.breaks.rule = quarter
+        same.breaks.breakUntil = at(13, 0)
+        #expect(EnforcementPlanner.trackBreaks(policy: policy, utilization: quarter, items: items, usage: usage,
+                                               state: &same, now: at(13, 0)))
+        #expect(same.breaks.breakUntil == at(14, 0))
+    }
+
+    @Test func anotherRuleDuringABreakDecidesAfresh() {
+        // 75% of an hour, on a break until 13:00; a stricter 50% of an hour comes at 12:50 with no new use.
+        var (state, _) = use([(0, 45)])
+        let usage = [instagram.id: 45 * 60.0]
+        let half = Utilization(percent: 50, windowMinutes: 60)
+        #expect(EnforcementPlanner.trackBreaks(policy: policy, utilization: half, items: items, usage: usage,
+                                               state: &state, now: at(12, 50)))
+        #expect(state.breaks.breakStart == at(12, 50))
+        // The hour must let go of 15 minutes more of use: until 13:15.
+        #expect(state.breaks.breakUntil == at(13, 15))
+        // A gentler one: the hour up to 12:52 holds less than 90%'s 54 minutes, so the break ends.
+        #expect(!EnforcementPlanner.trackBreaks(policy: policy, utilization: Utilization(percent: 90), items: items,
+                                                usage: usage, state: &state, now: at(12, 52)))
+        #expect(plan(state, at: at(12, 53)).breakTime == nil)
+    }
+
     @Test func theRetiredBreakRuleIsntEnforced() {
         var old = policy
         old.breaks = BreakRule(useMinutes: 45, breakMinutes: 15)
@@ -294,6 +339,41 @@ struct UtilizationTests {
         let mine = base.setting(utilization: Utilization(percent: 50, windowMinutes: 30), at: at(9, 5))
         #expect(FamilyPolicy.toSave(mine, base: base, server: server, now: at(9, 5)).utilization
             == Utilization(percent: 50, windowMinutes: 30))
+    }
+
+    @Test func theScheduleNextChanges() {
+        let homework = ScheduleMode(name: "Homework", times: [ModeTime(startMinute: 15 * 60, endMinute: 17 * 60)])
+        let swim = ScheduleMode(name: "Swimming", times: [ModeTime(startMinute: 16 * 60, endMinute: 16 * 60 + 30)])
+        let later = ScheduleMode(name: "Reading", times: [ModeTime(startMinute: 20 * 60, endMinute: 21 * 60)])
+        let schedule = Schedule(modes: [swim, homework, later])
+        func change(at date: Date) -> Date? {
+            schedule.nextChange(after: date, now: schedule.now(at: date, location: nil, places: [], calendar: utc),
+                                calendar: utc)
+        }
+        // Outside every mode: the next start of any.
+        #expect(change(at: at(12, 0)) == at(15, 0))
+        // In Homework: Swimming above it starts first.
+        #expect(change(at: at(15, 30)) == at(16, 0))
+        // In Swimming: its own end.
+        #expect(change(at: at(16, 10)) == at(16, 30))
+        // Homework again, nothing above it to start: its end, not Reading's start.
+        #expect(change(at: at(16, 40)) == at(17, 0))
+        // After the last: tomorrow's first.
+        #expect(change(at: at(21, 30)) == at(39, 0))
+        #expect(Schedule().nextChange(after: at(12, 0), now: ModeNow(), calendar: utc) == nil)
+    }
+
+    @Test func aLongFilesTailReadsItsLastWholeLines() throws {
+        let url = FileManager.default.temporaryDirectory.appending(path: "tail-\(UUID().uuidString).jsonl")
+        defer { try? FileManager.default.removeItem(at: url) }
+        let file = JSONLinesFile<Int>(url: url)
+        try file.append(contentsOf: Array(1...1000))
+        let tail = file.readTail(maxBytes: 20)
+        #expect(tail.last == 1000)
+        #expect(tail.count >= 3 && tail.count <= 5)
+        #expect(tail == Array((1001 - tail.count)...1000))
+        #expect(file.readTail(maxBytes: 1 << 20) == Array(1...1000))
+        #expect(JSONLinesFile<Int>(url: url.appending(path: "none")).readTail(maxBytes: 100).isEmpty)
     }
 
     @Test func theOneInEffectIsTheModesOrDefaults() {

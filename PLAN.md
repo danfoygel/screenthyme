@@ -742,7 +742,15 @@ every use, not a count.
 - **Parents' phones mark it** in orange: the alert (`TimeGrant.selfApproved(with:from:)` finds its grant by moment), the
   ask alert's outcome ("self-approved, no parent answered"), Change history (with the reason), the app's details and
   the kid's card on Home ("Self-approved more time today"). Usage during the time is recorded as always.
-- **Not yet:** there's no cap or switch to turn it off per kid. A parent can end it early (§15.12).
+- **Switch and wait:** per kid, on the policy screen's Self-approval section (`Policy.selfApproval`, a
+  `SelfApprovalRule`): off, or on after a wait of 0–120 minutes counted from the request. During the wait the kid's
+  phone shows a countdown in place of the button (`SelfApproveCountdown`), and only a parent can answer; the parent's
+  request row says when the kid can approve it. `ShieldContext.selfApprove` checks the rule again when the kid
+  approves; a kid's phone with no policy it can read doesn't allow it. On by default after 10 minutes (`SelfApprovalRule.defaultWaitMinutes`), policies saved before it too. It's in the change history and temporary changes.
+- **Limits of the wait:** it's counted on the kid's phone's clock, from the request's time, which that phone stamped:
+  moving the clock forward ends it early (Content & Privacy's "Require automatic date and time" prevents that). A
+  parent's phone on an older build drops the field when it saves the policy, which then reads as the default.
+- **Not yet:** there's no cap on how often. A parent can end it early (§15.12).
 - Race: a parent answering in the same seconds overwrites the `TimeGrant` record; the kid's phone keeps what it
   applied first and the alert stays.
 
@@ -804,14 +812,23 @@ nor a parent's phone once the policy has arrived.
 - **Starting and ending:** at a wake, if the window holds its budget (to half a second), the break lasts until the
   window, sliding on with no more use, starts to let go of use while holding no more than the budget (`breakEnd`). A
   break shorter than a minute isn't started: while use goes on as older use leaves the window, it stays at its budget
-  and Apple's numbers move by seconds; the most a window then holds is about a minute over.
+  and Apple's numbers move by seconds; the most a window then holds is about a minute over. A wake with no new use
+  starts a break too when the window is full (after a break cut short, or when a stricter rule came).
+- **A break ends with its rule:** nothing wakes the extension when a mode ends, and during a break there's no use to,
+  so a break ends by the schedule's next change at the latest (`Schedule.nextChange`: the end of the mode in effect, or
+  the start of one above it; outside every mode, of any), and its `brk.end` alarm comes then. A wake that finds another
+  rule in effect ends the break at once and decides afresh; one that finds the same rule starts it again to its own
+  end. Reaching or leaving a place during a break reconciles from the app (`PlaceWatcher`), so a geofenced mode's
+  break ends with the crossing.
 - **During a break:** use (what a grant or one more minute lets through) doesn't count against the window, nor does
   the part of a wake's use that falls in it.
 - **Which one:** `Enforcer.utilizationNow` takes the kid's schedule from the stored policy (temporary changes
-  applied), where the phone is (`KnownLocation.latest` from its own place events, read only when a mode has a geofence)
+  applied), where the phone is (`KnownLocation.latest` from its own place events, read only when a mode has a geofence,
+  and only the file's last 256 KB, `JSONLinesFile.readTail`: it's never trimmed)
   and the stored family policies (App Group `family-policies.json`); `ModeNow.utilization` gives the limit of the one
   in effect, none for a deleted policy. A policy that's off takes no breaks. The tracker keeps the rule of the last wake;
-  the planner shields a break only while there is one, so a mode change or a parent choosing No limit lifts it.
+  the planner shields a break only while there is one, so a parent choosing No limit lifts it at the next reconcile
+  (the change's arrival reconciles).
 - **Arriving:** `KidSync` fetches by name the family policies the schedule uses (Default's and every mode's, so a mode
   starting needs no internet) at each wake, and the kid app saves them from its zone fetch; the file keeps only the
   ones the schedule uses. A change of utilization reconciles at once. The nearby link doesn't carry family policies yet.

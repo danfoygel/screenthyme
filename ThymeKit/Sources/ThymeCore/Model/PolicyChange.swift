@@ -98,6 +98,8 @@ public enum PolicyEdit: Sendable, Hashable {
     case websites(list: String, added: [String], removed: [String])
     case breaks(from: BreakRule?, to: BreakRule?)
     case limitWarnings(from: [Int], to: [Int])
+    /// Whether the kid may approve their own requests, and the wait first (`SelfApprovalRule`).
+    case selfApproval(from: SelfApprovalRule, to: SelfApprovalRule)
     case modeAdded(ScheduleMode)
     case modeRemoved(ScheduleMode)
     case modeChanged(from: ScheduleMode, to: ScheduleMode)
@@ -132,6 +134,11 @@ public enum PolicyEdit: Sendable, Hashable {
             edits += ruleChanges(old, new)
         default:
             edits += ruleChanges(old, new)
+        }
+        // The wait doesn't matter while it's off.
+        func effective(_ rule: SelfApprovalRule) -> SelfApprovalRule { rule.enabled ? rule : SelfApprovalRule(enabled: false) }
+        if effective(old.selfApproval) != effective(new.selfApproval) {
+            edits.append(.selfApproval(from: old.selfApproval, to: new.selfApproval))
         }
         edits += changes(old.schedule.modes, new.schedule.modes, added: PolicyEdit.modeAdded,
                          removed: PolicyEdit.modeRemoved, changed: PolicyEdit.modeChanged)
@@ -323,6 +330,14 @@ public enum PolicyEdit: Sendable, Hashable {
             guard let new, new.enabled else { return ("Turned breaks off", ["Was \(rule(old))"]) }
             return (old?.enabled == true ? "Changed breaks" : "Turned breaks on",
                     [rule(new)] + (old?.enabled == true ? ["Was \(rule(old))"] : []))
+        case let .selfApproval(old, new):
+            func rule(_ rule: SelfApprovalRule) -> String {
+                guard rule.enabled else { return "Off" }
+                return rule.waitMinutes > 0 ? "After \(Self.minutes(rule.waitMinutes)) with no answer" : "At once"
+            }
+            guard new.enabled else { return ("Turned self-approval off", ["Was \(rule(old))"]) }
+            return (old.enabled ? "Changed self-approval" : "Turned self-approval on",
+                    [rule(new)] + (old.enabled ? ["Was \(rule(old))"] : []))
         case let .limitWarnings(old, new):
             func warnings(_ percents: [Int]) -> String {
                 percents.isEmpty ? "None" : percents.sorted().map { "\($0)%" }.joined(separator: ", ")

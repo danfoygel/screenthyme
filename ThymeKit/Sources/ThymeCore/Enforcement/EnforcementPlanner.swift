@@ -381,14 +381,15 @@ public enum EnforcementPlanner {
     /// `exempt` apps don't count, under `utilization`, the one in effect (the family policy's that applies now,
     /// `ModeNow.utilization`). Returns true when a break starts. Call it before `plan`.
     @discardableResult
-    public static func trackBreaks(policy: Policy, utilization: Utilization?, items: [UUID: TrackedItem],
-                                   usage: [UUID: Double], state: inout EnforcementDayState, now: Date,
-                                   exempt: Set<UUID> = []) -> Bool {
+    /// `ruleEnds`: when the schedule may next change the policy in effect (`Schedule.nextChange`); a break ends by then.
+    public static func trackBreaks(policy: Policy, utilization: Utilization?, ruleEnds: Date? = nil,
+                                   items: [UUID: TrackedItem], usage: [UUID: Double], state: inout EnforcementDayState,
+                                   now: Date, exempt: Set<UUID> = []) -> Bool {
         let rule = policy.enabled ? utilization : nil
         let policy = policy.resolved(items: items)
         let items = CustomCategories(policy: policy, items: items).categorizing(items)
         let counted = totalSeconds(items: items, usage: usage, excluding: policy.alwaysAllowed.union(exempt))
-        return state.breaks.observe(counted: counted, at: now, rule: rule)
+        return state.breaks.observe(counted: counted, at: now, rule: rule, ruleEnds: ruleEnds)
     }
 
     /// Whether `limit` counts `item` (an app, website or category, or a scanned one through its match): it's in the
