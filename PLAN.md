@@ -809,7 +809,8 @@ A parent can make the kid take breaks (`Policy.breaks`, a `BreakRule`; the Scree
 - Settings › Categories, the family's one Categories screen (a kid's Screen Time screen has none: categories are the
   family's), lists each with every kid's last 7 days' use added up (`FamilyCategoryList`: a browser's time on websites
   is the sites', and the same app on two kids' phones is one row, by bundle ID or domain), opening to its apps and
-  websites, most used first; a tap moves one to another category for every kid, saved at once. Moves are in the
+  websites, most used first; a tap moves one to another category for every kid, saved at once. A Screen Time draft
+  open meanwhile follows it (`Policy.keepingCategories`), so saving the draft doesn't undo a category edit. Moves are in the
   change history (`PolicyEdit.categoryMove`). Pickers offer the custom categories, not Apple's.
 - Moves are the family's, not one kid's (`FamilyCategoryMoves`): an app or website, by bundle ID or domain, is in the
   same custom category for every kid. Each kid's policy keeps its own copy (what its phone enforces, so kid phones

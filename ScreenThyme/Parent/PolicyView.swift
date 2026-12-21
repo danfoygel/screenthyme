@@ -20,7 +20,8 @@ struct PolicyView: View {
 
     var body: some View {
         let stored = model.data.policy(for: kid.id)
-        let policy = draft ?? stored
+        // Settings › Categories saves at once, while a draft is open too: the draft follows it.
+        let policy = draft.map { $0.keepingCategories(of: stored) } ?? stored
         let items = model.data.items(for: kid.id)
         Form {
             RebuildingNotice()
@@ -326,7 +327,8 @@ struct PolicyDraftToolbar: ViewModifier {
     @State private var saving = false
 
     func body(content: Content) -> some View {
-        let changed = draft.flatMap { $0 != stored ? $0 : nil }
+        // With the categories saved since it began (Settings › Categories), which saving mustn't undo.
+        let changed = draft.map { $0.keepingCategories(of: stored) }.flatMap { $0 != stored ? $0 : nil }
         let others = model.familyChanges(besides: kid, edits: familyEdits)
         content
             .toolbar {

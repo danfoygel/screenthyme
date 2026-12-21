@@ -207,7 +207,7 @@ extension AppModel {
         // A category a kid's phone hasn't seen is added with the family's name: saved under its key, that kid's newer
         // policy would undo a rename for every kid (`FamilyCategories` goes by the newest).
         let family = data.categoryFamily
-        for other in categoryKids() {
+        for other in categoryKids(having: item) {
             let policy = data.policy(for: other.id)
             let updated = policy.withFamilyMoves(moves, items: data.items(for: other.id)).withFamilyCategories(family)
             if updated != policy { await save(updated) }
@@ -215,9 +215,15 @@ extension AppModel {
     }
 
     /// Kids whose policies hold the family's categories: those with a saved policy, or every kid while none has one.
-    private func categoryKids() -> [Kid] {
-        let stored = data.sortedKids.filter { data.storedPolicy(for: $0.id) != nil }
-        return stored.isEmpty ? data.sortedKids : stored
+    /// With `item`, also the kids who have its app or website: the family's moves are read from the policies, so a move
+    /// of one only a kid with no policy has would otherwise be lost.
+    private func categoryKids(having item: TrackedItem? = nil) -> [Kid] {
+        let key = item.map(FamilyCategoryMoves.Key.init)
+        let kids = data.sortedKids.filter { kid in
+            data.storedPolicy(for: kid.id) != nil
+                || key.map { key in data.items(for: kid.id).values.contains { FamilyCategoryMoves.Key($0) == key } } == true
+        }
+        return kids.isEmpty ? data.sortedKids : kids
     }
 
     /// Adds a category of the family's own for every kid (PLAN.md §15.14); nil when the name is taken. It changes no

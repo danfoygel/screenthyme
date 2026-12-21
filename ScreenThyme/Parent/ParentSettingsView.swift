@@ -36,7 +36,12 @@ struct ParentSettingsView: View {
                 Section {
                     let categories = Set(model.data.kids.keys.flatMap { model.data.policy(for: $0).groups.compactMap(\.category) })
                     NavigationLink { CustomCategoriesView() } label: {
-                        LabeledContent("Categories", value: categories.isEmpty ? "" : "\(categories.count)")
+                        // An empty value would leave the row with no accessibility label.
+                        if categories.isEmpty {
+                            Text("Categories")
+                        } else {
+                            LabeledContent("Categories", value: "\(categories.count)")
+                        }
                     }
                 } footer: {
                     Text("Apple's categories and your own, the same for the whole family. Move an app or website to another category, and every kid's Downtime, limits, Always Allowed and Blocked treat it as that category's.")
