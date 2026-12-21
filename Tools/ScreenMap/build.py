@@ -280,7 +280,7 @@ p.node("modeTime", 6, 0, "Time", "ModeTimeEditor", "From, Until, days")
 p.node("select", 6, 0, "‹list name›", "ItemSelectionView",
        "Search and tick categories,\napps, websites and lists.\n\nTitled after what it edits:\nDowntime, Limit, the list's\nname, Always Allowed,\nUncounted, Blocked, an app's\nwebsites or Choose an app.",
        rows=(1, 5))
-p.node("familyPolicy", 6, 9, "‹policy›", "FamilyPolicyView", "name; each category Allowed or\nProhibited, saved at once;\nmodes using it; Delete", h=88)
+p.node("familyPolicy", 6, 9, "‹policy›", "FamilyPolicyView", "name; each category Allowed or\nProhibited, saved at once;\nscheduled policies using it; Delete", h=88)
 p.node("domains", 6, 6, "‹website list›", "DomainListView", "Always allow, Never allow\nor Allowed websites", h=72)
 p.node("appDetails", 6, 7.5, "‹app›", "AppDetailsView", "✎ name and icon; lists, limits, use,\nrequests; hide from lists; Edit Screen Time › PolicyView", h=72)
 
