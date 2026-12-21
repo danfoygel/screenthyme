@@ -109,4 +109,29 @@ struct FamilyCategoryListTests {
         let hidden = FamilyCategoryList.hidden(kids, names: names)
         #expect(hidden.map(\.identifier) == ["com.roblox.robloxmobile"])
     }
+
+    /// A set-up category whose use is all under the minimum lists those apps, so its time isn't shown with no apps.
+    @Test func setUpCategoryWithOnlySmallUseListsThoseApps() {
+        let small = item(first, .app, "com.example.small", category: "Other")
+        let tiny = item(first, .app, "com.example.tiny", category: "Other")
+        let kids = [kid(first, [item(first, .category, "Other"), small, tiny], seconds: [(small, 40), (tiny, 20)])]
+
+        let rows = FamilyCategoryList.build(kids, family: FamilyCategories(policies: kids.map(\.policy)))
+
+        #expect(rows.count == 1)
+        #expect(rows[0].seconds == 60)
+        #expect(rows[0].members.map(\.item.id) == [small.id, tiny.id])
+    }
+
+    /// Use only in hidden apps leaves no members, though the row has time.
+    @Test func setUpCategoryWithOnlyHiddenUseHasNoMembers() {
+        let secret = item(first, .app, "com.example.secret", category: "Other")
+        let kids = [kid(first, [item(first, .category, "Other"), secret], seconds: [(secret, 30)])]
+        let names = AppNames().hiding(true, secret, in: kids[0].items, at: start)
+
+        let rows = FamilyCategoryList.build(kids, family: FamilyCategories(policies: kids.map(\.policy)), hidden: names)
+
+        #expect(rows[0].seconds == 30)
+        #expect(rows[0].members.isEmpty)
+    }
 }

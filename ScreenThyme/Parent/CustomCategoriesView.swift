@@ -32,7 +32,9 @@ struct CustomCategoriesView: View {
                     ForEach(rows) { row in
                         DisclosureGroup(isExpanded: isExpanded(row.id)) {
                             if row.members.isEmpty {
-                                Text("Nothing used in the last 7 days.").foregroundStyle(.secondary)
+                                Text(row.seconds > 0
+                                     ? "Its use in the last 7 days was in apps hidden from lists."
+                                     : "Nothing used in the last 7 days.").foregroundStyle(.secondary)
                             }
                             ForEach(row.members) { member in
                                 memberRow(member, in: row, targets: targets)

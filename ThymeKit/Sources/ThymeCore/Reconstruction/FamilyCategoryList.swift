@@ -124,15 +124,18 @@ public enum FamilyCategoryList {
                 }
             }
         }
-        func members(_ key: String?) -> [Member] {
-            (totals[key] ?? [:]).values
-                .filter { $0.moved || $0.seconds >= minimumSeconds }
+        /// `listSmall`: a category with nothing over the minimum lists its little-used apps rather than none.
+        func members(_ key: String?, listSmall: Bool = false) -> [Member] {
+            let all = Array((totals[key] ?? [:]).values)
+            var shown = all.filter { $0.moved || $0.seconds >= minimumSeconds }
+            if shown.isEmpty, listSmall { shown = all.filter { $0.seconds > 0 } }
+            return shown
                 .sorted { ($0.seconds, $1.item.identifier) > ($1.seconds, $0.item.identifier) }
                 .map { Member(item: $0.item, seconds: $0.seconds, isMoved: $0.moved) }
         }
         var rows = setUp.map { key in
             Row(key: key, name: family.name(of: key), isSetUp: true, isOwn: family.own.contains(key),
-                seconds: seconds[key] ?? 0, members: members(key))
+                seconds: seconds[key] ?? 0, members: members(key, listSmall: true))
         }
         for key in Set(seconds.keys).union(totals.keys) where key.map(setUp.contains) != true {
             let listed = members(key)
