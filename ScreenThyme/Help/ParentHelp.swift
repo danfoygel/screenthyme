@@ -19,7 +19,7 @@ extension ScreenHelp {
             ),
             topic(
                 "You may also see",
-                "The kid's mode now, like **Swimming**, from their **Schedule**, until when; **Normal** outside every "
+                "The kid's mode now, like **Swimming**, from their **Schedule**, until when; **Default** outside every "
                     + "mode. A mode scheduled now that the kid isn't where it applies says so.",
                 "A moon with **Not used**: how long the phone rested overnight.",
                 "**Self-approved more time** (orange): your kid gave themselves more time when no parent answered.",
@@ -205,7 +205,8 @@ extension ScreenHelp {
     static let familyPolicies = ScreenHelp(
         "Policies",
         summary: "The family's policies: each sets every category to allowed or prohibited. They're for the whole "
-            + "family: each of a kid's modes can use one (Settings › Kids › the kid › Schedule).",
+            + "family: each of a kid's modes can use one, and so can the rest of the kid's time, **Default** "
+            + "(Settings › Kids › the kid › Schedule).",
         [
             topic(
                 "Policies",
@@ -241,12 +242,13 @@ extension ScreenHelp {
             ),
             topic(
                 "Used by",
-                "Each kid's mode that uses this policy. Tap one for that kid's Schedule, where a mode's policy is "
-                    + "chosen."
+                "Each kid's mode that uses this policy, and each kid whose **Default** does. Tap one for that kid's "
+                    + "Schedule, where they're chosen."
             ),
             topic(
                 "Delete policy",
-                "Deletes it on every parent's phone. Modes that used it show it as deleted until you choose another."
+                "Deletes it on every parent's phone. Modes and Defaults that used it show it as deleted until you choose "
+                    + "another."
             ),
         ]
     )
