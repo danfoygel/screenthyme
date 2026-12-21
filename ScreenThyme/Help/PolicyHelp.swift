@@ -13,7 +13,7 @@ extension ScreenHelp {
         [
             topic(
                 "What you see",
-                "**Downtime**, **App Limits**, **Limit warnings** and **Breaks**, then **Lists** "
+                "**Downtime**, **App Limits**, **Limit warnings**, **Breaks** and **Self-approval**, then **Lists** "
                     + "(**Always Allowed**, **Uncounted**, **Blocked**, **Websites inside apps** and the lists you "
                     + "add) and **Content & Privacy**.",
                 "**Always Allowed**, **Uncounted** and **Blocked** say in orange how many entries aren't the same as "
@@ -39,7 +39,12 @@ extension ScreenHelp {
                     + "limit.",
                 "**Breaks** block everything but Always Allowed apps after a stretch of use, for as long as the "
                     + "break. A shorter pause doesn't start the count over. Your phone doesn't show when a break is "
-                    + "running."
+                    + "running.",
+                "**Self-approval**: with **Can approve their own time** on, your kid can approve their own request "
+                    + "for more time (Downtime, breaks and limits, never Blocked apps or Always Allow) when no parent "
+                    + "answers, with a reason; you're alerted at once. Set a wait, in steps of 5 minutes, to answer "
+                    + "first: your kid's phone counts it down from the request, and your request alert says when it "
+                    + "ends. It starts on, with a 10-minute wait. Turn it off and requests only wait for a parent."
             ),
             topic(
                 "Saving changes",

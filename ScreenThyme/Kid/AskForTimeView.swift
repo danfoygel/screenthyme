@@ -94,7 +94,7 @@ struct AskForTimeView: View {
                         }
                     }
                     if answer == nil, sent.canSelfApprove {
-                        SelfApproveButton { selfApproving = true }
+                        SelfApproveButton(request: sent) { selfApproving = true }
                     }
                 }
             }

@@ -131,6 +131,26 @@ struct PolicyView: View {
         } footer: {
             Text("After that much use with no rest as long as the break, everything but Always Allowed apps is blocked for the break. A shorter pause doesn't start the count over. Always Allowed apps, ScreenThyme and Phone don't count. \(kid.displayName) can ask for more time or take one more minute, as in Downtime.")
         }
+        Section {
+            let rule = policy.selfApproval
+            let selfApproval = Binding(get: { rule }, set: { rule in update(draft ?? policy) { $0.selfApproval = rule } })
+            Toggle("Can approve their own time", isOn: selfApproval.enabled)
+            if rule.enabled {
+                MinutesStepper(minutes: selfApproval.waitMinutes, range: 0...120) {
+                    Text(rule.waitMinutes == 0 ? "No wait" : "After waiting \(Format.minutes(rule.waitMinutes))")
+                }
+            }
+        } header: {
+            Text("Self-approval")
+        } footer: {
+            if !policy.selfApproval.enabled {
+                Text("\(kid.displayName) can only ask: a request no parent answers stays waiting.")
+            } else if policy.selfApproval.waitMinutes == 0 {
+                Text("When no parent answers, \(kid.displayName) can approve a request for more time right away, with a reason. You're alerted at once. Never for Blocked apps or Always Allow.")
+            } else {
+                Text("After asking, \(kid.displayName) sees a countdown. Until it ends, only a parent can answer; after it, \(kid.displayName) can approve the request with a reason, and you're alerted at once. Never for Blocked apps or Always Allow.")
+            }
+        }
             let reverts = stored.reverts(through: .distantFuture).filter { !$0.edits.isEmpty }
             if !reverts.isEmpty {
                 Section {

@@ -742,7 +742,15 @@ every use, not a count.
 - **Parents' phones mark it** in orange: the alert (`TimeGrant.selfApproved(with:from:)` finds its grant by moment), the
   ask alert's outcome ("self-approved, no parent answered"), Change history (with the reason), the app's details and
   the kid's card on Home ("Self-approved more time today"). Usage during the time is recorded as always.
-- **Not yet:** there's no cap or switch to turn it off per kid. A parent can end it early (§15.12).
+- **Switch and wait:** per kid, on the policy screen's Self-approval section (`Policy.selfApproval`, a
+  `SelfApprovalRule`): off, or on after a wait of 0–120 minutes counted from the request. During the wait the kid's
+  phone shows a countdown in place of the button (`SelfApproveCountdown`), and only a parent can answer; the parent's
+  request row says when the kid can approve it. `ShieldContext.selfApprove` checks the rule again when the kid
+  approves; a kid's phone with no policy it can read doesn't allow it. On by default after 10 minutes (`SelfApprovalRule.defaultWaitMinutes`), policies saved before it too. It's in the change history and temporary changes.
+- **Limits of the wait:** it's counted on the kid's phone's clock, from the request's time, which that phone stamped:
+  moving the clock forward ends it early (Content & Privacy's "Require automatic date and time" prevents that). A
+  parent's phone on an older build drops the field when it saves the policy, which then reads as the default.
+- **Not yet:** there's no cap on how often. A parent can end it early (§15.12).
 - Race: a parent answering in the same seconds overwrites the `TimeGrant` record; the kid's phone keeps what it
   applied first and the alert stays.
 

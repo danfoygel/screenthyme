@@ -33,12 +33,14 @@ public struct Policy: Codable, Sendable, Hashable {
     public var inAppSites: [InAppSite]
     /// The kid's modes and when (and where) each is in effect. Modes have no rules yet.
     public var schedule: Schedule
+    /// Whether the kid may approve their own requests for more time, and how long they wait first (PLAN.md §15.11).
+    public var selfApproval: SelfApprovalRule
 
     public init(kidID: UUID, updatedAt: Date = Date(), enabled: Bool = true, downtime: [DowntimeWindow] = [],
                 alwaysAllowed: Set<UUID> = [], uncounted: Set<UUID> = [], limits: [AppLimit] = [], blocked: Set<UUID> = [],
                 restrictions: Restrictions = Restrictions(), groups: [ItemGroup] = [], temporary: [TemporaryChange] = [],
                 breaks: BreakRule? = nil, limitWarningPercents: [Int] = [], inAppSites: [InAppSite] = [],
-                schedule: Schedule = Schedule()) {
+                schedule: Schedule = Schedule(), selfApproval: SelfApprovalRule = SelfApprovalRule()) {
         self.kidID = kidID
         self.updatedAt = updatedAt
         self.enabled = enabled
@@ -54,6 +56,7 @@ public struct Policy: Codable, Sendable, Hashable {
         self.limitWarningPercents = limitWarningPercents
         self.inAppSites = inAppSites
         self.schedule = schedule
+        self.selfApproval = selfApproval
     }
 
     /// Policies saved before a field existed still load.
@@ -74,6 +77,7 @@ public struct Policy: Codable, Sendable, Hashable {
         limitWarningPercents = try container.decodeIfPresent([Int].self, forKey: .limitWarningPercents) ?? []
         inAppSites = try container.decodeIfPresent([InAppSite].self, forKey: .inAppSites) ?? []
         schedule = try container.decodeIfPresent(Schedule.self, forKey: .schedule) ?? Schedule()
+        selfApproval = try container.decodeIfPresent(SelfApprovalRule.self, forKey: .selfApproval) ?? SelfApprovalRule()
         // Saved with rulesets (Weekday, Weekend, Travel), which schedules replaced: the rules of the one in effect on
         // most days (Weekday, which kept the rules' own ids, wherever a parent moved it; the first on a tie) are the
         // policy's, every day. A ruleset chosen for some days (`ruleSetChoice`) ends. Blocked is what any of them
@@ -315,6 +319,42 @@ public struct BreakRule: Codable, Sendable, Hashable {
         self.enabled = enabled
         self.useMinutes = useMinutes
         self.breakMinutes = breakMinutes
+    }
+}
+
+/// Whether the kid may approve their own requests for more time, and after how long (PLAN.md §15.11). The wait is
+/// the parents' time to answer first: the kid's phone shows a countdown from the request, and offers self-approval
+/// only once it ends. On by default, after 10 minutes, for policies saved before it existed too.
+public struct SelfApprovalRule: Codable, Sendable, Hashable {
+    public var enabled: Bool
+    /// Minutes from the request until the kid can approve it themself.
+    public var waitMinutes: Int
+
+    /// The wait a kid starts with: time for a parent to see the request and answer.
+    public static let defaultWaitMinutes = 10
+
+    public init(enabled: Bool = true, waitMinutes: Int = SelfApprovalRule.defaultWaitMinutes) {
+        self.enabled = enabled
+        self.waitMinutes = waitMinutes
+    }
+
+    /// When the kid can approve `request` themself: `never` when it's off or the request can't be self-approved,
+    /// `after` the wait's end while it lasts, then `now`.
+    public enum Availability: Sendable, Hashable {
+        case never
+        case after(Date)
+        case now
+    }
+
+    public func availability(for request: TimeRequest, at now: Date) -> Availability {
+        guard enabled, request.canSelfApprove else { return .never }
+        let opens = opens(for: request)
+        return now < opens ? .after(opens) : .now
+    }
+
+    /// When the wait for `request` ends.
+    public func opens(for request: TimeRequest) -> Date {
+        request.at.addingTimeInterval(Double(max(0, waitMinutes)) * 60)
     }
 }
 

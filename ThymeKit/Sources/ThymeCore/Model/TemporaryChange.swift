@@ -91,6 +91,7 @@ extension Policy {
         policy.uncounted.formIntersection(policy.alwaysAllowed)
         replayValue(&policy, \.breaks, old, new, only)
         replayValue(&policy, \.limitWarningPercents, old, new, only)
+        replayValue(&policy, \.selfApproval, old, new, only)
         for field in Restrictions.fields { field(&policy.restrictions, old.restrictions, new.restrictions, only) }
         policy.schedule.modes = replayElements(schedule.modes, old.schedule.modes, new.schedule.modes, only) {
             mode, old, new, only in
