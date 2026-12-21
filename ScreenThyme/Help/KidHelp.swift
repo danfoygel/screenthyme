@@ -90,7 +90,10 @@ extension ScreenHelp {
             topic(
                 "Can't reach a parent?",
                 "For Downtime, breaks and limits, **Approve it myself…** lets you approve your own request in a real "
-                    + "emergency. Your parents are alerted right away. It's never offered for Blocked apps."),
+                    + "emergency, if your parents allow it. Your parents are alerted right away. It's never offered "
+                    + "for Blocked apps.",
+                "Your parents may give themselves time to answer first: a countdown shows how long until you can "
+                    + "approve it yourself."),
         ])
 
     static let askAlwaysAllow = ScreenHelp(
@@ -133,7 +136,8 @@ extension ScreenHelp {
                 "What your parents see",
                 "They get an alert right away. Their phones mark it as self-approved, with your reason, and show "
                     + "everything you use during that time. Expect to explain it.",
-                "If a parent answered first, their answer counts and you'll see **Already answered**."),
+                "If a parent answered first, their answer counts and you'll see **Already answered**.",
+                "If your parents turned it off, or their time to answer first isn't over, you'll see **Not yet**."),
         ])
 
     static let kidApps = ScreenHelp(

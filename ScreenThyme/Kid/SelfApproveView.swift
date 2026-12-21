@@ -12,6 +12,7 @@ struct SelfApproveView: View {
     @State private var reason = ""
     @State private var confirming = false
     @State private var answered = false
+    @State private var notAllowed = false
 
     var body: some View {
         let context = ShieldContext()
@@ -57,6 +58,11 @@ struct SelfApproveView: View {
             } message: {
                 Text("Your parents will be told now that you approved it yourself, and why.")
             }
+            .alert("Not yet", isPresented: $notAllowed) {
+                Button("OK") { dismiss() }
+            } message: {
+                Text("Your parents' settings don't let you approve this yourself right now.")
+            }
             .alert("Already answered", isPresented: $answered) {
                 Button("OK") { dismiss() }
             } message: {
@@ -68,12 +74,14 @@ struct SelfApproveView: View {
     private func approve(name: String?, reason: String) {
         let request = request
         Task {
-            let grant = await Task.detached(priority: .userInitiated) {
+            let outcome = await Task.detached(priority: .userInitiated) {
                 ShieldContext().selfApprove(request, name: name, because: reason)
             }.value
-            guard let grant else {
-                answered = true
-                return
+            let grant: TimeGrant
+            switch outcome {
+            case let .approved(given): grant = given
+            case .answered: answered = true; return
+            case .notAllowed: notAllowed = true; return
             }
             model.nearby.sendUpdates()
             approved(grant)
@@ -83,17 +91,23 @@ struct SelfApproveView: View {
     }
 }
 
-/// Offered under a request that's waiting for an answer.
+/// Offered under a request that's waiting for an answer, when the parents allow self-approval: a countdown while
+/// they have time to answer first, then the button.
 struct SelfApproveButton: View {
+    let request: TimeRequest
     let action: () -> Void
 
     var body: some View {
-        Section {
-            Button("Approve it myself\u{2026}", role: .destructive, action: action)
-        } header: {
-            Text("Can't reach a parent?")
-        } footer: {
-            Text("Emergencies only. Your parents are alerted right away.")
+        if SelfApprovalRule.onThisPhone.availability(for: request, at: .distantFuture) != .never {
+            Section {
+                SelfApproveCountdown(request: request) {
+                    Button("Approve it myself\u{2026}", role: .destructive, action: action)
+                }
+            } header: {
+                Text("Can't reach a parent?")
+            } footer: {
+                Text("Emergencies only. Your parents are alerted right away.")
+            }
         }
     }
 }
@@ -105,19 +119,73 @@ struct SelfApproveRow: View {
     @State private var approving = false
 
     var body: some View {
-        Button("Can't reach a parent? Approve it myself\u{2026}", role: .destructive) { approving = true }
+        if SelfApprovalRule.onThisPhone.availability(for: request, at: .distantFuture) != .never {
+            SelfApproveCountdown(request: request) {
+                Button("Can't reach a parent? Approve it myself\u{2026}", role: .destructive) { approving = true }
+            }
             .font(.subheadline)
             .sheet(isPresented: $approving, onDismiss: done) { SelfApproveView(request: request) }
+        }
     }
 }
 
+/// While the parents' wait runs (`SelfApprovalRule.waitMinutes`), how long is left; then `open`. Reads the policy
+/// every second, so a parent's change reaches it as soon as the phone has it.
+struct SelfApproveCountdown<Open: View>: View {
+    let request: TimeRequest
+    @ViewBuilder let open: () -> Open
+
+    var body: some View {
+        TimelineView(.periodic(from: .now, by: 1)) { context in
+            let rule = SelfApprovalRule.onThisPhone
+            switch rule.availability(for: request, at: context.date) {
+            case .now:
+                open()
+            case let .after(opens):
+                let left = max(0, opens.timeIntervalSince(context.date).rounded(.up))
+                let total = max(1, opens.timeIntervalSince(request.at))
+                VStack(alignment: .leading, spacing: 6) {
+                    Label("You can approve it yourself in \(Self.format(left)) if no parent answers",
+                          systemImage: "timer")
+                        .monospacedDigit()
+                        .foregroundStyle(.secondary)
+                    ProgressView(value: min(1, max(0, 1 - left / total)))
+                }
+            case .never:
+                Text("Your parents turned self-approval off.").foregroundStyle(.secondary)
+            }
+        }
+    }
+
+    /// "4:05", or "1:04:05" from an hour.
+    static func format(_ seconds: TimeInterval) -> String {
+        let duration = Duration.seconds(seconds)
+        return duration.formatted(.time(pattern: seconds >= 3600 ? .hourMinuteSecond : .minuteSecond))
+    }
+}
+
+extension SelfApprovalRule {
+    /// As the parents set it in this kid's policy; as before the switch existed when there's no policy.
+    static var onThisPhone: SelfApprovalRule { AppGroup.loadPolicy()?.selfApproval ?? SelfApprovalRule() }
+}
+
 extension ShieldContext {
-    /// Applies the kid's own approval of `request` now and queues it, with an alert, for the parents (PLAN.md §15.11).
-    /// Nil when it already had an answer, or can't be self-approved.
-    func selfApprove(_ request: TimeRequest, name: String?, because reason: String) -> TimeGrant? {
-        guard let kid = config.kid, request.canSelfApprove else { return nil }
-        let grant = TimeGrant.selfApproved(request, by: kid.displayName, because: reason, at: Date())
-        guard Enforcer.apply(grant, now: grant.at) else { return nil }
+    enum SelfApprovalOutcome: Sendable {
+        case approved(TimeGrant)
+        /// A parent's answer got there first.
+        case answered
+        /// The parents turned self-approval off, or their wait isn't over.
+        case notAllowed
+    }
+
+    /// Applies the kid's own approval of `request` now and queues it, with an alert, for the parents (PLAN.md §15.11),
+    /// when the parents allow it now (`SelfApprovalRule`) and no answer got there first.
+    func selfApprove(_ request: TimeRequest, name: String?, because reason: String) -> SelfApprovalOutcome {
+        let now = Date()
+        guard let kid = config.kid,
+              (policy?.selfApproval ?? SelfApprovalRule()).availability(for: request, at: now) == .now else { return .notAllowed }
+        let grant = TimeGrant.selfApproved(request, by: kid.displayName, because: reason, at: now)
+        guard Enforcer.apply(grant, now: grant.at) else { return .answered }
         let alert = AlertRecord(kidID: kid.id, ruleID: nil, itemID: request.itemID, at: grant.at,
                                 title: "\u{26A0}\u{FE0F} \(kid.displayName) self-approved more time",
                                 body: "No parent answered. \(describe(request, name: name)) Why: \u{201C}\(reason)\u{201D}")
@@ -127,6 +195,6 @@ extension ShieldContext {
         } catch {
             try? AppGroup.journal.append(.note("self-approval not queued: \(error)"))
         }
-        return grant
+        return .approved(grant)
     }
 }

@@ -500,6 +500,29 @@ struct EndGrantButton: View {
     }
 }
 
+/// Under a waiting request: when the kid can approve it themself if no parent answers first (PLAN.md §15.11).
+private struct SelfApprovalNotice: View {
+    let request: TimeRequest
+    let kid: String
+    let rule: SelfApprovalRule
+
+    var body: some View {
+        TimelineView(.periodic(from: .now, by: 30)) { context in
+            switch rule.availability(for: request, at: context.date) {
+            case .never:
+                EmptyView()
+            case let .after(opens):
+                Label("\(kid) can approve it themself at \(Format.time(opens)) if no parent answers",
+                      systemImage: "timer")
+                    .font(.caption).foregroundStyle(.secondary)
+            case .now:
+                Label("\(kid) can approve it themself now", systemImage: "exclamationmark.triangle")
+                    .font(.caption).foregroundStyle(.orange)
+            }
+        }
+    }
+}
+
 /// A kid's request for more time, with the answers a parent can give.
 struct RequestRow: View {
     @Environment(AppModel.self) private var model
@@ -527,6 +550,7 @@ struct RequestRow: View {
             if let note = request.note {
                 Text("\u{201C}\(note)\u{201D}").italic()
             }
+            SelfApprovalNotice(request: request, kid: kid, rule: model.data.policy(for: request.kidID).selfApproval)
             if request.reason == .alwaysAllow {
                 HStack {
                     Button("Always allow") { answer(true, nil) }
