@@ -74,6 +74,18 @@ struct SelfApprovalRuleTests {
         #expect(new.reverting(change).selfApproval == policy.selfApproval)
     }
 
+    @Test func turningItOffSurvivesAnotherParentsSave() {
+        let base = Policy(kidID: testKid.id)
+        var ours = base
+        ours.selfApproval.enabled = false
+        var theirs = base
+        theirs.limitWarningPercents = [75]
+        let merged = theirs.merging(ours, base: base)
+        #expect(!merged.selfApproval.enabled && merged.limitWarningPercents == [75])
+        // Their save on top of ours, started before it, keeps it off too.
+        #expect(!merged.merging(theirs, base: base).selfApproval.enabled)
+    }
+
     @Test func anotherParentsSaveKeepsTheSwitch() {
         let base = Policy(kidID: testKid.id)
         var ours = base

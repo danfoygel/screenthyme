@@ -165,8 +165,9 @@ struct SelfApproveCountdown<Open: View>: View {
 }
 
 extension SelfApprovalRule {
-    /// As the parents set it in this kid's policy; the default (on, after 10 minutes) when there's no policy.
-    static var onThisPhone: SelfApprovalRule { AppGroup.loadPolicy()?.selfApproval ?? SelfApprovalRule() }
+    /// As the parents set it in this kid's policy; off when the phone has no policy it can read, so a missing or
+    /// broken file never lets the kid approve what the parents may have turned off.
+    static var onThisPhone: SelfApprovalRule { AppGroup.loadPolicy()?.selfApproval ?? SelfApprovalRule(enabled: false) }
 }
 
 extension ShieldContext {
@@ -183,7 +184,8 @@ extension ShieldContext {
     func selfApprove(_ request: TimeRequest, name: String?, because reason: String) -> SelfApprovalOutcome {
         let now = Date()
         guard let kid = config.kid,
-              (policy?.selfApproval ?? SelfApprovalRule()).availability(for: request, at: now) == .now else { return .notAllowed }
+              let rule = policy?.selfApproval,  // no policy it can read: not allowed (`onThisPhone`)
+              rule.availability(for: request, at: now) == .now else { return .notAllowed }
         let grant = TimeGrant.selfApproved(request, by: kid.displayName, because: reason, at: now)
         guard Enforcer.apply(grant, now: grant.at) else { return .answered }
         let alert = AlertRecord(kidID: kid.id, ruleID: nil, itemID: request.itemID, at: grant.at,

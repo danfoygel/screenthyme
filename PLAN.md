@@ -746,7 +746,7 @@ every use, not a count.
   `SelfApprovalRule`): off, or on after a wait of 0–120 minutes counted from the request. During the wait the kid's
   phone shows a countdown in place of the button (`SelfApproveCountdown`), and only a parent can answer; the parent's
   request row says when the kid can approve it. `ShieldContext.selfApprove` checks the rule again when the kid
-  approves. On by default after 10 minutes (`SelfApprovalRule.defaultWaitMinutes`), policies saved before it too. It's in the change history and temporary changes.
+  approves; a kid's phone with no policy it can read doesn't allow it. On by default after 10 minutes (`SelfApprovalRule.defaultWaitMinutes`), policies saved before it too. It's in the change history and temporary changes.
 - **Not yet:** there's no cap on how often. A parent can end it early (§15.12).
 - Race: a parent answering in the same seconds overwrites the `TimeGrant` record; the kid's phone keeps what it
   applied first and the alert stays.
