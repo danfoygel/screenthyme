@@ -27,6 +27,13 @@ struct ParentSettingsView: View {
                     Text("Kids")
                 }
                 Section {
+                    NavigationLink { FamilyPoliciesView() } label: {
+                        LabeledContent("Policies", value: "\(model.data.familyPolicies.listed.count)")
+                    }
+                } footer: {
+                    Text("Named settings for each category, like Games prohibited, for the whole family. Not applied to any kid yet.")
+                }
+                Section {
                     let now = Date()
                     let mine = model.thisParentPhone(notifications: notifications, now: now)
                     NavigationLink { MyPhoneSettingsView() } label: {

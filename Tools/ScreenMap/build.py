@@ -229,7 +229,7 @@ p.node("welcome", 0, 2, "Welcome", "RoleSelectionView", "first launch only", kin
 p.node("kids", 1, 2, "Kids", "ParentHomeView", "a card for each kid", kind="root", tag="TAB 1")
 p.node("alerts", 1, 3.25, "Alerts", "AlertsView", "Edits · Requests · Alerts · New · Bugs;\nrequests: Approve, Change, Decline", kind="root", tag="TAB 2", h=72)
 p.node("places", 1, 4.5, "Places", "PlacesView", "map of visits; places, spots", kind="root", tag="TAB 3")
-p.node("settings", 1, 6, "Settings", "ParentSettingsView", "kids, parents, family, phones", kind="root", tag="TAB 4")
+p.node("settings", 1, 6, "Settings", "ParentSettingsView", "kids, policies, parents, family, phones", kind="root", tag="TAB 4")
 p.frame(["kids", "alerts", "places", "settings"], "Tab bar")
 p.node("changeTime", 2, 3.25, "Change the time", "ChangeTimeSheet", "Cancel / Approve, or Change", kind="sheet")
 p.node("placeEditor", 2, 4.5, "Name this place", "PlaceEditor", "name, fence, visits; Remove", kind="sheet")
@@ -251,6 +251,7 @@ p.node("history", 3, 2, "Change history", "PolicyHistoryView", "saves, changes b
 p.node("pickups", 3, 5.1, "Pickups", "PickupsView", "pickups, notifications by app, hour")
 p.node("locationDay", 3, 3.1, "‹place›", "LocationDayView", "apps used there, times there")
 p.node("kidSettings", 3, 6, "‹kid›", "KidSettingsView", "rules and health")
+p.node("familyPolicies", 3, 8.25, "Policies", "FamilyPoliciesView", "the family's policies; +, swipe to delete")
 p.node("rawLocation", 3, 7.5, "Raw location", "RawLocationView", "visits, fences; also a day's Where")
 p.node("replay", 4, 10, "Replay", "ReplayView")
 p.node("toKid", 4, 11, "Kid mode  ›", kind="mode")
@@ -279,6 +280,7 @@ p.node("inAppSites", 5, 10, "Websites inside apps", "InAppSitesView", "apps and 
 p.node("select", 6, 0, "‹list name›", "ItemSelectionView",
        "Search and tick categories,\napps, websites and groups.\n\nTitled after what it edits:\nDowntime, Limit, the group's\nname, Always Allowed,\nUncounted, Blocked, an app's\nwebsites or Choose an app.",
        rows=(1, 5))
+p.node("familyPolicy", 6, 9, "‹policy›", "FamilyPolicyView", "name; each category Allowed or\nProhibited, saved at once; Delete", h=72)
 p.node("domains", 6, 6, "‹website list›", "DomainListView", "Always allow, Never allow\nor Allowed websites", h=72)
 p.node("appDetails", 6, 7.5, "‹app›", "AppDetailsView", "✎ name and icon; groups, limits, use,\nrequests; hide from lists; Edit Screen Time › PolicyView", h=72)
 
@@ -286,6 +288,8 @@ p.edge("welcome", "kids", "Set up as parent", kind="mode")
 p.edge("kids", "kidDay", "tap a kid's card")
 p.edge("settings", "sharing", "Invite parent or kid", kind="apple")
 p.edge("settings", "issues", "Bug reports")
+p.edge("settings", "familyPolicies", "Policies")
+p.edge("familyPolicies", "familyPolicy", "a policy, or +")
 p.edge("settings", "myPhone", "Parents › You")
 p.edge("settings", "parentPhone", "Parents › ‹parent›")
 p.edge("myPhone", "notif", "Allow notifications", kind="apple")

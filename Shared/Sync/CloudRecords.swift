@@ -243,6 +243,13 @@ extension AppNames: CloudRecordable {
     var ownerKidID: UUID { id }
 }
 
+/// One per family policy (PLAN.md, "Family policies"); belongs to no kid. Phones get it with the zone's changes.
+extension FamilyPolicy: CloudRecordable {
+    static let recordType = "FamilyPolicy"
+    var recordUUID: UUID { id }
+    var ownerKidID: UUID { id }
+}
+
 /// A parent's change to an app's name or icon, for Edits; belongs to no kid. Only parents' phones read them.
 extension AppLookChange: CloudRecordable {
     static let recordType = "AppLookChange"

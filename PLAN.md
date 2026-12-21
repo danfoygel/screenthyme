@@ -965,6 +965,24 @@ A parent's Alerts tab is in five parts, chosen with chips at the top (`AlertsVie
   leaving it or data arriving while it's on screen marks it seen; its new rows keep a dot until then. The tab's
   badge is the sum. Issues are listed at most every 5 minutes while the app is open (`AlertFeedState`).
 
+### Family policies
+
+A **family policy** (`FamilyPolicy`, `ThymeCore/Model/FamilyPolicy.swift`) is named and global: shared by every kid,
+not one kid's like `Policy`. It holds a setting for each category, keyed by the category's key (Apple's name, or a
+family category's key, which renaming keeps, §15.14): `allowed` or `prohibited`. A category the policy doesn't name,
+one added after it was saved say, is allowed (`FamilyPolicy.defaultSetting`). Names are one per policy, case and
+spacing ignored (`FamilyPolicies.isTaken`).
+- **Built standalone for now:** parents add, rename, edit and delete them under ScreenThyme › Settings › Policies
+  (`FamilyPoliciesView`), but no kid is given one and nothing is enforced from one yet.
+- **Sync:** one record each, `FamilyPolicy.<id>`, belonging to no kid; phones get them with the zone's changes and
+  keep the newer copy of each by `updatedAt`. Saves merge onto iCloud's copy as a kid's policy's do
+  (`PolicySaves`): `FamilyPolicySaves` saves with `.ifServerRecordUnchanged`, and when another parent saved since this
+  phone's copy, keeps the name and each category the other changed (`FamilyPolicy.merging`), stamped later than
+  both. Saves run one at a time, so quick taps each find the one before in iCloud; offline ones wait with the copy
+  they started from. Deleting marks it (`deletedAt`) and saves it like any edit rather than deleting the record, so
+  a deletion made offline goes out later, and a deletion on either phone stands over an edit.
+- **Categories shown:** Apple's 13 and the family's own (`FamilyPolicies.categories`), by the family's names.
+
 ## 16. Losing data access, and iOS's count restarting
 
 **Apple's Screen Time settings take data access back silently.** When a parent's device sends the kid's Screen Time
