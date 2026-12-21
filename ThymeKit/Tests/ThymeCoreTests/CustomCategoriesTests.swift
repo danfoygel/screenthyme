@@ -248,6 +248,43 @@ struct CustomCategoriesTests {
         #expect(seen.groups.first { $0.category == "Games" }?.name == "Video games")
     }
 
+    /// A move that adds a category to a kid's policy must add it with the family's name: that kid's policy is then the
+    /// newest, and `FamilyCategories` goes by the newest.
+    @Test func aMoveKeepsTheFamilysName() throws {
+        let twin = UUID()
+        let siblingSite = sibling(site, kid: twin)
+        let siblingItems = [siblingSite.id: siblingSite]
+        let all = items.merging(siblingItems) { a, _ in a }
+        var mine = movedPolicy()
+        mine.renameCategory("Games", to: "Video games")
+        mine.addOwnCategory("Music")
+        mine.updatedAt = dayStart
+        // Their phone hasn't seen Games: the rename left their policy as it was.
+        let theirs = Policy(kidID: twin, updatedAt: dayStart.addingTimeInterval(60))
+        let family = FamilyCategories(policies: [mine, theirs])
+        let moves = FamilyCategoryMoves(policies: [mine, theirs], items: all)
+
+        // Without the family's names, the Games the move adds is "Games", and the rename is gone for everyone.
+        var lost = theirs.withFamilyMoves(moves, items: siblingItems)
+        lost.updatedAt = dayStart.addingTimeInterval(120)
+        #expect(FamilyCategories(policies: [mine, lost]).name(of: "Games") == "Games")
+
+        var saved = theirs.withFamilyMoves(moves, items: siblingItems).withFamilyCategories(family)
+        saved.updatedAt = dayStart.addingTimeInterval(120)
+        #expect(saved.groups.first { $0.category == "Games" }?.name == "Video games")
+        #expect(FamilyCategories(policies: [mine, saved]).name(of: "Games") == "Video games")
+
+        // Removing a category: set-up doesn't add it back.
+        var removing = family
+        removing.remove("Music")
+        #expect(!theirs.withFamilyCategories(removing).groups.contains { $0.category == "Music" })
+
+        // A plan that doesn't repeat the rename keeps it too.
+        let plan = CategoryPlan(moves: [.init(kind: .domain, identifier: site.identifier, to: "Games")])
+        let applied = try plan.applied(to: [mine, theirs], items: all, appNames: AppNames(), now: dayStart)
+        #expect(applied.policies.allSatisfy { $0.groups.first { $0.category == "Games" }?.name == "Video games" })
+    }
+
     @Test func hiddenAppsLeaveListsOnly() throws {
         let names = AppNames().hiding(true, scannedSite, in: items, at: dayStart)
         // Hiding a scanned item hides its match, and the other way round.

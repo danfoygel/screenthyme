@@ -92,7 +92,8 @@ public struct CategoryPlan: Codable, Sendable, Hashable {
         let updated = policies.map { policy in
             var policy = policy.withCustomCategories(items: items)
             for name in custom { policy.addOwnCategory(name) }
-            policy = policy.withFamilyMoves(moves, items: items)
+            // The family's names first, so a group set-up or a move adds keeps a rename the plan doesn't repeat.
+            policy = policy.withFamilyMoves(moves, items: items).withFamilyCategories(existing)
             for (key, name) in renamed { policy.renameCategory(key, to: name) }
             return policy
         }

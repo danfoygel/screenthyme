@@ -252,7 +252,8 @@ extension Policy {
             if let index = policy.groups.firstIndex(where: { $0.id == id }) {
                 policy.groups[index].moved.insert(item.id)
             } else {
-                // Named with its key: `withFamilyCategories` gives it the family's name, and marks one of its own.
+                // Named with its key: callers follow with `withFamilyCategories`, which gives it the family's name
+                // and marks one of its own. Saved without that, this newer policy would undo a rename for every kid.
                 policy.groups.append(ItemGroup(id: id, name: category, category: category, moved: [item.id]))
             }
         }
@@ -286,6 +287,12 @@ public struct FamilyCategories: Sendable, Hashable {
 
     /// The name category `key` shows with.
     public func name(of key: String) -> String { names[key] ?? key }
+
+    /// Without category `key`: it's being removed, so set-up mustn't add it back or keep its name.
+    public mutating func remove(_ key: String) {
+        own.remove(key)
+        names[key] = nil
+    }
 
     /// Whether `name` is already a category's name or key, Apple's or the family's (case and spacing ignored), other
     /// than category `except`'s own.

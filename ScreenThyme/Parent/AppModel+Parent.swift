@@ -222,9 +222,12 @@ extension AppModel {
         let category = groupID.flatMap { id in data.policy(for: kid.id).groups.first { $0.id == id } }?.category
         var moves = data.categoryMoves
         moves.move(item, to: category)
+        // A category a kid's phone hasn't seen is added with the family's name: saved under its key, that kid's newer
+        // policy would undo a rename for every kid (`FamilyCategories` goes by the newest).
+        let family = data.categoryFamily
         for other in data.sortedKids where other.id == kid.id || data.storedPolicy(for: other.id) != nil {
             let policy = data.policy(for: other.id)
-            let updated = policy.withFamilyMoves(moves, items: data.items(for: other.id))
+            let updated = policy.withFamilyMoves(moves, items: data.items(for: other.id)).withFamilyCategories(family)
             if updated != policy { await save(updated) }
         }
     }
@@ -274,11 +277,13 @@ extension AppModel {
         guard !refuseWhileRebuilding(), await unlockPolicyEdits(kidName: nil) else { return }
         var moves = data.categoryMoves
         moves.emptying(key)
+        var family = data.categoryFamily
+        family.remove(key)
         for other in categoryKids(with: kid) {
             let policy = data.policy(for: other.id)
             var updated = policy
             updated.removeOwnCategory(key)
-            updated = updated.withFamilyMoves(moves, items: data.items(for: other.id))
+            updated = updated.withFamilyMoves(moves, items: data.items(for: other.id)).withFamilyCategories(family)
             if updated != policy { await save(updated) }
         }
     }
