@@ -747,6 +747,9 @@ every use, not a count.
   phone shows a countdown in place of the button (`SelfApproveCountdown`), and only a parent can answer; the parent's
   request row says when the kid can approve it. `ShieldContext.selfApprove` checks the rule again when the kid
   approves; a kid's phone with no policy it can read doesn't allow it. On by default after 10 minutes (`SelfApprovalRule.defaultWaitMinutes`), policies saved before it too. It's in the change history and temporary changes.
+- **Limits of the wait:** it's counted on the kid's phone's clock, from the request's time, which that phone stamped:
+  moving the clock forward ends it early (Content & Privacy's "Require automatic date and time" prevents that). A
+  parent's phone on an older build drops the field when it saves the policy, which then reads as the default.
 - **Not yet:** there's no cap on how often. A parent can end it early (§15.12).
 - Race: a parent answering in the same seconds overwrites the `TimeGrant` record; the kid's phone keeps what it
   applied first and the alert stays.
