@@ -14,8 +14,13 @@ public struct PolicyChange: Codable, Sendable, Hashable, Identifiable {
     public var after: Policy
     /// A save for some days only: when it changes back (its `TemporaryChange` in `after.temporary`, same id).
     public var until: Date?
+    /// The rulesets `before` and `after` were saved with, for a save made before schedules replaced them
+    /// (`LegacyRuleSets`); nil for one saved without.
+    public var beforeRuleSets: LegacyRuleSets?
+    public var afterRuleSets: LegacyRuleSets?
 
-    public init(id: UUID = UUID(), kidID: UUID, at: Date, by: String, before: Policy?, after: Policy, until: Date? = nil) {
+    public init(id: UUID = UUID(), kidID: UUID, at: Date, by: String, before: Policy?, after: Policy, until: Date? = nil,
+                beforeRuleSets: LegacyRuleSets? = nil, afterRuleSets: LegacyRuleSets? = nil) {
         self.id = id
         self.kidID = kidID
         self.at = at
@@ -23,10 +28,33 @@ public struct PolicyChange: Codable, Sendable, Hashable, Identifiable {
         self.before = before
         self.after = after
         self.until = until
+        self.beforeRuleSets = beforeRuleSets
+        self.afterRuleSets = afterRuleSets
+    }
+
+    private enum CodingKeys: String, CodingKey { case id, kidID, at, by, before, after, until, beforeRuleSets, afterRuleSets }
+
+    /// A save made before schedules replaced rulesets has them in its policies: they're kept apart
+    /// (`beforeRuleSets`, `afterRuleSets`), and saved under those keys from then on. Never fails for them.
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        id = try container.decode(UUID.self, forKey: .id)
+        kidID = try container.decode(UUID.self, forKey: .kidID)
+        at = try container.decode(Date.self, forKey: .at)
+        by = try container.decode(String.self, forKey: .by)
+        before = try container.decodeIfPresent(Policy.self, forKey: .before)
+        after = try container.decode(Policy.self, forKey: .after)
+        until = try container.decodeIfPresent(Date.self, forKey: .until)
+        func kept(_ key: CodingKeys, in policy: CodingKeys) -> LegacyRuleSets? {
+            if let saved = try? container.decodeIfPresent(LegacyRuleSets.self, forKey: key) { return saved }
+            return (try? container.decodeIfPresent(LegacyRuleSets.InPolicy.self, forKey: policy))?.value
+        }
+        beforeRuleSets = kept(.beforeRuleSets, in: .before)
+        afterRuleSets = kept(.afterRuleSets, in: .after)
     }
 
     public var edits: [PolicyEdit] {
-        PolicyEdit.between(before ?? Policy(kidID: kidID), after)
+        PolicyEdit.between(before ?? Policy(kidID: kidID), after, ruleSets: (beforeRuleSets, afterRuleSets))
     }
 
     /// The policy in force at `date`: the last save before it, or the first save's `before` (nil when the kid had none
@@ -77,12 +105,34 @@ public enum PolicyEdit: Sendable, Hashable {
     case modesReordered([String])
     /// The family policy outside every mode (`Schedule.defaultPolicy`); nil for none.
     case defaultPolicy(from: UUID?, to: UUID?)
+    /// Policies saved before schedules replaced rulesets (`LegacyRuleSets`): the default rulesets set up, by name.
+    case ruleSetsSetUp([String])
+    case ruleSetAdded(LegacyRuleSet)
+    case ruleSetRemoved(LegacyRuleSet)
+    /// A ruleset renamed, or its weekdays changed. Changes to its rules are `inRuleSet`.
+    case ruleSetChanged(from: LegacyRuleSet, to: LegacyRuleSet)
+    /// A change to one ruleset's Downtime, limits, Blocked, limit warnings or breaks, with the ruleset's name.
+    indirect case inRuleSet(String, PolicyEdit)
+    /// A parent chose a ruleset for some days; nil: back to each weekday's own.
+    case ruleSetChosen(LegacyRuleSetChoice?)
 
-    /// In the order the policy screen shows them.
-    public static func between(_ old: Policy, _ new: Policy) -> [PolicyEdit] {
+    /// In the order the policy screen shows them. `ruleSets`: what the two were saved with, for policies saved before
+    /// schedules replaced rulesets (`PolicyChange.beforeRuleSets`); their rules are compared ruleset by ruleset, as the
+    /// policy's own Downtime, limits, warnings, breaks and Blocked are only some of theirs.
+    public static func between(_ old: Policy, _ new: Policy,
+                               ruleSets: (old: LegacyRuleSets?, new: LegacyRuleSets?) = (nil, nil)) -> [PolicyEdit] {
         var edits: [PolicyEdit] = []
         if old.enabled != new.enabled { edits.append(.enforcement(on: new.enabled)) }
-        edits += ruleChanges(old, new)
+        switch ruleSets {
+        case let (oldSets?, newSets?):
+            edits += ruleSetChanges(oldSets, newSets)
+        case let (nil, newSets?):
+            // Rulesets set up from the policy's own rules, which the one in effect on most days kept.
+            edits.append(.ruleSetsSetUp(newSets.ruleSets.map(\.name)))
+            edits += ruleChanges(old, new)
+        default:
+            edits += ruleChanges(old, new)
+        }
         edits += changes(old.schedule.modes, new.schedule.modes, added: PolicyEdit.modeAdded,
                          removed: PolicyEdit.modeRemoved, changed: PolicyEdit.modeChanged)
         let kept = Set(old.schedule.modes.map(\.id)).intersection(new.schedule.modes.map(\.id))
@@ -123,6 +173,26 @@ public enum PolicyEdit: Sendable, Hashable {
 
     private static func sitesByApp(_ policy: Policy) -> [UUID: Set<UUID>] {
         policy.inAppSites.reduce(into: [:]) { $0[$1.app, default: []].formUnion($1.sites) }
+    }
+
+    /// The choice of a ruleset for some days, rulesets added, removed, renamed or moved to other days, and each one's
+    /// rules.
+    private static func ruleSetChanges(_ old: LegacyRuleSets, _ new: LegacyRuleSets) -> [PolicyEdit] {
+        var edits: [PolicyEdit] = []
+        if old.choice != new.choice { edits.append(.ruleSetChosen(new.choice)) }
+        edits += changes(old.ruleSets, new.ruleSets, added: PolicyEdit.ruleSetAdded, removed: PolicyEdit.ruleSetRemoved,
+                         changed: { $0.name == $1.name && $0.weekdays == $1.weekdays ? nil : .ruleSetChanged(from: $0, to: $1) })
+        func rules(_ set: LegacyRuleSet) -> Policy {
+            Policy(kidID: UUID(), downtime: set.downtime, limits: set.limits, blocked: set.blocked, breaks: set.breaks,
+                   limitWarningPercents: set.limitWarningPercents)
+        }
+        let oldByID = Dictionary(old.ruleSets.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
+        for set in new.ruleSets {
+            // An added ruleset's rules are its edits too, as they were shown when it was added.
+            let previous = oldByID[set.id] ?? LegacyRuleSet(id: set.id, name: set.name)
+            edits += ruleChanges(rules(previous), rules(set)).map { .inRuleSet(set.name, $0) }
+        }
+        return edits
     }
 
     /// Downtime, limits, Blocked, limit warnings and breaks.
@@ -293,6 +363,23 @@ public enum PolicyEdit: Sendable, Hashable {
             return ("Reordered modes", [names.joined(separator: ", ")])
         case let .defaultPolicy(from, to):
             return ("Changed the default policy", ["\(from.map(name) ?? "None") → \(to.map(name) ?? "none")"])
+        case let .ruleSetsSetUp(names):
+            return ("Set up rulesets", [names.joined(separator: ", ")])
+        case let .ruleSetAdded(set):
+            return ("Added ruleset \u{201C}\(set.name)\u{201D}", [set.days(calendar: calendar)])
+        case let .ruleSetRemoved(set):
+            return ("Removed ruleset \u{201C}\(set.name)\u{201D}", [set.days(calendar: calendar)])
+        case let .ruleSetChanged(old, new):
+            var details: [String] = []
+            if old.name != new.name { details.append("Renamed from \u{201C}\(old.name)\u{201D}") }
+            if old.weekdays != new.weekdays { details.append("\(old.days(calendar: calendar)) → \(new.days(calendar: calendar))") }
+            return ("Changed ruleset \u{201C}\(new.name)\u{201D}", details)
+        case let .inRuleSet(ruleSet, edit):
+            let inner = edit.describe(calendar: calendar, name: name)
+            return ("\(ruleSet): \(inner.title)", inner.details)
+        case let .ruleSetChosen(choice):
+            guard let choice else { return ("Back to each day's own ruleset", []) }
+            return ("Switched to \u{201C}\(choice.name)\u{201D}", [choice.span(calendar: calendar)])
         }
     }
 
