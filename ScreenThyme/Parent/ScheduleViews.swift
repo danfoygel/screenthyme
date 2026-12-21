@@ -200,7 +200,8 @@ struct ModeEditor: View {
                 }
             }
             .navigationTitle(isNew ? "New scheduled policy" : mode.name)
-            .navigationBarTitleDisplayMode(.inline)
+            // Large: an inline title fits only a few letters beside the sheet's buttons.
+            .navigationBarTitleDisplayMode(.large)
             .bugButton(help: .modeEditor(isNew: isNew))
             .navigationDestination(item: $newTime) { id in
                 if let index = mode.times.firstIndex(where: { $0.id == id }) {
