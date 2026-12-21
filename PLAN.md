@@ -872,8 +872,28 @@ resort). Modes have **no rules yet**: for now they say which one a kid is in. Ru
   each in a sheet (`ModeEditor`: name, times, where; a time pushes `ModeTimeEditor`). The kid's own phone shows its
   mode at the top of Screen Time.
 - **Old policies:** a policy saved with rulesets loads with the first ruleset's rules (Weekday by default, which kept
-  the rules' own ids) as its own, every day; the next save drops the rulesets. Change history entries about rulesets
+  the rules' own ids) as its own, every day, and with what any ruleset blocked added to Blocked, so nothing blocked
+  before is let through; the next save drops the rulesets. Change history entries about rulesets
   (switches, a ruleset's own edits) no longer show: old saves read as their first ruleset.
+
+#### The family's lists
+
+Always Allowed, Uncounted and Blocked are set once per kid, and a family mostly wants them alike. Each kid's entries
+have ids of their own (a scanned item's identifier is its token's hash), so they compare by what they stand for
+(`FamilyEntry`): an app's bundle ID or a website's domain (a scanned item's, through its match), one of Apple's
+categories by name (its item, or the custom category for it), a group of the parents' own by name.
+- **Highlighting** (`FamilyListComparison`): a list's screen, on a parent's phone, marks in orange each entry another
+  kid's list leaves out ("Not for ‹kid›"), and lists under "Not for ‹kid›" what other kids' lists hold that this
+  kid's doesn't. A kid counts only for entries their phone has (a scanned item with a token matched to it, the group,
+  the custom category; for Uncounted, Always Allowed for them): a kid without an app isn't out of step for not listing
+  it. Entries no longer on the phone and unmatched scans aren't compared. Screen Time's rows count the differences. The
+  family is the kids with a policy, test kids only beside a test kid.
+- **Changing for everyone:** swipes on a highlighted row add it for the kids who lack it, or remove it here or for
+  all; on a "Not for" row, add it here or take it off theirs. Edit has a switch, "Also for ‹the others›", that makes
+  each tick and untick for them too. Other kids' changes are `FamilyListEdit`s beside the draft (the opposite of one
+  undoes it), made on each kid's own entry for it (`FamilyMember.applying`; skipped where their phone hasn't got it),
+  listed on Save under "Also for ‹kid›" and saved with the same choice, permanent or temporary, one policy save and
+  change history entry per kid. Revert drops them with the draft.
 
 ### 15.16 Face ID for policy changes
 

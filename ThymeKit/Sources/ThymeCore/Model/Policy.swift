@@ -75,12 +75,15 @@ public struct Policy: Codable, Sendable, Hashable {
         inAppSites = try container.decodeIfPresent([InAppSite].self, forKey: .inAppSites) ?? []
         schedule = try container.decodeIfPresent(Schedule.self, forKey: .schedule) ?? Schedule()
         // Saved with rulesets (Weekday, Weekend, Travel), which schedules replaced: the first ruleset's rules, which kept
-        // the rules' own ids (Weekday's, unless a parent reordered them), are the policy's, every day.
+        // the rules' own ids (Weekday's, unless a parent reordered them), are the policy's, every day. Blocked is what
+        // any of them blocked, as when Blocked became the kid's in every ruleset, so nothing blocked before is let
+        // through.
         let legacy = try decoder.container(keyedBy: LegacyKeys.self)
-        if let first = try legacy.decodeIfPresent([LegacyRuleSet].self, forKey: .ruleSets)?.first {
+        let sets = try legacy.decodeIfPresent([LegacyRuleSet].self, forKey: .ruleSets) ?? []
+        if let first = sets.first {
             downtime = first.downtime ?? []
             limits = first.limits ?? []
-            blocked = first.blocked ?? []
+            blocked = sets.reduce(blocked) { $0.union($1.blocked ?? []) }
             // Warnings and breaks saved before each ruleset had its own were the policy's.
             if let percents = first.limitWarningPercents { limitWarningPercents = percents }
             if let rule = first.breaks { breaks = rule }

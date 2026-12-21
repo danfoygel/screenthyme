@@ -74,6 +74,19 @@ struct PolicyMergeTests {
         #expect(merged.schedule.modes[0].geofence?.miles == 2)
     }
 
+    @Test func anUnblockSurvivesADowntimeEditOnTheOtherPhone() {
+        let start = edited { $0.blocked = [roblox, youtube] }
+        var unblocked = start
+        unblocked.blocked.remove(roblox)
+        var downtime = start
+        downtime.downtime = []
+        // Either order: the unblock stays, and so does the Downtime edit.
+        for merged in [unblocked.merging(downtime, base: start), downtime.merging(unblocked, base: start)] {
+            #expect(merged.blocked == [youtube])
+            #expect(merged.downtime.isEmpty)
+        }
+    }
+
     @Test func temporaryChangesFromBothPhonesAreKept() {
         func temporary(_ after: Policy) -> TemporaryChange {
             TemporaryChange(id: UUID(), until: .distantFuture, before: base, after: after)

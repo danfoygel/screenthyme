@@ -13,8 +13,11 @@ extension ScreenHelp {
         [
             topic(
                 "What you see",
-                "**Downtime**, **App Limits**, **Blocked**, **Limit warnings** and **Breaks**, then **Categories**, "
-                    + "**Groups**, the **Allowed** lists and **Content & Privacy**.",
+                "**Downtime**, **App Limits**, **Limit warnings** and **Breaks**, then **Categories**, **Groups**, "
+                    + "the lists (**Always Allowed**, **Uncounted**, **Blocked**, **Websites inside apps**) and "
+                    + "**Content & Privacy**.",
+                "**Always Allowed**, **Uncounted** and **Blocked** say in orange how many entries aren't the same as "
+                    + "your other kids' lists.",
                 "A limit can show extra time a parent gave today, when your kid asked for more, and how much of it "
                     + "your kid approved for themselves when no parent answered."
             ),
@@ -39,6 +42,8 @@ extension ScreenHelp {
                 "Saving changes",
                 "Your edits wait until you tap **Save**, which asks whether they're permanent or for some days. "
                     + "**Revert** throws them away.",
+                "Changes you made for your other kids from Always Allowed, Uncounted or Blocked wait too, and are "
+                    + "saved with the same choice, each in that kid's own change history.",
                 "Saving asks for Face ID, so no one else can change the rules on your phone. Once it matches, more "
                     + "changes, approvals and unlocks don't ask again until you leave ScreenThyme or your phone locks.",
                 "Saved changes go to iCloud, and your kid's phone picks them up at its next check-in, usually within "
@@ -74,6 +79,12 @@ extension ScreenHelp {
                 "What changes back",
                 "Only what this save changed goes back. Anything changed again before then stays as it was changed.",
                 "Until then, the change is listed under **Temporary changes** on the Screen Time screen."
+            ),
+            topic(
+                "Other kids",
+                "**Also for** lists what you changed for your other kids from Always Allowed, Uncounted or Blocked. "
+                    + "They're saved with the same choice, permanent or temporary, each in that kid's own change "
+                    + "history."
             ),
             topic(
                 "Face ID",
@@ -234,6 +245,9 @@ extension ScreenHelp {
                     "Good to know",
                     "A category covers all its apps, including ones installed later.",
                     "For **Uncounted**, only Always Allowed apps can be chosen.",
+                    "For **Always Allowed**, **Uncounted** and **Blocked**, turn on **Also for** at the top to make "
+                        + "each tick and untick for your other kids too, where their phone has it (for Uncounted, "
+                        + "where it's Always Allowed for them).",
                     "With nothing listed, open ScreenThyme on your kid's phone and scan apps under Apps for Screen "
                         + "Time."
                 ),

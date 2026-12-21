@@ -59,7 +59,8 @@ struct ScheduleView: View {
                 ToolbarItem(placement: .primaryAction) { EditButton() }
             }
         }
-        .modifier(PolicyDraftToolbar(kid: kid, stored: stored, draft: $draft, draftBase: draftBase))
+        .modifier(PolicyDraftToolbar(kid: kid, stored: stored, draft: $draft, draftBase: draftBase,
+                                       familyEdits: .constant([])))
         .sheet(item: $editingMode) { mode in
             ModeEditor(mode: mode, isNew: !modes.contains { $0.id == mode.id }, places: model.data.places) { saved in
                 update(draft ?? policy) { policy in

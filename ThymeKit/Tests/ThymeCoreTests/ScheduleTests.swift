@@ -172,23 +172,27 @@ struct ScheduleTests {
     }
 
     /// Rulesets (Weekday, Weekend, Travel) were replaced by schedules: a policy saved with them has the first one's
-    /// rules, every day.
+    /// rules, every day, and what any of them blocked.
     @Test func aPolicySavedWithRulesetsHasTheFirstOnesRules() throws {
         let weekdayBedtime = DowntimeWindow(name: "Bedtime", startMinute: 21 * 60, endMinute: 7 * 60)
         let weekendBedtime = DowntimeWindow(name: "Bedtime", startMinute: 23 * 60, endMinute: 9 * 60)
         let limit = AppLimit(name: "Games", items: [UUID()], minutes: 60)
-        func set(_ name: String, _ window: DowntimeWindow, limits: [AppLimit]) throws -> Any {
+        let (roblox, tiktok) = (UUID(), UUID())
+        func set(_ name: String, _ window: DowntimeWindow, limits: [AppLimit], blocked: [UUID]) throws -> Any {
             struct Set: Encodable { var id = UUID(), name: String, weekdays: [Int] = [], downtime: [DowntimeWindow],
-                                    limits: [AppLimit], blocked: [UUID] = [] }
-            return try JSONSerialization.jsonObject(with: JSONEncoder().encode(Set(name: name, downtime: [window], limits: limits)))
+                                    limits: [AppLimit], blocked: [UUID] }
+            return try JSONSerialization.jsonObject(
+                with: JSONEncoder().encode(Set(name: name, downtime: [window], limits: limits, blocked: blocked)))
         }
         // The policy's own fields held the ruleset in effect at its last save: Weekend's.
         var json = try #require(JSONSerialization.jsonObject(
             with: JSONEncoder().encode(Policy(kidID: testKid.id, downtime: [weekendBedtime]))) as? [String: Any])
-        json["ruleSets"] = [try set("Weekday", weekdayBedtime, limits: [limit]), try set("Weekend", weekendBedtime, limits: [])]
+        json["ruleSets"] = [try set("Weekday", weekdayBedtime, limits: [limit], blocked: [roblox]),
+                            try set("Weekend", weekendBedtime, limits: [], blocked: [tiktok])]
         let policy = try JSONDecoder().decode(Policy.self, from: JSONSerialization.data(withJSONObject: json))
         #expect(policy.downtime == [weekdayBedtime])
         #expect(policy.limits == [limit])
+        #expect(policy.blocked == [roblox, tiktok])
         // Saved again, the rulesets are gone.
         let again = try #require(JSONSerialization.jsonObject(with: JSONEncoder().encode(policy)) as? [String: Any])
         #expect(again["ruleSets"] == nil)

@@ -183,12 +183,13 @@ extension ScreenHelp {
         )
     }
 
-    /// An Always Allowed, Uncounted or Blocked list, or what one Downtime turns off; editable on parents' phones.
-    static func selectedItems(_ title: String, canEdit: Bool) -> ScreenHelp {
+    /// An Always Allowed, Uncounted or Blocked list, or what one Downtime turns off; editable on parents' phones. With
+    /// `family`, beside the other kids' lists.
+    static func selectedItems(_ title: String, canEdit: Bool, family: Bool = false) -> ScreenHelp {
         ScreenHelp(
             title,
             summary: "The apps, websites and categories in this list. The note at the bottom says what the list does.",
-            [
+            (family ? [familyTopic] : []) + [
                 topic(
                     "What you see",
                     "Groups, categories, apps and websites, each by name. A category covers every app in it.",
@@ -210,6 +211,20 @@ extension ScreenHelp {
             ]
         )
     }
+
+    /// The other kids' lists beside this one (Always Allowed, Uncounted and Blocked on a parent's phone).
+    private static let familyTopic = topic(
+        "Your other kids",
+        "Each kid has one Always Allowed, Uncounted and Blocked list. Rows in orange aren't the same for "
+            + "your other kids: **Not for** names a kid whose list leaves the row out, though their phone "
+            + "has it. A kid whose phone doesn't have an app isn't counted.",
+        "Swipe a row right to add it for those kids. Swipe left for **Remove**, this kid only, or **Remove for all**.",
+        "**Not for** (your kid's name) lists what other kids' lists hold and this kid's phone has. Swipe right to "
+            + "**Add** it here, or left to take it off theirs.",
+        "In **Edit**, **Also for** your other kids makes each tick and untick for them too.",
+        "Changes for other kids wait with this kid's until you tap **Save**, and each kid's are saved and noted in "
+            + "their own change history."
+    )
 
     static let batteryUse = ScreenHelp(
         "Battery use",
