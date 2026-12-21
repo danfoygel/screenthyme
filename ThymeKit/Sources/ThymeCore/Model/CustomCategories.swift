@@ -121,7 +121,7 @@ extension Policy {
         return policy
     }
 
-    /// Apple's category items named in Downtime, limits, Always Allowed, Uncounted and Blocked (every ruleset's) → their
+    /// Apple's category items named in Downtime, limits, Always Allowed, Uncounted and Blocked → their
     /// custom category.
     private mutating func replaceCategories(_ groupOf: [UUID: UUID]) {
         func replace(_ ids: Set<UUID>) -> Set<UUID> { Set(ids.map { groupOf[$0] ?? $0 }) }
@@ -129,11 +129,9 @@ extension Policy {
         let uncounted = replace(self.uncounted)
         alwaysAllowed = replace(alwaysAllowed)
         self.uncounted = uncounted
-        editAllRules { downtime, limits, blocked in
-            blocked = replace(blocked)
-            for index in limits.indices { limits[index].items = replace(limits[index].items) }
-            for index in downtime.indices { downtime[index].items = replace(downtime[index].items) }
-        }
+        blocked = replace(blocked)
+        for index in limits.indices { limits[index].items = replace(limits[index].items) }
+        for index in downtime.indices { downtime[index].items = replace(downtime[index].items) }
     }
 
     /// Adds a category of the parents' own named `name`, which is also its key; nil when the policy already has a

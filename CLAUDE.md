@@ -19,6 +19,7 @@ ThymeKit/            local Swift package, product ThymeCore: pure logic, no Appl
   Energy/            EnergyLedger: our processes' daily energy from kernel counters (sampled by Shared/Energy)
   Places/            Place, FamilyPlaces, PlaceEvent, PlaceStays, LocationDay, VisitClusters: geofences and visits →
                      stays → use by place; visits → spots to name (PLAN.md §19)
+  Schedule/          Schedule: a kid's modes, their times and geofences, the mode now (PLAN.md "Schedule and modes")
   Mac/               MacUsage: a Mac's front-app spans → samples and fires (the Mac spike, PLAN.md §20)
   Sync/              SyncTiming: a family fetch's timing per page, for the app's sync log
   BugReport/         the family's GitHub repo and token for bug reports (IssueTracker)
@@ -227,10 +228,10 @@ xcrun devicectl device process launch --device <udid> --terminate-existing com.d
   minute's length, Debug) are locked once it has the family's link key; a parent's phone nearby unlocks them for 15
   minutes (Settings › Kids › the kid), and they lock when the app leaves the foreground (`ParentUnlock`, PLAN.md
   §4.9). A new kid-side setup or debugging control belongs behind `parentControlsOpen`.
-- **Rulesets** (PLAN.md §15.15): a policy's Downtime, limits, limit warnings, breaks and Blocked live in
-  `Policy.ruleSets` (`PolicyRuleSet`, not `RuleSet`, which is the alert rules' record). `current(at:)` copies the
-  ruleset in effect into the policy's own fields for the planner and screens; edit a ruleset (`editRuleSet`), or
-  `editAllRules` for every one: an edit to the policy's own fields is lost at the next load.
+- **Schedules** (PLAN.md "Schedule and modes"): a kid's modes (Swimming, Skiing) live in `Policy.schedule`, each with
+  times and an optional geofence around a family place; the top one scheduled where the phone is (`Schedule.now`,
+  `KnownLocation.latest` from place events) is in effect, else Normal. Each can use a family policy (`ScheduleMode.policy`), not enforced yet. Rulesets are gone: a
+  policy saved with them loads with the rules of the one in effect on most days.
 - Token `Label`s don't render inside menus (menu-style `Picker`); use lists.
 - Quick simulator taps don't flip SwiftUI `Toggle`s; use a ~0.2 s press.
 - `DeviceActivityEvent` with no tokens means all activity (the wake alarm).

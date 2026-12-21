@@ -257,15 +257,15 @@ p.node("replay", 4, 10, "Replay", "ReplayView")
 p.node("toKid", 4, 11, "Kid mode  ›", kind="mode")
 
 p.node("popover", 4, 0, "Block details", "UsageCalendar popover", kind="popover")
-p.node("ruleSetView", 4, 0.95, "‹ruleset›", "RuleSetView", "its days, Downtime, limits,\nwarnings, breaks", h=72)
-p.node("policy", 4, 3.5, "Screen Time", "PolicyView", "ruleset in effect, rulesets;\nwhat every ruleset shares;\nSave asks how long", h=72)
+p.node("schedule", 4, 0.95, "Schedule", "ScheduleView", "mode now; modes in order;\nSave asks how long", h=72)
+p.node("policy", 4, 3.5, "Screen Time", "PolicyView", "Downtime, limits, Blocked,\nwarnings, breaks, lists;\nSave asks how long", h=72)
 p.node("apps", 4, 5, "‹kid›'s apps", "TrackedItemsView", "every app and site seen")
 p.node("raw", 4, 6, "Raw usage", "RawUsageView")
 p.node("matches", 4, 7, "App matches", "TokenMatchesView", "also Website, Category matches")
 p.node("battery", 4, 8, "Battery use", "EnergyHistoryView")
 p.node("rule", 4, 9, "‹alert name›", "RuleEditor", "Cancel / Save", kind="sheet")
 
-p.node("ruleSet", 5, 0, "‹ruleset›", "RuleSetEditor", "name, weekdays; Cancel / Done", kind="sheet")
+p.node("mode", 5, 0, "‹mode›", "ModeEditor", "name, times, where, policy;\nCancel / Done", h=72, kind="sheet")
 p.node("downtime", 5, 1, "Downtime", "DowntimeEditor", "Cancel / Done", kind="sheet")
 p.node("limit", 5, 2, "App Limit", "LimitEditor", "Cancel / Done", kind="sheet")
 p.node("group", 5, 3, "Group", "GroupEditor", "Cancel / Done", kind="sheet")
@@ -273,14 +273,14 @@ p.node("allowed", 5, 4, "Always Allowed", "SelectedItemsView", "list, Edit; othe
 p.node("blocked", 5, 5, "Blocked", "SelectedItemsView", "list, Edit; other kids'\ndifferences in orange", h=72)
 p.node("content", 5, 6, "Content & Privacy", "RestrictionsView")
 p.node("save", 5, 7, "Save changes", "SavePolicySheet", "Permanent or Temporary", kind="sheet")
-p.node("switchRuleSet", 5, 8, "Switch ruleset", "ChooseRuleSetSheet", "a ruleset, today or some days;\nsaved at once", kind="sheet")
 p.node("what", 5, 9, "What", "navigationLink Picker", "daily-limit rules only")
 p.node("inAppSites", 5, 10, "Websites inside apps", "InAppSitesView", "apps and the sites they open;\nan app › its sites, Edit", h=72)
 
+p.node("modeTime", 6, 0, "Time", "ModeTimeEditor", "From, Until, days")
 p.node("select", 6, 0, "‹list name›", "ItemSelectionView",
        "Search and tick categories,\napps, websites and groups.\n\nTitled after what it edits:\nDowntime, Limit, the group's\nname, Always Allowed,\nUncounted, Blocked, an app's\nwebsites or Choose an app.",
        rows=(1, 5))
-p.node("familyPolicy", 6, 9, "‹policy›", "FamilyPolicyView", "name; each category Allowed or\nProhibited, saved at once; Delete", h=72)
+p.node("familyPolicy", 6, 9, "‹policy›", "FamilyPolicyView", "name; each category Allowed or\nProhibited, saved at once;\nmodes using it; Delete", h=88)
 p.node("domains", 6, 6, "‹website list›", "DomainListView", "Always allow, Never allow\nor Allowed websites", h=72)
 p.node("appDetails", 6, 7.5, "‹app›", "AppDetailsView", "✎ name and icon; groups, limits, use,\nrequests; hide from lists; Edit Screen Time › PolicyView", h=72)
 
@@ -314,18 +314,17 @@ p.edge("kidSettings", "raw", "Raw usage")
 p.edge("kidSettings", "matches", "‹Kind› matches")
 p.edge("kidSettings", "battery", "Earlier days")
 p.edge("kidSettings", "rule", "an alert, or Add alert ▾", kind="sheet")
-p.edge("policy", "ruleSet", "Add ruleset", kind="sheet")
 p.edge("policy", "group", "a group, Add group", kind="sheet")
 p.edge("policy", "allowed", "Always Allowed,\nUncounted")
 p.edge("policy", "blocked", "Blocked")
 p.edge("policy", "content", "Content & Privacy")
 p.edge("policy", "inAppSites", "Websites inside apps")
 p.edge("policy", "save", "Save", kind="sheet")
-p.edge("policy", "switchRuleSet", "Switch ruleset…", kind="sheet")
-p.edge("ruleSetView", "ruleSet", "Name and days", kind="sheet")
-p.edge("ruleSetView", "downtime", "a window, Add Downtime", kind="sheet")
-p.edge("ruleSetView", "limit", "a limit, Add limit", kind="sheet")
-p.edge("ruleSetView", "save", "Save", kind="sheet")
+p.edge("policy", "downtime", "a window, Add Downtime", kind="sheet")
+p.edge("policy", "limit", "a limit, Add limit", kind="sheet")
+p.edge("schedule", "mode", "a mode, Add mode", kind="sheet")
+p.edge("schedule", "save", "Save", kind="sheet")
+p.edge("mode", "modeTime", "a time, Add a time")
 p.edge("rule", "what", "What")
 for src, lab in (("downtime", "Included · Some apps"), ("limit", "Included · not all apps"), ("group", "Included"),
                  ("allowed", "Edit"), ("blocked", "Edit"), ("inAppSites", "Add app; an app › Edit")):
@@ -351,11 +350,12 @@ hy = p.cy("history")
 p.edge("policy", "history", "Change history",
        pts=[(bx, pol["y"]), (bx, hy), (his["x"] + W, hy)], lpos=(his["x"] + W + 14, hy - 6, "start"))
 
-# Screen Time's rulesets: straight up into the ruleset's screen, above it in the same column
-rs = p.nodes["ruleSetView"]
-rx = pol["x"] + W / 2
-p.edge("policy", "ruleSetView", "a ruleset", pts=[(rx, pol["y"]), (rx, rs["y"] + rs["h"])],
-       lpos=(rx + 8, (pol["y"] + rs["y"] + rs["h"]) / 2 + 4, "start"))
+# Rules and health's Schedule: right, then up into the schedule's left side, above Screen Time
+sc = p.nodes["schedule"]
+sx2 = sc["x"] - 24
+p.edge("kidSettings", "schedule", "Schedule", pts=[(ks["x"] + W, p.cy("kidSettings") - 16), (sx2, p.cy("kidSettings") - 16),
+                                                 (sx2, p.cy("schedule")), (sc["x"], p.cy("schedule"))],
+       lpos=(sx2 - 6, p.cy("schedule") + 30, "end"))
 
 # Boxes with no Simulator screenshot, and why (shown on hover instead)
 LIMITS = "Shows only while a parent's limits are in force on the kid's phone, which the Simulator can't do."

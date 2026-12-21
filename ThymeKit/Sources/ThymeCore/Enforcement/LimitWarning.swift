@@ -43,16 +43,11 @@ public struct LimitWarning: Codable, Sendable, Hashable {
 }
 
 extension Policy {
-    /// Some ruleset (or a policy without rulesets) warns before a limit of its runs out: the kid's phone then asks to
-    /// post notifications.
+    /// The policy warns before a limit runs out: the kid's phone then asks to post notifications.
     public var hasLimitWarnings: Bool {
-        let sets = ruleSets.isEmpty ? [PolicyRuleSet(name: "", limits: limits, limitWarningPercents: limitWarningPercents)]
-            : ruleSets
-        return sets.contains { !$0.limitWarningPercents.isEmpty && $0.limits.contains(where: \.enabled) }
+        !limitWarningPercents.isEmpty && limits.contains(where: \.enabled)
     }
-}
 
-extension PolicyRuleSet {
     /// The next warning to add: 75%, 90% and 50% first, then the lowest free one; nil when every 5% is set.
     public var nextLimitWarning: Int? {
         let taken = Set(limitWarningPercents)

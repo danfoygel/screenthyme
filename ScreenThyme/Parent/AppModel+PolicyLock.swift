@@ -25,6 +25,10 @@ extension AppModel {
     }
 
     private func checkOwner(reason: String) async -> Bool {
+        #if targetEnvironment(simulator)
+        // The screen tour saves without anyone to answer a passcode prompt (a Simulator may have one set).
+        if ProcessInfo.processInfo.arguments.contains("-screenTour") { return true }
+        #endif
         let context = LAContext()
         var error: NSError?
         let biometry: PolicyEditLock.Biometry

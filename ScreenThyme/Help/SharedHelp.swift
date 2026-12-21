@@ -215,8 +215,8 @@ extension ScreenHelp {
     /// The other kids' lists beside this one (Always Allowed, Uncounted and Blocked on a parent's phone).
     private static let familyTopic = topic(
         "Your other kids",
-        "Each kid has one Always Allowed, Uncounted and Blocked list, the same in every ruleset. Rows in orange aren't "
-            + "the same for your other kids: **Not for** names a kid whose list leaves the row out, though their phone "
+        "Each kid has one Always Allowed, Uncounted and Blocked list. Rows in orange aren't the same for "
+            + "your other kids: **Not for** names a kid whose list leaves the row out, though their phone "
             + "has it. A kid whose phone doesn't have an app isn't counted.",
         "Swipe a row right to add it for those kids. Swipe left for **Remove**, this kid only, or **Remove for all**.",
         "**Not for** (your kid's name) lists what other kids' lists hold and this kid's phone has. Swipe right to "

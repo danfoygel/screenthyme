@@ -14,8 +14,10 @@ struct KidScreenTimeSection: View {
     var body: some View {
         let items = Dictionary(AppGroup.loadNamedItems().map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
         Section("Screen Time") {
+            if let schedule = AppGroup.loadPolicy()?.schedule {
+                KidModeRow(schedule: schedule).font(.headline)
+            }
             if let plan = applied?.plan, let policy = AppGroup.loadPolicy()?.resolved(items: items), policy.enabled {
-                RuleSetBadge(policy: policy).font(.headline)
                 if let downtime = plan.downtime {
                     LabeledContent(downtime.name, value: "until \(Format.time(downtime.interval.end))")
                 }

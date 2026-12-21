@@ -2,7 +2,7 @@ import BugFilerUI
 import Foundation
 
 /// Help for a kid's Screen Time policy on a parent's phone and its editors: Downtime, App Limits, groups, choosing
-/// apps, Content & Privacy, saving, and rulesets.
+/// apps, Content & Privacy and saving; and a kid's schedule of modes.
 extension ScreenHelp {
     // MARK: - The policy
 
@@ -13,32 +13,35 @@ extension ScreenHelp {
         [
             topic(
                 "What you see",
-                "**Ruleset** shows the ruleset in effect today and why: its own days, or chosen by a parent for some "
-                    + "days (in orange, with who chose it).",
-                "**Rulesets** lists each one with its days and how many rules it has. Tap one for its own "
-                    + "**Downtime**, **App Limits**, **Limit warnings** and **Breaks**.",
-                "Everything below them, **Categories**, **Groups**, **Always Allowed**, **Uncounted**, **Blocked**, "
-                    + "**Websites inside apps** and **Content & Privacy**, is the same in every ruleset.",
+                "**Downtime**, **App Limits**, **Limit warnings** and **Breaks**, then **Categories**, **Groups**, "
+                    + "the lists (**Always Allowed**, **Uncounted**, **Blocked**, **Websites inside apps**) and "
+                    + "**Content & Privacy**.",
                 "**Always Allowed**, **Uncounted** and **Blocked** say in orange how many entries aren't the same as "
-                    + "your other kids' lists."
+                    + "your other kids' lists.",
+                "A limit can show extra time a parent gave today, when your kid asked for more, and how much of it "
+                    + "your kid approved for themselves when no parent answered."
             ),
             topic(
                 "How the rules fit together",
-                "A ruleset's **Downtime** blocks the whole phone, or only some apps, between set times. Its **App "
-                    + "Limits** block their apps for the rest of the day once they've been used that long. "
-                    + "**Blocked** apps never open, whichever ruleset is in effect.",
+                "**Downtime** blocks the whole phone, or only some apps, between set times. **App Limits** block "
+                    + "their apps for the rest of the day once they've been used that long, and **Blocked** apps never "
+                    + "open.",
                 "**Always Allowed** apps work during Downtime and breaks and don't count toward limits. ScreenThyme "
                     + "and Phone always work.",
                 "**Uncounted** apps, chosen from Always Allowed, are also left out of the day's total.",
                 "**Websites inside apps** opened in an app's own browser follow that app's rules instead of their "
                     + "own.",
-                "A ruleset's **Breaks** block everything but Always Allowed apps after a stretch of use, for as long "
-                    + "as the break. Your phone doesn't show when a break is running."
+                "**Limit warnings** post a notification on your kid's phone once a share of a limit's time is used, "
+                    + "such as 75%: add one, step it 5% a tap, swipe it left to delete it. Each comes once a day per "
+                    + "limit.",
+                "**Breaks** block everything but Always Allowed apps after a stretch of use, for as long as the "
+                    + "break. A shorter pause doesn't start the count over. Your phone doesn't show when a break is "
+                    + "running."
             ),
             topic(
                 "Saving changes",
-                "Your edits, here and on a ruleset's screen, wait until you tap **Save** on either, which asks "
-                    + "whether they're permanent or for some days. **Revert** throws them away.",
+                "Your edits wait until you tap **Save**, which asks whether they're permanent or for some days. "
+                    + "**Revert** throws them away.",
                 "Changes you made for your other kids from Always Allowed, Uncounted or Blocked wait too, and are "
                     + "saved with the same choice, each in that kid's own change history.",
                 "Saving asks for Face ID, so no one else can change the rules on your phone. Once it matches, more "
@@ -47,7 +50,7 @@ extension ScreenHelp {
                     + "a minute or two of use; sooner when your phones are near each other with ScreenThyme open.",
                 "Temporary changes are listed under **Temporary changes** until they change back by themselves at "
                     + "midnight. **Change history** lists every change and who made it.",
-                "**Switch ruleset…** and **Categories** save at once, so they're off while you have unsaved edits."
+                "**Categories** saves at once, so it's off while you have unsaved edits."
             ),
             topic(
                 "Good to know",
@@ -55,8 +58,8 @@ extension ScreenHelp {
                     + "Privacy included.",
                 "Don't set up Screen Time for your kid in the iPhone's Settings: it would take back the usage data "
                     + "ScreenThyme needs.",
-                "**Add ruleset** makes a new one, empty or a copy of another. Swipe a ruleset left to delete it, with "
-                    + "its rules; the last one can't be deleted. Swipe a group left to delete it."
+                "Swipe a Downtime, limit, limit warning or group left to delete it.",
+                "Modes, like Swimming or Skiing, are on the kid's **Schedule** screen, under Settings."
             ),
         ]
     )
@@ -116,9 +119,8 @@ extension ScreenHelp {
             ),
             topic(
                 "How it works",
-                "This Downtime belongs to the ruleset whose screen you added it on. Other rulesets keep their own.",
-                "A Downtime that runs past midnight belongs to the day it starts, and to that day's ruleset: "
-                    + "Friday's bedtime runs into Saturday morning as Friday's.",
+                "A Downtime that runs past midnight belongs to the day it starts: Friday's bedtime runs into "
+                    + "Saturday morning as Friday's.",
                 "During Downtime your kid can ask you for more time from the block page, or take one more minute "
                     + "once each Downtime."
             ),
@@ -157,8 +159,7 @@ extension ScreenHelp {
                 "Use is counted as it happens, and the limit blocks within about a minute of being reached.",
                 "When it's used up, your kid can ask you for more time from the block page, or take one more minute "
                     + "once a day.",
-                "This limit belongs to the ruleset whose screen you added it on, and warns as that ruleset's **Limit "
-                    + "warnings** say.",
+                "It warns as the Screen Time screen's **Limit warnings** say.",
                 "**Done** adds it to your edits. Tap **Save** to send it to your kid's phone."
             ),
         ]
@@ -209,8 +210,7 @@ extension ScreenHelp {
                 "Everything that uses the group follows it: add an app here, and every Downtime, limit and list that "
                     + "names the group covers it too.",
                 "The note under the list says what uses the group now.",
-                "Groups are the same in every ruleset. Deleting one, by swiping it left on the Screen Time screen, "
-                    + "takes it out of everything that used it."
+                "Deleting one, by swiping it left on the Screen Time screen, takes it out of everything that used it."
             ),
             topic(
                 "Good to know",
@@ -259,8 +259,7 @@ extension ScreenHelp {
 
     static let contentPrivacy = ScreenHelp(
         "Content & Privacy",
-        summary: "Limits on what your kid's phone can install, buy, watch, browse and change, the same in every "
-            + "ruleset.",
+        summary: "Limits on what your kid's phone can install, buy, watch, browse and change.",
         [
             topic(
                 "What's here",
@@ -306,103 +305,79 @@ extension ScreenHelp {
         )
     }
 
-    // MARK: - Rulesets
+    // MARK: - Schedule
 
-    static let switchRuleSet = ScreenHelp(
-        "Switch ruleset",
-        summary: "Put another ruleset in effect for today or some days, over each day's own, such as for a holiday "
-            + "or a trip.",
-        [
-            topic(
-                "What you can do",
-                "Tap the ruleset to use. Under each is the days it's normally for.",
-                "Choose how long: **Today only**, or up to 30 days from today.",
-                "**Switch** saves at once and sends it to your kid's phone.",
-                "**Back to each day's own ruleset now**, shown while a switch is running, ends it."
-            ),
-            topic(
-                "How it works",
-                "A switch changes only Downtime, App Limits, limit warnings and breaks. Everything else, Always "
-                    + "Allowed and Blocked included, is the same in every ruleset.",
-                "At the end, each day goes back to its own ruleset by itself, on your kid's phone too, even without "
-                    + "internet. A Downtime that began on the last day, like a bedtime, still runs to its end.",
-                "The Screen Time screen shows the chosen ruleset in orange, with who chose it and until when. Each "
-                    + "switch is noted in **Change history**."
-            ),
-        ]
-    )
-
-    static let ruleSet = ScreenHelp(
-        "Ruleset",
-        summary: "One ruleset's own rules: its Downtime, App Limits, limit warnings and breaks, in effect on its "
-            + "days or when you switch to it.",
+    static let schedule = ScreenHelp(
+        "Schedule",
+        summary: "Your kid's modes, like Swimming or Skiing: when each is scheduled, where it applies and which of "
+            + "the family's policies it uses. Policies aren't enforced yet: modes show which one your kid is in.",
         [
             topic(
                 "What you see",
-                "**Name and days** says which weekdays the ruleset is for, and whether it's in effect today. Tap it "
-                    + "to rename the ruleset or change its days.",
-                "**Downtime** and **App Limits** are this ruleset's own. A limit can show extra time a parent gave "
-                    + "today, when your kid asked for more, and how much of it your kid approved for themselves when "
-                    + "no parent answered.",
-                "Groups, Always Allowed, Uncounted, Blocked, Categories and Content & Privacy are on the Screen Time "
-                    + "screen, the same in every ruleset."
+                "**Now** is the mode your kid is in, and until when. Outside every mode it's **Normal**. A mode "
+                    + "scheduled now whose place your kid isn't at says so.",
+                "**Modes** lists each with its times, where it applies and its policy. Tap one to change it.",
+                "The Kids screen shows each kid's mode now, and a kid's page shows the day's schedule."
             ),
             topic(
-                "Limit warnings",
-                "A notification on your kid's phone once a share of a limit's time is used, such as 75%, for each "
-                    + "limit in this ruleset. Other rulesets have their own.",
-                "**Add a warning**, set its share with the stepper, 5% a tap, and swipe it left to delete it.",
-                "Each comes once a day per limit; more time you give starts them over. Your kid's phone asks to allow "
-                    + "notifications the next time ScreenThyme is opened there, and you get an alert if they're "
-                    + "turned off."
-            ),
-            topic(
-                "Breaks",
-                "**Take breaks** blocks everything but Always Allowed apps after a stretch of use, for as long as the "
-                    + "break, on the days this ruleset is in effect. Other rulesets have their own.",
-                "Set how much use comes before a break and how long the break is with the steppers.",
-                "A pause shorter than the break doesn't start the count over. Your kid can ask for more time or take "
-                    + "one more minute, as in Downtime. Your phone doesn't show when a break is running."
+                "How it works",
+                "A mode is in effect at its times, on its days. A time past midnight belongs to the day it starts.",
+                "A mode with a place applies only while your kid's phone is there: inside the place's own fence, or "
+                    + "within the miles you chose of it. Where the phone is comes from the places watched on it "
+                    + "(the Places tab), so it can be a few minutes behind; while it's on the move or unknown, such a "
+                    + "mode isn't in effect.",
+                "When two modes' times overlap, the higher one in the list wins. **Edit** lets you drag them into "
+                    + "order.",
+                "A mode's policy, one of the family's from **Settings** › **Policies**, says which categories are "
+                    + "allowed in it. Kids' phones don't use it yet."
             ),
             topic(
                 "Saving changes",
-                "Your edits wait until you tap **Save**, here or on the Screen Time screen, which asks whether "
-                    + "they're permanent or for some days. **Revert** throws them away.",
-                "Swipe a Downtime, limit or limit warning left to delete it."
+                "**Add mode** and your changes to modes wait until you tap **Save**, which asks for Face ID and "
+                    + "whether they're permanent or for some days. **Revert** throws them away.",
+                "Swipe a mode left to delete it. Each change is noted in **Change history**."
             ),
         ]
     )
 
-    /// One ruleset's name and days; a new one also picks what it starts from.
-    static func ruleSetEditor(isNew: Bool) -> ScreenHelp {
+    /// One mode: its name, times and place.
+    static func modeEditor(isNew: Bool) -> ScreenHelp {
         ScreenHelp(
-            isNew ? "New ruleset" : "Ruleset",
-            summary: "A ruleset's name and the days it's in effect.",
+            isNew ? "New mode" : "Mode",
+            summary: "A mode's name, when it's scheduled, where it applies and its policy.",
             [
-                isNew
-                    ? topic(
-                        "What you can do",
-                        "Give it a **Name**.",
-                        "**Start from** begins with **No rules**, or a copy of another ruleset's Downtime, limits, "
-                            + "limit warnings and breaks. It starts as a copy of today's.",
-                        "Under **In effect on**, turn on the days this ruleset is for."
-                    )
-                    : topic(
-                        "What you can do",
-                        "Change the **Name**.",
-                        "Under **In effect on**, turn on the days this ruleset is for.",
-                        "Its Downtime, limits, limit warnings and breaks are changed on its own screen, where you "
-                            + "came from. Blocked is on the Screen Time screen, the same in every ruleset."
-                    ),
                 topic(
-                    "How it works",
-                    "Each day belongs to one ruleset at most. A day another ruleset has shows its name; turning it on "
-                        + "moves it here (**Moves from …**). A day you turn off goes to the first ruleset.",
-                    "With no days, the ruleset is in effect only when you switch to it from the Screen Time screen, "
-                        + "as for a trip.",
-                    "**Done** adds this to your edits. Tap **Save** to send it to your kid's phone."
+                    "What you can do",
+                    "Give it a **Name**, like Swimming.",
+                    "**Add a time** for each stretch it's scheduled: the days, when it starts (**From**) and ends "
+                        + "(**Until**). Skiing might be Friday 12–3pm and Saturday and Sunday 9am–3pm: two times. "
+                        + "Tap a time to change it; swipe it left to delete it.",
+                    "Under **Where**, choose **Anywhere**, **At a place** (inside the place's fence) or **Near a "
+                        + "place** (within the miles you choose of it). Places are named on the Places tab.",
+                    "Under **Policy**, choose one of the family's policies, or **None**. Policies are made in "
+                        + "**Settings** › **Policies**; one deleted there shows as deleted here until you choose "
+                        + "another."
+                ),
+                topic(
+                    "Good to know",
+                    "**Done** adds this to your edits. Tap **Save** on the Schedule screen to keep it.",
+                    "With no times, a mode is never in effect.",
+                    "Kids' phones don't use a mode's policy yet: nothing is blocked because of one."
                 ),
             ]
         )
     }
+
+    static let modeTime = ScreenHelp(
+        "Time",
+        summary: "When a mode is scheduled: its days, and when it starts and ends.",
+        [
+            topic(
+                "What you can do",
+                "Choose **From** and **Until**. A time can run past midnight; it belongs to the day it starts.",
+                "Under **Days**, turn on the days it's for. With none on, it's every day.",
+                "**Done** goes back to the mode."
+            ),
+        ]
+    )
 }

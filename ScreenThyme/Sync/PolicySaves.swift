@@ -78,8 +78,8 @@ enum PolicySaves {
     /// phones that already have either take it (a kid's phone takes only a newer one).
     private static func merged(_ ours: Policy, base: Policy?, server: Policy?) -> Policy {
         let now = Date()
-        guard let server, server.saving(at: now) != base else { return ours }
-        var policy = server.merging(ours, base: base ?? Policy(kidID: ours.kidID, updatedAt: .distantPast)).saving(at: now)
+        guard let server, server.current(at: now) != base else { return ours }
+        var policy = server.merging(ours, base: base ?? Policy(kidID: ours.kidID, updatedAt: .distantPast)).current(at: now)
         policy.updatedAt = ours.updatedAt
         // Nothing of another phone's to keep: ours as it is.
         guard policy != ours else { return ours }

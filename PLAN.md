@@ -177,7 +177,7 @@ Apple's Screen Time.
 | `PolicyReceipt` | `kidID`, the stored policy's `updatedAt` and when it arrived, the answers applied (request, when); one per kid, overwritten (§15.17) |
 | `Alert` | `kidID`, `ruleID?`, `itemID?`, `at`, `title`, `body` |
 | `Rule`, `RuleSet` | a rule's `condition` (§4.6) and `enabled`; `RuleSet.<kid>` holds all of a kid's rules |
-| `Policy` | one per kid: rulesets (Downtime, limits, limit warnings, breaks) and the one chosen, Always Allowed, Uncounted, Blocked, restrictions, groups, temporary changes (§15.1, §15.15) |
+| `Policy` | one per kid: Downtime, limits, limit warnings, breaks, Blocked, Always Allowed, Uncounted, restrictions, groups, temporary changes and the schedule of modes (§15.1, "Schedule and modes") |
 | `PolicyChange` | the kid, time, parent's name, the policy before and after, `until?` (§15.7, §15.10) |
 | `TimeRequest`, `TimeGrant` | a request for more time or to always allow (item, reason, minutes, note) and its answer (`TimeGrant.<request id>`) |
 | `ExtraMinuteUse` | one more minute taken on the kid's phone (§15.5) |
@@ -268,7 +268,7 @@ test rule of each kind with the `-addTestRules <kid name>` launch argument (CLAU
 ### 4.8 Parent UI (tabs: Kids, Alerts, Places, Settings)
 
 - **Kids:** a card per kid with live status ("In use · probably YouTube", or "Idle · last active 8:42pm"), the
-  ruleset in effect (§15.15), today's total, top apps, a health dot, battery, and counts of new apps to match and apps
+  mode now ("Schedule and modes"), today's total, top apps, a health dot, battery, and counts of new apps to match and apps
   not in the scan.
 - **A kid's day:** the timeline (the in-use strip, then one lane per app or website, with pinch to zoom and long blank
   stretches cut) or the same day as a calendar with concurrent apps side by side, and the day's events marked at their
@@ -279,7 +279,7 @@ test rule of each kind with the `-addTestRules <kid name>` launch argument (CLAU
 - **An app's details** (§15.9).
 - **Alerts:** every alert, with requests for more time answered in place.
 - **Places:** §19.
-- **Settings:** a row per kid (the ruleset in effect and its rules, a health check or warning with when the phone was
+- **Settings:** a row per kid (their rules, a health check or warning with when the phone was
   last seen and its battery, `HealthBadge`), opening the kid's settings (Screen Time policy, Health with permissions,
   energy and battery, Ping now, Apps seen, Raw usage, Raw location, token matches, Rules); a row per parent phone
   (`ParentPhone`: sync, changes waiting, battery, notifications), this phone's first as **You**, opening its own
@@ -344,7 +344,7 @@ entitlements, one bundle ID family, simpler provisioning. The layout is in CLAUD
 **Built and working on the family's phones:** capture with data access and the one-minute wake alarm; reconstruction,
 timeline, calendar, categories and heatmaps; CloudKit family sharing and the parents' mirror; alerts with visible
 pushes on the owner's phone; heartbeats, pings and health alerts; enforcement (Downtime, limits, Always Allowed,
-Blocked, restrictions, groups, temporary changes, rulesets, change history); the app scan and matching from Apple's lists;
+Blocked, restrictions, groups, temporary changes, change history); schedules of modes; the app scan and matching from Apple's lists;
 ask for more time and ask to always allow; app details; the nearby link over Wi-Fi and Bluetooth; bug reports
 with "fixed" pushes; family places and use by location; energy and battery reports; single-phone test mode, the
 replay tool and the screen map.
@@ -360,8 +360,8 @@ replay tool and the screen map.
 - Nearby (§17): peer-to-peer Wi-Fi with no network joined, and an offline request → approval → the app unblocking.
 - Places (§19): whether a child account can grant Always location, iOS's "keep allowing Always?" prompts, and
   `locationd`'s battery cost (Settings › Battery).
-- Rulesets (§15.15): the kid's phone changing ruleset at midnight with no use (the midnight restart), and a switch
-  reaching it at its next wake.
+- Schedules: the mode now on the Kids card agreeing with where the kid really is, for a mode at a place and one
+  within some miles.
 - Self-approval and End now (§15.11, §15.12): the alert's push, the kid's phone picking up an end at its next wake,
   and an ended limit grant shielding again.
 
@@ -505,10 +505,10 @@ the data back (§16). So ScreenThyme rebuilds the limits. Nothing usage-based st
 | Uncounted | some of Always Allowed whose use is left out of the day's total (below); leaving Always Allowed leaves it too |
 | Websites inside apps | an app and the websites it opens in its own browser, which follow the app's rules (§15.3) |
 | App limits | name, items (apps, websites, categories, groups) or **all apps**, minutes per day, optional per-weekday minutes |
-| Limit warnings | percentages of a limit's day, for every limit in the ruleset |
-| Blocked | items never allowed, whichever ruleset is in effect |
+| Limit warnings | percentages of a limit's day, for every limit |
+| Blocked | items never allowed |
 | Groups | the parents' own categories (§15.8) |
-| Rulesets | Downtime windows, App limits, limit warnings and breaks come in rulesets, one in effect each day (§15.15) |
+| Schedule | modes, each with times, an optional geofence and a family policy (not enforced yet; "Schedule and modes") |
 | Restrictions | App Store (install, delete, in-app purchases, password, max rating), media (explicit, movie/TV ratings, books, Apple Music), web filter (unrestricted / limit adult with allow and block lists / allowed sites only), Siri, Game Center (multiplayer, friends), account and passcode locks, cellular locks, automatic date and time |
 | Temporary changes | §15.10 |
 
@@ -560,11 +560,10 @@ approves the amount asked or changes it, saved as `TimeGrant.<request id>`.
   (`EnforcementPlanner.categoryNames`). `.all(except:)` takes apps only, so an allowed category lets through the
   scanned apps matched to its apps; unmatched ones stay shielded.
 - **Limit warnings:** each reconcile (so every wake) gives the kid's phone a local notification ("15 min left: Social")
-  for a limit not yet used up whose use reached one of its ruleset's percentages of today's budget (`LimitWarning`,
-  `PolicyRuleSet.limitWarningPercents`, the same for every limit in the ruleset; `current(at:)` copies the one in
-  effect's into `Policy.limitWarningPercents`): the highest reached, once a day, remembered with the budget in
+  for a limit not yet used up whose use reached one of the policy's percentages of today's budget (`LimitWarning`,
+  `Policy.limitWarningPercents`, the same for every limit): the highest reached, once a day, remembered with the budget in
   `EnforcementDayState.limitWarnings`, so more time starts them over. The kid app asks for
-  notifications at launch once some ruleset has warnings and a limit; heartbeats then carry the answer, and parents are
+  notifications at launch once the policy has warnings and a limit; heartbeats then carry the answer, and parents are
   alerted when it's off.
 - The block page (ShieldConfiguration extension) reads App Group `enforcement.json` to say why: "Downtime until 7:00",
   "Time limit: Social (1 h)", "Not allowed". iOS 26 draws the primary button much lighter than the color given, so
@@ -604,7 +603,7 @@ approves the amount asked or changes it, saved as `TimeGrant.<request id>`.
 - **Websites inside apps** (`Policy.inAppSites`, `InAppSites`): website shields go by the site, not the app showing
   it, so Downtime's "every website but Always Allowed" blocked amazon.com inside Libby (its Kindle checkout) though
   Libby was allowed. Parents list an app (scanned) and the websites it opens (scanned, from Apple's visited-websites
-  list; each with its subdomains, "www." dropped), on the Screen Time screen, for every ruleset. The planner adds
+  list; each with its subdomains, "www." dropped), on the Screen Time screen. The planner adds
   them to the "everything but" and category shields' exceptions wherever the app goes through: Always Allowed,
   grants, one more minute. Only as exceptions: Blocked, a limit or a Downtime window naming the site itself still
   shields its token, in every app and browser (it isn't made Always Allowed). Their use still counts. iOS can't scope a website exception to one app, so a browser that's let through too (Safari, if
@@ -777,8 +776,7 @@ it lasts, longer or shorter.
 
 ### 15.13 Mandatory breaks
 
-A parent can make the kid take breaks (`PolicyRuleSet.breaks`, a `BreakRule`, each ruleset's own; a ruleset screen's
-Breaks section; `current(at:)` copies the one in effect's into `Policy.breaks`): after
+A parent can make the kid take breaks (`Policy.breaks`, a `BreakRule`; the Screen Time screen's Breaks section): after
 `useMinutes` of use (45 by default) with no rest of `breakMinutes` (15), everything but Always Allowed is blocked for
 `breakMinutes` of the clock.
 - **Counting:** use as all-apps limits count it (Apple's per-app use minus Always Allowed, ScreenThyme, Phone and
@@ -845,48 +843,42 @@ Breaks section; `current(at:)` copies the one in effect's into `Policy.breaks`):
   every kid with a policy, skipping Face ID like `-addTestRules`, then deletes the file. A move's `to` is a key or a
   new name; mistakes (an unknown category, a name taken) apply nothing.
 
-### 15.15 Rulesets
+### Schedule and modes
 
-Downtime, limits and breaks differ by day (school days, weekends, a trip); the rest doesn't. So a kid's policy holds
-rulesets (`Policy.ruleSets`, `PolicyRuleSet`): a name, weekdays, and its own Downtime windows, limits, limit warnings
-and breaks. Warnings and breaks saved before rulesets had their own (the policy's, for every ruleset) load into each
-ruleset. Groups, custom categories, Always Allowed, Uncounted, Blocked and Content & Privacy are the policy's, the same
-in every ruleset.
-- **Blocked was a ruleset's own** at first. A policy saved then loads with what any of its rulesets blocked, so nothing
-  blocked before is let through (`Policy.shareBlocked`). Each ruleset keeps a copy of the policy's Blocked, set by the
-  policy whenever either changes, for kids' phones on builds that read it from the ruleset in effect; a change to a
-  ruleset's copy alone is undone.
-- **Which is in effect:** exactly one each day (`Policy.ruleSet(on:)`): the one a parent chose for that day
-  (`ruleSetChoice`), else the one whose weekdays hold it, else the first. A weekday is in one ruleset at most (saving
-  one's days takes them from the others); one with no days is in effect only when chosen.
-- **Defaults:** Weekday (Monday to Friday), Weekend (Saturday, Sunday) and Travel (only when chosen), each a copy of
-  the Downtime, limits, warnings and breaks the policy had, so nothing changes until a parent edits one
-  (`Policy.withDefaultRuleSets`). Weekday keeps the windows' and limits' ids; the others' copies get stable ids of
-  their own. Ruleset ids are stable (kid + name), so parents' phones agree; a parent's phone sets them up at launch for
-  kids with a policy, and a kid's first policy starts with them. Pending temporary changes get them too.
-- **Choosing one:** Screen Time › Switch ruleset… picks one for today only or 1–30 days counting today, or goes back
-  to each day's own; it saves at once (a `RuleSetChoice`: the ruleset, the midnights it starts and ends, who), with a
-  change history entry. The kid's phone goes back by itself at the end, offline too. It's disabled while the screen
-  has unsaved edits, which would undo it.
-- **Enforcing:** `Policy.current(at:)` (the kid's `AppGroup.loadPolicy`, parents' `FamilyData.policy(for:)`) sets the
-  policy's own Downtime, limits, limit warnings and breaks to the ruleset in effect's, so the planner, Enforcer, block
-  page, details and screens are unchanged. Limits, warnings and breaks are today's ruleset's.
-  A Downtime window that started yesterday is yesterday's ruleset's (Friday's bedtime runs into Saturday morning by Weekday's), one that starts today today's: on a
-  day the ruleset changes, each window is kept to the one weekday it starts. The midnight restart reconciles, as for
-  temporary changes. A choice is kept a day past its end, for the Downtime that began on its last day.
-- **Older builds:** saves (`Policy.saving(at:)`) keep the ruleset in effect's rules, as they are, in the policy's own
-  fields, so a kid's phone on a build from before rulesets enforces the ruleset in effect at the last save, every day.
-- **Editing:** Screen Time shows the ruleset in effect prominently (and the kid's card on Home, and the kid's Screen
-  Time section), then the rulesets, then what every ruleset shares. Each ruleset has a screen of its own
-  (`RuleSetView`): its name and weekdays, Downtime, App Limits, limit warnings and breaks. Screen Time adds one (empty
-  or a copy, with new ids) and deletes one (not the last). These are draft edits of the one draft, saved with Save on
-  either screen, permanent or temporary like any other.
-- **History:** a ruleset's edits are named with it ("Weekend: Changed Downtime"); setting up, adding, removing,
-  renaming, its days and choices have entries of their own. With rulesets, the policy's own Downtime and limits are
-  only the ruleset in effect's and aren't compared; Blocked is compared once, as the policy's (each ruleset's copy is
-  the same). Temporary changes change rulesets back field by field.
-- Grants and limit fires go by window and limit id, so a ruleset change mid-day starts the new ruleset's limits from
-  its own budgets (the use still counts) and a grant for the old ruleset's window doesn't carry over.
+Rulesets (Weekday, Weekend, Travel: Downtime, limits, warnings, breaks and Blocked for some days each, one in effect
+each day) were replaced by a schedule of modes. A kid has one schedule (`Policy.schedule`, `Schedule`), with modes
+like Swimming (Tue–Fri 15:30–16:45, at the Rec Center) or Skiing (Fri 12–15 and Sat Sun 9–15, within 2 miles of the
+resort). Each mode can use one of the family's policies ("Family policies"), which **isn't enforced yet**: for now
+modes say which one a kid is in, and which policy that would be.
+- **Model (`ThymeCore/Schedule`):** a `ScheduleMode` has a name, `times` (`ModeTime`: start and end minute, past
+  midnight when the end is earlier, on weekdays of the day it starts; none means every day, as for Downtime) and an
+  optional `ModeGeofence`: a family place (§19), and either inside its own fence (`miles` nil) or within `miles` of its
+  centre (½ to 50). Its `policy` is a `FamilyPolicy` id, or nil for none; a deleted policy stays named (shown as
+  deleted) until a parent chooses another. `ModeNow.policy` is the mode in effect's; Normal has none.
+- **In effect (`Schedule.now`):** the top mode scheduled now whose geofence holds the phone; the order is the
+  priority. Outside every mode the kid is in **Normal** (`Schedule.defaultModeName`). The modes above it that are
+  scheduled but whose place the phone isn't at (or isn't known to be at) come back as `ModeNow.elsewhere`, so screens
+  can say why.
+- **Where the phone is (`KnownLocation.latest`):** from the same crossings and visits as Places (`PlaceStays`): the
+  latest stay, still going or ended within 10 minutes (iOS reports leaving 1–5 minutes late); a family place's stay
+  gives the place and its centre, a visit elsewhere its coordinates. On the move, or with location off, it's unknown
+  and geofenced modes aren't in effect. Parents' phones use the kid's uploaded events; the kid's phone its own
+  (`Places/events.jsonl`). No new fences: "within X miles" is checked against those coordinates. When modes get rules,
+  the kid's phone may need fences of X miles to hear about crossings promptly.
+- **Saving:** the schedule is part of the policy, so it syncs with it, saves with Face ID, permanent or for some days,
+  merges field by field (`replaying`: modes by id, then their order), and has change history entries (mode added,
+  removed, changed, reordered; places named by the parents' mirror).
+- **Screens:** the Kids screen's card shows the mode now and until when (`ModeLabel`); a kid's page shows the day's
+  slots (`Schedule.slots`, last night's carrying over), the one now marked, and links to the Schedule; Settings › Kids
+  › the kid › Schedule (`ScheduleView`) shows the mode now and the modes in order (Edit to reorder, swipe to delete),
+  each in a sheet (`ModeEditor`: name, times, where, policy; a time pushes `ModeTimeEditor`). A policy's own screen
+  (Settings › Policies › the policy) lists the kids' modes that use it. The kid's own phone shows its
+  mode at the top of Screen Time.
+- **Old policies:** a policy saved with rulesets loads with the rules of the one in effect on most weekdays (Weekday,
+  which kept the rules' own ids, wherever a parent moved it; the first on a tie) as its own, every day, and with what
+  any ruleset blocked added to Blocked, so nothing blocked before is let through. A ruleset chosen for some days ends.
+  The next save drops the rulesets. Change history entries about rulesets (switches, a ruleset's own edits) no longer
+  show: old saves read as that ruleset.
 
 #### The family's lists
 
@@ -910,7 +902,7 @@ categories by name (its item, or the custom category for it), a group of the par
 ### 15.16 Face ID for policy changes
 
 A kid's policy changes on a parent's phone only with the parent's face (`PolicyEditLock`, `AppModel.unlockPolicyEdits`):
-Save on the policy screen, choosing a ruleset, moving an app to a category, approving a request (more time, or always
+Save on the policy and Schedule screens, moving an app to a category, approving a request (more time, or always
 allowing an app) and unlocking a kid phone's parent controls (§17) ask for Face ID (Touch ID on a phone with a home
 button) first, and so does changing running more time to longer. Declining a request, ending more time early or
 making it shorter, and locking parent controls don't. Once it matches, more changes need nothing more
@@ -921,7 +913,7 @@ until ScreenThyme leaves the foreground, which locking the phone does too; it's 
   turned back on. Only a phone with no Face ID or Touch ID set up asks for its passcode, and one with no passcode asks
   nothing.
 - A refused or cancelled Save keeps the draft. Setting up what a newer build adds to a policy (custom categories,
-  rulesets, §15.14, §15.15) changes no rule and saves without asking. Alert rules and places don't ask.
+  §15.14) changes no rule and saves without asking. Alert rules and places don't ask.
 
 ### 15.17 Has it arrived? (`PolicyReceipt`)
 
@@ -972,8 +964,9 @@ not one kid's like `Policy`. It holds a setting for each category, keyed by the 
 family category's key, which renaming keeps, §15.14): `allowed` or `prohibited`. A category the policy doesn't name,
 one added after it was saved say, is allowed (`FamilyPolicy.defaultSetting`). Names are one per policy, case and
 spacing ignored (`FamilyPolicies.isTaken`).
-- **Built standalone for now:** parents add, rename, edit and delete them under ScreenThyme › Settings › Policies
-  (`FamilyPoliciesView`), but no kid is given one and nothing is enforced from one yet.
+- **Not enforced yet:** parents add, rename, edit and delete them under ScreenThyme › Settings › Policies
+  (`FamilyPoliciesView`), and give one to each of a kid's modes (`ScheduleMode.policy`, "Schedule and modes"), but
+  nothing is enforced from one yet.
 - **Sync:** one record each, `FamilyPolicy.<id>`, belonging to no kid; phones get them with the zone's changes and
   keep the newer copy of each by `updatedAt`. Saves merge onto iCloud's copy as a kid's policy's do
   (`PolicySaves`): `FamilyPolicySaves` saves with `.ifServerRecordUnchanged`, and when another parent saved since this

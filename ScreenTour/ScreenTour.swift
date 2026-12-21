@@ -279,6 +279,41 @@ final class ScreenTour: XCTestCase {
                        withVelocity: .fast, thenHoldForDuration: 0.1)
         }
         snap("p-places")
+
+        // A family policy with Games prohibited, for the mode below (and Settings › Policies). A second tap on the tab
+        // goes back to its top, from the replay's screens.
+        tab("Settings")
+        tab("Settings")
+        if tap("Policies") {
+            if tap("Add policy"), appear(app.navigationBars["New policy"]) {
+                if tap("Games") { tap("Prohibited") }
+                back()
+            }
+            back()
+        }
+
+        // A mode in Leo's schedule, at the place just named, with that policy, so the Kids card and Leo's day show one.
+        openLeo("Rules and health")
+        tap("Schedule")
+        tap("Add mode")
+        let modeName = app.textFields.firstMatch
+        if appear(modeName) {
+            modeName.tap()
+            appear(app.keyboards.firstMatch, 15)
+            modeName.typeText("Homework")
+        }
+        tap("Add a time")
+        snap("p-modeTime")
+        back()
+        choose("At a place", from: "Applies")
+        choose("Home", from: "Place")
+        choose("New policy", from: "Policy")
+        snap("p-mode")
+        tap("Done")
+        snap("p-schedule")
+        tap("Save")
+        tap("Save")
+        wait(5) { !app.navigationBars.buttons["Revert"].exists }
     }
 
     /// One screen, to look at a change without the whole tour (Tools/ScreenMap/shot.sh): `SCREEN_TOUR_PATH` holds the
@@ -332,7 +367,6 @@ final class ScreenTour: XCTestCase {
         openLeo("Rules and health")
         snap("p-kidSettings")
         tap("Screen Time")
-        tap("Weekday")
         tap("Add Downtime")
         snap("p-downtime")
         tap("Done")
@@ -341,10 +375,6 @@ final class ScreenTour: XCTestCase {
         snap("p-save")
         tap("Save")
         wait(5) { !app.navigationBars.buttons["Revert"].exists }
-        snap("p-ruleSetView")
-        tap("Name and days")
-        snap("p-ruleSet")
-        tap("Cancel")
         tap("Add limit")
         snap("p-limit")
         tap("Cancel")
@@ -354,11 +384,7 @@ final class ScreenTour: XCTestCase {
         snap("p-select")
         back()
         tap("Cancel")
-        back()
         snap("p-policy")
-        tap("Switch ruleset")
-        snap("p-switchRuleSet")
-        tap("Cancel")
         tap("Add group")
         snap("p-group")
         tap("Cancel")
@@ -403,9 +429,9 @@ final class ScreenTour: XCTestCase {
         snap("p-issues")
         back()
         if tap("Policies") {
-            // A new policy opens to its categories; Games set to Prohibited shows on the list.
-            if tap("Add policy"), appear(app.navigationBars["New policy"]) {
-                if tap("Games") { tap("Prohibited") }
+            // The policy test1Setup added (Games prohibited), used by Leo's Homework mode.
+            // Its screen opens to its name field.
+            if tap("New policy"), appear(app.textFields.firstMatch) {
                 snap("p-familyPolicy")
                 back()
             }

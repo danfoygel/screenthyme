@@ -1,6 +1,6 @@
 import Foundation
 
-/// The lists a kid has once, the same in every ruleset: Always Allowed, Uncounted and Blocked (PLAN.md §15.15).
+/// The lists a kid has once: Always Allowed, Uncounted and Blocked.
 public enum PolicyList: String, CaseIterable, Sendable, Hashable, Codable {
     case alwaysAllowed, uncounted, blocked
 

@@ -19,7 +19,9 @@ struct FamilyPoliciesView: View {
                     Text("No policies yet. Tap + to add one.").foregroundStyle(.secondary)
                 }
                 ForEach(policies) { policy in
-                    NavigationLink(value: FamilyPolicyID(id: policy.id)) {
+                    // A link with its destination, not a value: Settings opens this screen the same way, and a value
+                    // pushed here finds no destination (a blank screen with a warning).
+                    NavigationLink { FamilyPolicyView(id: policy.id) } label: {
                         VStack(alignment: .leading, spacing: 2) {
                             Text(policy.name)
                             Text(Self.summary(policy, categories: categories, family: family))
@@ -34,7 +36,8 @@ struct FamilyPoliciesView: View {
                 }
             } footer: {
                 Text("A policy sets each category, Apple's and your own, to allowed or prohibited. Policies are for "
-                     + "the whole family, so every kid can be given one; none is applied to a kid yet.")
+                     + "the whole family: give one to a kid's mode in Settings › Kids › the kid › Schedule. None is "
+                     + "enforced yet.")
             }
         }
         .navigationTitle("Policies")
@@ -49,7 +52,6 @@ struct FamilyPoliciesView: View {
                 .disabled(model.editsBlocked)
             }
         }
-        .navigationDestination(for: FamilyPolicyID.self) { FamilyPolicyView(id: $0.id) }
         .navigationDestination(item: $opened) { FamilyPolicyView(id: $0.id) }
     }
 
@@ -98,7 +100,10 @@ struct FamilyPolicyView: View {
                 }
             }
         } message: {
-            Text("It's deleted on every parent's phone.")
+            let count = model.modes(using: id).count
+            Text("It's deleted on every parent's phone." + (count == 0 ? ""
+                : " \(count == 1 ? "A kid's mode uses" : "\(count) kids' modes use") it, and will show it as deleted until "
+                + "you choose another."))
         }
     }
 
@@ -143,6 +148,21 @@ struct FamilyPolicyView: View {
         } footer: {
             Text("Rename categories and add your own in a kid's Screen Time › Categories. A category added later starts "
                  + "allowed.")
+        }
+        let users = model.modes(using: id)
+        Section {
+            if users.isEmpty {
+                Text("No kid's mode uses this policy.").foregroundStyle(.secondary)
+            }
+            ForEach(users, id: \.mode.id) { use in
+                NavigationLink { ScheduleView(kid: use.kid) } label: {
+                    LabeledContent(use.mode.name, value: use.kid.displayName)
+                }
+            }
+        } header: {
+            Text("Used by")
+        } footer: {
+            Text("Modes choose their policy in Settings › Kids › the kid › Schedule.")
         }
         Section {
             Button("Delete policy", role: .destructive) { confirmingDelete = true }

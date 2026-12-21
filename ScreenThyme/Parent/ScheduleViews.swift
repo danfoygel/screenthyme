@@ -1,0 +1,319 @@
+import BugFilerUI
+import SwiftUI
+import ThymeCore
+
+/// A kid's schedule (PLAN.md "Schedule and modes"): the mode they're in now, then their modes in order (the higher wins
+/// where times overlap), each with a sheet of its own (`ModeEditor`). Edits a draft of the kid's policy, saved like the
+/// Screen Time screen's (Face ID, permanent or for some days, change history).
+struct ScheduleView: View {
+    @Environment(AppModel.self) private var model
+    let kid: Kid
+    @State private var draft: Policy?
+    /// The kid's stored policy when the draft began, so a save fetched from another parent meanwhile isn't undone.
+    @State private var draftBase: Policy?
+    @State private var editingMode: ScheduleMode?
+
+    var body: some View {
+        let stored = model.data.policy(for: kid.id)
+        let policy = draft ?? stored
+        let modes = policy.schedule.modes
+        Form {
+            RebuildingNotice()
+            if let now = model.modeNow(kid: kid.id) {
+                Section {
+                    ModeLabel(now: now, placeName: model.placeName)
+                } header: {
+                    Text("Now")
+                } footer: {
+                    Text(model.tracksLocation(kid.id) ? "By the saved schedule and where \(kid.displayName)'s phone was last seen."
+                         : "\(kid.displayName)'s phone doesn't share where it is, so modes with a place aren't in effect.")
+                }
+            }
+            Section {
+                ForEach(modes) { mode in
+                    Button { editingMode = mode } label: {
+                        ModeRow(mode: mode, placeName: model.placeName, policyName: model.familyPolicyName)
+                    }
+                    .foregroundStyle(.primary)
+                }
+                .onDelete { offsets in update(policy) { $0.schedule.modes.remove(atOffsets: offsets) } }
+                .onMove { from, to in update(policy) { $0.schedule.modes.move(fromOffsets: from, toOffset: to) } }
+                Button("Add mode") { editingMode = ScheduleMode(name: "") }
+            } header: {
+                Text("Modes")
+            } footer: {
+                Text("A mode is in effect at its times, and only at its place if it has one. Where times overlap, the higher mode wins. Outside every mode, \(kid.displayName) is in \(Schedule.defaultModeName). A mode's policy isn't enforced yet.")
+            }
+            Section {
+                NavigationLink { PolicyHistoryView(kid: kid) } label: {
+                    Label("Change history", systemImage: "clock.arrow.circlepath")
+                }
+            }
+        }
+        // A draft started from a mirror being re-fetched would replace the kid's policy when saved.
+        .disabled(model.editsBlocked)
+        .navigationTitle("Schedule")
+        .bugButton(help: .schedule)
+        .toolbar {
+            if modes.count > 1 {
+                ToolbarItem(placement: .primaryAction) { EditButton() }
+            }
+        }
+        .modifier(PolicyDraftToolbar(kid: kid, stored: stored, draft: $draft, draftBase: draftBase,
+                                       familyEdits: .constant([])))
+        .sheet(item: $editingMode) { mode in
+            ModeEditor(mode: mode, isNew: !modes.contains { $0.id == mode.id }, places: model.data.places,
+                       policies: model.data.familyPolicies.listed, policyName: model.familyPolicyName) { saved in
+                update(draft ?? policy) { policy in
+                    if let index = policy.schedule.modes.firstIndex(where: { $0.id == saved.id }) {
+                        policy.schedule.modes[index] = saved
+                    } else {
+                        policy.schedule.modes.append(saved)
+                    }
+                }
+            }
+        }
+    }
+
+    private func update(_ policy: Policy, _ change: (inout Policy) -> Void) {
+        if draft == nil { draftBase = model.data.storedPolicy(for: kid.id) }
+        var policy = policy
+        change(&policy)
+        draft = policy
+    }
+}
+
+/// A mode's name, its times, one a line, where it applies and its policy.
+struct ModeRow: View {
+    let mode: ScheduleMode
+    let placeName: (UUID) -> String
+    let policyName: (UUID) -> String
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(mode.name)
+            if mode.times.isEmpty {
+                Text("Never scheduled").font(.caption).foregroundStyle(.secondary)
+            }
+            ForEach(mode.times) { time in
+                Text(Format.modeTime(time)).font(.caption).foregroundStyle(.secondary)
+            }
+            let notes = (mode.geofence.map { [$0.text(name: placeName($0.place)).capitalizedFirstLetter] } ?? [])
+                + (mode.policy.map { [policyName($0)] } ?? [])
+            if !notes.isEmpty {
+                Text(notes.joined(separator: " · ")).font(.caption).foregroundStyle(.secondary)
+            }
+        }
+    }
+}
+
+/// One mode: its name, its times, where it applies and its family policy.
+struct ModeEditor: View {
+    enum Area: Hashable { case anywhere, at, near }
+
+    @Environment(\.dismiss) private var dismiss
+    @State private var mode: ScheduleMode
+    @State private var area: Area
+    @State private var place: UUID?
+    @State private var miles: Double
+    /// A time just added, opened at once.
+    @State private var newTime: UUID?
+    let isNew: Bool
+    let places: [Place]
+    /// The family's policies, by name (`FamilyPolicies.listed`).
+    let policies: [FamilyPolicy]
+    let policyName: (UUID) -> String
+    let onSave: (ScheduleMode) -> Void
+
+    init(mode: ScheduleMode, isNew: Bool, places: [Place], policies: [FamilyPolicy],
+         policyName: @escaping (UUID) -> String, onSave: @escaping (ScheduleMode) -> Void) {
+        _mode = State(initialValue: mode)
+        _area = State(initialValue: mode.geofence.map { $0.miles == nil ? .at : .near } ?? .anywhere)
+        _place = State(initialValue: mode.geofence?.place)
+        _miles = State(initialValue: mode.geofence?.miles ?? 1)
+        self.isNew = isNew
+        self.places = places
+        self.policies = policies
+        self.policyName = policyName
+        self.onSave = onSave
+    }
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                TextField("Name", text: $mode.name)
+                Section {
+                    ForEach($mode.times) { $time in
+                        NavigationLink { ModeTimeEditor(time: $time) } label: {
+                            Text(Format.modeTime(time))
+                        }
+                    }
+                    .onDelete { mode.times.remove(atOffsets: $0) }
+                    Button("Add a time") {
+                        let time = ModeTime(startMinute: 15 * 60, endMinute: 17 * 60)
+                        mode.times.append(time)
+                        newTime = time.id
+                    }
+                } header: {
+                    Text("Times")
+                } footer: {
+                    Text("Each time has its days. Skiing might be Friday afternoon and Saturday and Sunday all day: two times. A time past midnight belongs to the day it starts.")
+                }
+                Section {
+                    Picker("Applies", selection: $area) {
+                        Text("Anywhere").tag(Area.anywhere)
+                        Text("At a place").tag(Area.at)
+                        Text("Near a place").tag(Area.near)
+                    }
+                    if area != .anywhere {
+                        Picker("Place", selection: $place) {
+                            Text("Choose…").tag(UUID?.none)
+                            ForEach(places) { Text($0.name).tag(Optional($0.id)) }
+                            if let place, !places.contains(where: { $0.id == place }) {
+                                Text("A removed place").tag(Optional(place))
+                            }
+                        }
+                    }
+                    if area == .near {
+                        Picker("Within", selection: $miles) {
+                            ForEach(ModeGeofence.mileChoices, id: \.self) { Text(ModeGeofence.miles($0)).tag($0) }
+                        }
+                    }
+                } header: {
+                    Text("Where")
+                } footer: {
+                    Text(whereFooter)
+                }
+                Section {
+                    Picker("Policy", selection: $mode.policy) {
+                        Text("None").tag(UUID?.none)
+                        ForEach(policies) { Text($0.name).tag(Optional($0.id)) }
+                        if let policy = mode.policy, !policies.contains(where: { $0.id == policy }) {
+                            Text(policyName(policy)).tag(Optional(policy))
+                        }
+                    }
+                } header: {
+                    Text("Policy")
+                } footer: {
+                    Text(policies.isEmpty ? "Add the family's policies in Settings › Policies first."
+                         : "Which categories are allowed in this mode, from the family's policies in Settings › Policies. Not enforced yet.")
+                }
+            }
+            .navigationTitle(isNew ? "New mode" : mode.name)
+            .navigationBarTitleDisplayMode(.inline)
+            .bugButton(help: .modeEditor(isNew: isNew))
+            .navigationDestination(item: $newTime) { id in
+                if let index = mode.times.firstIndex(where: { $0.id == id }) {
+                    ModeTimeEditor(time: $mode.times[index])
+                }
+            }
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Done") {
+                        var saved = mode
+                        saved.name = mode.name.trimmingCharacters(in: .whitespacesAndNewlines)
+                        saved.times.removeAll(where: \.isEmpty)
+                        saved.geofence = switch area {
+                        case .anywhere: nil
+                        case .at: place.map { ModeGeofence(place: $0) }
+                        case .near: place.map { ModeGeofence(place: $0, miles: miles) }
+                        }
+                        onSave(saved)
+                        dismiss()
+                    }
+                    .disabled(mode.name.trimmingCharacters(in: .whitespaces).isEmpty || (area != .anywhere && place == nil))
+                }
+            }
+        }
+    }
+
+    private var whereFooter: String {
+        switch area {
+        case .anywhere: "The mode is in effect at its times wherever the phone is."
+        case .at: places.isEmpty ? "Name places on the Places tab first."
+            : "Only while the phone is inside the place's own fence, as set on the Places tab."
+        case .near: places.isEmpty ? "Name places on the Places tab first."
+            : "Only while the phone is within this distance of the place."
+        }
+    }
+}
+
+/// When a mode is scheduled: its days, and when it starts and ends.
+struct ModeTimeEditor: View {
+    @Binding var time: ModeTime
+
+    var body: some View {
+        Form {
+            MinutePicker(title: "From", minute: $time.startMinute)
+            MinutePicker(title: "Until", minute: $time.endMinute)
+            Section {
+                WeekdayToggles(weekdays: $time.weekdays)
+            } header: {
+                Text("Days")
+            } footer: {
+                Text(time.isEmpty ? "From and Until are the same: this time never comes, and is dropped."
+                     : "None selected means every day. A time past midnight belongs to the day it starts.")
+            }
+        }
+        .navigationTitle("Time")
+        .navigationBarTitleDisplayMode(.inline)
+        .bugButton(help: .modeTime)
+    }
+}
+
+/// The day's modes on a kid's page: each time a mode is scheduled that day, with where it applies, and on today the one
+/// the kid is in now. Links to the kid's Schedule.
+struct DayScheduleSection: View {
+    @Environment(AppModel.self) private var model
+    let kid: Kid
+    let day: DayKey
+
+    var body: some View {
+        let schedule = model.data.policy(on: day, kid: kid.id).schedule
+        let slots = schedule.slots(on: day.start())
+        let isToday = day == DayKey(Date())
+        let now = isToday ? model.modeNow(kid: kid.id) : nil
+        Section {
+            if schedule.modes.isEmpty {
+                NavigationLink("Set up modes") { ScheduleView(kid: kid) }
+            } else {
+                if slots.isEmpty {
+                    Text("No modes \(isToday ? "today" : "this day")").foregroundStyle(.secondary)
+                }
+                ForEach(slots, id: \.self) { slot in
+                    let current = now?.inEffect.map { $0.mode.id == slot.mode.id && $0.start == slot.start } ?? false
+                    LabeledContent {
+                        Text("\(Format.time(slot.start)) – \(Format.time(slot.end))").monospacedDigit()
+                    } label: {
+                        HStack(spacing: 6) {
+                            Text(slot.mode.name)
+                            if current {
+                                Text("Now").font(.caption2.bold()).foregroundStyle(.white)
+                                    .padding(.horizontal, 5).padding(.vertical, 1)
+                                    .background(Color.accentColor, in: Capsule())
+                            }
+                        }
+                        let notes = (slot.mode.geofence.map { [$0.text(name: model.placeName($0.place)).capitalizedFirstLetter] } ?? [])
+                            + (slot.mode.policy.map { [model.familyPolicyName($0)] } ?? [])
+                        if !notes.isEmpty { Text(notes.joined(separator: " · ")) }
+                    }
+                }
+                NavigationLink { ScheduleView(kid: kid) } label: {
+                    LabeledContent("Schedule", value: now.map { "Now: \($0.name)" } ?? "")
+                }
+            }
+        } header: {
+            Text("Schedule")
+        } footer: {
+            if let now, !now.elsewhere.isEmpty {
+                Text(now.elsewhere.map { ModeLabel.elsewhere($0, placeName: model.placeName) }.joined(separator: ". ") + ".")
+            }
+        }
+    }
+}
+
+extension String {
+    /// "at Home" → "At Home".
+    var capitalizedFirstLetter: String { prefix(1).uppercased() + dropFirst() }
+}

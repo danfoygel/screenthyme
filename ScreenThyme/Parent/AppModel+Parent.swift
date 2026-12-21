@@ -151,8 +151,8 @@ extension AppModel {
     private func send(_ policy: Policy, until: Date? = nil, startedFrom: Policy? = nil) async {
         let now = Date()
         // The copy this edit started from, as it saves: another parent's save fetched since then is kept.
-        let base = (startedFrom ?? data.storedPolicy(for: policy.kidID))?.saving(at: now)
-        var policy = policy.saving(at: now)
+        let base = (startedFrom ?? data.storedPolicy(for: policy.kidID))?.current(at: now)
+        var policy = policy.current(at: now)
         policy.updatedAt = now
         let before = data.storedPolicy(for: policy.kidID)?.current(at: now)
         let id = UUID()
@@ -193,24 +193,6 @@ extension AppModel {
         let updated = policy.withCustomCategories(items: items).withFamilyMoves(data.categoryMoves, items: items)
             .withFamilyCategories(data.categoryFamily)
         if updated != policy { await send(updated) }
-    }
-
-    /// Gives a kid's stored policy the default rulesets, Weekday, Weekend and Travel, each with the rules it had
-    /// (`Policy.withDefaultRuleSets`, PLAN.md §15.15). Kids with no policy yet get them with their first save.
-    func setUpRuleSets(for kid: Kid) async {
-        guard !editsBlocked, data.storedPolicy(for: kid.id)?.ruleSets.isEmpty == true else { return }
-        await send(data.policy(for: kid.id).withDefaultRuleSets())
-    }
-
-    /// Puts ruleset `id` in effect for `days` days counting today (1: today only), over each weekday's own; nil goes
-    /// back to the weekdays' own now. The kid's phone goes back by itself at the end (`Policy.ruleSet(on:)`).
-    func chooseRuleSet(_ id: UUID?, days: Int, kid: Kid) async {
-        guard !refuseWhileRebuilding() else { return }
-        var policy = data.policy(for: kid.id).withDefaultRuleSets()
-        policy.ruleSetChoice = id.flatMap(policy.ruleSet).map {
-            RuleSetChoice(ruleSet: $0, days: days, at: Date(), by: senderName)
-        }
-        await save(policy)
     }
 
     /// Moves an app or website to custom category `groupID` of `kid`'s (nil: back to Apple's category) for every kid:
