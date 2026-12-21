@@ -533,6 +533,12 @@ final class FamilyData {
         return sampleStore.values(KidDay(kid: kid, day: day))
     }
 
+    /// A kid's sample files for `days`, to read off the main thread with `DayRecordFile.read` (which, unlike the load
+    /// `samples(kid:day:)` makes, never rewrites them): the family Categories screen's year is 365 days a kid.
+    func sampleFiles(kid: UUID, days: [DayKey]) -> [DayRecordFile<UsageSample>] {
+        days.map { sampleStore.file(KidDay(kid: kid, day: $0)) }
+    }
+
     /// The first day this phone holds samples for, for a heat map of all time.
     func firstSampleDay(kid: UUID) -> DayKey? {
         _ = revision
@@ -718,7 +724,7 @@ private final class KidDayStore<Value: Codable & Sendable & Identifiable> where 
         return loaded
     }
 
-    private func file(_ key: KidDay) -> DayRecordFile<Value> {
+    func file(_ key: KidDay) -> DayRecordFile<Value> {
         DayRecordFile(base: directory.appending(path: "\(key.kid.uuidString)/\(key.day)"))
     }
 }

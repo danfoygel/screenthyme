@@ -1,7 +1,7 @@
 import Foundation
 
 /// The family's Categories screen (PLAN.md §15.14): every custom category, the same for every kid, with every kid's use
-/// over the last week added up, each opening to its apps and websites, most used first. The same app or website on two
+/// (or one kid's) over a range (`CategoryRange`) added up, each opening to its apps and websites, most used first. The same app or website on two
 /// kids' phones is one row, by kind and identifier (as the family's moves go, `FamilyCategoryMoves.Key`), with their
 /// seconds added; each kid's own category for it counts, so one Apple files differently on two phones shows in both.
 public enum FamilyCategoryList {

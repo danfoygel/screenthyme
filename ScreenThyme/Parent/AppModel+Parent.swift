@@ -606,16 +606,34 @@ extension FamilyData {
         return mirror.mirrored(items: items, today: today, lastImport: heartbeats[kid]?.lastTokenPairing, days: days)
     }
 
-    /// Every kid's policy, items and use in the week to `today`, for the family's Categories screen
-    /// (`FamilyCategoryList`).
-    func categoryUses(today: DayKey = DayKey(Date())) -> [FamilyCategoryList.KidUse] {
-        kids.keys.sorted { $0.uuidString < $1.uuidString }.map { kid in
-            let items = items(for: kid)
-            let days = (0..<7).map { samples(kid: kid, day: today.adding(days: -$0)) }
-            return FamilyCategoryList.KidUse(policy: policy(for: kid), items: items,
-                                             seconds: CategoryUsage.seconds(days: days, items: items),
-                                             mirrored: webMirrored(kid: kid, items: items, today: today))
+    /// The kids the family's Categories screen shows (`kid`, or every kid when nil or no longer in the family), with
+    /// each one's policy and items as they are now and its use from `tallies` (none until they're worked out), for
+    /// `FamilyCategoryList`.
+    func categoryUses(kid: UUID? = nil, tallies: [UUID: FamilyCategoryList.KidTally] = [:]) -> [FamilyCategoryList.KidUse] {
+        categoryKids(kid).map { kid in
+            let tally = tallies[kid] ?? FamilyCategoryList.KidTally()
+            return FamilyCategoryList.KidUse(policy: policy(for: kid), items: items(for: kid),
+                                             seconds: tally.seconds)
         }
+    }
+
+    /// `kid` when it's in the family, else every kid, in a stable order.
+    func categoryKids(_ kid: UUID?) -> [UUID] {
+        if let kid, kids[kid] != nil { return [kid] }
+        return kids.keys.sorted { $0.uuidString < $1.uuidString }
+    }
+
+    /// What the Categories screen needs to add up `kid`'s use (or every kid's) over `range` to `today`, read here on
+    /// the main actor so `CategoryTallies.load` can do the reading and adding off it.
+    func categoryTallyInputs(kid: UUID?, range: CategoryRange, today: DayKey) -> CategoryTallies.Inputs {
+        let days = range.days(today: today)
+        let kids = categoryKids(kid).map { kid in
+            CategoryTallies.Kid(id: kid, items: items(for: kid), lastImport: heartbeats[kid]?.lastTokenPairing,
+                                files: Array(zip(days, sampleFiles(kid: kid, days: days))))
+        }
+        return CategoryTallies.Inputs(range: range, today: today, kids: kids,
+                                      keptSince: range.keptSince(today: today,
+                                                                 firstSampleDays: kids.map { firstSampleDay(kid: $0.id) }))
     }
 
     /// Each category's most used apps and websites in the week to `today`, across every kid (`CategoryExamples`), by
@@ -638,5 +656,42 @@ extension FamilyData {
         }
         let recent = CategoryExamples.build(week, hidden: appNames)
         return CategoryExamples.filling(recent, from: CategoryExamples.build(month, hidden: appNames))
+    }
+}
+
+/// The family Categories screen's use over a range, worked out off the main thread: a year is 365 days of samples a
+/// kid, too many to read and add up on every redraw.
+enum CategoryTallies {
+    struct Kid: Sendable {
+        var id: UUID
+        var items: [UUID: TrackedItem]
+        var lastImport: Date?
+        /// The kid's sample file for each day of the range.
+        var files: [(day: DayKey, file: DayRecordFile<UsageSample>)]
+    }
+
+    struct Inputs: Sendable {
+        var range: CategoryRange
+        var today: DayKey
+        var kids: [Kid]
+        /// The first day with samples, when the phone holds less than the range (`CategoryRange.keptSince`).
+        var keptSince: DayKey?
+    }
+
+    /// Each kid's tally, read from its day files without rewriting them (`DayRecordFile.read`); nil once cancelled
+    /// (the range, kid or data changed meanwhile).
+    @concurrent
+    static func load(_ inputs: Inputs) async -> [UUID: FamilyCategoryList.KidTally]? {
+        var tallies: [UUID: FamilyCategoryList.KidTally] = [:]
+        for kid in inputs.kids {
+            var days: [DayKey: [UsageSample]] = [:]
+            for (day, file) in kid.files {
+                if Task.isCancelled { return nil }
+                days[day] = Array(file.read().values)
+            }
+            tallies[kid.id] = FamilyCategoryList.tally(days: days, items: kid.items, range: inputs.range,
+                                                       today: inputs.today, lastImport: kid.lastImport)
+        }
+        return Task.isCancelled ? nil : tallies
     }
 }
