@@ -32,7 +32,7 @@ struct ScheduleView: View {
             Section {
                 ForEach(modes) { mode in
                     Button { editingMode = mode } label: {
-                        ModeRow(mode: mode, placeName: model.placeName)
+                        ModeRow(mode: mode, placeName: model.placeName, policyName: model.familyPolicyName)
                     }
                     .foregroundStyle(.primary)
                 }
@@ -42,7 +42,7 @@ struct ScheduleView: View {
             } header: {
                 Text("Modes")
             } footer: {
-                Text("A mode is in effect at its times, and only at its place if it has one. Where times overlap, the higher mode wins. Outside every mode, \(kid.displayName) is in \(Schedule.defaultModeName). Modes have no rules of their own yet.")
+                Text("A mode is in effect at its times, and only at its place if it has one. Where times overlap, the higher mode wins. Outside every mode, \(kid.displayName) is in \(Schedule.defaultModeName). A mode's policy isn't enforced yet.")
             }
             Section {
                 NavigationLink { PolicyHistoryView(kid: kid) } label: {
@@ -62,7 +62,8 @@ struct ScheduleView: View {
         .modifier(PolicyDraftToolbar(kid: kid, stored: stored, draft: $draft, draftBase: draftBase,
                                        familyEdits: .constant([])))
         .sheet(item: $editingMode) { mode in
-            ModeEditor(mode: mode, isNew: !modes.contains { $0.id == mode.id }, places: model.data.places) { saved in
+            ModeEditor(mode: mode, isNew: !modes.contains { $0.id == mode.id }, places: model.data.places,
+                       policies: model.data.familyPolicies.listed, policyName: model.familyPolicyName) { saved in
                 update(draft ?? policy) { policy in
                     if let index = policy.schedule.modes.firstIndex(where: { $0.id == saved.id }) {
                         policy.schedule.modes[index] = saved
@@ -82,10 +83,11 @@ struct ScheduleView: View {
     }
 }
 
-/// A mode's name, its times, one a line, and where it applies.
+/// A mode's name, its times, one a line, where it applies and its policy.
 struct ModeRow: View {
     let mode: ScheduleMode
     let placeName: (UUID) -> String
+    let policyName: (UUID) -> String
 
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
@@ -96,16 +98,16 @@ struct ModeRow: View {
             ForEach(mode.times) { time in
                 Text(Format.modeTime(time)).font(.caption).foregroundStyle(.secondary)
             }
-            if let fence = mode.geofence {
-                Label(fence.text(name: placeName(fence.place)).capitalizedFirstLetter, systemImage: "mappin.and.ellipse")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
+            let notes = (mode.geofence.map { [$0.text(name: placeName($0.place)).capitalizedFirstLetter] } ?? [])
+                + (mode.policy.map { [policyName($0)] } ?? [])
+            if !notes.isEmpty {
+                Text(notes.joined(separator: " · ")).font(.caption).foregroundStyle(.secondary)
             }
         }
     }
 }
 
-/// One mode: its name, its times and where it applies.
+/// One mode: its name, its times, where it applies and its family policy.
 struct ModeEditor: View {
     enum Area: Hashable { case anywhere, at, near }
 
@@ -118,15 +120,21 @@ struct ModeEditor: View {
     @State private var newTime: UUID?
     let isNew: Bool
     let places: [Place]
+    /// The family's policies, by name (`FamilyPolicies.listed`).
+    let policies: [FamilyPolicy]
+    let policyName: (UUID) -> String
     let onSave: (ScheduleMode) -> Void
 
-    init(mode: ScheduleMode, isNew: Bool, places: [Place], onSave: @escaping (ScheduleMode) -> Void) {
+    init(mode: ScheduleMode, isNew: Bool, places: [Place], policies: [FamilyPolicy],
+         policyName: @escaping (UUID) -> String, onSave: @escaping (ScheduleMode) -> Void) {
         _mode = State(initialValue: mode)
         _area = State(initialValue: mode.geofence.map { $0.miles == nil ? .at : .near } ?? .anywhere)
         _place = State(initialValue: mode.geofence?.place)
         _miles = State(initialValue: mode.geofence?.miles ?? 1)
         self.isNew = isNew
         self.places = places
+        self.policies = policies
+        self.policyName = policyName
         self.onSave = onSave
     }
 
@@ -175,6 +183,20 @@ struct ModeEditor: View {
                     Text("Where")
                 } footer: {
                     Text(whereFooter)
+                }
+                Section {
+                    Picker("Policy", selection: $mode.policy) {
+                        Text("None").tag(UUID?.none)
+                        ForEach(policies) { Text($0.name).tag(Optional($0.id)) }
+                        if let policy = mode.policy, !policies.contains(where: { $0.id == policy }) {
+                            Text(policyName(policy)).tag(Optional(policy))
+                        }
+                    }
+                } header: {
+                    Text("Policy")
+                } footer: {
+                    Text(policies.isEmpty ? "Add the family's policies in Settings › Policies first."
+                         : "Which categories are allowed in this mode, from the family's policies in Settings › Policies. Not enforced yet.")
                 }
             }
             .navigationTitle(isNew ? "New mode" : mode.name)
@@ -272,9 +294,9 @@ struct DayScheduleSection: View {
                                     .background(Color.accentColor, in: Capsule())
                             }
                         }
-                        if let fence = slot.mode.geofence {
-                            Text(fence.text(name: model.placeName(fence.place)).capitalizedFirstLetter)
-                        }
+                        let notes = (slot.mode.geofence.map { [$0.text(name: model.placeName($0.place)).capitalizedFirstLetter] } ?? [])
+                            + (slot.mode.policy.map { [model.familyPolicyName($0)] } ?? [])
+                        if !notes.isEmpty { Text(notes.joined(separator: " · ")) }
                     }
                 }
                 NavigationLink { ScheduleView(kid: kid) } label: {

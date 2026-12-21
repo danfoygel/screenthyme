@@ -280,6 +280,9 @@ public enum PolicyEdit: Sendable, Hashable {
                                   new.geofence.map { $0.text(name: name($0.place)) } ?? "anywhere")
                 details.append("\(from.capitalizedFirst) → \(to)")
             }
+            if old.policy != new.policy {
+                details.append("Policy: \(old.policy.map(name) ?? "none") → \(new.policy.map(name) ?? "none")")
+            }
             return ("Changed mode \u{201C}\(new.name)\u{201D}", details)
         case let .modesReordered(names):
             return ("Reordered modes", [names.joined(separator: ", ")])
@@ -288,6 +291,7 @@ public enum PolicyEdit: Sendable, Hashable {
 
     private static func modeDetails(_ mode: ScheduleMode, calendar: Calendar, name: (UUID) -> String) -> [String] {
         [mode.timesText(calendar: calendar)] + (mode.geofence.map { [$0.text(name: name($0.place)).capitalizedFirst] } ?? [])
+            + (mode.policy.map { ["Policy: \(name($0))"] } ?? [])
     }
 
     static func minutes(_ minutes: Int) -> String {

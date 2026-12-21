@@ -135,7 +135,8 @@ struct PolicyView: View {
             if !reverts.isEmpty {
                 Section {
                     ForEach(reverts, id: \.change.id) { step in
-                        let name = PolicyHistoryRow.namer(groups: step.before.groups + step.after.groups, items: items, places: model.data.places)
+                        let name = PolicyHistoryRow.namer(groups: step.before.groups + step.after.groups, items: items, places: model.data.places,
+                                                  familyPolicies: model.data.familyPolicies)
                         VStack(alignment: .leading, spacing: 2) {
                             Label("Changes back \(PolicyHistoryRow.end(step.change.until))", systemImage: "timer")
                             ForEach(Array(step.edits.enumerated()), id: \.offset) { _, edit in
@@ -356,7 +357,8 @@ struct PolicyDraftToolbar: ViewModifier {
             }
             .sheet(isPresented: $saving) {
                 let name = PolicyHistoryRow.namer(groups: (changed?.groups ?? []) + stored.groups,
-                                                  items: model.data.items(for: kid.id), places: model.data.places)
+                                                  items: model.data.items(for: kid.id), places: model.data.places,
+                                                  familyPolicies: model.data.familyPolicies)
                 SavePolicySheet(kidName: kid.displayName,
                                 changes: changed.map { PolicyEdit.between(stored, $0).map { $0.describe(name: name) } } ?? [],
                                 others: others.map { other in

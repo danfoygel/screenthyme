@@ -280,7 +280,19 @@ final class ScreenTour: XCTestCase {
         }
         snap("p-places")
 
-        // A mode in Leo's schedule, at the place just named, so the Kids card and Leo's day show one.
+        // A family policy with Games prohibited, for the mode below (and Settings › Policies). A second tap on the tab
+        // goes back to its top, from the replay's screens.
+        tab("Settings")
+        tab("Settings")
+        if tap("Policies") {
+            if tap("Add policy"), appear(app.navigationBars["New policy"]) {
+                if tap("Games") { tap("Prohibited") }
+                back()
+            }
+            back()
+        }
+
+        // A mode in Leo's schedule, at the place just named, with that policy, so the Kids card and Leo's day show one.
         openLeo("Rules and health")
         tap("Schedule")
         tap("Add mode")
@@ -295,6 +307,7 @@ final class ScreenTour: XCTestCase {
         back()
         choose("At a place", from: "Applies")
         choose("Home", from: "Place")
+        choose("New policy", from: "Policy")
         snap("p-mode")
         tap("Done")
         snap("p-schedule")
@@ -416,9 +429,9 @@ final class ScreenTour: XCTestCase {
         snap("p-issues")
         back()
         if tap("Policies") {
-            // A new policy opens to its categories; Games set to Prohibited shows on the list.
-            if tap("Add policy"), appear(app.navigationBars["New policy"]) {
-                if tap("Games") { tap("Prohibited") }
+            // The policy test1Setup added (Games prohibited), used by Leo's Homework mode.
+            // Its screen opens to its name field.
+            if tap("New policy"), appear(app.textFields.firstMatch) {
                 snap("p-familyPolicy")
                 back()
             }

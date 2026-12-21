@@ -309,14 +309,14 @@ extension ScreenHelp {
 
     static let schedule = ScreenHelp(
         "Schedule",
-        summary: "Your kid's modes, like Swimming or Skiing: when each is scheduled, and where it applies. Modes have "
-            + "no rules of their own yet; they show which one your kid is in.",
+        summary: "Your kid's modes, like Swimming or Skiing: when each is scheduled, where it applies and which of "
+            + "the family's policies it uses. Policies aren't enforced yet: modes show which one your kid is in.",
         [
             topic(
                 "What you see",
                 "**Now** is the mode your kid is in, and until when. Outside every mode it's **Normal**. A mode "
                     + "scheduled now whose place your kid isn't at says so.",
-                "**Modes** lists each with its times and where it applies. Tap one to change it.",
+                "**Modes** lists each with its times, where it applies and its policy. Tap one to change it.",
                 "The Kids screen shows each kid's mode now, and a kid's page shows the day's schedule."
             ),
             topic(
@@ -327,7 +327,9 @@ extension ScreenHelp {
                     + "(the Places tab), so it can be a few minutes behind; while it's on the move or unknown, such a "
                     + "mode isn't in effect.",
                 "When two modes' times overlap, the higher one in the list wins. **Edit** lets you drag them into "
-                    + "order."
+                    + "order.",
+                "A mode's policy, one of the family's from **Settings** › **Policies**, says which categories are "
+                    + "allowed in it. Kids' phones don't use it yet."
             ),
             topic(
                 "Saving changes",
@@ -342,7 +344,7 @@ extension ScreenHelp {
     static func modeEditor(isNew: Bool) -> ScreenHelp {
         ScreenHelp(
             isNew ? "New mode" : "Mode",
-            summary: "A mode's name, when it's scheduled and where it applies.",
+            summary: "A mode's name, when it's scheduled, where it applies and its policy.",
             [
                 topic(
                     "What you can do",
@@ -351,12 +353,16 @@ extension ScreenHelp {
                         + "(**Until**). Skiing might be Friday 12–3pm and Saturday and Sunday 9am–3pm: two times. "
                         + "Tap a time to change it; swipe it left to delete it.",
                     "Under **Where**, choose **Anywhere**, **At a place** (inside the place's fence) or **Near a "
-                        + "place** (within the miles you choose of it). Places are named on the Places tab."
+                        + "place** (within the miles you choose of it). Places are named on the Places tab.",
+                    "Under **Policy**, choose one of the family's policies, or **None**. Policies are made in "
+                        + "**Settings** › **Policies**; one deleted there shows as deleted here until you choose "
+                        + "another."
                 ),
                 topic(
                     "Good to know",
                     "**Done** adds this to your edits. Tap **Save** on the Schedule screen to keep it.",
-                    "With no times, a mode is never in effect."
+                    "With no times, a mode is never in effect.",
+                    "Kids' phones don't use a mode's policy yet: nothing is blocked because of one."
                 ),
             ]
         )

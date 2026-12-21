@@ -265,7 +265,7 @@ p.node("matches", 4, 7, "App matches", "TokenMatchesView", "also Website, Catego
 p.node("battery", 4, 8, "Battery use", "EnergyHistoryView")
 p.node("rule", 4, 9, "‹alert name›", "RuleEditor", "Cancel / Save", kind="sheet")
 
-p.node("mode", 5, 0, "‹mode›", "ModeEditor", "name, times, where; Cancel / Done", kind="sheet")
+p.node("mode", 5, 0, "‹mode›", "ModeEditor", "name, times, where, policy;\nCancel / Done", h=72, kind="sheet")
 p.node("downtime", 5, 1, "Downtime", "DowntimeEditor", "Cancel / Done", kind="sheet")
 p.node("limit", 5, 2, "App Limit", "LimitEditor", "Cancel / Done", kind="sheet")
 p.node("group", 5, 3, "Group", "GroupEditor", "Cancel / Done", kind="sheet")
@@ -280,7 +280,7 @@ p.node("modeTime", 6, 0, "Time", "ModeTimeEditor", "From, Until, days")
 p.node("select", 6, 0, "‹list name›", "ItemSelectionView",
        "Search and tick categories,\napps, websites and groups.\n\nTitled after what it edits:\nDowntime, Limit, the group's\nname, Always Allowed,\nUncounted, Blocked, an app's\nwebsites or Choose an app.",
        rows=(1, 5))
-p.node("familyPolicy", 6, 9, "‹policy›", "FamilyPolicyView", "name; each category Allowed or\nProhibited, saved at once; Delete", h=72)
+p.node("familyPolicy", 6, 9, "‹policy›", "FamilyPolicyView", "name; each category Allowed or\nProhibited, saved at once;\nmodes using it; Delete", h=88)
 p.node("domains", 6, 6, "‹website list›", "DomainListView", "Always allow, Never allow\nor Allowed websites", h=72)
 p.node("appDetails", 6, 7.5, "‹app›", "AppDetailsView", "✎ name and icon; groups, limits, use,\nrequests; hide from lists; Edit Screen Time › PolicyView", h=72)
 

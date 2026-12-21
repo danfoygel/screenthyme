@@ -68,7 +68,7 @@ public struct Schedule: Codable, Sendable, Hashable {
     }
 }
 
-/// One of a kid's modes: a name, when it's scheduled and, optionally, where it applies.
+/// One of a kid's modes: a name, when it's scheduled and, optionally, where it applies and the family policy it uses.
 public struct ScheduleMode: Codable, Sendable, Hashable, Identifiable {
     public var id: UUID
     public var name: String
@@ -76,12 +76,17 @@ public struct ScheduleMode: Codable, Sendable, Hashable, Identifiable {
     public var times: [ModeTime]
     /// Only there, when set.
     public var geofence: ModeGeofence?
+    /// The family policy (`FamilyPolicy.id`, shared by every kid) that applies in this mode; none when nil. Not
+    /// enforced yet.
+    public var policy: UUID?
 
-    public init(id: UUID = UUID(), name: String, times: [ModeTime] = [], geofence: ModeGeofence? = nil) {
+    public init(id: UUID = UUID(), name: String, times: [ModeTime] = [], geofence: ModeGeofence? = nil,
+                policy: UUID? = nil) {
         self.id = id
         self.name = name
         self.times = times
         self.geofence = geofence
+        self.policy = policy
     }
 
     /// Modes saved before a field existed still load.
@@ -91,6 +96,7 @@ public struct ScheduleMode: Codable, Sendable, Hashable, Identifiable {
         name = try container.decode(String.self, forKey: .name)
         times = try container.decodeIfPresent([ModeTime].self, forKey: .times) ?? []
         geofence = try container.decodeIfPresent(ModeGeofence.self, forKey: .geofence)
+        policy = try container.decodeIfPresent(UUID.self, forKey: .policy)
     }
 
     /// "Tue–Fri 15:30–16:45; Sat Sun 9:00–15:00", or "Never scheduled".
@@ -225,6 +231,8 @@ public struct ModeNow: Sendable, Hashable {
     }
 
     public var name: String { inEffect?.mode.name ?? Schedule.defaultModeName }
+    /// The family policy of the mode in effect; nil in the default mode or a mode without one.
+    public var policy: UUID? { inEffect?.mode.policy }
 }
 
 /// Where the kid's phone last was, for modes' geofences: a family place it's inside, and its coordinates (the

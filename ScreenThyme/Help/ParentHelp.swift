@@ -205,7 +205,7 @@ extension ScreenHelp {
     static let familyPolicies = ScreenHelp(
         "Policies",
         summary: "The family's policies: each sets every category to allowed or prohibited. They're for the whole "
-            + "family, so every kid can be given one; none is applied to a kid yet.",
+            + "family: each of a kid's modes can use one (Settings › Kids › the kid › Schedule).",
         [
             topic(
                 "Policies",
@@ -237,8 +237,13 @@ extension ScreenHelp {
                 "Kids' phones don't use policies yet: nothing is blocked because of one."
             ),
             topic(
+                "Used by",
+                "Each kid's mode that uses this policy. Tap one for that kid's Schedule, where a mode's policy is "
+                    + "chosen."
+            ),
+            topic(
                 "Delete policy",
-                "Deletes it on every parent's phone."
+                "Deletes it on every parent's phone. Modes that used it show it as deleted until you choose another."
             ),
         ]
     )

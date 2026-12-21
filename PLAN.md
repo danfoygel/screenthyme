@@ -508,7 +508,7 @@ the data back (§16). So ScreenThyme rebuilds the limits. Nothing usage-based st
 | Limit warnings | percentages of a limit's day, for every limit |
 | Blocked | items never allowed |
 | Groups | the parents' own categories (§15.8) |
-| Schedule | modes, each with times and an optional geofence; no rules yet ("Schedule and modes") |
+| Schedule | modes, each with times, an optional geofence and a family policy (not enforced yet; "Schedule and modes") |
 | Restrictions | App Store (install, delete, in-app purchases, password, max rating), media (explicit, movie/TV ratings, books, Apple Music), web filter (unrestricted / limit adult with allow and block lists / allowed sites only), Siri, Game Center (multiplayer, friends), account and passcode locks, cellular locks, automatic date and time |
 | Temporary changes | §15.10 |
 
@@ -848,11 +848,13 @@ A parent can make the kid take breaks (`Policy.breaks`, a `BreakRule`; the Scree
 Rulesets (Weekday, Weekend, Travel: Downtime, limits, warnings, breaks and Blocked for some days each, one in effect
 each day) were replaced by a schedule of modes. A kid has one schedule (`Policy.schedule`, `Schedule`), with modes
 like Swimming (Tue–Fri 15:30–16:45, at the Rec Center) or Skiing (Fri 12–15 and Sat Sun 9–15, within 2 miles of the
-resort). Modes have **no rules yet**: for now they say which one a kid is in. Rules per mode come next.
+resort). Each mode can use one of the family's policies ("Family policies"), which **isn't enforced yet**: for now
+modes say which one a kid is in, and which policy that would be.
 - **Model (`ThymeCore/Schedule`):** a `ScheduleMode` has a name, `times` (`ModeTime`: start and end minute, past
   midnight when the end is earlier, on weekdays of the day it starts; none means every day, as for Downtime) and an
   optional `ModeGeofence`: a family place (§19), and either inside its own fence (`miles` nil) or within `miles` of its
-  centre (½ to 50).
+  centre (½ to 50). Its `policy` is a `FamilyPolicy` id, or nil for none; a deleted policy stays named (shown as
+  deleted) until a parent chooses another. `ModeNow.policy` is the mode in effect's; Normal has none.
 - **In effect (`Schedule.now`):** the top mode scheduled now whose geofence holds the phone; the order is the
   priority. Outside every mode the kid is in **Normal** (`Schedule.defaultModeName`). The modes above it that are
   scheduled but whose place the phone isn't at (or isn't known to be at) come back as `ModeNow.elsewhere`, so screens
@@ -869,7 +871,8 @@ resort). Modes have **no rules yet**: for now they say which one a kid is in. Ru
 - **Screens:** the Kids screen's card shows the mode now and until when (`ModeLabel`); a kid's page shows the day's
   slots (`Schedule.slots`, last night's carrying over), the one now marked, and links to the Schedule; Settings › Kids
   › the kid › Schedule (`ScheduleView`) shows the mode now and the modes in order (Edit to reorder, swipe to delete),
-  each in a sheet (`ModeEditor`: name, times, where; a time pushes `ModeTimeEditor`). The kid's own phone shows its
+  each in a sheet (`ModeEditor`: name, times, where, policy; a time pushes `ModeTimeEditor`). A policy's own screen
+  (Settings › Policies › the policy) lists the kids' modes that use it. The kid's own phone shows its
   mode at the top of Screen Time.
 - **Old policies:** a policy saved with rulesets loads with the rules of the one in effect on most weekdays (Weekday,
   which kept the rules' own ids, wherever a parent moved it; the first on a tie) as its own, every day, and with what
@@ -961,8 +964,9 @@ not one kid's like `Policy`. It holds a setting for each category, keyed by the 
 family category's key, which renaming keeps, §15.14): `allowed` or `prohibited`. A category the policy doesn't name,
 one added after it was saved say, is allowed (`FamilyPolicy.defaultSetting`). Names are one per policy, case and
 spacing ignored (`FamilyPolicies.isTaken`).
-- **Built standalone for now:** parents add, rename, edit and delete them under ScreenThyme › Settings › Policies
-  (`FamilyPoliciesView`), but no kid is given one and nothing is enforced from one yet.
+- **Not enforced yet:** parents add, rename, edit and delete them under ScreenThyme › Settings › Policies
+  (`FamilyPoliciesView`), and give one to each of a kid's modes (`ScheduleMode.policy`, "Schedule and modes"), but
+  nothing is enforced from one yet.
 - **Sync:** one record each, `FamilyPolicy.<id>`, belonging to no kid; phones get them with the zone's changes and
   keep the newer copy of each by `updatedAt`. Saves merge onto iCloud's copy as a kid's policy's do
   (`PolicySaves`): `FamilyPolicySaves` saves with `.ifServerRecordUnchanged`, and when another parent saved since this

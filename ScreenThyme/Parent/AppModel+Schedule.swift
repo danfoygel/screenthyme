@@ -19,6 +19,19 @@ extension AppModel {
         return schedule.now(at: now, location: knownLocation(kid: kid, now: now), places: data.places)
     }
 
+    /// A family policy's name, for a mode; a deleted one says so.
+    func familyPolicyName(_ id: UUID) -> String {
+        guard let policy = data.familyPolicies.all[id] else { return "A removed policy" }
+        return policy.isDeleted ? "\(policy.name) (deleted)" : policy.name
+    }
+
+    /// The kids' modes that use a family policy: kids by name, each kid's modes in their order.
+    func modes(using policy: UUID) -> [(kid: Kid, mode: ScheduleMode)] {
+        data.kids.values
+            .sorted { $0.displayName.localizedCaseInsensitiveCompare($1.displayName) == .orderedAscending }
+            .flatMap { kid in data.policy(for: kid.id).schedule.modes.filter { $0.policy == policy }.map { (kid, $0) } }
+    }
+
     /// A family place's name, for a mode's geofence.
     func placeName(_ id: UUID) -> String {
         data.places.first { $0.id == id }?.name ?? "a removed place"

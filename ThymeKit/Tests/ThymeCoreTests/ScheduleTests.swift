@@ -151,6 +151,45 @@ struct ScheduleTests {
         #expect(PolicyEdit.between(both, reordered) == [.modesReordered(["Skiing", "Swimming"])])
     }
 
+    /// A mode's family policy: in effect with the mode, named in history, merged with the rest of the mode, and absent
+    /// from modes saved before it existed.
+    @Test func aModeCarriesItsFamilyPolicy() throws {
+        let (strict, relaxed) = (FamilyPolicy(name: "Strict"), FamilyPolicy(name: "Relaxed"))
+        var swim = swimming
+        swim.policy = strict.id
+        let schedule = Schedule(modes: [swim])
+        let poolside = location(at: rec, on(3, 16))
+        #expect(schedule.now(at: on(3, 16), location: poolside, places: places, calendar: utc).policy == strict.id)
+        #expect(schedule.now(at: on(3, 18), location: poolside, places: places, calendar: utc).policy == nil)
+
+        let names = [strict.id: "Strict", relaxed.id: "Relaxed", rec.id: "Rec Center"]
+        let name: (UUID) -> String = { names[$0] ?? "?" }
+        let old = Policy(kidID: testKid.id)
+        let added = Policy(kidID: testKid.id, schedule: schedule)
+        #expect(PolicyEdit.between(old, added)[0].describe(calendar: utc, name: name).details
+            == ["Tue–Fri 15:30–16:45", "At Rec Center", "Policy: Strict"])
+        var changed = added
+        changed.schedule.modes[0].policy = relaxed.id
+        #expect(PolicyEdit.between(added, changed)[0].describe(calendar: utc, name: name).details
+            == ["Policy: Strict → Relaxed"])
+        var cleared = added
+        cleared.schedule.modes[0].policy = nil
+        #expect(PolicyEdit.between(added, cleared)[0].describe(calendar: utc, name: name).details
+            == ["Policy: Strict → none"])
+
+        // Another parent renamed the mode meanwhile: both edits stay.
+        var renamed = added
+        renamed.schedule.modes[0].name = "Swim team"
+        let merged = renamed.replaying(from: added, to: changed, onlyWhereUnchanged: false)
+        #expect(merged.schedule.modes[0].name == "Swim team")
+        #expect(merged.schedule.modes[0].policy == relaxed.id)
+
+        var json = try #require(JSONSerialization.jsonObject(with: JSONEncoder().encode(swimming)) as? [String: Any])
+        json["policy"] = nil
+        #expect(try JSONDecoder().decode(ScheduleMode.self, from: JSONSerialization.data(withJSONObject: json)).policy == nil)
+        #expect(try JSONDecoder().decode(ScheduleMode.self, from: JSONEncoder().encode(swim)) == swim)
+    }
+
     @Test func temporaryModeChangesChangeBack() {
         let before = Policy(kidID: testKid.id, schedule: schedule)
         var after = before
