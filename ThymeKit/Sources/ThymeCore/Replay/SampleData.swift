@@ -1,0 +1,167 @@
+import Foundation
+
+/// Made-up records for a test kid, for screens the replayed day leaves empty (`-addTestGrants`, `-addTestCategories`,
+/// `-addTestPolicyChanges`, launched on a parent's phone in test mode): requests for more time and their answers,
+/// Apple's category items, and change history. Every id is stable (`Replay.stableUUID`), so adding them again
+/// replaces them instead of adding more. The apps are the synthetic day's (`SyntheticScenario.apps`), by their ids.
+public enum SampleData {
+    /// What the parents' answers are signed with: no family's real names.
+    public static let parents = ("Mom", "Dad")
+
+    /// The id of a sample record: the same on every launch, apart for each kid.
+    public static func id(_ kind: String, _ name: String, kid: UUID) -> UUID {
+        Replay.stableUUID("sample-data", kind, kid.uuidString, name)
+    }
+
+    /// The synthetic day's app with bundle ID `bundle`, as the kid's item id.
+    static func app(_ bundle: String, kid: UUID) -> UUID {
+        TrackedItem.id(kid: kid, kind: .app, identifier: bundle)
+    }
+
+    static func roblox(_ kid: UUID) -> UUID { app("com.roblox.robloxmobile", kid: kid) }
+    static func minecraft(_ kid: UUID) -> UUID { app("com.mojang.minecraftpe", kid: kid) }
+    static func youtube(_ kid: UUID) -> UUID { app("com.google.ios.youtube", kid: kid) }
+    static func tiktok(_ kid: UUID) -> UUID { app("com.zhiliaoapp.musically", kid: kid) }
+    static func classroom(_ kid: UUID) -> UUID { app("com.google.classroom", kid: kid) }
+
+    // MARK: Requests for more time
+
+    /// Requests for more time and their answers, all today: one waiting, a parent's approval running, a self-approval
+    /// running, one a parent changed, one a parent ended early, one declined and one approved earlier today whose
+    /// minutes have passed. They're for the policy's first limit; a policy with none gets a "Games" limit
+    /// (`policy`, to be saved with them).
+    public struct MoreTime: Sendable {
+        public var policy: Policy
+        public var requests: [TimeRequest]
+        public var grants: [TimeGrant]
+    }
+
+    public static func moreTime(kid: Kid, policy: Policy, now: Date, calendar: Calendar = .current) -> MoreTime {
+        var policy = policy
+        policy.kidID = kid.id
+        if policy.limits.isEmpty {
+            policy.limits.append(AppLimit(id: id("limit", "games", kid: kid.id), name: "Games",
+                                          items: [roblox(kid.id), minecraft(kid.id)], minutes: 60))
+            policy.updatedAt = now
+        }
+        let limit = BlockReason.limit(policy.limits[0].id)
+        let dayStart = calendar.startOfDay(for: now)
+        // Minutes before now, never before today began: a sample's answer must be today's to be running.
+        func ago(_ minutes: Int) -> Date { max(dayStart, now.addingTimeInterval(Double(-minutes * 60))) }
+        func request(_ name: String, _ item: UUID?, minutes: Int?, at: Date, note: String? = nil) -> TimeRequest {
+            TimeRequest(id: id("request", name, kid: kid.id), kidID: kid.id, itemID: item, reason: limit,
+                        minutes: minutes, at: at, note: note)
+        }
+        let (mom, dad) = parents
+
+        let waiting = request("waiting", roblox(kid.id), minutes: 30, at: ago(3), note: "Can I finish this round?")
+
+        let runningRequest = request("running", minecraft(kid.id), minutes: 20, at: ago(6))
+        let running = TimeGrant(request: runningRequest, approved: true, minutes: 20, at: ago(5), by: mom)
+
+        let selfRequest = request("self", nil, minutes: 15, at: ago(9))
+        let selfApproved = TimeGrant.selfApproved(selfRequest, by: kid.displayName,
+                                                  because: "Finishing a video for homework", at: ago(9))
+
+        let changedRequest = request("changed", roblox(kid.id), minutes: 30, at: ago(16))
+        let changed = TimeGrant(request: changedRequest, approved: true, minutes: 30, at: ago(15), by: mom)
+            .changing(to: 45, at: ago(2), by: dad)
+
+        let endedRequest = request("ended", minecraft(kid.id), minutes: 60, at: ago(41))
+        let ended = TimeGrant(request: endedRequest, approved: true, minutes: 60, at: ago(40), by: dad)
+            .ending(at: ago(20), by: mom)
+
+        let declinedRequest = request("declined", roblox(kid.id), minutes: nil, at: ago(91))
+        let declined = TimeGrant(request: declinedRequest, approved: false, minutes: nil, at: ago(90), by: dad)
+
+        let passedRequest = request("passed", minecraft(kid.id), minutes: 15, at: ago(121))
+        let passed = TimeGrant(request: passedRequest, approved: true, minutes: 15, at: ago(120), by: mom)
+
+        return MoreTime(policy: policy,
+                        requests: [waiting, runningRequest, selfRequest, changedRequest, endedRequest, declinedRequest,
+                                   passedRequest],
+                        grants: [running, selfApproved, changed, ended, declined, passed])
+    }
+
+    // MARK: Apple's categories
+
+    /// Apple's category items for the categories of the kid's apps and websites (the synthetic day's when it has none),
+    /// as only a kid's phone imports them, and the policy with a custom category for each
+    /// (`Policy.withCustomCategories`, PLAN.md §15.14).
+    public struct Categories: Sendable {
+        public var items: [TrackedItem]
+        public var policy: Policy
+    }
+
+    public static func categories(kid: Kid, items: [UUID: TrackedItem], policy: Policy, now: Date) -> Categories {
+        let own = items.values.filter { $0.kidID == kid.id && $0.kind != .category }
+        var names = Set(own.compactMap(\.category))
+        if names.isEmpty { names = Set(SyntheticScenario.apps.map(\.2)) }
+        let categoryItems = names.sorted().map {
+            TrackedItem(kidID: kid.id, kind: .category, identifier: $0, name: $0, firstSeen: now)
+        }
+        var all = items
+        for item in categoryItems { all[item.id] = all[item.id] ?? item }
+        var policy = policy
+        policy.kidID = kid.id
+        let updated = policy.withCustomCategories(items: all)
+        if updated != policy {
+            policy = updated
+            policy.updatedAt = now
+        }
+        return Categories(items: categoryItems, policy: policy)
+    }
+
+    // MARK: Change history
+
+    /// A few saves of the kid's policy on the days before today, by both parents: the first policy, a limit changed and
+    /// an app blocked, one saved before schedules replaced rulesets that changed only its Weekend ruleset
+    /// (`LegacyRuleSets`), and Always Allowed and a Content & Privacy setting changed.
+    public static func policyChanges(kid: Kid, now: Date, calendar: Calendar = .current) -> [PolicyChange] {
+        let (mom, dad) = parents
+        let dayStart = calendar.startOfDay(for: now)
+        func daysAgo(_ days: Int, at hour: Int) -> Date {
+            let day = calendar.date(byAdding: .day, value: -days, to: dayStart) ?? dayStart
+            return day.addingTimeInterval(Double(hour * 3600))
+        }
+        let bedtime = DowntimeWindow(id: id("downtime", "bedtime", kid: kid.id), name: "Bedtime",
+                                     startMinute: 21 * 60, endMinute: 7 * 60)
+        let games = AppLimit(id: id("limit", "games", kid: kid.id), name: "Games",
+                             items: [roblox(kid.id), minecraft(kid.id)], minutes: 60)
+        let first = Policy(kidID: kid.id, updatedAt: daysAgo(4, at: 19), downtime: [bedtime], limits: [games])
+
+        var second = first
+        second.updatedAt = daysAgo(3, at: 20)
+        second.limits[0].minutes = 45
+        second.blocked = [tiktok(kid.id)]
+
+        // Saved with rulesets: the Weekend ruleset's limit turned off, the Weekday one (the policy's own) unchanged.
+        let weekday = LegacyRuleSet(id: id("ruleset", "weekday", kid: kid.id), name: "Weekday", weekdays: [2, 3, 4, 5, 6],
+                                    downtime: [bedtime], limits: second.limits, blocked: second.blocked)
+        var weekend = LegacyRuleSet(id: id("ruleset", "weekend", kid: kid.id), name: "Weekend", weekdays: [1, 7],
+                                    limits: [AppLimit(id: id("limit", "weekend", kid: kid.id), name: "Weekend games",
+                                                      items: [roblox(kid.id), minecraft(kid.id)], minutes: 120)],
+                                    blocked: second.blocked)
+        let beforeSets = LegacyRuleSets(ruleSets: [weekday, weekend])
+        weekend.limits[0].enabled = false
+        let afterSets = LegacyRuleSets(ruleSets: [weekday, weekend])
+        var third = second
+        third.updatedAt = daysAgo(2, at: 18)
+
+        var fourth = third
+        fourth.updatedAt = daysAgo(1, at: 17)
+        fourth.alwaysAllowed = [classroom(kid.id)]
+        fourth.restrictions.denyInAppPurchases = true
+
+        return [
+            PolicyChange(id: id("change", "first", kid: kid.id), kidID: kid.id, at: first.updatedAt, by: mom,
+                         before: nil, after: first),
+            PolicyChange(id: id("change", "limit", kid: kid.id), kidID: kid.id, at: second.updatedAt, by: dad,
+                         before: first, after: second),
+            PolicyChange(id: id("change", "ruleset", kid: kid.id), kidID: kid.id, at: third.updatedAt, by: mom,
+                         before: second, after: third, beforeRuleSets: beforeSets, afterRuleSets: afterSets),
+            PolicyChange(id: id("change", "allowed", kid: kid.id), kidID: kid.id, at: fourth.updatedAt, by: dad,
+                         before: third, after: fourth),
+        ]
+    }
+}

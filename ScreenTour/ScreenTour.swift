@@ -19,6 +19,9 @@ final class ScreenTour: XCTestCase {
         app = XCUIApplication()
         // Bug reports go to a pretend GitHub in memory, with two example issues (PLAN.md §18).
         app.launchArguments = ["-screenTour", "-pretendGitHub"]
+        // More from Tools/ScreenMap/shot.sh, as words: sample data for a test kid ("-addTestGrants Leo",
+        // `AppModel.handleSampleDataArguments`).
+        app.launchArguments += (env["SCREEN_TOUR_ARGS"] ?? "").split(whereSeparator: \.isWhitespace).map(String.init)
         // The replayed day's alerts arrive as banners, which otherwise hold up each tap until they're gone.
         addUIInterruptionMonitor(withDescription: "Notification banner") { banner in
             guard banner.identifier == "NotificationShortLookView" else { return false }
