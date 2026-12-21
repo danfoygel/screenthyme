@@ -36,7 +36,7 @@ struct FamilyPoliciesView: View {
                 }
             } footer: {
                 Text("A policy sets each category, Apple's and your own, to allowed or prohibited. Policies are for "
-                     + "the whole family: give one to a kid's mode in Settings › Kids › the kid › Schedule. None is "
+                     + "the whole family: give one to a kid's scheduled policy in Settings › Kids › the kid › Schedule. None is "
                      + "enforced yet.")
             }
         }
@@ -102,7 +102,7 @@ struct FamilyPolicyView: View {
         } message: {
             let count = model.modes(using: id).count
             Text("It's deleted on every parent's phone." + (count == 0 ? ""
-                : " \(count == 1 ? "A kid's mode uses" : "\(count) kids' modes use") it, and will show it as deleted until "
+                : " \(count == 1 ? "A kid's scheduled policy uses" : "\(count) kids' scheduled policies use") it, and will show it as deleted until "
                 + "you choose another."))
         }
     }
@@ -126,7 +126,7 @@ struct FamilyPolicyView: View {
         let users = model.modes(using: id)
         Section {
             if users.isEmpty {
-                Text("No kid's mode uses this policy.").foregroundStyle(.secondary)
+                Text("No kid's scheduled policy uses this policy.").foregroundStyle(.secondary)
             }
             ForEach(users, id: \.mode.id) { use in
                 NavigationLink { ScheduleView(kid: use.kid) } label: {
@@ -136,7 +136,7 @@ struct FamilyPolicyView: View {
         } header: {
             Text("Used by")
         } footer: {
-            Text("Modes choose their policy in Settings › Kids › the kid › Schedule.")
+            Text("Scheduled policies choose their family policy in Settings › Kids › the kid › Schedule.")
         }
         Section {
             Button("Delete policy", role: .destructive) { confirmingDelete = true }

@@ -3,13 +3,13 @@ import Foundation
 /// A kid's schedule (PLAN.md "Schedule and modes"): modes like Swimming or Skiing, each in effect at its times, and
 /// only somewhere if it has a geofence (inside a family place, or within some miles of one). One per kid, in the kid's
 /// policy (`Policy.schedule`), so it syncs, saves and keeps history with it. Modes have no rules yet: parents see the
-/// mode in effect on the Kids screen and today's schedule on the kid's page.
+/// mode in effect on the Kids screen and today's schedule on the kid's page. On screen, modes are "scheduled policies".
 public struct Schedule: Codable, Sendable, Hashable {
     /// Top first: when two modes' times overlap, the higher one is in effect.
     public var modes: [ScheduleMode]
 
-    /// What a kid is in when no mode is.
-    public static let defaultModeName = "Normal"
+    /// What a kid is in when no mode is, as screens show it.
+    public static let defaultModeName = "No scheduled policy"
 
     public init(modes: [ScheduleMode] = []) {
         self.modes = modes
@@ -62,9 +62,9 @@ public struct Schedule: Codable, Sendable, Hashable {
         return slots.sorted { ($0.start, $0.end) < ($1.start, $1.end) }
     }
 
-    /// "Swimming, Skiing", or "No modes".
+    /// "Swimming, Skiing", or "No scheduled policies".
     public var summary: String {
-        modes.isEmpty ? "No modes" : modes.map(\.name).joined(separator: ", ")
+        modes.isEmpty ? "No scheduled policies" : modes.map(\.name).joined(separator: ", ")
     }
 }
 

@@ -292,10 +292,10 @@ final class ScreenTour: XCTestCase {
             back()
         }
 
-        // A mode in Leo's schedule, at the place just named, with that policy, so the Kids card and Leo's day show one.
+        // A scheduled policy (a mode, in the code) in Leo's schedule, at the place just named, with that policy, so the Kids card and Leo's day show one.
         openLeo("Rules and health")
         tap("Schedule")
-        tap("Add mode")
+        tap("Add scheduled policy")
         let modeName = app.textFields.firstMatch
         if appear(modeName) {
             modeName.tap()

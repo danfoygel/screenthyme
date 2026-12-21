@@ -136,7 +136,7 @@ struct ScheduleTests {
         new.schedule.modes = [swimming]
         let name: (UUID) -> String = { $0 == self.rec.id ? "Rec Center" : "?" }
         #expect(PolicyEdit.between(old, new).map { $0.describe(calendar: utc, name: name) }.map(\.title)
-            == ["Added mode \u{201C}Swimming\u{201D}"])
+            == ["Added scheduled policy \u{201C}Swimming\u{201D}"])
         #expect(PolicyEdit.between(old, new)[0].describe(calendar: utc, name: name).details
             == ["Tue–Fri 15:30–16:45", "At Rec Center"])
         var moved = new

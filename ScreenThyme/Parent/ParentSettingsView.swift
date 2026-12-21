@@ -173,7 +173,7 @@ struct KidSettingsView: View {
             Section {
                 NavigationLink("Screen Time: Downtime, limits, content") { PolicyView(kid: kid) }
                 NavigationLink { ScheduleView(kid: kid) } label: {
-                    LabeledContent("Schedule", value: model.modeNow(kid: kid.id).map { "Now: \($0.name)" } ?? "No modes")
+                    LabeledContent("Schedule", value: model.modeNow(kid: kid.id).map { "Now: \($0.name)" } ?? "No scheduled policies")
                 }
             }
             Section("Health") {

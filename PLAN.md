@@ -851,14 +851,16 @@ Rulesets (Weekday, Weekend, Travel: Downtime, limits, warnings, breaks and Block
 each day) were replaced by a schedule of modes. A kid has one schedule (`Policy.schedule`, `Schedule`), with modes
 like Swimming (Tue–Fri 15:30–16:45, at the Rec Center) or Skiing (Fri 12–15 and Sat Sun 9–15, within 2 miles of the
 resort). Each mode can use one of the family's policies ("Family policies"), which **isn't enforced yet**: for now
-modes say which one a kid is in, and which policy that would be.
+modes say which one a kid is in, and which policy that would be. On screen, modes are called **scheduled policies**
+("Add scheduled policy"), and the time outside them all is **No scheduled policy**; the code and synced records keep
+the names `ScheduleMode` and `Policy.schedule`.
 - **Model (`ThymeCore/Schedule`):** a `ScheduleMode` has a name, `times` (`ModeTime`: start and end minute, past
   midnight when the end is earlier, on weekdays of the day it starts; none means every day, as for Downtime) and an
   optional `ModeGeofence`: a family place (§19), and either inside its own fence (`miles` nil) or within `miles` of its
   centre (½ to 50). Its `policy` is a `FamilyPolicy` id, or nil for none; a deleted policy stays named (shown as
-  deleted) until a parent chooses another. `ModeNow.policy` is the mode in effect's; Normal has none.
+  deleted) until a parent chooses another. `ModeNow.policy` is the mode in effect's; outside them all there's none.
 - **In effect (`Schedule.now`):** the top mode scheduled now whose geofence holds the phone; the order is the
-  priority. Outside every mode the kid is in **Normal** (`Schedule.defaultModeName`). The modes above it that are
+  priority. Outside every mode the kid has **No scheduled policy** (`Schedule.defaultModeName`). The modes above it that are
   scheduled but whose place the phone isn't at (or isn't known to be at) come back as `ModeNow.elsewhere`, so screens
   can say why.
 - **Where the phone is (`KnownLocation.latest`):** from the same crossings and visits as Places (`PlaceStays`): the

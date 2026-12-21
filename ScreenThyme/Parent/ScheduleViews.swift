@@ -2,8 +2,8 @@ import BugFilerUI
 import SwiftUI
 import ThymeCore
 
-/// A kid's schedule (PLAN.md "Schedule and modes"): the mode they're in now, then their modes in order (the higher wins
-/// where times overlap), each with a sheet of its own (`ModeEditor`). Edits a draft of the kid's policy, saved like the
+/// A kid's schedule (PLAN.md "Schedule and modes"): the scheduled policy in effect now, then their scheduled policies
+/// (modes in the code) in order (the higher wins where times overlap), each with a sheet of its own (`ModeEditor`). Edits a draft of the kid's policy, saved like the
 /// Screen Time screen's (Face ID, permanent or for some days, change history).
 struct ScheduleView: View {
     @Environment(AppModel.self) private var model
@@ -26,7 +26,7 @@ struct ScheduleView: View {
                     Text("Now")
                 } footer: {
                     Text(model.tracksLocation(kid.id) ? "By the saved schedule and where \(kid.displayName)'s phone was last seen."
-                         : "\(kid.displayName)'s phone doesn't share where it is, so modes with a place aren't in effect.")
+                         : "\(kid.displayName)'s phone doesn't share where it is, so scheduled policies with a place aren't in effect.")
                 }
             }
             Section {
@@ -38,11 +38,11 @@ struct ScheduleView: View {
                 }
                 .onDelete { offsets in update(policy) { $0.schedule.modes.remove(atOffsets: offsets) } }
                 .onMove { from, to in update(policy) { $0.schedule.modes.move(fromOffsets: from, toOffset: to) } }
-                Button("Add mode") { editingMode = ScheduleMode(name: "") }
+                Button("Add scheduled policy") { editingMode = ScheduleMode(name: "") }
             } header: {
-                Text("Modes")
+                Text("Scheduled policies")
             } footer: {
-                Text("A mode is in effect at its times, and only at its place if it has one. Where times overlap, the higher mode wins. Outside every mode, \(kid.displayName) is in \(Schedule.defaultModeName). A mode's policy isn't enforced yet.")
+                Text("A scheduled policy is in effect at its times, and only at its place if it has one. Where times overlap, the higher one wins. Outside them all, \(kid.displayName) has no scheduled policy. The family policy each one uses isn't enforced yet.")
             }
             Section {
                 NavigationLink { PolicyHistoryView(kid: kid) } label: {
@@ -196,10 +196,10 @@ struct ModeEditor: View {
                     Text("Policy")
                 } footer: {
                     Text(policies.isEmpty ? "Add the family's policies in Settings › Policies first."
-                         : "Which categories are allowed in this mode, from the family's policies in Settings › Policies. Not enforced yet.")
+                         : "Which categories are allowed while this scheduled policy is in effect, from the family's policies in Settings › Policies. Not enforced yet.")
                 }
             }
-            .navigationTitle(isNew ? "New mode" : mode.name)
+            .navigationTitle(isNew ? "New scheduled policy" : mode.name)
             .navigationBarTitleDisplayMode(.inline)
             .bugButton(help: .modeEditor(isNew: isNew))
             .navigationDestination(item: $newTime) { id in
@@ -230,7 +230,7 @@ struct ModeEditor: View {
 
     private var whereFooter: String {
         switch area {
-        case .anywhere: "The mode is in effect at its times wherever the phone is."
+        case .anywhere: "It's in effect at its times wherever the phone is."
         case .at: places.isEmpty ? "Name places on the Places tab first."
             : "Only while the phone is inside the place's own fence, as set on the Places tab."
         case .near: places.isEmpty ? "Name places on the Places tab first."
@@ -276,10 +276,10 @@ struct DayScheduleSection: View {
         let now = isToday ? model.modeNow(kid: kid.id) : nil
         Section {
             if schedule.modes.isEmpty {
-                NavigationLink("Set up modes") { ScheduleView(kid: kid) }
+                NavigationLink("Set up scheduled policies") { ScheduleView(kid: kid) }
             } else {
                 if slots.isEmpty {
-                    Text("No modes \(isToday ? "today" : "this day")").foregroundStyle(.secondary)
+                    Text("No scheduled policies \(isToday ? "today" : "this day")").foregroundStyle(.secondary)
                 }
                 ForEach(slots, id: \.self) { slot in
                     let current = now?.inEffect.map { $0.mode.id == slot.mode.id && $0.start == slot.start } ?? false
