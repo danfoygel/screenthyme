@@ -167,9 +167,20 @@ struct IngestBatch: Sendable {
 final class FamilyData {
     private struct Snapshot: Codable {
         /// Bump when stored types change: a snapshot of another version (or an unreadable one) is rebuilt from the
-        /// raw records (`rebuildLocally`), or when those aren't whole, fetched again from scratch, shown meanwhile.
+        /// raw records (`rebuildLocally`), or when those aren't whole, from the records outside day files fetched
+        /// again by name (`rebuildByName`), else fetched again from scratch, shown meanwhile.
         static let currentVersion = 33
         var version = currentVersion
+        /// The form of the records kept in day files (fires, samples, pickups, place events). Bump it when theirs
+        /// changes: a rebuild whose raw records aren't whole then fetches the zone from scratch, instead of keeping
+        /// the day files and fetching only the rest by name (`MirrorRebuild`). Nil in a snapshot from before it: 1.
+        static let currentDayFilesVersion = 1
+        /// The oldest snapshot version a rebuild can fetch by name from (`MirrorRebuild.allowsByName`). A bump that
+        /// makes this build decode records older builds dropped (a new record type, say) raises it to its own
+        /// `currentVersion`: those records can be in neither the old snapshot nor raw records that aren't whole, so the
+        /// zone is fetched from scratch instead.
+        static let rebuildByNameSince = 33
+        var dayFilesVersion: Int? = currentDayFilesVersion
         var kids: [UUID: Kid] = [:]
         var items: [UUID: TrackedItem] = [:]
         var epochs: [UUID: LadderEpoch] = [:]
@@ -217,6 +228,10 @@ final class FamilyData {
             /// A build with another snapshot version took over the re-fetch: what earlier builds decoded is decoded
             /// again from the raw records once it ends. Optional, so an older snapshot still opens.
             var redecode: Bool?
+            /// When the raw records aren't whole, the records outside day files may be fetched again by name, keeping
+            /// the change token (`rebuildByName`, `MirrorRebuild.allowsByName`). Optional, so an older snapshot still
+            /// opens (nil: fetch from scratch).
+            var byName: Bool?
             /// How far it has come, for the Syncing notice. Optional, so an older snapshot still opens.
             var progress: RebuildProgress?
         }
@@ -392,8 +407,16 @@ final class FamilyData {
             // rebuild it from the raw records (`rebuildLocally`), else fetch everything again, showing what it has
             // meanwhile. Emptying it hid kids and their limits for hours while the re-fetch ran, and a policy saved
             // from that empty mirror would have replaced the kid's.
+            // It may fetch by name when the old snapshot was read, is recent enough, and its day files keep their form;
+            // a rebuild still pending from another build, only if that one could too.
+            let byName = MirrorRebuild.allowsByName(savedVersion: saved?.version,
+                                                    savedDayFilesVersion: saved?.dayFilesVersion,
+                                                    pending: saved?.rebuild.map { $0.byName == true },
+                                                    byNameSince: Snapshot.rebuildByNameSince,
+                                                    dayFilesVersion: Snapshot.currentDayFilesVersion)
             snapshot.version = Snapshot.currentVersion
-            snapshot.rebuild = Snapshot.Rebuild()
+            snapshot.dayFilesVersion = Snapshot.currentDayFilesVersion
+            snapshot.rebuild = Snapshot.Rebuild(byName: byName)
         }
         if linkKey == nil, let key = snapshot.linkKey { saveLinkKey(key) }
         AppCatalog.shared.useCustomIcons(snapshot.appIcons.values)
@@ -429,8 +452,7 @@ final class FamilyData {
             adopt(kept)
             SyncLog.shared.note("\(version): the kept records end at another change token than the saved one "
                 + "(\(token == nil ? "none saved" : "they differ")): fetching on from theirs")
-        case let .partial(reason):
-            SyncLog.shared.note("\(version): not rebuilt from the kept records, as \(reason)")
+        case .partial:
             return false
         }
         let clock = ContinuousClock()
@@ -444,6 +466,87 @@ final class FamilyData {
         await rebuildDone()
         SyncLog.shared.note("\(version): rebuilt from \(count) kept records in \(SyncTiming.seconds(clock.now - started))")
         return true
+    }
+
+    /// The records `rebuildLocally` couldn't rebuild from don't hold the whole zone: when a change token is saved
+    /// (`hasToken`) and the day files can be kept, fetches every record outside them again by name with `fetch`
+    /// instead of the whole zone, and the change token stays (`MirrorRebuild`). The names are the old snapshot's and the
+    /// raw records'. `fetch` gives the records it got and the names it couldn't get (other than gone ones). False when
+    /// it can't, or a record or request failed other than for being offline: drop the token and fetch from scratch,
+    /// rather than stop every later refresh at the same failure. Throws when offline: the rebuild stays pending, and
+    /// the next refresh asks for all of them again. Each verdict, and why, goes to the sync log.
+    func rebuildByName(hasToken: Bool,
+                       fetch: (_ names: [String]) async throws -> (batch: IngestBatch, failed: [String]))
+        async throws -> Bool {
+        guard rebuildNeedsReset else { return false }
+        let version = "mirror v\(Snapshot.currentVersion)"
+        let plan = MirrorRebuild.choose(coverage: rawLog.coverage(savedToken: nil), hasToken: hasToken,
+                                        byName: snapshot.rebuild?.byName == true)
+        switch plan {
+        case .local:
+            return false
+        case let .fromScratch(reason):
+            SyncLog.shared.note("\(version): fetching the zone from scratch, as \(reason)")
+            return false
+        case .byName:
+            break
+        }
+        let clock = ContinuousClock()
+        let started = clock.now
+        let log = rawLog
+        let dayTypes = Self.dayRecordTypes
+        let kept = await Task.detached(priority: .userInitiated) { log.names(excluding: dayTypes) }.value
+        let requests = MirrorRebuild.requests(snapshotNames: snapshotRecordNames, keptNames: kept)
+        // How many of each type, so a type the names missed shows in the sync log.
+        let byType = Dictionary(grouping: requests.joined(), by: { $0.prefix { $0 != "." } })
+            .map { "\($0.value.count) \($0.key)" }.sorted().joined(separator: ", ")
+        SyncLog.shared.note("\(version): the kept records aren't whole; fetching \(requests.joined().count) records "
+            + "outside day files again by name (\(byType)), keeping the change token")
+        var fetched = 0
+        var deleted = 0
+        for names in requests {
+            let result: (batch: IngestBatch, failed: [String])
+            do {
+                result = try await fetch(names)
+            } catch let error as CKError where error.isOffline {
+                throw error
+            } catch {
+                SyncLog.shared.note("\(version): a request by name failed (\(error.localizedDescription)); fetching the "
+                    + "zone from scratch")
+                return false
+            }
+            fetched += result.batch.raw.count
+            deleted += result.batch.deletedRecordNames.count
+            ingestRebuildPage(result.batch)
+            if let first = result.failed.first {
+                SyncLog.shared.note("\(version): \(result.failed.count) records couldn't be fetched by name (\(first) "
+                    + "first); fetching the zone from scratch")
+                return false
+            }
+        }
+        endRebuild(fromScratch: false)
+        SyncLog.shared.note("\(version): rebuilt from \(fetched) records fetched by name (\(deleted) gone) in "
+            + "\(requests.count) requests, \(SyncTiming.seconds(clock.now - started))")
+        return true
+    }
+
+    /// The types kept in day files (`keepDayRecords`), which a rebuild by name leaves as they are.
+    static let dayRecordTypes: Set<String> = [UsageFire.recordType, UsageSample.recordType, PickupReport.recordType,
+                                              PlaceEvent.recordType]
+
+    /// The names of the records the snapshot holds (`<type>.<uuid>`), for a rebuild by name.
+    private var snapshotRecordNames: [String] {
+        func names<T: CloudRecordable>(_ values: some Sequence<T>) -> [String] { values.map(\.recordName) }
+        return names(snapshot.kids.values) + names(snapshot.items.values) + names(snapshot.epochs.values)
+            + names(snapshot.rules.values) + names(snapshot.alerts.values) + names(snapshot.heartbeats.values)
+            + names(snapshot.pings.values) + names(snapshot.energy.values) + names(snapshot.policies.values)
+            + names(snapshot.policyChanges.values) + names(snapshot.requests.values) + names(snapshot.grants.values)
+            + names(snapshot.extraMinutes.values) + names(snapshot.limitsReached.values)
+            + names(snapshot.familyPlaces.map { [$0] } ?? []) + names(snapshot.appIcons.values)
+            + names(snapshot.receipts.values) + names(snapshot.appNames.map { [$0] } ?? [])
+            + names((snapshot.appLookChanges ?? [:]).values) + names((snapshot.parentPhones ?? [:]).values)
+            + names((snapshot.phoneBuilds ?? [:]).values) + names((snapshot.appSummaries ?? [:]).values)
+            + names((snapshot.familyPolicies ?? [:]).values) + names(linkKey.map { [$0] } ?? [])
     }
 
     /// A fetch ended at `token` (archived, as saved) and everything it brought was ingested.
@@ -483,12 +586,21 @@ final class FamilyData {
             SyncLog.shared.note("mirror v\(Snapshot.currentVersion): the re-fetch ended; decoded its \(count) kept "
                 + "records again in \(SyncTiming.seconds(clock.now - started))")
         }
+        endRebuild(fromScratch: true)
+    }
+
+    /// Ends the rebuild. A fetch from scratch reports no deletions, so it drops the kids, rules and pings it didn't
+    /// see, and the raw records then hold the whole zone. A rebuild by name learns of deletions as unknown names
+    /// (already ingested), so it drops nothing more, and the raw records hold no more than before.
+    private func endRebuild(fromScratch: Bool) {
         guard let seen = snapshot.rebuild?.seen else { return }
-        snapshot.kids = snapshot.kids.filter { seen.contains($0.key) }
-        snapshot.rules = snapshot.rules.filter { seen.contains($0.key) }
-        snapshot.pings = snapshot.pings.filter { seen.contains($0.key) }
+        if fromScratch {
+            snapshot.kids = snapshot.kids.filter { seen.contains($0.key) }
+            snapshot.rules = snapshot.rules.filter { seen.contains($0.key) }
+            snapshot.pings = snapshot.pings.filter { seen.contains($0.key) }
+        }
         snapshot.rebuild = nil
-        rawLog.markComplete()
+        if fromScratch { rawLog.markComplete() }
         saveSnapshot()
         revision += 1
     }

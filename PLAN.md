@@ -162,13 +162,25 @@ Apple's Screen Time.
   for alerts under an hour old when a silent push's fetch brings them (`Notifier`). Every launch ensures the role's
   subscriptions and checks each result; `Application Support/push-diagnostics.txt` shows what a phone has.
 - The mirror carries a snapshot version: bump it when stored types change. It also keeps every fetched record as
-  CloudKit sent it (`RawRecordLog`, FamilyData/raw), so a bump decodes those again on the phone (well under a second)
-  instead of fetching the whole zone (~15,000 records, about a minute). The log is whole only after a full fetch it
-  began, and only while every write since reached the disk. When the saved change token isn't the one it noted (iOS
-  ended the app between the two saves, say), the phone rebuilds from it anyway and fetches on from its token, which
-  brings again whatever changed after it. A full re-fetch keeps showing the old snapshot, saves the change token after
-  each page so it resumes, and blocks policy and rule saves until it ends. A bump during one fetches on rather than
-  starting over, and decodes the whole log again when it ends. Each verdict, and why, goes to sync-diagnostics.txt.
+  CloudKit sent it (`RawRecordLog`, FamilyData/raw), so a bump decodes those again on the phone instead of fetching
+  the whole zone (over 100,000 records by December 2026, mostly fires and samples: hundreds of pages at ~3 s each, most
+  of an hour with the app open). The log is whole only after a full fetch it began, and only while every write since
+  reached the disk. When the saved change token isn't the one it noted (iOS ended the app between the two saves, say),
+  the phone rebuilds from it anyway and fetches on from its token, which brings again whatever changed after it.
+- When the log isn't whole, the phone keeps its change token and fetches again by name only the records outside day
+  files (`MirrorRebuild`, `FamilyData.rebuildByName`): the old snapshot's and the log's, a few thousand, 200 per
+  request. One the zone no longer has counts as deleted; the fetch then goes on from the token. The day files stay as
+  they are, so a change to how fires, samples, pickups or place events are stored bumps
+  `Snapshot.currentDayFilesVersion` too, which fetches the zone from scratch. So does a bump that decodes records older
+  builds dropped (a new record type): one fetched before the log began is in neither the old snapshot nor the log, so
+  such a bump raises `Snapshot.rebuildByNameSince` to its own version. So too a bump with no token saved, or with an
+  old snapshot that couldn't be read: once dropped, a token comes back only at the end of the whole zone. Offline or
+  busy, the fetch by name waits for the next refresh; any other failure, of a request or one record, fetches from
+  scratch rather than stop every refresh at it. A request too large for CloudKit is split in halves. A rebuild by name
+  learns of deletions as unknown names, so unlike a fetch from scratch it drops no unseen kids, rules or pings.
+- A full re-fetch keeps showing the old snapshot, saves the change token after each page so it resumes, and blocks
+  policy and rule saves until it ends. A bump during one fetches on rather than starting over, and decodes the whole
+  log again when it ends. Each verdict, and why, goes to sync-diagnostics.txt.
 
 ### 4.4 Data model (CloudKit record types, `Model/Records.swift` and `Model/Policy.swift`)
 

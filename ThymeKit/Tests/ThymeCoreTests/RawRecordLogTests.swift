@@ -15,6 +15,13 @@ struct RawRecordLogTests {
         #expect(log.records() == [record("Kid.a", "2"), record("Kid.c", "1")])
     }
 
+    @Test func namesWhatItHoldsOutsideTheGivenTypes() {
+        log.append([record("Kid.a", "1"), RawRecord(name: "UsageFire.f", type: "UsageFire", payload: Data("1".utf8)),
+                    record("Kid.b", "1"), RawRecord(name: "Future.x", type: "Future", payload: Data("1".utf8))])
+        log.append([.deletion("Kid.b"), record("Kid.a", "2")])
+        #expect(log.names(excluding: ["UsageFire"]) == ["Kid.a", "Future.x"])
+    }
+
     @Test func coversTheZoneOnlyFromAFullFetchAndAtTheTokenItKept() {
         let token = Data("t1".utf8)
         log.append([record("Kid.a", "1")])

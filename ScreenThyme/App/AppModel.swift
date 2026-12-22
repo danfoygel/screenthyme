@@ -179,11 +179,14 @@ final class AppModel {
         do {
             // Where each kid's phone was is for parents only: a kid's phone keeps none, its own included.
             data.keepsPlaceEvents = isParent
-            // A mirror of another format is rebuilt from the records it kept, else fetched from scratch, keeping each
-            // page as it comes (`FamilyData.isRebuilding`).
+            // A mirror of another format is rebuilt from the records it kept, else from the records outside day files
+            // fetched again by name, keeping the change token, else fetched from scratch, keeping each page as it
+            // comes (`FamilyData.isRebuilding`).
             if data.rebuildNeedsReset,
                await !data.rebuildLocally(token: ChangeFetcher.tokenData(for: store),
-                                          adopt: { ChangeFetcher.setToken($0, for: store) }) {
+                                          adopt: { ChangeFetcher.setToken($0, for: store) }),
+               try await !data.rebuildByName(hasToken: ChangeFetcher.tokenData(for: store) != nil,
+                                             fetch: { try await ChangeFetcher.records(named: $0, store: store) }) {
                 ChangeFetcher.resetToken(for: store)
                 data.rebuildStarted()
             }

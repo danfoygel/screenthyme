@@ -176,6 +176,43 @@ enum ChangeFetcher {
         return batch
     }
 
+    /// The records named, as they are now (`FamilyData.rebuildByName`); those the zone no longer has come back as
+    /// deletions, and `failed` names those that failed for another lasting reason. Throws when the request fails, or a
+    /// record's fetch does for being offline or busy. A request too large is asked for in halves.
+    static func records(named names: [String],
+                        store: CloudStore) async throws -> (batch: IngestBatch, failed: [String]) {
+        let ids = names.map { CKRecord.ID(recordName: $0, zoneID: store.zoneID) }
+        let results: [CKRecord.ID: Result<CKRecord, any Error>]
+        do {
+            results = try await store.database.records(for: ids)
+        } catch let error as CKError where error.code == .limitExceeded && names.count > 1 {
+            // Too much for one request (large app icons): ask for each half.
+            let half = names.count / 2
+            let first = try await records(named: Array(names[..<half]), store: store)
+            let second = try await records(named: Array(names[half...]), store: store)
+            var batch = first.batch
+            batch.append(second.batch)
+            return (batch, first.failed + second.failed)
+        }
+        var batch = IngestBatch()
+        var failed: [String] = []
+        for (id, result) in results {
+            switch result {
+            case let .success(record):
+                batch.add(record)
+            case let .failure(error as CKError) where error.code == .unknownItem:
+                batch.addDeletion(id.recordName)
+            case let .failure(error as CKError) where error.isOffline:
+                // Busy or throttled, not lasting: the rebuild stays pending for the next refresh, as when the whole
+                // request fails so.
+                throw error
+            case .failure:
+                failed.append(id.recordName)
+            }
+        }
+        return (batch, failed.sorted())
+    }
+
     static func resetToken(for store: CloudStore) {
         UserDefaults.standard.removeObject(forKey: "changeToken.\(store.zoneID.ownerName).\(store.zoneID.zoneName)")
     }
