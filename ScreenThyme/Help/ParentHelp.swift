@@ -594,9 +594,10 @@ extension ScreenHelp {
             ),
             topic(
                 "Hidden",
-                "**Hidden** is a category every family has, for ads, trackers and sign-in pages. Hide one from its "
-                    + "details screen, or choose **Hidden** in an app's **Move to** menu here; tap one under **Hidden** "
-                    + "to show it again, back in Apple's category.",
+                "**Hidden** is a category every family has, for ads, trackers and sign-in pages, listed here like "
+                    + "the others with everything in it. Hide one from its details screen, or choose **Hidden** in an "
+                    + "app's **Move to** menu here; to show one again, open **Hidden**, tap it and choose **Show in "
+                    + "lists**, which moves it back to Apple's category.",
                 "Hidden apps and websites are left out of every list on every phone, and their time counts nowhere: "
                     + "not in the day's total, a category's time or a limit.",
                 "Like any move, hiding takes it out of its Apple category's Downtime, limits, Always Allowed and "

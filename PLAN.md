@@ -921,8 +921,9 @@ nor a parent's phone once the policy has arrived.
   Hidden) gets no iOS threshold event, which would count its real use (`eventMiscounts`): our own count, which leaves
   it out, decides, so a limit on Hidden never runs out. Lists leave its apps and
   websites out (`FamilyCategoryMoves.isHidden`): a day's apps, the kid card's top three, the Day timeline's lanes,
-  Time by category, the kid's Apps, the family policy screen's examples; the Categories screen lists them apart, last,
-  to show again. Their time counts nowhere: category totals (`CategoryUsage.build`), limit counts
+  Time by category, the kid's Apps, the family policy screen's examples. The Categories screen lists Hidden like any
+  other category (sorted with the rest, "Not counted" in place of its time, no rename or remove), with every app and
+  website in it: Show in lists, or a move to another category, shows one again. Their time counts nowhere: category totals (`CategoryUsage.build`), limit counts
   (`EnforcementPlanner.seconds(of:)`, `totalSeconds`, on the kid's phone too) and the day's total (`DayTotal`, and
   the kid phone's daily-total alerts, which read the web mirror when anything is hidden, `Policy.hidesAnything`) leave
   the Hidden category's apps out, as Uncounted does. A hidden website isn't

@@ -92,9 +92,10 @@ struct FamilyCategoryListTests {
         policy.move(item.id, to: Policy.categoryGroupID(kid: policy.kidID, category: CustomCategories.hiddenKey), items: items)
     }
 
-    /// Hidden apps count nowhere and aren't members; the hidden list has one of each app across the kids, and Hidden
-    /// has no row. The family's own categories are marked, and set-up ones nobody used are still listed.
-    @Test func hiddenAppsCountNowhereAndAreListedApart() {
+    /// Hidden apps count nowhere and aren't members of their Apple category. Hidden is listed like any other category,
+    /// with no time and one member for each app across the kids, moved there. The family's own categories are marked,
+    /// and set-up ones nobody used are still listed.
+    @Test func hiddenAppsCountNowhereAndAreListedUnderHidden() {
         let robloxA = item(first, .app, "com.roblox.robloxmobile", category: "Games")
         let robloxB = item(second, .app, "com.roblox.robloxmobile", category: "Games")
         let chess = item(second, .app, "com.chess.iphone", category: "Games")
@@ -110,12 +111,13 @@ struct FamilyCategoryListTests {
 
         let rows = FamilyCategoryList.build(kids, family: FamilyCategories(policies: kids.map(\.policy)))
 
-        #expect(rows.map(\.key) == ["Games", "Homework"])
+        #expect(rows.map(\.key) == ["Games", "Hidden", "Homework"])
         #expect(rows[0].seconds == 120)
         #expect(rows[0].members.map(\.item.id) == [chess.id])
-        #expect(rows[1].isOwn && rows[1].isSetUp && rows[1].members.isEmpty)
-        let hidden = FamilyCategoryList.hidden(kids)
-        #expect(hidden.map(\.identifier) == ["com.roblox.robloxmobile"])
+        #expect(rows[1].isHidden && rows[1].isOwn && rows[1].isSetUp && rows[1].seconds == 0)
+        #expect(rows[1].members.map(\.item.identifier) == ["com.roblox.robloxmobile"])
+        #expect(rows[1].members.allSatisfy { $0.isMoved && $0.seconds == 0 })
+        #expect(!rows[2].isHidden && rows[2].isOwn && rows[2].isSetUp && rows[2].members.isEmpty)
     }
 
     /// A set-up category whose use is all under the minimum lists those apps, so its time isn't shown with no apps.
@@ -131,7 +133,7 @@ struct FamilyCategoryListTests {
         #expect(rows[0].members.map(\.item.id) == [small.id, tiny.id])
     }
 
-    /// Use only in hidden apps leaves the category with no time and no members.
+    /// Use only in hidden apps leaves the category with no time and no members; Hidden lists them, with no time.
     @Test func setUpCategoryWithOnlyHiddenUseHasNoTime() {
         let secret = item(first, .app, "com.example.secret", category: "Other")
         let kids = [kid(first, [item(first, .category, "Other"), secret], seconds: [(secret, 30)]) { policy, items in
@@ -140,9 +142,10 @@ struct FamilyCategoryListTests {
 
         let rows = FamilyCategoryList.build(kids, family: FamilyCategories(policies: kids.map(\.policy)))
 
-        #expect(rows.map(\.key) == ["Other"])
-        #expect(rows[0].seconds == 0)
-        #expect(rows[0].members.isEmpty)
+        #expect(rows.map(\.key) == ["Hidden", "Other"])
+        #expect(rows.allSatisfy { $0.seconds == 0 })
+        #expect(rows[0].members.map(\.item.id) == [secret.id])
+        #expect(rows[1].members.isEmpty)
     }
 
     /// A moved, unused app doesn't stop the little-used ones listing when none reaches the minimum.

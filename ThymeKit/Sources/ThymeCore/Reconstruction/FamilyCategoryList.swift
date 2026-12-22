@@ -62,6 +62,9 @@ public enum FamilyCategoryList {
         public var members: [Member]
 
         public var id: String { key.map { "key:" + $0 } ?? "none" }
+        /// The Hidden category (`CustomCategories.hiddenKey`): its time counts nowhere (always 0 here), its apps and
+        /// websites are all listed, and it can't be renamed or removed.
+        public var isHidden: Bool { key == CustomCategories.hiddenKey }
 
         public init(key: String?, name: String?, isSetUp: Bool, isOwn: Bool, seconds: Double, members: [Member]) {
             self.key = key
@@ -77,8 +80,8 @@ public enum FamilyCategoryList {
     public static let minimumSeconds: Double = 60
 
     /// Every category set up in any kid's policy, and those Apple's data names (and apps with none) where something
-    /// was used, most used first; moved ones are listed even unused. Not Hidden (`CustomCategories.hiddenKey`): its
-    /// apps and websites count nowhere and are listed apart (`hidden`).
+    /// was used, most used first; moved ones are listed even unused. Hidden (`CustomCategories.hiddenKey`) is listed
+    /// like the rest, with every app and website moved there; its time counts nowhere, so it has none.
     public static func build(_ kids: [KidUse], family: FamilyCategories) -> [Row] {
         struct Total {
             var item: TrackedItem
@@ -112,7 +115,7 @@ public enum FamilyCategoryList {
             }
             // Moved ones the kid didn't use still show in the category they were moved to.
             for group in custom.groups {
-                guard let key = group.category, key != CustomCategories.hiddenKey else { continue }
+                guard let key = group.category else { continue }
                 for itemID in group.moved.sorted(by: { $0.uuidString < $1.uuidString }) {
                     guard let item = kid.items[itemID], FamilyCategoryMoves.moves(item) else { continue }
                     let id = FamilyCategoryMoves.Key(item)
@@ -134,7 +137,6 @@ public enum FamilyCategoryList {
                 .sorted { ($0.seconds, $1.item.identifier) > ($1.seconds, $0.item.identifier) }
                 .map { Member(item: $0.item, seconds: $0.seconds, isMoved: $0.moved) }
         }
-        setUp.remove(CustomCategories.hiddenKey)
         var rows = setUp.map { key in
             Row(key: key, name: family.name(of: key), isSetUp: true, isOwn: family.own.contains(key),
                 seconds: seconds[key] ?? 0, members: members(key, listSmall: true))
@@ -179,26 +181,5 @@ public enum FamilyCategoryList {
                 }
             }
             .map { MoveChoice(key: $0.key, title: $0.key == apple ? "\($0.name) (Apple's)" : $0.name) }
-    }
-
-    /// Every kid's apps and websites in the Hidden category (`CustomCategories.hiddenKey`), one for each bundle ID or
-    /// domain, by name.
-    public static func hidden(_ kids: [KidUse]) -> [TrackedItem] {
-        var hidden: [FamilyCategoryMoves.Key: TrackedItem] = [:]
-        for kid in kids {
-            let custom = CustomCategories(policy: kid.policy, items: kid.items)
-            for item in kid.items.values where FamilyCategoryMoves.moves(item) && custom.isHidden(item) {
-                let id = FamilyCategoryMoves.Key(item)
-                if let kept = hidden[id], kept.id.uuidString < item.id.uuidString { continue }
-                hidden[id] = item
-            }
-        }
-        return hidden.values.sorted {
-            switch $0.displayName.localizedCaseInsensitiveCompare($1.displayName) {
-            case .orderedAscending: true
-            case .orderedDescending: false
-            case .orderedSame: $0.identifier < $1.identifier
-            }
-        }
     }
 }
