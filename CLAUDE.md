@@ -92,7 +92,8 @@ Tools/phones.sh logs <phone> [minutes]           # sudo log collect: needs a cab
 # One screen in the Simulator, without tapping by hand: the taps from launch, "/"-separated (about 1½ minutes; the
 # first run on a Simulator adds the tour's setup). The 4th argument adds launch arguments: sample data the replayed day
 # lacks, for the test kid (SampleData): -addTestGrants (requests and every kind of answer), -addTestCategories (Apple's
-# category items), -addTestPolicyChanges (Change history, one changing only a ruleset), together if need be
+# category items), -addTestPolicyChanges (Change history, one changing only a ruleset), -addTestProhibited (a Default
+# policy prohibiting Games, with -addTestCategories), together if need be
 Tools/ScreenMap/shot.sh "Kids/Leo/Day timeline" [out.jpg] [simulator] ["-addTestGrants Leo"]
 
 # Session worktrees that are merged, clean and unused for 2 days (each holds ~1 GB of build): dry run, then --delete
@@ -233,15 +234,16 @@ xcrun devicectl device process launch --device <udid> --terminate-existing com.d
 - **Schedules** (PLAN.md "Schedule and modes"): a kid's modes (Swimming, Skiing) live in `Policy.schedule`, each with
   times and an optional geofence around a family place; the top one scheduled where the phone is (`Schedule.now`,
   `KnownLocation.latest` from place events) is in effect, else Default (on screen, modes are scheduled policies). Each
-  can use a family policy (`ScheduleMode.policy`), and so can Default (`Schedule.defaultPolicy`). Of the one in
-  effect only its utilization is enforced, with breaks (`BreakTracker`, PLAN.md "Utilization"); its categories aren't
-  yet. `Policy.breaks` is retired: kept for old saves' history, never enforced.
+  can use a family policy (`ScheduleMode.policy`), and so can Default (`Schedule.defaultPolicy`). The one in
+  effect is enforced: its utilization with breaks (`BreakTracker`, PLAN.md "Utilization"), its prohibited categories
+  with the `prohibited` store (`EnforcementPlan.prohibited`, PLAN.md "Family policies"); a `mode.next` alarm
+  reconciles at the schedule's next change. `Policy.breaks` is retired: kept for old saves' history, never enforced.
   Rulesets are gone: a
   policy saved with them loads with the rules of the one in effect on most days.
 - Token `Label`s don't render inside menus (menu-style `Picker`); use lists.
 - Quick simulator taps don't flip SwiftUI `Toggle`s; use a ~0.2 s press.
 - `DeviceActivityEvent` with no tokens means all activity (the wake alarm).
-- The Enforcer's activities are `dt.<id8>`, `lim.<id8>` and `om.end` (`Enforcer.owns`); everything else is the wake alarm's
+- The Enforcer's activities are `dt.<id8>`, `lim.<id8>`, `om.end`, `brk.end` and `mode.next` (`Enforcer.owns`); everything else is the wake alarm's
   (or the retired `tm`, stopped at launch).
 - Event names are `t.<minute>` (in iOS's count; journaled in ours) and probes `p.<minute>` (never journaled); the activity is `st.<epoch8>.tot`. Old journals also hold per-app `i.<itemUUID>.<minute>`
   fires, which are ignored.

@@ -84,8 +84,8 @@ struct ShieldContext {
         }
     }
 
-    /// Why `target` is blocked, by the plan: Downtime first, then limits, then always blocked, then a break (the one
-    /// that lasts longest first).
+    /// Why `target` is blocked, by the plan: Downtime first, then limits, then always blocked, then a category the
+    /// policy in effect prohibits, then a break (the one that lasts longest first).
     func reason(for target: Target) -> BlockReason? {
         guard let plan = applied?.plan else { return nil }
         let ids = Set([target.item?.id, target.category?.id].compactMap { $0 })
@@ -101,6 +101,10 @@ struct ShieldContext {
             return .limit(limit.id)
         }
         if !plan.blockedItems.isDisjoint(with: ids) { return .blocked }
+        if let prohibited = plan.prohibited,
+           !prohibited.items.isDisjoint(with: ids) && prohibited.exceptions.isDisjoint(with: ids) {
+            return .prohibited(prohibited.policyID)
+        }
         if plan.breakTime != nil, ids.isDisjoint(with: plan.breakExceptions) { return .breakTime }
         // Shielded but unexplained (the plan changed since): most likely Downtime or a limit just ended.
         return plan.exhaustedLimits.first.map { .limit($0) }
@@ -110,7 +114,7 @@ struct ShieldContext {
         switch reason {
         case .downtime: "Downtime"
         case .limit: "Time limit"
-        case .blocked: "Not allowed"
+        case .blocked, .prohibited: "Not allowed"
         case .breakTime: "Break time"
         case .alwaysAllow, nil: "Blocked"
         }
@@ -134,6 +138,11 @@ struct ShieldContext {
             return "You've reached today's limit for \(name)\(budget)."
         case .blocked:
             return "Your parents don't allow \(target.name)."
+        case .prohibited:
+            guard let prohibited = applied?.plan.prohibited else { return "\(target.name) isn't allowed now." }
+            let when = prohibited.mode == Schedule.defaultModeName ? "now" : "during \(prohibited.mode)"
+            let until = prohibited.until.map { ", until \($0.formatted(date: .omitted, time: .shortened))" } ?? ""
+            return "\(target.name) isn't allowed \(when)\(until)."
         case .breakTime:
             guard let breakTime = applied?.plan.breakTime else { return "Time for a break." }
             return "Time for a break, until \(breakTime.end.formatted(date: .omitted, time: .shortened))."
@@ -187,6 +196,8 @@ struct ShieldContext {
         case let .limit(id)? where policy?.limits.first(where: { $0.id == id })?.allApps == true: (target.item?.id, .limit(id))
         case let .limit(id)?: (target.item?.id ?? target.category?.id, .limit(id))
         case .blocked?: (target.item?.id ?? target.category?.id).map { ($0, .blocked) }
+        // Its shields name the category, so a press is for the app if known, else the category.
+        case let .prohibited(id)?: (target.item?.id ?? target.category?.id).map { ($0, .prohibited(id)) }
         // Like whole-phone Downtime: the shield names only a category, so a press without an app is for the whole phone.
         case .breakTime?: (target.item?.id, .breakTime)
         case .alwaysAllow?, nil: nil
@@ -239,6 +250,12 @@ struct ShieldContext {
             request.itemID == nil ? "\(amount) on the \(applied?.limitNames[id] ?? "time") limit, for everything it counts."
                 : "\(amount) for \(what) only, over the \(applied?.limitNames[id] ?? "time") limit."
         case .blocked: "\(amount) for \(what), though it isn't allowed."
+        case .prohibited:
+            if let mode = applied?.plan.prohibited?.mode, mode != Schedule.defaultModeName {
+                "\(amount) for \(what), though it isn't allowed during \(mode)."
+            } else {
+                "\(amount) for \(what), though it isn't allowed now."
+            }
         case .breakTime: request.itemID == nil ? "\(amount) of the break off, for the whole phone." : "\(amount) for \(what) during the break."
         case .alwaysAllow: "To always allow it."
         }

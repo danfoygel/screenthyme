@@ -228,7 +228,8 @@ extension ScreenHelp {
                 "Adding, changing or deleting a policy asks for Face ID, unless it matched since you opened "
                     + "ScreenThyme, so no one else can change the rules on your phone.",
                 "Policies are saved to iCloud at once and show on the other parent's phone with its next sync.",
-                "Kids' phones enforce only a policy's utilization yet, with breaks: its categories block nothing."
+                "A kid's phone enforces the policy in effect: its utilization, with breaks, and its prohibited "
+                    + "categories, which are blocked."
             ),
         ]
     )
@@ -266,7 +267,14 @@ extension ScreenHelp {
                     + "anything used less than a minute, aren't shown; a category nobody used shows none.",
                 "Rename categories and add your own in **Settings** › **Categories**. A category added "
                     + "later starts out allowed in every policy.",
-                "Kids' phones don't use categories' settings yet: nothing is blocked because of one."
+                "While this policy is in effect for a kid (as their Default, or during a scheduled policy that uses "
+                    + "it), the kid's phone blocks each prohibited category, offline too, except Always Allowed apps, "
+                    + "ScreenThyme and Phone. The block page says it isn't allowed and until when. Your kid can ask "
+                    + "for more time (or approve their own, if you let them), but can't take one more minute. An "
+                    + "approval ends with the scheduled policy it was given in.",
+                "A category your kid's phone has never seen has nothing to block yet; its apps are blocked once "
+                    + "the phone has seen the category. Your own categories block their apps one by one, which "
+                    + "counts toward the 50 apps ScreenThyme can block that way."
             ),
             topic(
                 "Face ID",

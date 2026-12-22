@@ -1,8 +1,8 @@
 import Foundation
 
 /// Made-up records for a test kid, for screens the replayed day leaves empty (`-addTestGrants`, `-addTestCategories`,
-/// `-addTestPolicyChanges`, launched on a parent's phone in test mode): requests for more time and their answers,
-/// Apple's category items, and change history. Every id is stable (`Replay.stableUUID`), so adding them again
+/// `-addTestPolicyChanges`, `-addTestProhibited`, launched on a parent's phone in test mode): requests for more time
+/// and their answers, Apple's category items, change history, and a Default policy that prohibits Games. Every id is stable (`Replay.stableUUID`), so adding them again
 /// replaces them instead of adding more. The apps are the synthetic day's (`SyntheticScenario.apps`), by their ids.
 public enum SampleData {
     /// What the parents' answers are signed with: no family's real names.
@@ -110,6 +110,23 @@ public enum SampleData {
             policy.updatedAt = now
         }
         return Categories(items: categoryItems, policy: policy)
+    }
+
+    // MARK: Prohibited categories
+
+    /// A family policy, "School (sample)", that prohibits Games, made the kid's Default policy: with Apple's category
+    /// items (`categories`), the kid's games show as not allowed now. Its id is the same for every kid: family policies
+    /// are the family's.
+    public static func prohibited(kid: Kid, policy: Policy, now: Date) -> (policy: Policy, familyPolicy: FamilyPolicy) {
+        let school = FamilyPolicy(id: Replay.stableUUID("sample-data", "family-policy", "school"), name: "School (sample)",
+                                  settings: ["Games": .prohibited], updatedAt: now)
+        var policy = policy
+        policy.kidID = kid.id
+        if policy.schedule.defaultPolicy != school.id {
+            policy.schedule.defaultPolicy = school.id
+            policy.updatedAt = now
+        }
+        return (policy, school)
     }
 
     // MARK: Change history

@@ -187,7 +187,8 @@ struct PolicyHistoryRow: View {
                 return [(grant.approved ? "Always allowed \(what), as asked" : "Said no to always allowing \(what)", [])]
             }
             let what = grant.itemID.map { " for \(name($0))" } ?? ""
-            let reason = RequestRow.describe(grant.reason, itemID: grant.itemID, policy: model.data.policy(for: kid.id))
+            let reason = RequestRow.describe(grant.reason, itemID: grant.itemID, policy: model.data.policy(for: kid.id),
+                                            familyPolicies: model.data.familyPolicies.all)
             let title = grant.isSelfApproved ? "Took \(ShieldContext.describe(minutes: grant.givenMinutes))\(what) \(reason)"
                 : grant.approved ? "Gave \(ShieldContext.describe(minutes: grant.givenMinutes))\(what) \(reason)"
                 : "Said no to more time\(what) \(reason)"

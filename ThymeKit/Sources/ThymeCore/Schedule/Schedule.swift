@@ -3,13 +3,14 @@ import Foundation
 /// A kid's schedule (PLAN.md "Schedule and modes"): modes like Swimming or Skiing, each in effect at its times, and
 /// only somewhere if it has a geofence (inside a family place, or within some miles of one). One per kid, in the kid's
 /// policy (`Policy.schedule`), so it syncs, saves and keeps history with it. Outside every mode the kid is in Default,
-/// which can have a family policy of its own (`defaultPolicy`). Modes have no rules yet: parents see the mode in effect
-/// on the Kids screen and today's schedule on the kid's page. On screen, modes are "scheduled policies".
+/// which can have a family policy of its own (`defaultPolicy`). The kid's phone enforces the policy of the one in effect
+/// (its utilization and prohibited categories); parents see the mode in effect on the Kids screen and today's schedule
+/// on the kid's page. On screen, modes are "scheduled policies".
 public struct Schedule: Codable, Sendable, Hashable {
     /// Top first: when two modes' times overlap, the higher one is in effect.
     public var modes: [ScheduleMode]
     /// The family policy (`FamilyPolicy.id`) that applies when no mode is in effect; none when nil. Like a mode's, a
-    /// deleted one stays named until a parent chooses another. Not enforced yet.
+    /// deleted one stays named until a parent chooses another.
     public var defaultPolicy: UUID?
 
     /// What a kid is in when no mode is.
@@ -107,8 +108,7 @@ public struct ScheduleMode: Codable, Sendable, Hashable, Identifiable {
     public var times: [ModeTime]
     /// Only there, when set.
     public var geofence: ModeGeofence?
-    /// The family policy (`FamilyPolicy.id`, shared by every kid) that applies in this mode; none when nil. Not
-    /// enforced yet.
+    /// The family policy (`FamilyPolicy.id`, shared by every kid) that applies in this mode; none when nil.
     public var policy: UUID?
 
     public init(id: UUID = UUID(), name: String, times: [ModeTime] = [], geofence: ModeGeofence? = nil,

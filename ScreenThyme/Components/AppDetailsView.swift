@@ -578,6 +578,10 @@ private struct StatusRow: View {
             Label("Over the \(name) limit today", systemImage: "hourglass.bottomhalf.filled").foregroundStyle(.orange)
         case .blocked?:
             Label("Blocked", systemImage: "nosign").foregroundStyle(.red)
+        case let .prohibited(mode, until)?:
+            Label(mode == Schedule.defaultModeName ? "Not allowed now" : "Not allowed during \(mode)"
+                    + (until.map { " until \(Format.time($0))" } ?? ""),
+                  systemImage: "nosign").foregroundStyle(.red)
         case let .breakTime(until)?:
             Label("On a break until \(Format.time(until))", systemImage: "figure.walk").foregroundStyle(.teal)
         }
@@ -746,14 +750,20 @@ struct AppDetailsData {
             .sorted { $0.at < $1.at }.map { grant in
                 // The use before the answer (the app's, or with none the limit's), which the grant's minutes come after.
                 let before = AppDetails.usage(samples.filter { $0.end <= grant.at }, items: items)
+                var modeUntil: Date?
+                if case .prohibited = grant.reason {
+                    modeUntil = family.policyInEffect(kid: kid, policy: policy, now: grant.at)?.until
+                }
                 return AppliedGrant(grant: grant, appliedAt: grant.at,
                                     baselineSeconds: EnforcementPlanner.baseline(for: grant, policy: policy, items: items,
-                                                                                 usage: before, exempt: exempt))
+                                                                                 usage: before, exempt: exempt),
+                                    modeUntil: modeUntil)
             }
         state.extraMinutes = family.extraMinutes.values.filter { $0.kidID == kid && DayKey($0.at) == today }
             .map { ExtraMinute(itemID: $0.itemID, reason: $0.reason, at: $0.at, minutes: $0.minutes) }
         let usage = AppDetails.usage(samples, items: items)
-        return EnforcementPlanner.plan(policy: policy, items: items, usage: usage, state: state, now: now, exempt: exempt)
+        return EnforcementPlanner.plan(policy: policy, items: items, usage: usage, state: state, now: now, exempt: exempt,
+                                       inEffect: family.policyInEffect(kid: kid, policy: policy, now: now))
     }
 
     static func kid() -> AppDetailsData {

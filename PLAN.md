@@ -508,7 +508,7 @@ the data back (§16). So ScreenThyme rebuilds the limits. Nothing usage-based st
 | Limit warnings | percentages of a limit's day, for every limit |
 | Blocked | items never allowed |
 | Groups | the parents' own categories (§15.8) |
-| Schedule | modes, each with times, an optional geofence and a family policy (only its utilization is enforced yet; "Schedule and modes", "Utilization") |
+| Schedule | modes, each with times, an optional geofence and a family policy, whose utilization and prohibited categories are enforced while it's in effect ("Schedule and modes", "Utilization", "Family policies") |
 | Restrictions | App Store (install, delete, in-app purchases, password, max rating), media (explicit, movie/TV ratings, books, Apple Music), web filter (unrestricted / limit adult with allow and block lists / allowed sites only), Siri, Game Center (multiplayer, friends), account and passcode locks, cellular locks, automatic date and time |
 | Temporary changes | §15.10 |
 
@@ -906,7 +906,7 @@ Rulesets (Weekday, Weekend, Travel: Downtime, limits, warnings, breaks and Block
 each day) were replaced by a schedule of modes. A kid has one schedule (`Policy.schedule`, `Schedule`), with modes
 like Swimming (Tue–Fri 15:30–16:45, at the Rec Center) or Skiing (Fri 12–15 and Sat Sun 9–15, within 2 miles of the
 resort). Each mode can use one of the family's policies ("Family policies"), and so can **Default**, the rest of the
-time; of policies only their **utilization** is enforced yet ("Utilization"): otherwise modes say which one a kid is in, and which policy that would be. On
+time; the kid's phone enforces the policy of the one in effect: its **utilization** ("Utilization") and its prohibited **categories** ("Family policies"). On
 screen, modes are called **scheduled policies** ("Add scheduled policy"), and the time outside them all is
 **Default**; the code and synced records keep the names `ScheduleMode` and `Policy.schedule`.
 - **Model (`ThymeCore/Schedule`):** a `ScheduleMode` has a name, `times` (`ModeTime`: start and end minute, past
@@ -1044,9 +1044,31 @@ one added after it was saved say, is allowed (`FamilyPolicy.defaultSetting`). Na
 spacing ignored (`FamilyPolicies.isTaken`).
 - **Utilization:** a policy also says how much of the time the phone can be used ("Utilization"), the one part
   enforced: the kid's phone takes breaks by the policy in effect.
-- **Categories not enforced yet:** parents add, rename, edit and delete them under ScreenThyme › Settings › Policies
-  (`FamilyPoliciesView`), and give one to each of a kid's modes (`ScheduleMode.policy`, "Schedule and modes"), but
-  no category's setting is enforced yet.
+- **Editing:** parents add, rename, edit and delete them under ScreenThyme › Settings › Policies
+  (`FamilyPoliciesView`), and give one to each of a kid's modes (`ScheduleMode.policy`) and to Default
+  (`Schedule.defaultPolicy`, "Schedule and modes").
+- **Prohibited categories** are shielded on the kid's phone while the policy is in effect (`ModeNow.familyPolicy`,
+  found as for utilization by `Enforcer.modeNow`; a kid's policy that's off enforces none):
+  - **What:** each prohibited key's custom category in the kid's policy (Apple's category items and the apps moved
+    in, with their scanned tokens), or with none yet, Apple's category items and the scanned ones matched to them
+    (`Policy.prohibitedItems`). A key the kid's phone has never seen shields nothing until inventory brings it in.
+    Planned as `EnforcementPlan.prohibited` (the policy, the mode's name, until the schedule's next change, items and
+    exceptions), applied in a `prohibited` store like Downtime for some apps (§15.8): categories as
+    `.specific(except:)` Always Allowed, grants and apps moved out; the family's own categories by their apps' tokens,
+    within `ShieldBudget`'s cap.
+  - **Getting past:** Always Allowed, ScreenThyme and Phone pass. Otherwise only by asking, as for Blocked: the
+    block page says "Not allowed", "‹app› isn't allowed during Swimming, until 4:45 PM" ("now" for Default), and
+    offers no one more minute (`canTakeExtraMinute`); requests carry `BlockReason.prohibited(<policy id>)` and the
+    kid may approve their own (§15.11). A grant naming an app or a category lets that through; one naming nothing
+    lifts every prohibited category. A grant ends with the mode it was given in (`AppliedGrant.modeUntil`), even
+    when a later stretch has the same policy; "Until the scheduled policy ends" is its choice with no amount.
+  - **On time:** nothing wakes the extension when a mode starts or ends, so while a policy the schedule uses
+    enforces anything the Enforcer keeps a `mode.next` alarm at the schedule's next change, as `brk.end` does
+    (`Enforcer.modeChanged`: a call within 30 s of a whole minute counts as at it, as DeviceActivity can call early).
+    Crossing a geofenced mode's place reconciles from the app (`PlaceWatcher`).
+  - **Screens:** the kid's Screen Time shows **Not allowed now** with the categories; an app's details say "Not
+    allowed during Swimming until …" (worked out on parents' phones from the synced schedule, places and policies,
+    `FamilyData.policyInEffect`); a request reads "for an app ‹policy› doesn't allow".
 - **Face ID:** every change (adding, renaming, utilization, a category, deleting) asks first, once per foreground,
   as a kid's policy's Save does (§15.16); refused, nothing is saved and the screen shows the old value.
 - **Sync:** one record each, `FamilyPolicy.<id>`, belonging to no kid; phones get them with the zone's changes and

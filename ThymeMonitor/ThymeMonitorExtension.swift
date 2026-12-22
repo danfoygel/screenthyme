@@ -123,6 +123,9 @@ final class ThymeMonitorExtension: DeviceActivityMonitor {
         case Enforcer.breakEndActivity:
             try? AppGroup.journal.append(.note("break is over"))
             Enforcer.endBreak()
+        case Enforcer.modeChangeActivity:
+            try? AppGroup.journal.append(.note("scheduled policy changes"))
+            Enforcer.modeChanged()
         default:
             break
         }
@@ -138,6 +141,8 @@ final class ThymeMonitorExtension: DeviceActivityMonitor {
             Enforcer.endExtraMinutes()
         } else if name == Enforcer.breakEndActivity {
             Enforcer.endBreak()
+        } else if name == Enforcer.modeChangeActivity {
+            Enforcer.modeChanged()
         } else if !Enforcer.owns(name), !RetiredTokenMatcher.owns(activity: name) {
             try? AppGroup.journal.append(JournalEntry(kind: .intervalEnd, activity: name, at: Date()))
         }

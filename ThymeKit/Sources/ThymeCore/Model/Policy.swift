@@ -32,7 +32,8 @@ public struct Policy: Codable, Sendable, Hashable {
     public var limitWarningPercents: [Int]
     /// Apps' own websites, which follow the app's rules (`InAppSites`).
     public var inAppSites: [InAppSite]
-    /// The kid's modes and when (and where) each is in effect. Modes have no rules yet.
+    /// The kid's modes and when (and where) each is in effect, each with a family policy whose utilization and
+    /// prohibited categories the kid's phone enforces while it is.
     public var schedule: Schedule
     /// Whether the kid may approve their own requests for more time, and how long they wait first (PLAN.md §15.11).
     public var selfApproval: SelfApprovalRule
@@ -162,6 +163,23 @@ public struct Policy: Codable, Sendable, Hashable {
             policy.downtime[index].items = withMovedIn(window.items, named: namedWindows[window.id] ?? window.items)
         }
         return policy
+    }
+
+    /// What a family policy prohibiting the categories `keys` (Apple's names, or the family's own categories' keys)
+    /// shields on this kid's phone: each one's custom category (Apple's category items and the apps moved in, with the
+    /// scanned items holding their tokens), and for a category the kid's policy has no custom category for yet, Apple's
+    /// category items and the scanned categories matched to them. A key the kid's phone has never seen gives nothing.
+    public func prohibitedItems(_ keys: Set<String>, items: [UUID: TrackedItem]) -> Set<UUID> {
+        guard !keys.isEmpty else { return [] }
+        let base = followingNewTokens(items: items)
+        let groups = base.groups.filter { $0.category.map(keys.contains) == true }
+        let covered = Set(groups.compactMap(\.category))
+        var ids = base.expandingGroups(Set(groups.map(\.id)))
+        for item in items.values where item.kind == .category {
+            let key = item.match.flatMap { items[$0] }?.identifier ?? item.identifier
+            if keys.contains(key), !covered.contains(key) { ids.insert(item.id) }
+        }
+        return ids.union(CustomCategories(policy: base, items: items).movedIn(to: keys))
     }
 
     /// The policy with each scanned item that lost its token replaced by the scanned items with a token matched to the
@@ -481,6 +499,8 @@ public enum BlockReason: Codable, Sendable, Hashable {
     case blocked
     /// A break (`BreakTracker`, from the utilization in effect).
     case breakTime
+    /// A category the family policy in effect (this id) prohibits, while it's in effect (`EnforcementPlan.prohibited`).
+    case prohibited(UUID)
     /// Not a block: the kid asks for the app to be Always Allowed. Approving it changes the policy
     /// (`Policy.applying`); the grant lets nothing through by itself.
     case alwaysAllow
@@ -514,7 +534,8 @@ public struct TimeRequest: Codable, Sendable, Hashable, Identifiable {
 /// For a limit, the item is let through it for `minutes` of its use (with no item, `minutes` are added to the limit
 /// today); for the rest of today when `minutes == nil`. For Downtime, the item (or with no item, the whole phone) is
 /// exempt for `minutes` of use or of the clock, or until the window ends when `minutes == nil`; for a break,
-/// likewise until the break ends.
+/// likewise until the break ends. For a category the policy in effect prohibits, the item (or with no item, everything
+/// it prohibits) is let through for `minutes`, never past the mode it was given in (`AppliedGrant.modeUntil`).
 public struct TimeGrant: Codable, Sendable, Hashable, Identifiable {
     public var id: UUID { requestID }
     public var requestID: UUID
@@ -644,11 +665,12 @@ public struct TimeGrant: Codable, Sendable, Hashable, Identifiable {
 }
 
 extension TimeRequest {
-    /// Whether the kid may approve this request themself: more time for Downtime or a limit. Never for Blocked apps
-    /// (as with one more minute) or to always allow an app, which changes the policy.
+    /// Whether the kid may approve this request themself: more time for Downtime, a limit, a break or a category the
+    /// policy in effect prohibits. Never for Blocked apps (as with one more minute) or to always allow an app, which
+    /// changes the policy.
     public var canSelfApprove: Bool {
         switch reason {
-        case .downtime, .limit, .breakTime: true
+        case .downtime, .limit, .breakTime, .prohibited: true
         case .blocked, .alwaysAllow: false
         }
     }

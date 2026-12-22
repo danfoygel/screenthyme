@@ -2,8 +2,9 @@ import Foundation
 
 /// A named policy for the whole family, not one kid's (that's `Policy`): a setting for each category, Apple's and the
 /// family's own, like Games prohibited and Social allowed (PLAN.md, "Family policies"), and how much of the time the
-/// phone may be used (`utilization`). Every kid can be given one; of a kid's policy in effect, only its utilization is
-/// enforced yet. Edited on parents' phones and synced as one record each, `FamilyPolicy.<id>`.
+/// phone may be used (`utilization`). Every kid can be given one, for each of their modes and Default; the kid's phone
+/// enforces the one in effect: breaks for its utilization, shields for its prohibited categories. Edited on parents'
+/// phones and synced as one record each, `FamilyPolicy.<id>`.
 public struct FamilyPolicy: Codable, Sendable, Hashable, Identifiable {
     public enum Setting: String, Codable, Sendable, CaseIterable {
         case allowed
@@ -243,10 +244,30 @@ public struct Utilization: Codable, Sendable, Hashable {
 }
 
 extension ModeNow {
-    /// The utilization of the family policy that applies now (`policy`) when it limits use; nil for none, a deleted or
-    /// unknown one, or 100%.
+    /// The family policy that applies now (`policy`); nil for none, or a deleted or unknown one.
+    public func familyPolicy(policies: [UUID: FamilyPolicy]) -> FamilyPolicy? {
+        guard let id = policy, let family = policies[id], !family.isDeleted else { return nil }
+        return family
+    }
+
+    /// The utilization of the family policy that applies now when it limits use; nil for none, a deleted or unknown
+    /// one, or 100%.
     public func utilization(policies: [UUID: FamilyPolicy]) -> Utilization? {
-        guard let id = policy, let family = policies[id], !family.isDeleted, family.utilization.isLimited else { return nil }
+        guard let family = familyPolicy(policies: policies), family.utilization.isLimited else { return nil }
         return family.utilization
     }
+
+    /// The categories (keys: Apple's name, or a family category's) the family policy that applies now prohibits; none
+    /// for no policy, or a deleted or unknown one.
+    public func prohibited(policies: [UUID: FamilyPolicy]) -> Set<String> {
+        familyPolicy(policies: policies)?.prohibited ?? []
+    }
+}
+
+extension FamilyPolicy {
+    /// The categories (keys) it prohibits.
+    public var prohibited: Set<String> { Set(settings.filter { $0.value == .prohibited }.keys) }
+
+    /// Whether the kid's phone has anything of it to enforce: a utilization or a prohibited category.
+    public var enforcesAnything: Bool { utilization.isLimited || settings.values.contains(.prohibited) }
 }

@@ -39,6 +39,7 @@ final class ShieldConfigurationExtension: ShieldConfigurationDataSource {
             switch reason {
             case .downtime: "moon.zzz.fill"
             case .breakTime: "figure.walk"
+            case .prohibited: "hand.raised.fill"
             default: "hourglass"
             }
         } ?? "hand.raised.fill"
