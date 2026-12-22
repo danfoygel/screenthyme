@@ -460,6 +460,10 @@ final class ScreenTour: XCTestCase {
             snap("p-customCategories")
             back()
         }
+        if tap("App names and icons") {
+            snap("p-appNames")
+            back()
+        }
         tap("You")
         snap("p-myPhone")
         tap("Permissions")

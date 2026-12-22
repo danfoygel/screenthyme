@@ -410,8 +410,9 @@ struct AppDetailsView: View {
     }
 }
 
-/// A parent's name and icon for the app or website, from the pencil beside its name on the details screen.
-private struct AppLookSheet: View {
+/// A parent's name and icon for the app or website, from the pencil beside its name on the details screen, an app's
+/// menu in Settings › Categories, and Settings › App names and icons.
+struct AppLookSheet: View {
     @Environment(\.dismiss) private var dismiss
     let item: TrackedItem
     let items: [UUID: TrackedItem]

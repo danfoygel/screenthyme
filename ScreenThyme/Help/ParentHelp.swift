@@ -181,7 +181,9 @@ extension ScreenHelp {
                 "Apple's categories and your own, the same for every kid, with how many there are. Tap "
                     + "**Categories** to move apps and websites between them, rename them, or add and remove your own.",
                 "A moved app counts toward its new category's Downtime, limits, Always Allowed and Blocked, for "
-                    + "every kid."
+                    + "every kid.",
+                "**App names and icons** lists every kid's apps and websites: tap one to give it a shorter name or "
+                    + "a picture of your own, on every phone and for every kid."
             ),
             topic(
                 "Parents",
@@ -524,7 +526,9 @@ extension ScreenHelp {
                     + "Apple put it in.",
                 "The move is saved at once, for every kid, and shows in each kid's change history. Downtime, "
                     + "limits, Always Allowed and Blocked then treat it as that category's.",
-                "**Moved from** (orange) marks an app or website that was moved."
+                "**Moved from** (orange) marks an app or website that was moved.",
+                "**Name and icon…**, in the same menu, gives it a shorter name or a picture of your own, for every "
+                    + "kid and on every phone."
             ),
             topic(
                 "Your own categories and names",
@@ -548,6 +552,37 @@ extension ScreenHelp {
                 "Good to know",
                 "Categories come from your kids' use: a new one appears once an app in it is used on a kid's phone.",
                 "While ScreenThyme is syncing with iCloud, moves wait until it finishes."
+            ),
+        ]
+    )
+
+    static let appNames = ScreenHelp(
+        "App names and icons",
+        summary: "Every kid's apps and websites, to give one a shorter name or a picture of your own. Every phone "
+            + "shows it, for every kid, the block page included.",
+        [
+            topic(
+                "What you see",
+                "**Your names and icons** comes first: the apps and websites you renamed or gave a picture, each with "
+                    + "Apple's name under yours. The rest follow by name.",
+                "One row for each app or website, however many kids have it. Hidden ones are listed too, marked "
+                    + "**Hidden from lists**.",
+                "Search at the top finds an app by your name, Apple's, or its bundle ID or website."
+            ),
+            topic(
+                "Changing one",
+                "Tap an app or website for **Name and icon**, the same as the pencil on its details screen.",
+                "**Name** gives it a shorter name than Apple's (\"Gmail\" for \"Gmail - Email by Google\"): it "
+                    + "starts as Apple's name, to edit. **Use Apple's name** (or clearing the field) takes it back.",
+                "**Icon** shows a picture from Photos instead of Apple's icon, cropped to a square. **Use Apple's "
+                    + "icon** takes it back.",
+                "Changes ask for Face ID, unless it matched since you opened ScreenThyme, and show under Alerts › Edits › All."
+            ),
+            topic(
+                "Good to know",
+                "Apps and websites appear once a kid's phone has seen them. Categories are renamed in "
+                    + "**Settings** › **Categories**.",
+                "Pull down to fetch the latest."
             ),
         ]
     )

@@ -43,8 +43,9 @@ struct ParentSettingsView: View {
                             LabeledContent("Categories", value: "\(categories.count)")
                         }
                     }
+                    NavigationLink("App names and icons") { AppNamesView() }
                 } footer: {
-                    Text("Apple's categories and your own, the same for the whole family. Move an app or website to another category, and every kid's Downtime, limits, Always Allowed and Blocked treat it as that category's.")
+                    Text("Apple's categories and your own, the same for the whole family. Move an app or website to another category, and every kid's Downtime, limits, Always Allowed and Blocked treat it as that category's. App names and icons gives one a shorter name or a picture of your own, on every phone.")
                 }
                 Section {
                     let now = Date()
