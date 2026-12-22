@@ -47,9 +47,19 @@ public struct Schedule: Codable, Sendable, Hashable {
         override.flatMap { $0.isInEffect(at: date) ? $0 : nil }
     }
 
-    /// Whether there's anything to be in: a mode, or an override in effect at `date`.
-    public func hasModes(at date: Date) -> Bool {
-        !modes.isEmpty || override(at: date) != nil
+    /// The override, while it's in effect at `date` and its family policy is one `policies` has, not deleted: a
+    /// deleted policy, or one this phone hasn't got yet, leaves the kid on the schedule rather than on no policy.
+    public func override(at date: Date, policies: [UUID: FamilyPolicy]) -> PolicyOverride? {
+        override(at: date).flatMap { policies[$0.policy].map(\.isDeleted) == false ? $0 : nil }
+    }
+
+    /// `now(at:location:places:)`, leaving out an override whose family policy `policies` lacks or has deleted
+    /// (`override(at:policies:)`): what the kid's phone enforces, and what parents' phones say it does.
+    public func now(at date: Date, location: KnownLocation?, places: [Place], policies: [UUID: FamilyPolicy],
+                    calendar: Calendar = .current) -> ModeNow {
+        var schedule = self
+        if schedule.override(at: date) != nil, override(at: date, policies: policies) == nil { schedule.override = nil }
+        return schedule.now(at: date, location: location, places: places, calendar: calendar)
     }
 
     /// The modes scheduled at `date`, top first, with the occurrence of their times containing it. When two of a mode's

@@ -108,9 +108,15 @@ struct FamilyPolicyView: View {
             }
         } message: {
             let count = model.uses(of: id).count
+            // Kids this policy is applied to now, in place of their schedule (PLAN.md "Overrides").
+            let overridden = model.data.sortedKids.filter { kid in
+                model.data.policy(for: kid.id).schedule.override(at: Date())?.policy == id
+            }.map(\.displayName)
             Text("It's deleted on every parent's phone." + (count == 0 ? ""
                 : " \(count == 1 ? "A kid's schedule uses" : "Kids' schedules use") it \(count == 1 ? "once" : "\(count) times"), "
-                + "and will show it as deleted until you choose another."))
+                + "and will show it as deleted until you choose another.")
+                + (overridden.isEmpty ? "" : " \(overridden.formatted(.list(type: .and))) \(overridden.count == 1 ? "goes" : "go") back to "
+                    + "their schedule, in place of this policy."))
         }
     }
 

@@ -13,7 +13,8 @@ struct FavoritePoliciesSection: View {
     var body: some View {
         let favorites = model.data.familyPolicies.favorites
         let policy = model.data.policy(for: kid.id)
-        let current = policy.schedule.override(at: Date())
+        // One whose policy was deleted is over: the kid's phone follows the schedule again.
+        let current = policy.schedule.override(at: Date(), policies: model.data.familyPolicies.all)
         if !favorites.isEmpty || current != nil {
             Section {
                 if let current {

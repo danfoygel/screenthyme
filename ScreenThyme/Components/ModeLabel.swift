@@ -91,12 +91,13 @@ struct KidModeRow: View {
 
     private func compute() -> ModeNow? {
         let date = Date()
-        guard schedule.hasModes(at: date) else { return nil }
+        let policies = AppGroup.familyPolicies()
+        guard !schedule.modes.isEmpty || schedule.override(at: date, policies: policies) != nil else { return nil }
         let since = date.addingTimeInterval(-Double(LocationDay.lookbackDays) * 86_400)
         let events = AppGroup.placeEvents.readAll().filter { $0.at >= since }
         let places = AppGroup.familyPlaces()?.places ?? []
         return schedule.now(at: date, location: KnownLocation.latest(events: events, places: places, now: date),
-                            places: places)
+                            places: places, policies: policies)
     }
 
     private static func placeName(_ id: UUID) -> String {

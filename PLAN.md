@@ -1105,6 +1105,9 @@ Homework for 2 hours, School until 8 PM, or Lockdown until a parent ends it.
   utilization and prohibited categories, the block page ("isn't allowed during Homework, until 8:00 PM"),
   `FamilyData.policyInEffect`, a kid's card and Screen Time (`ModeLabel` shows `OverrideLabel`). `nextChange` is its
   end, so the `mode.next` alarm ends it on time, offline too; with no end, none.
+- **Its policy gone:** an override whose family policy is deleted, or isn't on the kid's phone yet, is left out
+  (`Schedule.now(…, policies:)`, `override(at:policies:)`): the kid's phone follows the schedule rather than no
+  policy, and parents' phones say so. Deleting a policy says which kids it's applied to now go back to their schedule.
 - **Getting its policy there:** `Schedule.familyPolicyIDs` includes the override's, so the kid's phone keeps it and
   nearby links send it. When a policy arrives naming a family policy the phone hasn't kept, `KidSync` fetches it in
   the same sync rather than at the next wake.

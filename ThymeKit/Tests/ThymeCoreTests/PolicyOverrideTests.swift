@@ -42,11 +42,11 @@ struct PolicyOverrideTests {
         #expect(schedule.now(at: at(24 * 5, 0), location: nil, places: [], calendar: utc).policy == homework.id)
     }
 
-    @Test func aKidWithoutModesHasOneWhileOverridden() {
+    @Test func anOverrideIsInEffectUntilItsEnd() {
         let schedule = Schedule(override: override(at(16, 0)))
-        #expect(schedule.hasModes(at: at(15, 0)))
-        #expect(!schedule.hasModes(at: at(16, 0)))
-        #expect(!Schedule().hasModes(at: at(15, 0)))
+        #expect(schedule.override(at: at(15, 0)) != nil)
+        #expect(schedule.override(at: at(16, 0)) == nil)
+        #expect(Schedule().override(at: at(15, 0)) == nil)
         // The kid's phone keeps the override's policy, as it does the modes'.
         #expect(schedule.familyPolicyIDs == [homework.id])
     }
@@ -62,6 +62,25 @@ struct PolicyOverrideTests {
             .now(at: at(15, 0), location: nil, places: [], calendar: utc)
         #expect(now.prohibited(policies: policies) == ["Games"])
         #expect(now.utilization(policies: policies) == nil)
+    }
+
+    @Test func aDeletedOrMissingPolicyLeavesTheKidOnTheSchedule() {
+        let schedule = Schedule(modes: [swimming], defaultPolicy: school.id, override: override(nil))
+        let policies = [homework.id: homework, school.id: school]
+        func now(_ policies: [UUID: FamilyPolicy], at date: Date = at(18, 0)) -> ModeNow {
+            schedule.now(at: date, location: nil, places: [], policies: policies, calendar: utc)
+        }
+        #expect(now(policies).policy == homework.id)
+        #expect(schedule.override(at: at(18, 0), policies: policies) != nil)
+        // Deleted: Default's policy, not none.
+        let deleted = [homework.id: homework.deleted(at: at(17, 0)), school.id: school]
+        #expect(now(deleted).override == nil)
+        #expect(now(deleted).familyPolicy(policies: deleted)?.id == school.id)
+        #expect(schedule.override(at: at(18, 0), policies: deleted) == nil)
+        // Not on this phone yet: the mode in effect.
+        let during = now([school.id: school], at: at(16, 0))
+        #expect(during.name == "Swimming")
+        #expect(schedule.nextChange(after: at(16, 0), now: during, calendar: utc) == at(17, 0))
     }
 
     @Test func lengthsEnd() {
