@@ -364,7 +364,9 @@ extension ScreenHelp {
                 "**All good** in green, or each problem in orange, like Screen Time access turned off, the phone "
                     + "not reporting, or a change that hasn't reached it after 15 minutes.",
                 "**Last heartbeat** is when the phone last checked in; **Last usage event** the last use it "
-                    + "reported. **Ping now** asks it to check in at once, though the request may not get through.",
+                    + "reported. **Ping now** asks it to check in at once, though the request may not get through. "
+                    + "Only the ScreenThyme app sends heartbeats, while use is reported in the background: an old "
+                    + "heartbeat with recent use means the app hasn't run on the phone lately (it was closed, say).",
                 "Below that: the phone's battery, with when it was read, then Screen Time access, the settings "
                     + "your kid could turn off, and the app version, as of the last heartbeat. **Waiting to upload** is how much use the "
                     + "phone still had to send then, with when that was; a fresh heartbeat brings it up to date.",

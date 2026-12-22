@@ -115,6 +115,24 @@ struct HealthEvaluatorTests {
         #expect(HealthEvaluator.issues(latest: evening, lastFireAt: nil, now: at(23, 30), calendar: utc).isEmpty)
     }
 
+    /// The summary as read, with the narrow spaces some formats put before AM/PM made plain.
+    func summary(_ issue: HealthIssue, now: Date) -> String {
+        issue.summary(now: now, calendar: utc, locale: Locale(identifier: "en_US"))
+            .replacingOccurrences(of: "\u{202F}", with: " ")
+    }
+
+    @Test func timesNotTodayCarryTheirDay() {
+        // testDay is a Saturday.
+        let now = at(10, 0)
+        #expect(summary(.stale(since: at(8, 5)), now: now) == "Offline since 8:05 AM")
+        #expect(summary(.stale(since: at(22, 6) - 2 * 86_400), now: now) == "Offline since Thu 10:06 PM")
+        #expect(summary(.stale(since: at(9, 0) - 30 * 86_400), now: now) == "Offline since Oct 15 at 9:00 AM")
+        #expect(summary(.changeNotReceived(since: at(23, 50) - 86_400, grant: nil), now: now)
+            == "The change saved at Fri 11:50 PM hasn't arrived")
+        #expect(summary(.changeNotReceived(since: at(9, 30), grant: UUID()), now: now)
+            == "More time approved at 9:30 AM hasn't arrived")
+    }
+
     @Test func authorizationAndActivities() {
         let latest = heartbeat(at: at(10, 0), auth: "denied", active: ["a"])
         #expect(HealthEvaluator.issues(latest: latest, lastFireAt: nil, now: at(10, 5), calendar: utc)
