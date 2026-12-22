@@ -324,7 +324,7 @@ extension ScreenHelp {
             topic(
                 "What you see",
                 "**Now** is the scheduled policy your kid is in, and until when. Outside them all it's **Default**. "
-                    + "One scheduled now whose place your kid isn't at says so.",
+                    + "One scheduled now whose place your kid isn't at says so. Tap the policy under it to open it.",
                 "**Default** is the policy your kid follows outside every scheduled policy: **None**, or one of the "
                     + "family's from **Settings** › **Policies**.",
                 "**Scheduled policies** lists each with its times, where it applies and its policy. Tap one to "
