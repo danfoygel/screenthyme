@@ -78,7 +78,8 @@ struct ScheduleView: View {
                     Button(editMode.isEditing ? "Done" : "Reorder") {
                         withAnimation { editMode = editMode.isEditing ? .inactive : .active }
                     }
-                    .disabled(model.editsBlocked)
+                    // Done stays usable: a sync that starts mid-reorder mustn't strand the list in edit mode.
+                    .disabled(model.editsBlocked && !editMode.isEditing)
                 }
             }
         }
