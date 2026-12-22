@@ -497,8 +497,11 @@ final class FamilyData {
         let dayTypes = Self.dayRecordTypes
         let kept = await Task.detached(priority: .userInitiated) { log.names(excluding: dayTypes) }.value
         let requests = MirrorRebuild.requests(snapshotNames: snapshotRecordNames, keptNames: kept)
+        // How many of each type, so a type the names missed shows in the sync log.
+        let byType = Dictionary(grouping: requests.joined(), by: { $0.prefix { $0 != "." } })
+            .map { "\($0.value.count) \($0.key)" }.sorted().joined(separator: ", ")
         SyncLog.shared.note("\(version): the kept records aren't whole; fetching \(requests.joined().count) records "
-            + "outside day files again by name, keeping the change token")
+            + "outside day files again by name (\(byType)), keeping the change token")
         var fetched = 0
         var deleted = 0
         for names in requests {

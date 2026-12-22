@@ -52,4 +52,27 @@ struct MirrorRebuildTests {
         #expect(all.count == 451)
         #expect(MirrorRebuild.requests(snapshotNames: [], keptNames: []).isEmpty)
     }
+
+    /// A parent's day files keep fires, samples, pickups and place events across a rebuild by name. When one of these
+    /// changes its fields, decide whether the kept files still read right: if not, raise `Snapshot.currentDayFilesVersion`
+    /// (ScreenThyme/Sync/FamilyData.swift), which fetches them from scratch. Then update the fields here.
+    @Test func dayFileTypesKeepTheirFieldsUnlessTheDayFilesVersionIsRaised() {
+        func fields(_ value: Any) -> [String] { Mirror(reflecting: value).children.compactMap(\.label) }
+        let id = UUID()
+        let day = DayKey(year: 2026, month: 12, day: 21)
+        let now = Date(timeIntervalSince1970: 0)
+        #expect(fields(UsageFire(id: id, kidID: id, itemID: nil, minute: 1, firedAt: now, day: day, epochID: nil))
+            == ["id", "kidID", "itemID", "minute", "firedAt", "day", "epochID"])
+        #expect(fields(UsageSample(id: id, kidID: id, itemID: id, day: day, start: now, end: now, seconds: 1))
+            == ["id", "kidID", "itemID", "day", "start", "end", "seconds", "reportedAt"])
+        let apps = PickupReport.AppCounts(itemID: id, bundleID: "b", pickups: 1, notifications: 0)
+        let hour = PickupReport.Hour(start: now, pickupsWithoutApp: 0, firstPickup: nil, apps: [apps])
+        #expect(fields(PickupReport(kidID: id, day: day, updatedAt: now, hours: [hour]))
+            == ["id", "kidID", "day", "updatedAt", "hours"])
+        #expect(fields(hour) == ["start", "pickupsWithoutApp", "firstPickup", "apps"])
+        #expect(fields(apps) == ["itemID", "bundleID", "pickups", "notifications"])
+        #expect(fields(PlaceEvent(kind: .visit, at: now))
+            == ["id", "kidID", "kind", "at", "observedAt", "place", "source", "departure", "latitude", "longitude",
+                "accuracy"])
+    }
 }
