@@ -128,6 +128,18 @@ struct ReconstructionTests {
         #expect(result.clockMinutes == 144)
     }
 
+    @Test func clockMinutesStillCapAFastCountAfterACatchUp() {
+        // A registration at 17:39 while the phone is in use: 143 minutes replayed in a burst (142 before tracking), then
+        // an app with an ad's web view: 60 more minutes counted in 30, one fire every 30 s.
+        var points = (1...143).map { FirePoint(minute: $0, at: at(17, 39, 41.9 + Double($0) * 0.004)) }
+        points += (144...203).map { FirePoint(minute: $0, at: at(17, 40, Double($0 - 143) * 30)) }
+        let result = Reconstructor.build(DayInput(dayStart: dayStart, total: points, trackingStarts: [at(17, 39)]))
+        #expect(result.totalMinutes == 203)
+        #expect(result.preTrackingMinutes == 142)
+        // 142 before tracking, then a run from 17:38:42 to 18:10: about 31 min.
+        #expect(abs(result.clockMinutes - 173) <= 1)
+    }
+
     @Test func clockMinutesKeepReplaysWithNoTrackingStart() {
         // A restart's replay with no tracking start journaled, split in two by a 40 s pause in the rolls: the second
         // delivery's minutes are squeezed into those 40 s, but they're replays, so they all count.
