@@ -16,19 +16,36 @@ public enum MirrorRebuild: Equatable, Sendable {
     /// Records fetched by name per request: CloudKit takes up to 400 IDs, and app icons make some records large.
     public static let namesPerRequest = 200
 
+    /// Whether a rebuild set up now may fetch by name (`choose`'s `byName`), decided once, when another build's snapshot
+    /// is loaded.
+    /// - Parameters:
+    ///   - savedVersion: the old snapshot's version; nil when it couldn't be read, so its names are unknown.
+    ///   - savedDayFilesVersion: the form of the day files it kept (nil: from before the form was noted, 1).
+    ///   - pending: a rebuild it left pending, and whether that one could fetch by name; nil for none. Such a snapshot
+    ///     already carries the version of the build that set the rebuild up, which is above the one it started from.
+    ///   - byNameSince: the oldest snapshot version this build can rebuild by name from: a bump that decodes records
+    ///     older builds dropped (a new record type, say) raises it to its own version, since such records can be in
+    ///     neither the old snapshot nor raw records that aren't whole.
+    ///   - dayFilesVersion: this build's form of the day files.
+    public static func allowsByName(savedVersion: Int?, savedDayFilesVersion: Int?, pending: Bool?, byNameSince: Int,
+                                    dayFilesVersion: Int) -> Bool {
+        guard let savedVersion else { return false }
+        return savedVersion >= byNameSince && (savedDayFilesVersion ?? 1) == dayFilesVersion && pending != false
+    }
+
     /// - Parameters:
     ///   - coverage: what the raw records hold.
     ///   - hasToken: a change token is saved to fetch on from.
-    ///   - keepsDayFiles: the day files' records keep their form in this build, and the old snapshot was read, so its
-    ///     names (and the raw records') name every record outside the day files.
-    public static func choose(coverage: RawRecordLog.Coverage, hasToken: Bool, keepsDayFiles: Bool) -> MirrorRebuild {
+    ///   - byName: the rebuild may fetch by name (`allowsByName`): the old snapshot's names and the raw records' name
+    ///     every record outside the day files, and the day files keep their form.
+    public static func choose(coverage: RawRecordLog.Coverage, hasToken: Bool, byName: Bool) -> MirrorRebuild {
         switch coverage {
         case .covers, .coversAt: return .local
         case let .partial(reason):
             guard hasToken else { return .fromScratch(reason: "the kept records aren't whole (\(reason)) and no change token is saved") }
-            guard keepsDayFiles else {
-                return .fromScratch(reason: "the kept records aren't whole (\(reason)) and the day files or the snapshot "
-                    + "can't be kept")
+            guard byName else {
+                return .fromScratch(reason: "the kept records aren't whole (\(reason)) and the old snapshot's names, its "
+                    + "version or its day files' form rule out fetching by name")
             }
             return .byName
         }

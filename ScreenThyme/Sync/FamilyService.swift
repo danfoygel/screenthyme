@@ -178,20 +178,34 @@ enum ChangeFetcher {
 
     /// The records named, as they are now (`FamilyData.rebuildByName`); those the zone no longer has come back as
     /// deletions. Throws when the request fails, or any record's fetch does for another reason.
-    static func records(named names: [String], store: CloudStore) async throws -> IngestBatch {
+    static func records(named names: [String],
+                        store: CloudStore) async throws -> (batch: IngestBatch, failed: [String]) {
         let ids = names.map { CKRecord.ID(recordName: $0, zoneID: store.zoneID) }
+        let results: [CKRecord.ID: Result<CKRecord, any Error>]
+        do {
+            results = try await store.database.records(for: ids)
+        } catch let error as CKError where error.code == .limitExceeded && names.count > 1 {
+            // Too much for one request (large app icons): ask for each half.
+            let half = names.count / 2
+            let first = try await records(named: Array(names[..<half]), store: store)
+            let second = try await records(named: Array(names[half...]), store: store)
+            var batch = first.batch
+            batch.append(second.batch)
+            return (batch, first.failed + second.failed)
+        }
         var batch = IngestBatch()
-        for (id, result) in try await store.database.records(for: ids) {
+        var failed: [String] = []
+        for (id, result) in results {
             switch result {
             case let .success(record):
                 batch.add(record)
             case let .failure(error as CKError) where error.code == .unknownItem:
                 batch.addDeletion(id.recordName)
-            case let .failure(error):
-                throw error
+            case .failure:
+                failed.append(id.recordName)
             }
         }
-        return batch
+        return (batch, failed.sorted())
     }
 
     static func resetToken(for store: CloudStore) {
