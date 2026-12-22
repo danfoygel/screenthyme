@@ -175,7 +175,7 @@ enum KidSync {
     }
 
     /// Stores the newer copy of each family policy the schedule uses, dropping the ones it no longer uses, and
-    /// enforces them when their utilization changed.
+    /// enforces them when what they enforce changed: their utilization or prohibited categories.
     static func saveFamilyPolicies(_ policies: [FamilyPolicy]) {
         let changed = AppGroup.withLock("family-policies") { () -> Bool in
             let stored = AppGroup.familyPolicies()
@@ -186,12 +186,15 @@ enum KidSync {
             guard kept != stored else { return false }
             AppGroup.save(kept.values.sorted { $0.id.uuidString < $1.id.uuidString }, to: AppGroup.familyPoliciesURL)
             return kept.mapValues(\.utilization) != stored.mapValues(\.utilization)
+                || kept.mapValues(\.prohibited) != stored.mapValues(\.prohibited)
                 || kept.mapValues(\.isDeleted) != stored.mapValues(\.isDeleted)
         }
         guard changed else { return }
-        let limited = policies.filter { $0.utilization.isLimited && !$0.isDeleted }
-            .map { "\($0.utilization.percent)% of \($0.utilization.windowMinutes) min" }
-        try? AppGroup.journal.append(.note("family policies updated: \(limited.isEmpty ? "no utilization" : limited.joined(separator: ", "))"))
+        let enforcing = policies.filter { $0.enforcesAnything && !$0.isDeleted }.map { policy in
+            ([policy.utilization.isLimited ? "\(policy.utilization.percent)% of \(policy.utilization.windowMinutes) min" : nil]
+                + policy.prohibited.sorted().map { "no \($0)" }).compactMap { $0 }.joined(separator: ", ")
+        }
+        try? AppGroup.journal.append(.note("family policies updated: \(enforcing.isEmpty ? "nothing enforced" : enforcing.joined(separator: "; "))"))
         Enforcer.reconcile()
     }
 
