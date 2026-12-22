@@ -6,7 +6,7 @@ public struct DayTotal: Sendable, Hashable {
     /// Apple's apps as all-apps totals count them (`EnforcementPlanner.totalSeconds`): without websites (also Safari's),
     /// `mirrored` apps (Safari's on their website) or Uncounted ones.
     public var appMinutes: Int
-    /// The total ladder's in-use minutes, less Uncounted use.
+    /// The phone's in-use time in clock minutes (`DayTimeline.clockMinutes`), less Uncounted use.
     public var inUseMinutes: Int
     /// What Uncounted apps and websites held.
     public var uncountedMinutes: Int
@@ -23,6 +23,6 @@ public struct DayTotal: Sendable, Hashable {
         let apps = EnforcementPlanner.totalSeconds(items: items, usage: usage, excluding: mirrored.union(resolved.uncounted))
         appMinutes = Int((apps / 60).rounded())
         uncountedMinutes = Int((uncounted / 60).rounded())
-        inUseMinutes = max(0, timeline.totalMinutes - uncountedMinutes)
+        inUseMinutes = max(0, timeline.clockMinutes - uncountedMinutes)
     }
 }
