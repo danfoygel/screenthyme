@@ -3,7 +3,7 @@ import SwiftUI
 import ThymeCore
 
 /// ScreenThyme › Settings › App names and icons: every kid's apps and websites, searchable, those with a parent's
-/// name or icon first (`AppNameList`). Tapping one opens the same Name and icon sheet as the pencil on its details
+/// name or icon first (`AppNameList`). Tapping one opens the same Name, icon and category sheet as the pencil on its details
 /// screen (`AppLookSheet`): a name or icon is the family's, for every kid and on every phone.
 struct AppNamesView: View {
     @Environment(AppModel.self) private var model
@@ -37,7 +37,7 @@ struct AppNamesView: View {
                 } header: {
                     Text(changed.isEmpty ? "Apps and websites" : "Apple's names")
                 } footer: {
-                    Text("Every kid's apps and websites. Tap one to give it a shorter name or a picture of your own, shown on every phone and for every kid, the block page included.")
+                    Text("Every kid's apps and websites. Tap one to give it a shorter name or a picture of your own, shown on every phone and for every kid, the block page included. You can move it to another category there too.")
                 }
             }
         }

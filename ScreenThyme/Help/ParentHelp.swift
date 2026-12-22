@@ -621,7 +621,7 @@ extension ScreenHelp {
             ),
             topic(
                 "Changing one",
-                "Tap an app or website for **Name and icon**, the same as the pencil on its details screen.",
+                "Tap an app or website for its **Name, icon and category**, the same as the pencil on its details screen.",
                 "**Name** gives it a shorter name than Apple's (\"Gmail\" for \"Gmail - Email by Google\"): it "
                     + "starts as Apple's name, to edit. **Use Apple's name** (or clearing the field) takes it back.",
                 "**Icon** shows a picture from Photos instead of Apple's icon, cropped to a square. **Use Apple's "

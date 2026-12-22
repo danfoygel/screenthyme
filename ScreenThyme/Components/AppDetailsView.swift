@@ -38,7 +38,7 @@ struct AppDetailsView: View {
                 }
                 StatusRow(status: data.hasPolicy ? data.plan.map { details.status(in: $0, policy: data.policy) } : nil,
                           hasPolicy: data.hasPolicy)
-                categoryRow(details, data: data)
+                AppCategoryRow(item: item)
             } footer: {
                 if details.usageItem == nil {
                     Text("Not matched to Apple's data yet, so its use isn't known.")
@@ -103,49 +103,6 @@ struct AppDetailsView: View {
     private func loadKid() {
         kidData = .kid()
         kidLoads += 1
-    }
-
-    // MARK: - Category
-
-    /// Its category, "None" without one. On parents' phones a menu that moves the app or website (Apple's item, not a
-    /// scanned copy) to another category for every kid, as Settings › Categories does (`AppModel.move`).
-    @ViewBuilder
-    private func categoryRow(_ details: AppDetails, data: AppDetailsData) -> some View {
-        let custom = CustomCategories(policy: data.policy, items: data.items)
-        let current = details.categoryName
-        let apple = (details.usageItem ?? item).category
-        let label = LabeledContent {
-            HStack(spacing: 4) {
-                Text(current.map(custom.name) ?? "None")
-                if model.isParent, details.usageItem.map(FamilyCategoryMoves.moves) == true {
-                    Image(systemName: "chevron.up.chevron.down").font(.caption)
-                }
-            }
-            .foregroundStyle(.secondary)
-        } label: {
-            Text("Category")
-            if current != apple {
-                Text("Moved from \(apple.map(custom.name) ?? "no category")")
-            }
-        }
-        if model.isParent, let movable = details.usageItem, FamilyCategoryMoves.moves(movable) {
-            let choices = FamilyCategoryList.moveChoices(policies: model.data.categoryUses().map(\.policy),
-                                                         family: model.data.categoryFamily, current: current,
-                                                         apple: movable.category)
-            Menu {
-                Section("Move to, for every kid") {
-                    ForEach(choices) { choice in
-                        Button(choice.title) { Task { await model.move(movable, to: choice.key) } }
-                    }
-                }
-            } label: {
-                label
-            }
-            .tint(.primary)
-            .disabled(model.editsBlocked || choices.isEmpty)
-        } else {
-            label
-        }
     }
 
     // MARK: - Use
@@ -451,23 +408,79 @@ struct AppDetailsView: View {
     }
 }
 
-/// A parent's name and icon for the app or website, from the pencil beside its name on the details screen, an app's
+/// The app or website's category, "None" without one. On parents' phones a menu that moves the app or website (Apple's
+/// item, not a scanned copy) to another category for every kid, as Settings › Categories does (`AppModel.move`). A row
+/// of the details screen and of the name sheet (`AppLookSheet`).
+struct AppCategoryRow: View {
+    @Environment(AppModel.self) private var model
+    let item: TrackedItem
+
+    @ViewBuilder
+    var body: some View {
+        let data = model.isParent ? AppDetailsData.parent(model.data, kid: item.kidID) : AppDetailsData.empty
+        let details = AppDetails(item: item, items: data.items, policy: data.policy, exempt: Enforcer.exemptItems(data.items))
+    let custom = CustomCategories(policy: data.policy, items: data.items)
+    let current = details.categoryName
+    let apple = (details.usageItem ?? item).category
+    let label = LabeledContent {
+        HStack(spacing: 4) {
+            Text(current.map(custom.name) ?? "None")
+            if model.isParent, details.usageItem.map(FamilyCategoryMoves.moves) == true {
+                Image(systemName: "chevron.up.chevron.down").font(.caption)
+            }
+        }
+        .foregroundStyle(.secondary)
+    } label: {
+        Text("Category")
+        if current != apple {
+            Text("Moved from \(apple.map(custom.name) ?? "no category")")
+        }
+    }
+    if model.isParent, let movable = details.usageItem, FamilyCategoryMoves.moves(movable) {
+        let choices = FamilyCategoryList.moveChoices(policies: model.data.categoryUses().map(\.policy),
+                                                     family: model.data.categoryFamily, current: current,
+                                                     apple: movable.category)
+        Menu {
+            Section("Move to, for every kid") {
+                ForEach(choices) { choice in
+                    Button(choice.title) { Task { await model.move(movable, to: choice.key) } }
+                }
+            }
+        } label: {
+            label
+        }
+        .tint(.primary)
+        .disabled(model.editsBlocked || choices.isEmpty)
+    } else {
+        label
+    }
+    }
+}
+
+/// A parent's name, icon and category for the app or website, from the pencil beside its name on the details screen, an app's
 /// menu in Settings › Categories, and Settings › App names and icons.
 struct AppLookSheet: View {
+    @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
     let item: TrackedItem
     let items: [UUID: TrackedItem]
 
     /// Why the fields are off while the iCloud sync runs (saving is refused then).
-    static let syncingNote = "Still syncing with iCloud. You can change the name and icon once it finishes."
+    static let syncingNote = "Still syncing with iCloud. You can change the name, icon and category once it finishes."
 
     var body: some View {
         NavigationStack {
             Form {
                 AppNameSection(item: item, items: items)
                 AppIconSection(item: item, items: items)
+                Section {
+                    AppCategoryRow(item: item)
+                } footer: {
+                    Text(model.editsBlocked ? Self.syncingNote
+                         : "Moves it to another category for every kid. Tap the row to choose.")
+                }
             }
-            .navigationTitle("Name and icon")
+            .navigationTitle("Name, icon and category")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } }
