@@ -98,6 +98,49 @@ struct OutboxStorageTests {
         #expect(store.pending().samples == [second])
     }
 
+    @Test func pendingStopsAtItsLimitAndLeavesTheRestForNextTime() throws {
+        let twoDaysAgo = testDay.adding(days: -2, calendar: utc)
+        let yesterday = testDay.adding(days: -1, calendar: utc)
+        let old = [sample(twoDaysAgo), sample(twoDaysAgo)]
+        let middle = [sample(yesterday), sample(yesterday), sample(yesterday)]
+        let today = [sample(testDay)]
+        try store.append(old + middle + today)
+
+        let first = store.pending(limit: 3)
+        // Oldest first; yesterday cut short isn't noted as done.
+        #expect(first.samples == old + middle.prefix(1))
+        #expect(Set(first.sizes.keys) == [twoDaysAgo])
+        try store.markUploaded(first)
+
+        let second = store.pending(limit: 3)
+        #expect(second.samples == Array(middle.dropFirst()) + today)
+        #expect(Set(second.sizes.keys) == [yesterday, testDay])
+        try store.markUploaded(second)
+        #expect(store.pending(limit: 3).samples.isEmpty)
+    }
+
+    @Test func withoutMovingOnUseTheOldFileWaitsForTheApp() throws {
+        let old = sample(testDay)
+        let uploaded = sample(testDay)
+        try JSONLinesFile<UsageSample>(url: legacy.samples).append(contentsOf: [old, uploaded])
+        try JSONLinesFile<UUID>(url: legacy.ledger).append(uploaded.id)
+        // The extension: writes and reads day files only, and leaves the old file alone.
+        let monitor = SampleStore(directory: store.directory, legacy: legacy, movesLegacyOnUse: false)
+        let new = sample(testDay)
+        try monitor.append([new])
+        #expect(monitor.samples(on: testDay) == [new])
+        #expect(monitor.pending().samples == [new])
+        #expect(FileManager.default.fileExists(atPath: legacy.samples.path))
+        try monitor.markUploaded(monitor.pending())
+
+        // The app moves it later, beside what the extension wrote, and only the old unsent sample is still to go.
+        monitor.moveLegacy()
+        #expect(!FileManager.default.fileExists(atPath: legacy.samples.path))
+        #expect(!FileManager.default.fileExists(atPath: legacy.ledger.path))
+        #expect(Set(monitor.samples(on: testDay)) == [new, old, uploaded])
+        #expect(monitor.pending().samples == [old])
+    }
+
     @Test func aLedgerLeftBehindIsRemoved() throws {
         try JSONLinesFile<UUID>(url: legacy.ledger).append(UUID())
         #expect(store.days().isEmpty)

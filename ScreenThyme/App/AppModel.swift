@@ -91,6 +91,7 @@ final class AppModel {
         defer { isLaunching = false }
         BackgroundRefresh.schedule()
         DevicePermissions.prepare()
+        await moveLegacySamples()
         await migrateToWakeAlarm()
         await ensureSubscriptions()
         switch config.role {
@@ -124,12 +125,21 @@ final class AppModel {
         await bugFiler.sync()
     }
 
+    /// Moves an older build's single samples file into day files (`SampleStore.moveLegacy`), in either role: the
+    /// monitor extension writes samples on any phone with a kid in its config (a parent's in test mode too), and leaves
+    /// the move to the app, as reading a large old file whole would run it out of memory. Off the main thread: the file
+    /// can be megabytes.
+    func moveLegacySamples() async {
+        await Task.detached(priority: .utility) { AppGroup.samples.moveLegacy() }.value
+    }
+
     func handlePush() async {
         await refresh(.push)
         if isKid { await flush() }
     }
 
     func backgroundRefresh() async {
+        await moveLegacySamples()
         if isKid {
             await sampleNow()
             refreshInventory()
