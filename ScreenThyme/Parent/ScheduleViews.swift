@@ -25,6 +25,11 @@ struct ScheduleView: View {
             if let now = model.modeNow(kid: kid.id) {
                 Section {
                     ModeLabel(now: now, placeName: model.placeName)
+                    if let id = now.policy, model.data.familyPolicies.all[id]?.isDeleted == false {
+                        NavigationLink { FamilyPolicyView(id: id) } label: {
+                            LabeledContent("Policy", value: model.familyPolicyName(id))
+                        }
+                    }
                 } header: {
                     Text("Now")
                 } footer: {
