@@ -21,6 +21,8 @@ final class AppModel {
     /// The parent's Alerts screen: what this phone has shown, and the family's bug reports.
     let alertFeed = AlertFeedState()
     @ObservationIgnored var nearbyTicker: Task<Void, Never>?
+    /// When the fetch under way kept its last page (or began), for the pace of a re-fetch.
+    @ObservationIgnored private var lastPageAt: ContinuousClock.Instant?
     /// Kid, in the background: the time a parent's phone woke this app for (`AppModel+Nearby`).
     @ObservationIgnored var nearbyWake: (task: UIBackgroundTaskIdentifier, end: Task<Void, Never>)?
     /// Parent controls (`AppModel+Nearby`). Kid: unlocked by a parent's phone nearby, in memory only, so they lock
@@ -197,9 +199,12 @@ final class AppModel {
             let keep: @MainActor (IngestBatch, Data?, Bool) -> Void = { [self] page, token, moreComing in
                 let ingestStarted = clock.now
                 defer { log.noteIngest(clock.now - ingestStarted) }
+                // From asking for this page (when the one before was kept) to now: the re-fetch's pace.
+                let pageSeconds = lastPageAt.map { (ingestStarted - $0).seconds }
+                defer { lastPageAt = clock.now }
                 let newAlerts: [AlertRecord]
                 if rebuilding {
-                    data.ingestRebuildPage(page)
+                    data.ingestRebuildPage(page, seconds: pageSeconds)
                     newAlerts = page.alerts.filter { !known.contains($0.id) }
                 } else {
                     newAlerts = data.ingest(page)
@@ -209,6 +214,7 @@ final class AppModel {
                 if moreComing { isCatchingUp = true }
             }
             fetchStarted = clock.now
+            lastPageAt = fetchStarted
             let batch = try await ChangeFetcher.fetch(store: store, page: pageWise ? keep : nil,
                                                       timing: log.page(_:cloudKit:decode:keeping:))
             fetchEnded = clock.now
