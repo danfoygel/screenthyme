@@ -147,9 +147,14 @@ enum Uploader {
                        uploaded: ledger + pending.map(\.id), key: \.id, date: { $0.observedAt })
     }
 
-    /// Samples still to go, from the days that have some (`SampleStore.pending`), then their ledgers.
+    /// How many samples one upload sends at most: one CloudKit request (`CloudStore.save`). A backlog of thousands,
+    /// sent at once, didn't finish within the extension's few seconds, so none of it was ever marked uploaded.
+    static let samplesPerUpload = 350
+
+    /// Samples still to go, oldest first, from the days that have some (`SampleStore.pending`), then their ledgers.
+    /// The rest go with the next uploads.
     private static func sendSamples(to store: CloudStore, progress: UploadProgress) async throws -> Int {
-        let pending = AppGroup.samples.pending()
+        let pending = AppGroup.samples.pending(limit: samplesPerUpload)
         progress.begin("samples", records: pending.samples.count)
         try await store.save(pending.samples)
         try AppGroup.samples.markUploaded(pending)
