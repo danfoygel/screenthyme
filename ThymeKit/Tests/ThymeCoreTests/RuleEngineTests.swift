@@ -100,6 +100,19 @@ struct RuleEngineTests {
         #expect(state.totalMinute == 35)
     }
 
+    @Test func phoneUseKeepsARegistrationsReplays() {
+        // A first registration late in the day: iOS replays 143 minutes a fraction of a second apart, then use goes on.
+        var state = MonitorDayState(day: testDay)
+        for minute in 1...143 {
+            state.record(WakeObservation(at: at(17, 39, 42 + Double(minute) * 0.4), totalMinute: minute), calendar: utc)
+        }
+        for minute in 144...148 {
+            state.record(WakeObservation(at: at(17, 40 + minute - 143, 40), totalMinute: minute), calendar: utc)
+        }
+        #expect(state.totalMinute == 148)
+        #expect(abs(state.inUseMinutes - 148) < 1)
+    }
+
     @Test func phoneUseFromAnOlderBuildsStateKeepsItsTotal() throws {
         var old = MonitorDayState(day: testDay)
         old.totalMinute = 50

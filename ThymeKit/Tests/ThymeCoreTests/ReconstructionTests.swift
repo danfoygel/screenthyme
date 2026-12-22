@@ -128,6 +128,16 @@ struct ReconstructionTests {
         #expect(result.clockMinutes == 144)
     }
 
+    @Test func clockMinutesKeepReplaysWithNoTrackingStart() {
+        // A restart's replay with no tracking start journaled, split in two by a 40 s pause in the rolls: the second
+        // delivery's minutes are squeezed into those 40 s, but they're replays, so they all count.
+        var points = (1...60).map { FirePoint(minute: $0, at: at(8, 0, Double($0) * 0.4)) }
+        points += (61...120).map { FirePoint(minute: $0, at: at(8, 1, Double($0 - 60) * 0.4)) }
+        let result = Reconstructor.build(DayInput(dayStart: dayStart, total: points))
+        #expect(result.totalMinutes == 120)
+        #expect(result.clockMinutes == 120)
+    }
+
     @Test func liveStatus() {
         let (input, result) = timeline([SyntheticSession(item: youtube, start: at(16, 0), minutes: 30)])
         #expect(LiveStatus.compute(result, input: input, now: at(16, 31)) ==

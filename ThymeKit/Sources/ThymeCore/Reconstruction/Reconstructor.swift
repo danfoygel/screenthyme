@@ -86,6 +86,10 @@ public enum Reconstructor {
     static let catchUpWindow: TimeInterval = 900
     /// Samples this close together are one stretch on a lane.
     static let blockGap: TimeInterval = 5
+    /// Total fires closer together than this are iOS replaying minutes already counted (a registration's catch-up, a
+    /// chain of rolls), not use as it happens: even a count running twice as fast as the clock fires only about every
+    /// 30 s. Their minutes count as they are, never capped by the time they took (`clockMinutes`).
+    public static let replayGap: TimeInterval = 5
 
     public static func build(_ input: DayInput) -> DayTimeline {
         var input = input
@@ -107,7 +111,8 @@ public enum Reconstructor {
                                    preTrackingMinutes: preTracking,
                                    suspectFires: total.suspects,
                                    lastTotalFireAt: total.points.last?.at)
-        timeline.clockMinutes = clockMinutes(timeline.inUse, runs: timeline.runs, preTracking: preTracking)
+        timeline.clockMinutes = clockMinutes(timeline.inUse, runs: timeline.runs, preTracking: preTracking,
+                                             fires: total.points)
         timeline.attributed = usage(BrowserSites.attributed(input.samples, websites: input.websites, browsers: input.browsers))
             .filter { $0.value.seconds >= 1 }
         return timeline
@@ -271,17 +276,25 @@ public enum Reconstructor {
 
     /// The in-use minutes in clock time: each run counts its minutes, capped at the run's own length, so a count
     /// running faster than the clock can't add more time than passed. Capping by run rather than by fire lets a late
-    /// wake's minute and an early one's even out. The minutes before tracking count as they are.
-    static func clockMinutes(_ minutes: [InUseMinute], runs: [DateInterval], preTracking: Int) -> Int {
+    /// wake's minute and an early one's even out. Replayed minutes (fires within `replayGap` of the one before) raise
+    /// their run's cap by as many minutes, and the minutes before tracking count as they are.
+    static func clockMinutes(_ minutes: [InUseMinute], runs: [DateInterval], preTracking: Int,
+                             fires: [FirePoint] = []) -> Int {
+        var replayed = [Int](repeating: 0, count: runs.count)
+        for (previous, fire) in zip(fires, fires.dropFirst()) where fire.at.timeIntervalSince(previous.at) < replayGap {
+            if let run = runs.firstIndex(where: { $0.start <= fire.at && fire.at <= $0.end }) {
+                replayed[run] += fire.minute - previous.minute
+            }
+        }
         var seconds = 0.0
         var index = 0
-        for run in runs {
+        for (run, interval) in runs.enumerated() {
             var count = 0
-            while index < minutes.count, minutes[index].start <= run.end {
+            while index < minutes.count, minutes[index].start <= interval.end {
                 count += 1
                 index += 1
             }
-            seconds += min(Double(count) * 60, run.duration)
+            seconds += min(Double(count) * 60, interval.duration + Double(replayed[run]) * 60)
         }
         return Int((seconds / 60).rounded()) + preTracking
     }
