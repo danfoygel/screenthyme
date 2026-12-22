@@ -20,6 +20,15 @@ public enum IssueHold {
         public var recheckAt: Date?
     }
 
+    /// Whether this phone's copy can show a phone as silent: no full re-fetch or catch-up is under way, and a fetch
+    /// finished after the silence reached `staleHours`. Until then the copy may only be behind (a re-fetch pages
+    /// through old records while a kid's newest ones wait at its end), so "Offline since…" waits for a sync.
+    public static func copyCanConfirmStale(since: Date, staleHours: Int, lastSyncAt: Date?,
+                                           isRebuilding: Bool, isCatchingUp: Bool) -> Bool {
+        guard !isRebuilding, !isCatchingUp, let lastSyncAt else { return false }
+        return lastSyncAt > since.addingTimeInterval(Double(staleHours) * 3600)
+    }
+
     /// `seen`: the held issues this check shows. `firstSeen`: what the previous check returned.
     public static func check(seen: Set<String>, firstSeen previous: [String: Date], now: Date) -> Result {
         var firstSeen: [String: Date] = [:]

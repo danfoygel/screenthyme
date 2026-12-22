@@ -509,11 +509,16 @@ extension AppModel {
         BatteryReading.latest(heartbeat: data.heartbeats[kid.id], reports: data.energyReports(for: kid.id))
     }
 
-    func healthIssues(for kid: Kid, now: Date = Date()) -> [HealthIssue] {
-        let staleness = data.rules(for: kid.id).lazy.compactMap { rule -> (Int, Int, Int)? in
+    /// The kid's staleness rule: hours of silence, and the waking window's start and end minutes.
+    private func staleness(for kid: Kid) -> (Int, Int, Int) {
+        data.rules(for: kid.id).lazy.compactMap { rule -> (Int, Int, Int)? in
             guard rule.enabled, case let .staleness(hours, start, end) = rule.condition else { return nil }
             return (hours, start, end)
         }.first ?? (3, 7 * 60, 22 * 60)
+    }
+
+    func healthIssues(for kid: Kid, now: Date = Date()) -> [HealthIssue] {
+        let staleness = staleness(for: kid)
         var issues = HealthEvaluator.issues(latest: data.heartbeats[kid.id], lastFireAt: data.lastFireAt[kid.id],
                                             now: now, staleHours: staleness.0, wakingStartMinute: staleness.1,
                                             wakingEndMinute: staleness.2, delivery: delivery(for: kid.id, now: now).waiting)
@@ -563,6 +568,12 @@ extension AppModel {
                 waiting.insert("\(kid.id).\(HealthIssue.changeNotReceived(since: pending.since, grant: pending.grant).kind)")
             }
             for issue in healthIssues(for: kid, now: now) where issue.isUrgent {
+                // A mirror that is re-fetching, or hasn't synced since the silence began, may only be behind.
+                // One already notified stays notified until it clears.
+                if case let .stale(since) = issue, !notified.contains("\(kid.id).\(issue.kind)"),
+                   !IssueHold.copyCanConfirmStale(since: since, staleHours: staleness(for: kid).0,
+                                                  lastSyncAt: lastSyncAt, isRebuilding: data.isRebuilding,
+                                                  isCatchingUp: isCatchingUp) { continue }
                 let key = "\(kid.id).\(issue.kind)"
                 // One already notified stays notified until it clears, whatever it says now.
                 let holdKey = notified.contains(key) ? nil : issue.holdKey.map { "\(kid.id).\($0)" }
