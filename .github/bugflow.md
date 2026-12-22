@@ -30,7 +30,8 @@ family phones. Most PRs are written by Claude Code sessions and merged by Dan, t
 - CLAUDE.md's Gotchas, for example: registering many DeviceActivity events, `stopMonitoring([])` outside
   `Roller.registerAll`, the monitor extension writing `SharedConfig` or growing large, waiting on
   `FamilyActivityData` without a timeout or during launch,
-  stored types changing without a snapshot version bump, a shield list over 50 tokens.
+  stored types changing without a snapshot version bump (and a day-file record type without
+  `Snapshot.currentDayFilesVersion`), a shield list over 50 tokens.
 - Conventions: logic belongs in ThymeKit with Swift Testing tests (say when new logic has none); files added or
   removed need `project.yml`/`xcodegen generate`, never the generated project; a new screen gets `.bugButton(help:)`
   and a `ScreenHelp`; a change to a screen's controls updates its help; a navigation change updates

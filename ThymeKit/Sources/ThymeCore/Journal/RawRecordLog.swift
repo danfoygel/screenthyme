@@ -150,6 +150,19 @@ public struct RawRecordLog: Sendable {
         return latest.values.filter { !$0.record.isDeletion }.sorted { $0.order < $1.order }.map(\.record)
     }
 
+    /// The names of the records it holds, without deleted ones and those of `types`: read without decoding payloads,
+    /// for a rebuild that fetches records again by name (`MirrorRebuild.byName`).
+    public func names(excluding types: Set<String>) -> Set<String> {
+        var latest: [String: String?] = [:]
+        for line in JSONLinesFile<NameAndType>(url: file.url).readAll() { latest[line.name] = line.type }
+        return Set(latest.compactMap { name, type in type.flatMap { types.contains($0) ? nil : name } })
+    }
+
+    private struct NameAndType: Codable, Sendable {
+        var name: String
+        var type: String?
+    }
+
     /// Rewrites the file with only what it holds. Returns what failed, if anything.
     @discardableResult
     public func compact() -> [String] {

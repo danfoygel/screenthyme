@@ -14,8 +14,11 @@ protocol CloudRecordable: Codable, Sendable {
 extension CloudRecordable {
     func addFields(to record: CKRecord) {}
 
+    /// "<type>.<uuid>": the same for every upload of this value.
+    var recordName: String { "\(Self.recordType).\(recordUUID.uuidString)" }
+
     func record(in zoneID: CKRecordZone.ID) throws -> CKRecord {
-        let id = CKRecord.ID(recordName: "\(Self.recordType).\(recordUUID.uuidString)", zoneID: zoneID)
+        let id = CKRecord.ID(recordName: recordName, zoneID: zoneID)
         let record = CKRecord(recordType: Self.recordType, recordID: id)
         try write(to: record)
         return record

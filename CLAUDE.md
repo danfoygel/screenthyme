@@ -266,7 +266,9 @@ xcrun devicectl device process launch --device <udid> --terminate-existing com.d
   with no change here (each new worktree resolves the newest 1.x, as no `Package.resolved` is committed). Only a new
   major version, which can break the app, needs both raised.
 - A parent's mirror (`FamilyData`) carries a snapshot version: bump it when stored types change. Phones then decode
-  again the records they kept as fetched (`RawRecordLog`), and fetch the whole zone only when that log isn't whole.
+  again the records they kept as fetched (`RawRecordLog`); when that log isn't whole, they fetch again by name only the
+  records outside day files, keeping the change token (`MirrorRebuild`). A change to how fires, samples, pickups or
+  place events are stored bumps `Snapshot.currentDayFilesVersion` too: the day files are then fetched from scratch.
 - Record names are `<Type>.<uuid>`, saved with `.allKeys`, so every upload is idempotent. Except `Policy`: parents'
   saves merge onto the server's copy and use `.ifServerRecordUnchanged` (`PolicySaves`, `Policy.merging`), so two
   parents saving one kid close together keep both edits.

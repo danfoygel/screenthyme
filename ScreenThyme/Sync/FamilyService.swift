@@ -176,6 +176,24 @@ enum ChangeFetcher {
         return batch
     }
 
+    /// The records named, as they are now (`FamilyData.rebuildByName`); those the zone no longer has come back as
+    /// deletions. Throws when the request fails, or any record's fetch does for another reason.
+    static func records(named names: [String], store: CloudStore) async throws -> IngestBatch {
+        let ids = names.map { CKRecord.ID(recordName: $0, zoneID: store.zoneID) }
+        var batch = IngestBatch()
+        for (id, result) in try await store.database.records(for: ids) {
+            switch result {
+            case let .success(record):
+                batch.add(record)
+            case let .failure(error as CKError) where error.code == .unknownItem:
+                batch.addDeletion(id.recordName)
+            case let .failure(error):
+                throw error
+            }
+        }
+        return batch
+    }
+
     static func resetToken(for store: CloudStore) {
         UserDefaults.standard.removeObject(forKey: "changeToken.\(store.zoneID.ownerName).\(store.zoneID.zoneName)")
     }
