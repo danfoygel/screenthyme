@@ -21,6 +21,23 @@ extension AppModel {
         return schedule.now(at: now, location: knownLocation(kid: kid, now: now), places: data.places, policies: policies)
     }
 
+    /// Whether each of `slots` (a day's, from `schedule`) applied, up to now, by where the kid's phone was
+    /// (`Schedule.application`).
+    func applications(of slots: [ScheduledMode], schedule: Schedule, kid: UUID,
+                      now: Date = Date()) -> [ScheduledMode: SlotApplication] {
+        let started = slots.filter { $0.start < now }
+        guard let first = started.map(\.start).min(), let last = started.map({ min($0.end, now) }).max() else { return [:] }
+        let events = data.placeEvents(kid: kid, from: DayKey(first).adding(days: -LocationDay.lookbackDays),
+                                      through: DayKey(last))
+        let policies = data.familyPolicies.all
+        var result: [ScheduledMode: SlotApplication] = [:]
+        for slot in started {
+            result[slot] = schedule.application(of: slot, events: events, places: data.places, policies: policies,
+                                                now: now)
+        }
+        return result
+    }
+
     /// A family policy's name, for a mode; a deleted one says so.
     func familyPolicyName(_ id: UUID) -> String {
         guard let policy = data.familyPolicies.all[id] else { return "A removed policy" }

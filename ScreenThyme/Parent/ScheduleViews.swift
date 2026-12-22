@@ -302,8 +302,8 @@ struct ModeTimeEditor: View {
     }
 }
 
-/// The day's modes on a kid's page: each time a mode is scheduled that day, with where it applies, and on today the one
-/// the kid is in now. Links to the kid's Schedule.
+/// The day's modes on a kid's page: each time a mode is scheduled that day, with where it applies, whether one with a
+/// geofence applied (the kid's phone was there), and on today the one the kid is in now. Links to the kid's Schedule.
 struct DayScheduleSection: View {
     @Environment(AppModel.self) private var model
     let kid: Kid
@@ -314,6 +314,10 @@ struct DayScheduleSection: View {
         let slots = schedule.slots(on: day.start())
         let isToday = day == DayKey(Date())
         let now = isToday ? model.modeNow(kid: kid.id) : nil
+        // Only where it could have not applied for where the phone was: a mode everywhere always applies (unless a
+        // higher one did), which the row's place line doesn't suggest otherwise.
+        let applications = model.applications(of: slots.filter { $0.mode.geofence != nil }, schedule: schedule,
+                                              kid: kid.id)
         Section {
             if schedule.modes.isEmpty {
                 NavigationLink("Set up scheduled policies") { ScheduleView(kid: kid) }
@@ -323,11 +327,14 @@ struct DayScheduleSection: View {
                 }
                 ForEach(slots, id: \.self) { slot in
                     let current = now?.inEffect.map { $0.mode.id == slot.mode.id && $0.start == slot.start } ?? false
+                    let application = applications[slot]
+                    let dimmed = application?.didntApply ?? false
                     LabeledContent {
                         Text("\(Format.time(slot.start)) – \(Format.time(slot.end))").monospacedDigit()
+                            .foregroundStyle(dimmed ? HierarchicalShapeStyle.tertiary : .secondary)
                     } label: {
                         HStack(spacing: 6) {
-                            Text(slot.mode.name)
+                            Text(slot.mode.name).foregroundStyle(dimmed ? HierarchicalShapeStyle.secondary : .primary)
                             if current {
                                 Text("Now").font(.caption2.bold()).foregroundStyle(.white)
                                     .padding(.horizontal, 5).padding(.vertical, 1)
@@ -337,6 +344,10 @@ struct DayScheduleSection: View {
                         let notes = (slot.mode.geofence.map { [$0.text(name: model.placeName($0.place)).capitalizedFirstLetter] } ?? [])
                             + (slot.mode.policy.map { [model.familyPolicyName($0)] } ?? [])
                         if !notes.isEmpty { Text(notes.joined(separator: " · ")) }
+                        if let application, let line = SlotApplicationLine(application: application, slot: slot,
+                                                                           placeName: model.placeName) {
+                            line
+                        }
                     }
                 }
                 NavigationLink { ScheduleView(kid: kid) } label: {
@@ -349,6 +360,66 @@ struct DayScheduleSection: View {
             if let now, !now.elsewhere.isEmpty {
                 Text(now.elsewhere.map { ModeLabel.elsewhere($0, placeName: model.placeName) }.joined(separator: ". ") + ".")
             }
+        }
+    }
+}
+
+/// Whether a slot with a geofence applied, under its place on the kid's day page: "Applied", "Applied 9:05 AM – 3:30
+/// PM", or "Didn't apply: not at School" and the like. Nothing before it begins.
+struct SlotApplicationLine: View {
+    let icon: String
+    let color: Color
+    let text: String
+
+    init?(application: SlotApplication, slot: ScheduledMode, placeName: (UUID) -> String) {
+        let ongoing = application.isOngoing
+        let didnt = ongoing ? "Hasn't applied" : "Didn't apply"
+        switch application.verdict {
+        case .notStarted:
+            return nil
+        case .applied:
+            (icon, color, text) = ("checkmark.circle.fill", .green, ongoing ? "Applied so far" : "Applied")
+        case .partly:
+            (icon, color) = ("circle.lefthalf.filled", .orange)
+            text = "Applied " + Self.times(application)
+        case let .didNotApply(reason):
+            (icon, color) = ("xmark.circle", .secondary)
+            switch reason {
+            case .elsewhere:
+                let fence = slot.mode.geofence.map { "not " + $0.text(name: placeName($0.place)) } ?? "not where it applies"
+                text = "\(didnt): \(fence)"
+            case let .outranked(mode):
+                text = "\(didnt): \(mode.name) \(ongoing ? "is" : "was") in effect"
+            case let .overridden(override):
+                text = "\(didnt): \(override.name) \(ongoing ? "is" : "was") applied in its place"
+            }
+        case .locationUnknown:
+            (icon, color) = ("questionmark.circle", .secondary)
+            text = "\(didnt): where the phone was isn't known"
+        }
+    }
+
+    /// "9:05 AM – 3:30 PM", "8:30 AM – 1:00 PM, 2:00 PM – now"; past three, the rest as "and 2 more".
+    static func times(_ application: SlotApplication) -> String {
+        let intervals = application.applied
+        let shown = intervals.prefix(3).map { interval in
+            let end = application.isOngoing && interval.end == application.until ? "now" : Format.time(interval.end)
+            return "\(Format.time(interval.start)) – \(end)"
+        }.joined(separator: ", ")
+        return intervals.count > 3 ? "\(shown) and \(intervals.count - 3) more" : shown
+    }
+
+    var body: some View {
+        Text("\(Text(Image(systemName: icon)).foregroundStyle(color)) \(text)")
+    }
+}
+
+extension SlotApplication {
+    /// Never in effect: the row is dimmed.
+    var didntApply: Bool {
+        switch verdict {
+        case .didNotApply, .locationUnknown: true
+        case .notStarted, .applied, .partly: false
         }
     }
 }

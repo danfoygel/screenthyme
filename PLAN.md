@@ -934,7 +934,9 @@ policy in place of all of it for a while ("Overrides").
   history entries (mode added, removed, changed, reordered, default policy changed; places and policies named by the
   parents' mirror).
 - **Screens:** the Kids screen's card shows the mode now and until when (`ModeLabel`); a kid's page shows the day's
-  slots (`Schedule.slots`, last night's carrying over), the one now marked, and links to the Schedule; Settings › Kids
+  slots (`Schedule.slots`, last night's carrying over), the one now marked, each with a geofence marked with whether
+  it applied (`Schedule.application`: when it was in effect, by the kid's stays as `KnownLocation.latest` would have
+  seen them, and if never, why), and links to the Schedule; Settings › Kids
   › the kid › Schedule (`ScheduleView`) shows the mode now, Default's policy and the modes in order (Edit to reorder, swipe to delete),
   each in a sheet (`ModeEditor`: name, times, where, policy; a time pushes `ModeTimeEditor`). A policy's own screen
   (Settings › Policies › the policy) lists the kids' modes and Defaults that use it. The kid's own phone shows its

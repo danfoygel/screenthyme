@@ -95,7 +95,11 @@ extension ScreenHelp {
             topic(
                 "Schedule",
                 "The day's scheduled policies from your kid's schedule, in order, with their times and where each applies. Today, "
-                    + "the one your kid is in now is marked **Now**. Tap **Schedule** to change it."
+                    + "the one your kid is in now is marked **Now**. Tap **Schedule** to change it.",
+                "One that applies only at a place says whether it did, from where your kid's phone was, as the phone "
+                    + "itself works it out: **Applied**, **Applied** with the times it did, or **Didn't apply** and why "
+                    + "(not there, a scheduled policy above it, a favorite policy applied in its place, or where the "
+                    + "phone was isn't known), dimmed. Today's say so far."
             ),
             topic(
                 "Apps and websites",
