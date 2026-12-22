@@ -207,6 +207,7 @@ final class AppModel {
             kept = clock.now
             data.fetched(token: ChangeFetcher.tokenData(for: store))
             lastSyncAt = Date()
+            isCatchingUp = false
             isOffline = false
             // This phone's own build is current before the gate opens (`publishBuild` comes later in launch).
             if let build = phoneBuild { data.ingest(IngestBatch(phoneBuilds: [build])) }
