@@ -92,6 +92,42 @@ struct ReconstructionTests {
         #expect(result.inUse.count == 2)
     }
 
+    @Test func clockMinutesMatchTheLadderAtNormalSpeed() {
+        let (_, result) = timeline([
+            SyntheticSession(item: youtube, start: at(9, 0), minutes: 10),
+            SyntheticSession(item: roblox, start: at(15, 0), minutes: 30),
+        ])
+        #expect(result.totalMinutes == 40 && result.clockMinutes == 40)
+    }
+
+    @Test func clockMinutesCapALadderRunningFasterThanTheClock() {
+        // An app with an ad's web view: iOS counts two minutes for each one that passes, a fire every 30 s from 14:00;
+        // then 10 min at normal speed after a break.
+        var points = (1...61).map { FirePoint(minute: $0, at: at(14, 0, Double($0) * 30)) }
+        points += (62...71).map { FirePoint(minute: $0, at: at(16, $0 - 61)) }
+        let result = Reconstructor.build(DayInput(dayStart: dayStart, total: points))
+        #expect(result.totalMinutes == 71)
+        #expect(result.suspectFires == 0)
+        // The first fire's minute fills the minute before it, the other 60 take 30 s each: 31 min, then 10.
+        #expect(result.clockMinutes == 41)
+    }
+
+    @Test func clockMinutesAbsorbAWakesJitter() {
+        // A wake every minute of use, each delivered up to 8 s late, at random: the run still counts every minute.
+        var generator = SystemRandomNumberGenerator()
+        let points = (1...45).map { FirePoint(minute: $0, at: at(10, $0, Double.random(in: 0...8, using: &generator))) }
+        let result = Reconstructor.build(DayInput(dayStart: dayStart, total: points))
+        #expect(result.clockMinutes == 45)
+    }
+
+    @Test func clockMinutesKeepTheMinutesBeforeTracking() {
+        var points = (1...143).map { FirePoint(minute: $0, at: at(17, 39, 41.9 + Double($0) * 0.004)) }
+        points.append(FirePoint(minute: 144, at: at(17, 45)))
+        let result = Reconstructor.build(DayInput(dayStart: dayStart, total: points, trackingStarts: [at(17, 39)]))
+        #expect(result.preTrackingMinutes == 142)
+        #expect(result.clockMinutes == 144)
+    }
+
     @Test func liveStatus() {
         let (input, result) = timeline([SyntheticSession(item: youtube, start: at(16, 0), minutes: 30)])
         #expect(LiveStatus.compute(result, input: input, now: at(16, 31)) ==

@@ -54,7 +54,9 @@ extension ScreenHelp {
             topic(
                 "The totals",
                 "**Apps (Apple's count)** adds up each app's time as Apple's Screen Time counts it. **Phone in use** "
-                    + "is how long the phone was in use, from its own check-ins every minute of use.",
+                    + "is how long the phone was in use, from its own check-ins every minute of use. Its count can run "
+                    + "faster than the clock (an app showing an ad can count about twice), so **Phone in use** never "
+                    + "counts more than the time that passed while the phone was in use.",
                 "**Uncounted** is time on apps you've chosen to leave out of the day's total. Their time still "
                     + "shows under each app."
             ),

@@ -47,6 +47,21 @@ public struct MonitorDayState: Codable, Sendable, Equatable {
     /// Repeat wakes since the last new minute, and whether today's note of them was made (`onlyRepeats`).
     public var repeatWakesSinceNew: Int?
     public var onlyRepeatsNoted: Bool?
+    /// Total-use minutes in the current run, from its first fire, and the clock minutes of today's earlier runs (each
+    /// capped at its length) with the minutes a run's first fire jumped by: `inUseMinutes`. Nil in a state from an
+    /// older build, which counts its total so far as it is.
+    public var runMinutes: Int?
+    public var inUseBeforeRun: Double?
+
+    /// Today's use in clock minutes, as the parent's "Phone in use" counts it (`DayTimeline.clockMinutes`): iOS's count
+    /// can run faster than the clock (an app showing an ad in a web view counts about twice), so each run counts its
+    /// minutes but never more than it lasted.
+    public var inUseMinutes: Double {
+        guard let runMinutes else { return Double(totalMinute) }
+        let run = Double(runMinutes)
+        guard let runStart, let lastTotalFireAt else { return (inUseBeforeRun ?? 0) + run }
+        return (inUseBeforeRun ?? 0) + min(run, lastTotalFireAt.timeIntervalSince(runStart) / 60)
+    }
 
     public init(day: DayKey) {
         self.day = day
@@ -60,9 +75,21 @@ public struct MonitorDayState: Codable, Sendable, Equatable {
         }
         lastWakeAt = wake.at
         if let minute = wake.totalMinute, minute > totalMinute {
+            let added = minute - totalMinute
+            if runMinutes == nil, totalMinute > 0 {
+                // A state from an older build: what it counted so far stays as it was.
+                inUseBeforeRun = Double(totalMinute)
+                runMinutes = 0
+            }
             if lastTotalFireAt.map({ wake.at.timeIntervalSince($0) > Reconstructor.runGap + 60 }) ?? true {
+                // A new run: the last one counts at most its length. A first fire's jump is minutes from before it
+                // (a pause in the wakes, or before tracking), counted as they are.
+                inUseBeforeRun = inUseMinutes + Double(added - 1)
+                runMinutes = 1
                 runStart = wake.at.addingTimeInterval(-60)
                 runSeconds = [:]
+            } else {
+                runMinutes = (runMinutes ?? 0) + added
             }
             lastTotalFireAt = wake.at
             totalMinute = minute
@@ -201,10 +228,10 @@ public struct RuleEngine: Sendable {
         Int(((seconds ?? 0) / 60).rounded(.down))
     }
 
-    /// Today's total-use minutes, less what Uncounted apps held (`DayTotal`).
+    /// Today's use in clock minutes (`MonitorDayState.inUseMinutes`), less what Uncounted apps held (`DayTotal`).
     func countedMinutes(_ state: MonitorDayState) -> Int {
         let uncounted = policy?.uncountedSeconds(items: items, usage: state.itemSeconds, mirrored: mirrored) ?? 0
-        return max(0, state.totalMinute - Int((uncounted / 60).rounded()))
+        return max(0, Int(state.inUseMinutes.rounded()) - Int((uncounted / 60).rounded()))
     }
 
     func clock(_ date: Date) -> String {

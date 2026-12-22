@@ -95,6 +95,11 @@ exactly), and tracking starts (minute-0 fires uploaded at each registration).
 
 - **In-use minutes:** each total fire ends one in-use minute. A registration's replay burst is counted as
   "before tracking", not placed. Duplicates and fires faster than wall-clock time are dropped as suspect.
+- **Phone in use** (`DayTimeline.clockMinutes`) is in clock minutes: each run of use counts its minutes but never more
+  than it lasted, plus the minutes before tracking. iOS's all-activity count can run faster than the clock: an app
+  showing an ad in a web view counted 1.4–2 minutes for each one that passed, so the ladder's top minute was far above
+  both the time that passed and the apps' total. The phone-wide daily alert counts the same way
+  (`MonitorDayState.inUseMinutes`).
 - **Totals** are Apple's: a day's samples for an item add up to its exact total.
 - **Placing use in time** (`CheckIns`): the day is split at its check-ins (wakes and fetches). An on-time wake places
   the use it reports on the minutes just before it, shared among the apps reported there. Use in a stretch with no
@@ -237,7 +242,7 @@ wake (`RuleEngine`), so an alert doesn't depend on the parent's phone waking up.
 | Rule | How it works |
 |---|---|
 | **Quiet hours** | A wake inside the window → "phone in use" at once, then "still on the phone" every `repeatEvery` minutes, naming the app. |
-| **Daily threshold** (whole phone or one app) | Checked at each wake against today's total or Apple's per-app seconds: fires within a minute of use of the limit. |
+| **Daily threshold** (whole phone or one app) | Checked at each wake against today's total (in clock minutes, as "Phone in use" counts it) or Apple's per-app seconds: fires within a minute of use of the limit. |
 | **Long session** | The current run of use (from wakes) passes N minutes → alert naming the app with the most seconds in it. |
 | **New app** | An app or website never seen on this phone before. |
 | **Staleness** | Evaluated on parents' phones (§4.7), with the rule's hours and waking hours. |

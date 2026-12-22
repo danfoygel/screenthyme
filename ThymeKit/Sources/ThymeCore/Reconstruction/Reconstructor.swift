@@ -63,6 +63,11 @@ public struct DayTimeline: Sendable {
     /// Fires dropped as impossible.
     public var suspectFires: Int
     public var lastTotalFireAt: Date?
+    /// How long the phone was in use, in clock minutes: each run of use counts its ladder minutes but never more than
+    /// the run lasted, plus the minutes before tracking. iOS's count can run faster than the clock (an app showing an
+    /// ad in a web view counts about twice), so `totalMinutes` can be far above the time that passed
+    /// (`Reconstructor.clockMinutes`).
+    public var clockMinutes: Int = 0
 
     /// Apple's total over apps and websites (websites also count toward Safari, so this can double count).
     public var appMinutes: Int {
@@ -102,6 +107,7 @@ public enum Reconstructor {
                                    preTrackingMinutes: preTracking,
                                    suspectFires: total.suspects,
                                    lastTotalFireAt: total.points.last?.at)
+        timeline.clockMinutes = clockMinutes(timeline.inUse, runs: timeline.runs, preTracking: preTracking)
         timeline.attributed = usage(BrowserSites.attributed(input.samples, websites: input.websites, browsers: input.browsers))
             .filter { $0.value.seconds >= 1 }
         return timeline
@@ -261,6 +267,23 @@ public enum Reconstructor {
             previous = point
         }
         return (minutes.sorted { $0.start < $1.start }, preTracking)
+    }
+
+    /// The in-use minutes in clock time: each run counts its minutes, capped at the run's own length, so a count
+    /// running faster than the clock can't add more time than passed. Capping by run rather than by fire lets a late
+    /// wake's minute and an early one's even out. The minutes before tracking count as they are.
+    static func clockMinutes(_ minutes: [InUseMinute], runs: [DateInterval], preTracking: Int) -> Int {
+        var seconds = 0.0
+        var index = 0
+        for run in runs {
+            var count = 0
+            while index < minutes.count, minutes[index].start <= run.end {
+                count += 1
+                index += 1
+            }
+            seconds += min(Double(count) * 60, run.duration)
+        }
+        return Int((seconds / 60).rounded()) + preTracking
     }
 
     static func mergeRuns(_ minutes: [InUseMinute], gap: TimeInterval = runGap) -> [DateInterval] {

@@ -48,7 +48,7 @@ let input = DayInput(entries: entries, samples: samples, dayStart: day.start())
 let timeline = Reconstructor.build(input)
 
 print("Day \(day): \(input.total.count) total fires, \(samples.count) samples, \(items.count) known items")
-print("Total-ladder \(timeline.totalMinutes) min (\(timeline.preTrackingMinutes) before tracking) · Apple apps \(timeline.appMinutes) min · suspect \(timeline.suspectFires)")
+print("Total-ladder \(timeline.totalMinutes) min (\(timeline.preTrackingMinutes) before tracking, \(timeline.clockMinutes) in clock time) · Apple apps \(timeline.appMinutes) min · suspect \(timeline.suspectFires)")
 print("Runs: " + timeline.runs.map { "\(clock($0.start))–\(clock($0.end))" }.joined(separator: ", "))
 print("\nApps:")
 for (id, usage) in timeline.items.sorted(by: { $0.value.seconds > $1.value.seconds }) {

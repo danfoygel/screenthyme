@@ -68,6 +68,53 @@ struct RuleEngineTests {
         #expect(alerts[1].itemID == roblox && near(alerts[1].at, at(18, 0)))
     }
 
+    @Test func phoneThresholdCountsClockTimeWhenTheLadderRunsFast() {
+        // iOS counts two minutes for each one that passes (an app with an ad's web view): a fire every 30 s from 14:00.
+        let engine = RuleEngine(kidID: kid.id, kidName: kid.displayName, items: [:], calendar: utc)
+        let rule = Rule(kidID: kid.id, condition: .dailyThreshold(itemID: nil, minutes: 60))
+        var state = MonitorDayState(day: testDay)
+        var alerts: [AlertRecord] = []
+        for minute in 1...130 {
+            let wake = WakeObservation(at: at(14, 0, Double(minute) * 30), totalMinute: minute)
+            alerts += engine.process(wake, state: &state, rules: [rule])
+        }
+        #expect(state.totalMinute == 130)
+        #expect(Int(state.inUseMinutes.rounded()) == 66)
+        // Not at minute 60 of iOS's count (14:30), but once an hour of use has passed.
+        #expect(alerts.count == 1)
+        #expect(alerts.first.map { near($0.at, at(14, 59)) } == true)
+        #expect(alerts.first?.body == "60 min on the phone today.")
+    }
+
+    @Test func phoneUseCountsEachRunAndJumpsBetweenThem() {
+        var state = MonitorDayState(day: testDay)
+        // A run of 10 minutes at normal speed, then 20 counted in 10½ min (the first fire's minute is the one before it,
+        // the other 19 take 30 s each), then a wake that jumped 5 after a pause.
+        for minute in 1...10 { state.record(WakeObservation(at: at(9, minute), totalMinute: minute), calendar: utc) }
+        for minute in 11...30 {
+            state.record(WakeObservation(at: at(12, 0, Double(minute - 11) * 30 + 30), totalMinute: minute), calendar: utc)
+        }
+        #expect(state.inUseMinutes == 20.5)
+        state.record(WakeObservation(at: at(15, 0), totalMinute: 35), calendar: utc)
+        #expect(state.inUseMinutes == 25.5)
+        #expect(state.totalMinute == 35)
+    }
+
+    @Test func phoneUseFromAnOlderBuildsStateKeepsItsTotal() throws {
+        var old = MonitorDayState(day: testDay)
+        old.totalMinute = 50
+        old.lastTotalFireAt = at(9, 0)
+        old.runStart = at(8, 30)
+        let data = try JSONEncoder().encode(old)
+        var json = try #require(try JSONSerialization.jsonObject(with: data) as? [String: Any])
+        json["runMinutes"] = nil
+        json["inUseBeforeRun"] = nil
+        var state = try JSONDecoder().decode(MonitorDayState.self, from: JSONSerialization.data(withJSONObject: json))
+        #expect(state.inUseMinutes == 50)
+        state.record(WakeObservation(at: at(13, 0), totalMinute: 51), calendar: utc)
+        #expect(state.inUseMinutes == 51)
+    }
+
     @Test func longSessionNamesDominantApp() {
         let trace = SyntheticScenario.schoolDay.trace(kid: kid, day: testDay, calendar: utc)
         let alerts = run(trace, rules: [Rule(kidID: kid.id, condition: .longSession(minutes: 45))])
