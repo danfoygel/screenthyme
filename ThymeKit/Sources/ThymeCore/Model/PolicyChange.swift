@@ -412,7 +412,8 @@ public enum PolicyEdit: Sendable, Hashable {
             override.untilText(now: override.start, calendar: calendar).capitalizedFirst
         }
         switch (from, to) {
-        case let (from?, to?) where from.policy == to.policy:
+        // The same policy again while it was still on; after it ended (it stays in the schedule), applied anew.
+        case let (from?, to?) where from.policy == to.policy && from.isInEffect(at: to.start):
             return ("Changed when \u{201C}\(name(to.policy))\u{201D} ends", ["\(until(from)) → \(to.untilText(now: to.start, calendar: calendar))"])
         case let (_, to?):
             return ("Applied \u{201C}\(name(to.policy))\u{201D} in place of the schedule",

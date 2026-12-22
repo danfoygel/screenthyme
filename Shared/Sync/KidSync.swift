@@ -63,7 +63,9 @@ enum KidSync {
             // A policy that just arrived may use a family policy this phone hasn't kept (a parent's override, a mode's
             // new policy): fetched now, so it's enforced at this wake rather than the next.
             let asked = Set(ids.map(\.recordName))
-            let missing = familyPolicyIDs().map { id(FamilyPolicy.recordType, $0) }.filter { !asked.contains($0.recordName) }
+            let kept = AppGroup.familyPolicies()
+            let missing = familyPolicyIDs().filter { kept[$0] == nil }.map { id(FamilyPolicy.recordType, $0) }
+                .filter { !asked.contains($0.recordName) }
             if !missing.isEmpty {
                 for case let (_, .success(record)) in (try? await store.database.records(for: missing)) ?? [:] {
                     if let family = FamilyPolicy.decode(record) { families.append(family) }

@@ -126,6 +126,10 @@ struct PolicyOverrideTests {
         let replaced = describe(override(at(16, 0)), override(at(18, 0), policy: school, start: at(15, 0)))
         #expect(replaced?.title == "Applied \u{201C}School\u{201D} in place of the schedule")
         #expect(replaced?.details == ["Until 18:00", "Instead of \u{201C}Homework\u{201D}"])
+        // The same policy the next day, after the first ended: applied anew, not a change of its end.
+        let again = describe(override(at(16, 0)), override(at(44, 0), start: at(38, 0)))
+        #expect(again?.title == "Applied \u{201C}Homework\u{201D} in place of the schedule")
+        #expect(again?.details == ["Until 20:00"])
         let ended = describe(override(at(16, 0)), nil)
         #expect(ended?.title == "Ended \u{201C}Homework\u{201D}")
         #expect(describe(nil, nil) == nil)
