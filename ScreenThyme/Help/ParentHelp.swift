@@ -599,7 +599,11 @@ extension ScreenHelp {
                     + "to show it again, back in Apple's category.",
                 "Hidden apps and websites are left out of every list on every phone, and their time counts nowhere: "
                     + "not in the day's total, a category's time or a limit.",
-                "Hidden can't be renamed or removed. Like any category, Downtime, limits and lists can name it."
+                "Like any move, hiding takes it out of its Apple category's Downtime, limits, Always Allowed and "
+                    + "Blocked; a whole-phone Downtime still covers it. Hidden starts out allowed in every family "
+                    + "policy.",
+                "Hidden can't be renamed or removed. Downtime, Blocked and lists can name it; a limit on it never "
+                    + "runs out, since its time counts nowhere."
             ),
             topic(
                 "Good to know",

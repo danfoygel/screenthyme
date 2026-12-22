@@ -174,7 +174,8 @@ extension ScreenHelp {
                             + "last 7 days.",
                         "**Hide from lists**, for ads, trackers and sign-in pages, moves it to the Hidden category for "
                             + "every kid: it leaves the lists of apps on every phone, and its time counts nowhere, not in "
-                            + "the day's total, a category or a limit. **Show in lists** moves it back to Apple's "
+                            + "the day's total, a category or a limit. Like any move, rules on its Apple category no "
+                            + "longer cover it. **Show in lists** moves it back to Apple's "
                             + "category, as does Settings › Categories › Hidden.",
                         "Changing its name, icon or category, and hiding it, ask for Face ID, unless it matched since you opened ScreenThyme.",
                         "**Change** and **End now**, under time you gave that's still running, make it longer or "

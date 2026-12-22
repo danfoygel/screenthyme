@@ -916,12 +916,16 @@ nor a parent's phone once the policy has arrived.
   other category can take its name. Hiding an app or website is moving it there, for every kid (its details screen's
   Hide from lists, or Hidden in a Move to menu on the Categories screen); showing it again moves it back to Apple's
   category. Like any move it asks for Face ID, is in each kid's change history (`PolicyEdit.categoryMove`), leaves
-  its Apple category's shields (`movedOut`), and rules can name Hidden like any category. Lists leave its apps and
+  its Apple category's shields (`movedOut`; a whole-phone Downtime still covers it), and rules can name Hidden like any
+  category (it starts out allowed in every family policy). A limit that names a hidden item (itself, or through
+  Hidden) gets no iOS threshold event, which would count its real use (`eventMiscounts`): our own count, which leaves
+  it out, decides, so a limit on Hidden never runs out. Lists leave its apps and
   websites out (`FamilyCategoryMoves.isHidden`): a day's apps, the kid card's top three, the Day timeline's lanes,
   Time by category, the kid's Apps, the family policy screen's examples; the Categories screen lists them apart, last,
   to show again. Their time counts nowhere: category totals (`CategoryUsage.build`), limit counts
   (`EnforcementPlanner.seconds(of:)`, `totalSeconds`, on the kid's phone too) and the day's total (`DayTotal`, and
-  the kid phone's daily-total alerts) leave the Hidden category's apps out, as Uncounted does. A hidden website isn't
+  the kid phone's daily-total alerts, which read the web mirror when anything is hidden, `Policy.hidesAnything`) leave
+  the Hidden category's apps out, as Uncounted does. A hidden website isn't
   taken off its browser's time: nearly all of an ad site's time is inside another app, which Apple counts as that
   app's (`BrowserSites.attributed` takes 99.7–100% of it off), and day totals leave websites out anyway.
   Hiding was a flag before (`AppNames.hidden`, now `legacyHidden`): a parent's phone moves those into Hidden once at

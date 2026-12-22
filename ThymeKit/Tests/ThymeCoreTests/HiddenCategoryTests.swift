@@ -74,6 +74,26 @@ struct HiddenCategoryTests {
         #expect(hiding[allApps.id] == 20)
     }
 
+    /// iOS's threshold event for a limit counts a hidden app's real use, so a limit that names one (itself or through
+    /// Hidden) gets none: an event fired at the budget doesn't end it, our own count does.
+    @Test func limitEventsDontEndLimitsOnHiddenApps() {
+        let pair = AppLimit(name: "Pair", items: [roblox.id, chess.id], minutes: 60)
+        let onHidden = AppLimit(name: "Hidden", items: [hiddenID], minutes: 60)
+        let usage: [UUID: Double] = [roblox.id: 60 * 60, chess.id: 5 * 60]
+        var state = EnforcementDayState(day: testDay)
+        state.limitFires = [pair.id: 60, onHidden.id: 60]
+        func exhausted(_ policy: Policy) -> Set<UUID> {
+            EnforcementPlanner.plan(policy: policy, items: items, usage: usage, state: state, now: at(12, 0),
+                                    calendar: utc).exhaustedLimits
+        }
+        #expect(exhausted(policy(hiding: [], limits: [pair])) == [pair.id])
+        let hiding = policy(hiding: [roblox], limits: [pair, onHidden])
+        #expect(exhausted(hiding).isEmpty)
+        let resolved = hiding.resolved(items: items)
+        #expect(resolved.limits.allSatisfy { EnforcementPlanner.eventMiscounts($0, policy: resolved, items: items) })
+        #expect(hiding.hidesAnything && !policy(hiding: []).hidesAnything)
+    }
+
     /// Hidden apps leave the day's total and the phone's in-use time, as Uncounted ones do. A hidden website isn't taken
     /// off: its time is inside other apps, and websites aren't in the total anyway.
     @Test func dayTotalLeavesHiddenAppsOut() {

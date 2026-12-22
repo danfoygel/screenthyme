@@ -160,6 +160,12 @@ extension Policy {
         return id
     }
 
+    /// Whether anything is in the Hidden category (`CustomCategories.hiddenKey`): then the day's total leaves its apps
+    /// out, which needs the web mirror (`DayTotal`, `RuleEngine`) as Uncounted does.
+    public var hidesAnything: Bool {
+        groups.contains { $0.category == CustomCategories.hiddenKey && !$0.moved.isEmpty }
+    }
+
     /// Renames the category with key `key`; an empty name, or the key itself, goes back to the key. Hidden keeps its
     /// name.
     public mutating func renameCategory(_ key: String, to name: String) {

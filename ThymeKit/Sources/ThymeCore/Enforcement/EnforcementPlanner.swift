@@ -483,14 +483,17 @@ public enum EnforcementPlanner {
     }
 
     /// Whether iOS's threshold event for `limit` would count what the limit doesn't: an Always Allowed app in one of its
-    /// categories (`eventCountsAlwaysAllowed`), one it names itself (`namesAlwaysAllowed`), or one Apple puts there that was moved to another custom category. Such a
-    /// limit gets no event, and the wakes end it from our own count. `policy` resolved; `items` as Apple has them.
+    /// categories (`eventCountsAlwaysAllowed`), one it names itself (`namesAlwaysAllowed`), one Apple puts there that was
+    /// moved to another custom category, or one in the Hidden category that it names (itself, or through Hidden), whose
+    /// time counts nowhere. Such a limit gets no event, and the wakes end it from our own count. `policy` resolved;
+    /// `items` as Apple has them.
     public static func eventMiscounts(_ limit: AppLimit, policy: Policy, items: [UUID: TrackedItem]) -> Bool {
         guard !limit.allApps else { return false }
+        let custom = CustomCategories(policy: policy, items: items)
         return namesAlwaysAllowed(limit, items: items, alwaysAllowed: policy.alwaysAllowed)
             || eventCountsAlwaysAllowed(limit, items: items, alwaysAllowed: policy.alwaysAllowed)
-            || !CustomCategories(policy: policy, items: items).movedOut(of: categoryNames(limit.items, items: items), items: items)
-                .isEmpty
+            || !custom.movedOut(of: categoryNames(limit.items, items: items), items: items).isEmpty
+            || limit.items.contains { id in items[id].map { $0.kind != .category && custom.isHidden($0) } == true }
     }
 
     /// Whether `limit` names an Always Allowed item (or its match) itself. An event registered before the item was made

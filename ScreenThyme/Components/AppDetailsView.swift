@@ -77,8 +77,8 @@ struct AppDetailsView: View {
                         Label(hidden ? "Show in lists" : "Hide from lists", systemImage: hidden ? "eye" : "eye.slash")
                     }
                 } footer: {
-                    Text(hidden ? "In the Hidden category for every kid: left out of lists on every phone, and its time counts nowhere, not in day totals, categories or limits. Shown again, it goes back to Apple's category."
-                         : "For ads, trackers and sign-in pages: hiding moves it to the Hidden category for every kid. It leaves the lists on every phone, and its time stops counting anywhere.")
+                    Text(hidden ? "In the Hidden category for every kid: left out of lists on every phone, and its time counts nowhere, not in day totals, categories or limits. Rules on its Apple category no longer cover it. Shown again, it goes back to Apple's category."
+                         : "For ads, trackers and sign-in pages: hiding moves it to the Hidden category for every kid. It leaves the lists on every phone, its time stops counting anywhere, and like any move, Downtime, limits and lists that name its Apple category no longer cover it.")
                 }
             }
             if model.isParent, let kid = model.data.kids[item.kidID] {
