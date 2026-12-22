@@ -458,6 +458,9 @@ struct AppLookSheet: View {
     let item: TrackedItem
     let items: [UUID: TrackedItem]
 
+    /// Why the fields are off while the iCloud sync runs (saving is refused then).
+    static let syncingNote = "Still syncing with iCloud. You can change the name and icon once it finishes."
+
     var body: some View {
         NavigationStack {
             Form {
@@ -488,13 +491,16 @@ private struct AppIconSection: View {
                 PhotosPicker(selection: $picked, matching: .images) {
                     Label("Choose from Photos", systemImage: "photo")
                 }
+                .disabled(model.editsBlocked)
                 if AppCatalog.shared.customIcon(for: item) != nil {
                     Button("Use Apple's icon") { Task { await model.save(iconImage: nil, for: item) } }
+                        .disabled(model.editsBlocked)
                 }
             } header: {
                 Text("Icon")
             } footer: {
-                Text(failed ? "That picture couldn't be read. Try another."
+                Text(model.editsBlocked ? AppLookSheet.syncingNote
+                     : failed ? "That picture couldn't be read. Try another."
                      : "A picture to show instead of Apple's icon, on every phone and for every kid. It's cropped to a square.")
             }
             .onChange(of: picked) { _, chosen in
@@ -551,11 +557,13 @@ private struct AppNameSection: View {
                     text = appleName
                     save()
                 }
+                .disabled(model.editsBlocked)
             }
         } header: {
             Text("Name")
         } footer: {
-            Text("A shorter name to show instead of Apple's, on every phone and for every kid.")
+            Text(model.editsBlocked ? AppLookSheet.syncingNote
+                 : "A shorter name to show instead of Apple's, on every phone and for every kid.")
         }
         .onAppear { text = AppNames.fieldText(saved: saved, apple: appleName) }
         .onChange(of: focused) { _, isFocused in if !isFocused { save() } }
