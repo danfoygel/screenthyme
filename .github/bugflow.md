@@ -68,9 +68,13 @@ phone, where a crash stops capture). A change there that only adds or adjusts he
   The one exception is pulling device data for triage, read-only, as Devices says.
 - In the "Fix ready" comment, **To try it** says which phone (kid or parent), what to do and what to see.
 - Screenshots: `Tools/ScreenMap/shot.sh "<taps>" <out.jpg> "<bugflow's simulator>" ["<launch args>"]` from the
-  worktree. For grants, categories or Change history, pass `-addTestGrants`, `-addTestCategories` or
-  `-addTestPolicyChanges` with the test kid's name ("Leo") instead of writing shot-only data. To crop or box a shot,
-  use plain `python3` with Pillow (not `python3 -I`, which can't see it) or `sips`. There's no ImageMagick.
+  worktree. The launch args add sample data the replayed day lacks, as CLAUDE.md's Commands list them:
+  `-addTestGrants`, `-addTestCategories`, `-addTestPolicyChanges`, `-addTestProhibited`, `-addTestOverride` (each with
+  the test kid's name, "Leo") and `-addTestRebuild` (no name: the Syncing notice, which also turns `editsBlocked` on).
+  If none of them reaches the state (a second test kid, a second scheduled policy, an error), write a `BUGFLOW-SHOT`
+  override on the detached HEAD, such as forcing a computed property or adding a record. That's expected, and not a
+  reason to open the PR without screenshots. Say in the issue comment which switch would have saved it. To crop or box
+  a shot, use plain `python3` with Pillow (not `python3 -I`, which can't see it) or `sips`. There's no ImageMagick.
 
 ## Devices
 
