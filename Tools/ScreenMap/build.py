@@ -330,6 +330,7 @@ p.edge("policy", "downtime", "a window, Add Downtime", kind="sheet")
 p.edge("policy", "limit", "a limit, Add limit", kind="sheet")
 p.edge("schedule", "mode", "one, Add scheduled policy", kind="sheet")
 p.edge("schedule", "save", "Save", kind="sheet")
+p.edge("schedule", "familyPolicy", "Now: its policy")
 p.edge("mode", "modeTime", "a time, Add a time")
 p.edge("rule", "what", "What")
 for src, lab in (("downtime", "Included · Some apps"), ("limit", "Included · not all apps"), ("group", "Included"),
