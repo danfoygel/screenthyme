@@ -69,7 +69,7 @@ struct AppDetailsView: View {
             alertsSection(details, data: data)
             aboutSection(details, data: data)
             if model.isParent, shown.kind != .category {
-                let hidden = model.data.appNames.isHidden(shown, in: data.items)
+                let hidden = model.data.categoryMoves.isHidden(shown, in: data.items)
                 Section {
                     Button {
                         Task { await model.setHidden(!hidden, shown) }
@@ -77,8 +77,8 @@ struct AppDetailsView: View {
                         Label(hidden ? "Show in lists" : "Hide from lists", systemImage: hidden ? "eye" : "eye.slash")
                     }
                 } footer: {
-                    Text(hidden ? "Hidden from lists on every phone. Its time still counts toward totals, categories and limits."
-                         : "For ads, trackers and sign-in pages: hidden ones leave the lists on every phone, but their time still counts.")
+                    Text(hidden ? "In the Hidden category for every kid: left out of lists on every phone, and its time counts nowhere, not in day totals, categories or limits. Rules on its Apple category no longer cover it. Shown again, it goes back to Apple's category."
+                         : "For ads, trackers and sign-in pages: hiding moves it to the Hidden category for every kid. It leaves the lists on every phone, its time stops counting anywhere, and like any move, Downtime, limits and lists that name its Apple category no longer cover it.")
                 }
             }
             if model.isParent, let kid = model.data.kids[item.kidID] {

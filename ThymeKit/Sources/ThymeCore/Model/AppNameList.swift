@@ -11,7 +11,7 @@ public enum AppNameList {
         public var appleName: String
         /// The parent's name, if one is set.
         public var name: String?
-        /// Hidden from lists (`AppNames.hidden`); still listed here, to rename.
+        /// In the Hidden category (`FamilyCategoryMoves.isHidden`); still listed here, to rename.
         public var isHidden: Bool
 
         public var id: FamilyCategoryMoves.Key { FamilyCategoryMoves.Key(item) }
@@ -28,8 +28,9 @@ public enum AppNameList {
     }
 
     /// Each kid's items (`kids`) as rows, by the name they show (then bundle ID or domain), apps and websites
-    /// together. `appleName` is the App Store's name or the item's own, without a parent's.
-    public static func build(_ kids: [[UUID: TrackedItem]], names: AppNames,
+    /// together. `appleName` is the App Store's name or the item's own, without a parent's; `moves` are the family's,
+    /// whose Hidden category marks rows hidden.
+    public static func build(_ kids: [[UUID: TrackedItem]], names: AppNames, moves: FamilyCategoryMoves = FamilyCategoryMoves(),
                              appleName: (TrackedItem) -> String) -> [Row] {
         var chosen: [FamilyCategoryMoves.Key: (item: TrackedItem, items: [UUID: TrackedItem])] = [:]
         for items in kids {
@@ -41,7 +42,7 @@ public enum AppNameList {
         }
         let rows = chosen.values.map { item, items in
             Row(item: item, appleName: appleName(item), name: names.name(for: item, in: items),
-                isHidden: names.isHidden(item, in: items))
+                isHidden: moves.isHidden(item, in: items))
         }
         return rows.sorted { a, b in
             switch a.shownName.localizedCaseInsensitiveCompare(b.shownName) {

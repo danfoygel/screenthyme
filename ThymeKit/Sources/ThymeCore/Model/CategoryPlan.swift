@@ -1,7 +1,7 @@
 import Foundation
 
 /// A whole sorting of the family's categories at once (PLAN.md §15.14), for development: names for Apple's categories,
-/// categories of the family's own, moves and hidden apps, read from a file a parent's phone is launched with
+/// categories of the family's own, moves and hidden apps (moves to Hidden), read from a file a parent's phone is launched with
 /// (`-applyCategoryPlan`). Applying it is what doing each by hand would do, for every kid.
 public struct CategoryPlan: Codable, Sendable, Hashable {
     public struct Item: Codable, Sendable, Hashable {
@@ -40,6 +40,7 @@ public struct CategoryPlan: Codable, Sendable, Hashable {
     /// Categories of the family's own, by name.
     public var custom: [String]
     public var moves: [Item]
+    /// Apps and websites to move to the Hidden category (`CustomCategories.hiddenKey`), as a move there would.
     public var hidden: [Item]
 
     public init(renamed: [String: String] = [:], custom: [String] = [], moves: [Item] = [], hidden: [Item] = []) {
@@ -66,10 +67,9 @@ public struct CategoryPlan: Codable, Sendable, Hashable {
         throw Problem.unknownCategory(name)
     }
 
-    /// The kids' policies and the family's names with the plan applied. `items` are every kid's; a move of an app no
-    /// kid has yet is kept for when one does. Applying twice changes nothing more.
-    public func applied(to policies: [Policy], items: [UUID: TrackedItem], appNames: AppNames,
-                        now: Date = Date()) throws -> (policies: [Policy], appNames: AppNames) {
+    /// The kids' policies with the plan applied. `items` are every kid's; a move of an app no kid has yet is kept for
+    /// when one does. Applying twice changes nothing more.
+    public func applied(to policies: [Policy], items: [UUID: TrackedItem]) throws -> [Policy] {
         let existing = FamilyCategories(policies: policies)
         for key in renamed.keys where !CustomCategories.appleCategories.contains(key) {
             throw Problem.notAppleCategory(key)
@@ -85,6 +85,9 @@ public struct CategoryPlan: Codable, Sendable, Hashable {
             let target = try move.to.map { try key(for: $0, existing: existing) }
             moves.move(FamilyCategoryMoves.Key(kind: move.kind, identifier: move.identifier), to: target)
         }
+        for item in hidden {
+            moves.move(FamilyCategoryMoves.Key(kind: item.kind, identifier: item.identifier), to: CustomCategories.hiddenKey)
+        }
 
         let updated = policies.map { policy in
             var policy = policy.withCustomCategories(items: items)
@@ -94,11 +97,6 @@ public struct CategoryPlan: Codable, Sendable, Hashable {
             for (key, name) in renamed { policy.renameCategory(key, to: name) }
             return policy
         }
-        var appNames = appNames
-        for item in hidden {
-            let key = AppNames.key(kind: item.kind, identifier: item.identifier)
-            if !appNames.hidden.contains(key) { appNames = appNames.hiding(true, key: key, at: now) }
-        }
-        return (updated, appNames)
+        return updated
     }
 }

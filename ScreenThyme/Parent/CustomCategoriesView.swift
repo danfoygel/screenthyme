@@ -7,8 +7,9 @@ import ThymeCore
 /// filters at the top) added up (`FamilyCategoryList`), opening to its apps and websites, most used first. The use is
 /// worked out off the main thread (`CategoryTallies`) when a filter or the data changes. Tapping one moves it to another category for every kid (`FamilyCategoryMoves`), saved at
 /// once and noted in each kid's change history; moved ones are marked. Categories can be renamed and added (the
-/// family's own, removable), and apps hidden from lists come last, to show again. An app's menu also opens its name and
-/// icon (`AppLookSheet`).
+/// family's own, removable). Hidden is listed like the rest (fixed: no rename or remove), with every app and website in
+/// it (out of lists elsewhere, their time counted nowhere); moving one out shows it again. An app's menu also opens its
+/// name and icon (`AppLookSheet`).
 struct CustomCategoriesView: View {
     @Environment(AppModel.self) private var model
     @State private var expanded: Set<String> = []
@@ -47,7 +48,7 @@ struct CustomCategoriesView: View {
         // sync's are worked out while the last ones stay.
         let current = loaded.flatMap { $0.key.range == key.range && $0.key.kid == key.kid ? $0 : nil }
         let uses = model.data.categoryUses(kid: kid?.id, tallies: current?.tallies ?? [:])
-        let rows = FamilyCategoryList.build(uses, family: model.data.categoryFamily, hidden: model.data.appNames)
+        let rows = FamilyCategoryList.build(uses, family: model.data.categoryFamily)
         let targets = rows.filter(\.isSetUp).sorted {
             ($0.name ?? "").localizedCaseInsensitiveCompare($1.name ?? "") == .orderedAscending
         }
@@ -67,17 +68,18 @@ struct CustomCategoriesView: View {
                     Section {
                         ForEach(rows) { row in
                             DisclosureGroup(isExpanded: isExpanded(row.id)) {
-                                if row.members.isEmpty {
+                                if row.isHidden {
+                                    Text("For ads, trackers and sign-in pages: left out of lists on every phone, and their time counts nowhere, not in day totals, categories or limits. Move one here, or hide it from its details screen; tap one and choose Show in lists to put it back in Apple's category.")
+                                        .font(.footnote).foregroundStyle(.secondary)
+                                } else if row.members.isEmpty {
                                     let span = current?.keptSince.map { "since \(Self.date($0))" }
                                         ?? "in the last \(range.dayCount) days"
-                                    Text(row.seconds > 0
-                                         ? "Its use \(span) was in apps hidden from lists."
-                                         : "Nothing used \(span).").foregroundStyle(.secondary)
+                                    Text("Nothing used \(span).").foregroundStyle(.secondary)
                                 }
                                 ForEach(row.members) { member in
                                     memberRow(member, in: row, targets: targets)
                                 }
-                                if row.isSetUp, let key = row.key {
+                                if row.isSetUp, !row.isHidden, let key = row.key {
                                     Button("Rename\u{2026}", systemImage: "pencil") {
                                         nameText = row.name ?? key
                                         naming = key
@@ -91,11 +93,17 @@ struct CustomCategoriesView: View {
                             } label: {
                                 VStack(spacing: 6) {
                                     LabeledContent {
-                                        Text(Format.minutes(Int((row.seconds / 60).rounded()))).monospacedDigit()
+                                        if row.isHidden {
+                                            Text("Not counted").foregroundStyle(.secondary)
+                                        } else {
+                                            Text(Format.minutes(Int((row.seconds / 60).rounded()))).monospacedDigit()
+                                        }
                                     } label: {
                                         if row.isSetUp, let key = row.key {
-                                            Label(row.name ?? key, systemImage: "square.grid.2x2.fill")
-                                            if row.isOwn {
+                                            Label(row.name ?? key, systemImage: row.isHidden ? "eye.slash" : "square.grid.2x2.fill")
+                                            if row.isHidden {
+                                                Text("Can't be renamed or removed").font(.caption)
+                                            } else if row.isOwn {
                                                 Text("Your category").font(.caption)
                                             } else if key != row.name {
                                                 Text("Apple's \(key)").font(.caption)
@@ -104,7 +112,9 @@ struct CustomCategoriesView: View {
                                             Text(row.name ?? "No category").foregroundStyle(.secondary)
                                         }
                                     }
-                                    ProgressView(value: min(row.seconds / max(most, 1), 1))
+                                    if !row.isHidden {
+                                        ProgressView(value: min(row.seconds / max(most, 1), 1))
+                                    }
                                 }
                             }
                         }
@@ -114,7 +124,6 @@ struct CustomCategoriesView: View {
                         Text("For the whole family: each kid's phone sorts apps and websites the same way. Tap one to move it to another category, for every kid; Downtime, limits, Always Allowed and Blocked then treat it as that category's, and the move is in each kid's change history. \(Image(systemName: "arrow.uturn.right")) marks one moved. A browser's time on a website is the website's.")
                     }
                 }
-                hiddenSection(uses: model.data.categoryUses())
             }
         }
         .disabled(model.editsBlocked)
@@ -198,6 +207,10 @@ struct CustomCategoriesView: View {
                            targets: [FamilyCategoryList.Row]) -> some View {
         let apple = member.appleCategory
         return Menu {
+            if row.isHidden {
+                // Back to Apple's category, even for one Apple named none (no "(Apple's)" choice below).
+                Button("Show in lists", systemImage: "eye") { Task { await model.setHidden(false, member.item) } }
+            }
             Section("Move to") {
                 ForEach(targets.filter { $0.key != row.key }) { target in
                     if let key = target.key {
@@ -222,28 +235,6 @@ struct CustomCategoriesView: View {
             }
         }
         .tint(.primary)
-    }
-
-    /// Every kid's apps and websites hidden from lists (`AppNames.hidden`), to show again.
-    @ViewBuilder
-    private func hiddenSection(uses: [FamilyCategoryList.KidUse]) -> some View {
-        let hidden = FamilyCategoryList.hidden(uses, names: model.data.appNames)
-        if !hidden.isEmpty {
-            Section {
-                ForEach(hidden) { item in
-                    Menu {
-                        Button("Show in lists", systemImage: "eye") { Task { await model.setHidden(false, item) } }
-                    } label: {
-                        ItemName(item: item)
-                    }
-                    .tint(.primary)
-                }
-            } header: {
-                Text("Hidden")
-            } footer: {
-                Text("Left out of lists on every phone; their time still counts toward totals, categories and limits. Hide one from its details screen.")
-            }
-        }
     }
 
     private var isNaming: Binding<Bool> {

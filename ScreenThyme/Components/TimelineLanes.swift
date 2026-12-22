@@ -186,10 +186,9 @@ struct TimelineLanes: View {
     }
 
     /// Items with blocks drawn, most used first (a website seen only inside an app has none).
-    /// The apps with blocks, most used first, without those parents hid from lists (`AppNames.hidden`): their time
-    /// stays in the in-use lane.
+    /// The apps with blocks, most used first, without those in the Hidden category (`FamilyCategoryMoves.isHidden`).
     private func lanes(_ blocks: [UUID: [UsageBlock]]) -> [UUID] {
-        let hidden = model.isParent ? model.data.appNames : AppGroup.appNames() ?? AppNames()
+        let hidden = model.isParent ? model.data.categoryMoves : AppGroup.categoryMoves(items: items)
         return timeline.items.filter { blocks[$0.key] != nil && items[$0.key].map { !hidden.isHidden($0, in: items) } ?? true }
             .sorted { $0.value.seconds > $1.value.seconds }.map(\.key)
     }

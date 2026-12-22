@@ -161,6 +161,13 @@ enum AppGroup {
     static func loadPolicy(now: Date = Date()) -> Policy? { load(Policy.self, from: policyURL)?.current(at: now) }
     static func savePolicy(_ policy: Policy) { save(policy, to: policyURL) }
 
+    /// The family's moves as this kid's policy holds them, for lists on the kid's phone: its Hidden category's apps
+    /// and websites aren't listed (`FamilyCategoryMoves.isHidden`). `items` are the phone's.
+    static func categoryMoves(items: [UUID: TrackedItem]) -> FamilyCategoryMoves {
+        guard let policy = loadPolicy() else { return FamilyCategoryMoves() }
+        return FamilyCategoryMoves(policies: [policy], items: items)
+    }
+
     static func load<T: Decodable>(_ type: T.Type, from url: URL) -> T? {
         guard let data = try? Data(contentsOf: url) else { return nil }
         return try? JSONDecoder.thyme.decode(T.self, from: data)

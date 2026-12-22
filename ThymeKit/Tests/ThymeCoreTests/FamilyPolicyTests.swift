@@ -84,7 +84,8 @@ struct FamilyPolicyTests {
             ItemGroup(name: "Apps for school", category: "Education"),
         ])])
         let categories = FamilyPolicies.categories(family: family)
-        #expect(Set(categories) == CustomCategories.appleCategories.union(["Music"]))
+        // Hidden is every family's own.
+        #expect(Set(categories) == CustomCategories.appleCategories.union(["Music", CustomCategories.hiddenKey]))
         // Sorted by the name each shows with: Education shows as "Apps for school".
         #expect(categories.first == "Education")
         #expect(categories.firstIndex(of: "Music")! < categories.firstIndex(of: "Other")!)

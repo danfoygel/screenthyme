@@ -3,7 +3,8 @@ import Foundation
 /// Use of one category ("Games"): its apps' and websites' totals, under the category Apple's data gives each, or the
 /// custom category it was moved to (pass items through `CustomCategories.categorizing`). Use should give a browser's
 /// time on websites to the sites, and leave out a website's time inside other apps (`DayTimeline.attributed`,
-/// `BrowserSites`), so nothing counts twice. Apps whose use was Safari's on their website (`WebMirror`) are left out.
+/// `BrowserSites`), so nothing counts twice. Apps whose use was Safari's on their website (`WebMirror`) are left out, and
+/// so is the Hidden category (`CustomCategories.hiddenKey`), whose time counts nowhere.
 public struct CategoryUsage: Sendable, Hashable, Identifiable {
     /// An app's or website's seconds in the category.
     public struct App: Sendable, Hashable {
@@ -33,7 +34,7 @@ public struct CategoryUsage: Sendable, Hashable, Identifiable {
         var byName: [String?: [App]] = [:]
         for (id, seconds) in usage where seconds > 0 && !mirrored.contains(id) {
             let item = items[id]
-            guard item?.kind != .category, item?.isScanned != true else { continue }
+            guard item?.kind != .category, item?.isScanned != true, !CustomCategories.isHidden(item) else { continue }
             byName[item?.category, default: []].append(App(id: id, seconds: seconds))
         }
         return byName.map { name, apps in

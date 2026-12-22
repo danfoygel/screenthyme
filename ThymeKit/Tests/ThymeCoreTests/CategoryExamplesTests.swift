@@ -56,18 +56,17 @@ struct CategoryExamplesTests {
     /// Hidden apps, iOS's sheets over apps, apps that were Safari's on their website, scanned items and apps with no
     /// category aren't examples.
     @Test func leavesOutWhatListsLeaveOut() {
-        let hiddenApp = item(first, .app, "com.example.hidden", category: "Games")
+        // Moved to Hidden: `KidUse.items` are categorized.
+        let hiddenApp = item(first, .app, "com.example.hidden", category: CustomCategories.hiddenKey)
         let overlay = item(first, .app, "com.apple.ScreenshotServicesService",
                            category: "Utilities")
         let mirroredApp = item(first, .app, "com.example.mirrored", category: "Entertainment")
         let scanned = item(first, .app, TrackedItem.scannedPrefix + "abc", category: "Games")
         let uncategorized = item(first, .app, "com.example.new", category: nil)
         let kept = item(first, .app, "com.example.kept", category: "Games")
-        let hidden = AppNames(hidden: [AppNames.key(kind: .app, identifier: "com.example.hidden")])
-
         let examples = CategoryExamples.build([use([(hiddenApp, 3600), (overlay, 3600), (mirroredApp, 3600),
                                                     (scanned, 3600), (uncategorized, 3600), (kept, 600)],
-                                                   mirrored: [mirroredApp.id])], hidden: hidden)
+                                                   mirrored: [mirroredApp.id])])
 
         #expect(examples == ["Games": [CategoryExamples.Example(item: kept, seconds: 600)]])
     }

@@ -211,7 +211,7 @@ struct KidCard: View {
         let items = model.data.items(for: kid.id)
         let live = LiveStatus.compute(timeline, input: input, now: Date())
         let issues = model.healthIssues(for: kid)
-        let hidden = model.data.appNames
+        let hidden = model.data.categoryMoves
         let top = timeline.attributed.filter { items[$0.key].map { !hidden.isHidden($0, in: items) } ?? true }
             .sorted { $0.value.seconds > $1.value.seconds }.prefix(3)
         VStack(alignment: .leading, spacing: 6) {
@@ -303,10 +303,13 @@ struct KidDayView: View {
     var body: some View {
         let (_, timeline) = model.timeline(kid: kid.id, day: day)
         let items = model.data.items(for: kid.id)
-        // A browser's time on a website is the site's. Apps parents hid aren't listed; their time still counts.
-        let hidden = model.data.appNames
+        // A browser's time on a website is the site's. Apps in the Hidden category aren't listed, and their time
+        // counts nowhere (`DayTotal`).
+        let hidden = model.data.categoryMoves
         let used = timeline.attributed.filter { items[$0.key].map { !hidden.isHidden($0, in: items) } ?? true }
             .sorted { $0.value.seconds > $1.value.seconds }
+        let mirrored = model.data.webMirrored(kid: kid.id, items: items, today: day)
+        let total = DayTotal(timeline, items: items, policy: model.data.policy(on: day, kid: kid.id), mirrored: mirrored)
         List {
             Section {
                 HStack {
@@ -318,16 +321,19 @@ struct KidDayView: View {
                         .disabled(day >= DayKey(Date()))
                 }
                 .buttonStyle(.borderless)
-                let mirrored = model.data.webMirrored(kid: kid.id, items: items, today: day)
-                let total = DayTotal(timeline, items: items, policy: model.data.policy(on: day, kid: kid.id), mirrored: mirrored)
                 LabeledContent("Apps (Apple's count)", value: Format.minutes(total.appMinutes))
                 LabeledContent("Phone in use", value: Format.minutes(total.inUseMinutes))
                 if total.uncountedMinutes > 0 {
                     LabeledContent("Uncounted", value: Format.minutes(total.uncountedMinutes))
                 }
+                if total.hiddenMinutes > 0 {
+                    LabeledContent("Hidden", value: Format.minutes(total.hiddenMinutes))
+                }
             } footer: {
                 if model.data.policy(on: day, kid: kid.id).uncounted.isEmpty == false {
                     Text("Uncounted apps are left out of the day's total. Their time still shows under each one.")
+                } else if total.hiddenMinutes > 0 {
+                    Text("Apps in Settings › Categories › Hidden are left out of the day's total and every list.")
                 }
             }
             if day == DayKey(Date()) { FavoritePoliciesSection(kid: kid) }

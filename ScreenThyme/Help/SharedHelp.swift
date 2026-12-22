@@ -172,9 +172,11 @@ extension ScreenHelp {
                             + "each kid's change history. \"(Apple's)\" moves it back to Apple's category.",
                         "**Where**, when the kid's location is shared, shows where it was used, today or over the "
                             + "last 7 days.",
-                        "**Hide from lists**, for ads, trackers and sign-in pages, leaves it out of the lists of apps on "
-                            + "every phone. Its time still counts. **Show in lists** brings it back, as does Screen Time › "
-                            + "Categories › Hidden.",
+                        "**Hide from lists**, for ads, trackers and sign-in pages, moves it to the Hidden category for "
+                            + "every kid: it leaves the lists of apps on every phone, and its time counts nowhere, not in "
+                            + "the day's total, a category or a limit. Like any move, rules on its Apple category no "
+                            + "longer cover it. **Show in lists** moves it back to Apple's "
+                            + "category, as does moving it out of Hidden in Settings › Categories.",
                         "Changing its name, icon or category, and hiding it, ask for Face ID, unless it matched since you opened ScreenThyme.",
                         "**Change** and **End now**, under time you gave that's still running, make it longer or "
                             + "shorter, or end it early: what it let through is blocked again once its time is up.",
