@@ -418,7 +418,8 @@ struct RunningGrantRow: View {
     var body: some View {
         let kid = model.data.kids[grant.kidID]?.displayName ?? "Your kid"
         let item = grant.itemID.flatMap { model.data.items[$0] }
-        let reason = RequestRow.describe(grant.reason, itemID: grant.itemID, policy: model.data.policy(for: grant.kidID))
+        let reason = RequestRow.describe(grant.reason, itemID: grant.itemID, policy: model.data.policy(for: grant.kidID),
+                                        familyPolicies: model.data.familyPolicies.all)
         let amount = ShieldContext.describe(minutes: grant.givenMinutes)
         VStack(alignment: .leading, spacing: 8) {
             HStack {
@@ -581,7 +582,8 @@ struct RequestRow: View {
     }
 
     private var reason: String {
-        Self.describe(request.reason, itemID: request.itemID, policy: model.data.policy(for: request.kidID))
+        Self.describe(request.reason, itemID: request.itemID, policy: model.data.policy(for: request.kidID),
+                      familyPolicies: model.data.familyPolicies.all)
     }
 
     /// A limit's time asked from an app (or a category's shield) lets only that through.
@@ -590,14 +592,18 @@ struct RequestRow: View {
         return item.kind == .category ? ", for this category only" : ", for this app only"
     }
 
-    /// "during Bedtime", "over the Games limit".
-    static func describe(_ reason: BlockReason, itemID: UUID?, policy: Policy) -> String {
+    /// "during Bedtime", "over the Games limit". `familyPolicies` name the policy that prohibited an app.
+    static func describe(_ reason: BlockReason, itemID: UUID?, policy: Policy,
+                         familyPolicies: [UUID: FamilyPolicy] = [:]) -> String {
         switch reason {
         case let .downtime(id):
             let name = policy.downtime.first { $0.id == id }?.name ?? "Downtime"
             return itemID == nil ? "during \(name), for the whole phone" : "during \(name)"
         case let .limit(id): return policy.limits.first(where: { $0.id == id }).map { "over the \($0.name) limit" } ?? "over a deleted limit"
         case .blocked: return "for a blocked app"
+        case let .prohibited(id):
+            let name = familyPolicies[id]?.name
+            return name.map { "for an app \($0) doesn't allow" } ?? "for an app its policy doesn't allow"
         case .breakTime: return itemID == nil ? "during a break, for the whole phone" : "during a break"
         case .alwaysAllow: return "to always allow it"
         }

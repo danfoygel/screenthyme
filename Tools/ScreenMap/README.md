@@ -32,7 +32,8 @@ Tools/ScreenMap/publish.sh /tmp/screen-map                 # push to gh-pages
   runtime's device: "iPhone 18 Pro" is the default; "iPhone Air" exists on iOS 26.3 too. Its 4th argument adds words
   to the app's launch arguments (`SCREEN_TOUR_ARGS`), for sample data the replayed day lacks, for the test kid:
   `-addTestGrants Leo` (requests for more time and every kind of answer), `-addTestCategories Leo` (Apple's category
-  items), `-addTestPolicyChanges Leo` (Change history), alone or together (`SampleData`, ThymeKit).
+  items), `-addTestPolicyChanges Leo` (Change history), `-addTestProhibited Leo` (a Default policy prohibiting Games,
+  with `-addTestCategories Leo`), alone or together (`SampleData`, ThymeKit).
 - It prints `TOUR saved <name>` for each screenshot, each test's time, and `TOUR missing <label>` for a button it
   couldn't find, which costs a scroll to the list's end and back. The helpers wait for what they need, never a fixed
   time, except a short settle before each screenshot: keep it that way when adding screens. The app runs with

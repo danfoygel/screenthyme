@@ -317,8 +317,9 @@ extension ScreenHelp {
     static let schedule = ScreenHelp(
         "Schedule",
         summary: "Your kid's scheduled policies, like Swimming or Skiing: when each is scheduled, where it applies and "
-            + "which of the family's policies it uses, and the policy for the rest of the time (**Default**). Policies "
-            + "aren't enforced yet: the schedule shows which one your kid is in.",
+            + "which of the family's policies it uses, and the policy for the rest of the time (**Default**). Your kid's "
+            + "phone enforces the policy of the one in effect: its utilization, with breaks, and its prohibited "
+            + "categories.",
         [
             topic(
                 "What you see",

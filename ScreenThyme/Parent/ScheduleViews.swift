@@ -41,7 +41,7 @@ struct ScheduleView: View {
                 Text(Schedule.defaultModeName)
             } footer: {
                 Text(model.data.familyPolicies.listed.isEmpty ? "Add the family's policies in Settings › Policies first."
-                     : "The policy \(kid.displayName) follows outside every scheduled policy, from the family's policies in Settings › Policies. Not enforced yet.")
+                     : "The policy \(kid.displayName) follows outside every scheduled policy, from the family's policies in Settings › Policies. \(kid.displayName)'s phone enforces it whenever no scheduled policy is in effect.")
             }
             Section {
                 ForEach(modes) { mode in
@@ -57,7 +57,7 @@ struct ScheduleView: View {
             } header: {
                 Text("Scheduled policies")
             } footer: {
-                Text("A scheduled policy is in effect at its times, and only at its place if it has one. Where times overlap, the higher one wins. Outside them all, \(kid.displayName) is in \(Schedule.defaultModeName), with its policy above. The family policy each one uses isn't enforced yet.")
+                Text("A scheduled policy is in effect at its times, and only at its place if it has one. Where times overlap, the higher one wins. Outside them all, \(kid.displayName) is in \(Schedule.defaultModeName), with its policy above. \(kid.displayName)'s phone enforces the policy of the one in effect: its utilization, and its prohibited categories, which only Always Allowed apps get past.")
             }
             Section {
                 NavigationLink { PolicyHistoryView(kid: kid) } label: {
@@ -217,7 +217,7 @@ struct ModeEditor: View {
                     Text("Policy")
                 } footer: {
                     Text(policies.isEmpty ? "Add the family's policies in Settings › Policies first."
-                         : "Which categories are allowed while this scheduled policy is in effect, from the family's policies in Settings › Policies. Not enforced yet.")
+                         : "Which categories are allowed, and how much of the time the phone can be used, while this scheduled policy is in effect, from the family's policies in Settings › Policies.")
                 }
             }
             .navigationTitle(isNew ? "New scheduled policy" : mode.name)

@@ -119,7 +119,7 @@ extension ScreenHelp {
             [
                 topic(
                     "At the top",
-                    "Whether it's **Open now**, in Downtime, over a limit, **Blocked** or on a break, and until when.",
+                    "Whether it's **Open now**, in Downtime, over a limit, **Blocked**, not allowed by the scheduled policy in effect or on a break, and until when.",
                     "A note under it says when it isn't matched yet: its use or its blocking may not be known."
                 ),
                 topic(

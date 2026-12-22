@@ -11,10 +11,12 @@ public enum EnforcementActivity {
     public static let extraMinute = "om.end"
     /// Re-applies the plan when a mandatory break ends (PLAN.md §15.13).
     public static let breakEnd = "brk.end"
+    /// Re-applies the plan when the schedule changes the family policy in effect (PLAN.md "Family policies").
+    public static let modeChange = "mode.next"
 
     public static func owns(_ activity: String) -> Bool {
         activity.hasPrefix(downtimePrefix) || activity.hasPrefix(limitPrefix) || activity == extraMinute
-            || activity == breakEnd
+            || activity == breakEnd || activity == modeChange
     }
 }
 

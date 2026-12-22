@@ -9,12 +9,17 @@ public struct AppliedGrant: Codable, Sendable, Hashable {
     public var baselineSeconds: Double
     /// For Downtime grants: the start of the window occurrence the grant belongs to.
     public var windowStart: Date?
+    /// For grants on a prohibited category: when the schedule next changed the policy in effect, as of the grant's
+    /// arrival. The grant ends then, with the mode it was given in, even when a later stretch has the same policy.
+    public var modeUntil: Date?
 
-    public init(grant: TimeGrant, appliedAt: Date, baselineSeconds: Double = 0, windowStart: Date? = nil) {
+    public init(grant: TimeGrant, appliedAt: Date, baselineSeconds: Double = 0, windowStart: Date? = nil,
+                modeUntil: Date? = nil) {
         self.grant = grant
         self.appliedAt = appliedAt
         self.baselineSeconds = baselineSeconds
         self.windowStart = windowStart
+        self.modeUntil = modeUntil
     }
 
     /// What a newer copy of the grant changed on the kid's phone.
@@ -103,6 +108,8 @@ public struct EnforcementDayState: Codable, Sendable, Hashable {
     ///   the morning end of the night before doesn't, so each occurrence gives exactly one.
     public func canTakeExtraMinute(itemID: UUID?, reason: BlockReason, windowStart: Date? = nil,
                                    calendar: Calendar = .current) -> Bool {
+        // Never for Blocked apps, nor for a category the policy in effect prohibits: those ask.
+        if case .prohibited = reason { return false }
         guard reason != .blocked else { return false }
         let dayStart = day.start(in: calendar)
         let since = reason == .breakTime ? breaks.breakStart ?? .distantPast : .distantPast
@@ -186,6 +193,32 @@ public struct EnforcementPlan: Codable, Sendable, Hashable {
     /// Items usable during the break: Always Allowed plus break grants and one more minute.
     public var breakExceptions: Set<UUID> = []
 
+    /// The categories the family policy in effect prohibits (PLAN.md "Family policies"), while it's in effect.
+    public struct Prohibited: Codable, Sendable, Hashable {
+        /// The family policy's id.
+        public var policyID: UUID
+        /// The mode it's in effect for (`ModeNow.name`): "Swimming", or "Default".
+        public var mode: String
+        /// When the schedule may next change the policy in effect (`Schedule.nextChange`); nil for never.
+        public var until: Date?
+        /// Shielded: the categories' items (custom categories', with their moved-in apps), minus Always Allowed and
+        /// what grants let through (categories stay categories).
+        public var items: Set<UUID>
+        /// Let through the categories: Always Allowed plus grants.
+        public var exceptions: Set<UUID>
+
+        public init(policyID: UUID, mode: String, until: Date?, items: Set<UUID>, exceptions: Set<UUID>) {
+            self.policyID = policyID
+            self.mode = mode
+            self.until = until
+            self.items = items
+            self.exceptions = exceptions
+        }
+    }
+
+    /// What the family policy in effect prohibits, unless empty or a grant naming nothing lifts it all.
+    public var prohibited: Prohibited?
+
     public init() {}
 
     /// Plans saved before a field existed still load.
@@ -206,6 +239,7 @@ public struct EnforcementPlan: Codable, Sendable, Hashable {
         extraMinuteEnds = try container.decodeIfPresent(Date.self, forKey: .extraMinuteEnds)
         breakTime = try container.decodeIfPresent(DateInterval.self, forKey: .breakTime)
         breakExceptions = try container.decodeIfPresent(Set<UUID>.self, forKey: .breakExceptions) ?? []
+        prohibited = try container.decodeIfPresent(Prohibited.self, forKey: .prohibited)
     }
 
     /// The name and occurrence of Downtime window `id`, if it's on.
@@ -218,17 +252,35 @@ public struct EnforcementPlan: Codable, Sendable, Hashable {
     public var hasDowntime: Bool { downtime != nil || !scopedDowntime.isEmpty }
 }
 
+/// The family policy that applies now by the kid's schedule (PLAN.md "Schedule and modes"), for the planner.
+public struct PolicyInEffect: Sendable, Hashable {
+    public var policy: FamilyPolicy
+    /// The mode it's in effect for (`ModeNow.name`).
+    public var mode: String
+    /// When the schedule may next change the policy in effect (`Schedule.nextChange`); nil for never.
+    public var until: Date?
+
+    public init(policy: FamilyPolicy, mode: String, until: Date?) {
+        self.policy = policy
+        self.mode = mode
+        self.until = until
+    }
+}
+
 public enum EnforcementPlanner {
     /// - Parameters:
     ///   - usage: seconds used today per app or website item (Apple's data).
     ///   - endingWindows: Downtime windows whose final interval just ended (DeviceActivity can call a moment early).
     ///   - exempt: apps whose use all-apps limits don't count: those never blocked (ScreenThyme itself, Phone), and
     ///     those whose use is Safari's on their website (`WebMirror`).
+    ///   - inEffect: the family policy that applies now by the kid's schedule (`ModeNow.familyPolicy`), the mode's
+    ///     name and when the schedule may next change it; its prohibited categories are shielded.
     public static func plan(policy: Policy, items: [UUID: TrackedItem], usage: [UUID: Double], state: EnforcementDayState,
                             now: Date, endingWindows: Set<UUID> = [], exempt: Set<UUID> = [],
-                            calendar: Calendar = .current) -> EnforcementPlan {
+                            inEffect: PolicyInEffect? = nil, calendar: Calendar = .current) -> EnforcementPlan {
         var plan = EnforcementPlan()
         guard policy.enabled else { return plan }
+        let prohibitedItems = inEffect.map { policy.prohibitedItems($0.policy.prohibited, items: items) } ?? []
         let policy = policy.resolved(items: items)
         // Apps moved to another custom category count with that one (PLAN.md §15.14).
         let apple = items
@@ -350,6 +402,27 @@ public enum EnforcementPlanner {
             }
         }
 
+        // The categories the family policy in effect prohibits. Only asking gets past them (no one more minute): a grant
+        // that names an app or a category lets that through; one that names nothing lifts them all. A grant ends with the
+        // mode it was given in.
+        if let inEffect, !prohibitedItems.isEmpty {
+            var prohibited = EnforcementPlan.Prohibited(policyID: inEffect.policy.id, mode: inEffect.mode,
+                                                        until: inEffect.until,
+                                                        items: prohibitedItems.subtracting(policy.alwaysAllowed),
+                                                        exceptions: policy.alwaysAllowed)
+            let passes = grants.filter { applied in
+                applied.grant.reason == .prohibited(inEffect.policy.id) && applied.modeUntil.map { now < $0 } != false
+                    && isLeft(applied, usage: usage, now: now)
+            }.map(\.grant.itemID)
+            if !passes.contains(nil) {
+                for case let item? in passes {
+                    prohibited.items.remove(item)
+                    prohibited.exceptions.insert(item)
+                }
+                if !prohibited.items.isEmpty { plan.prohibited = prohibited }
+            }
+        }
+
         // Blocked items.
         plan.blockedItems = policy.blocked
         for applied in grants {
@@ -363,6 +436,12 @@ public enum EnforcementPlanner {
         func sites(_ ids: Set<UUID>) -> Set<UUID> { InAppSites.sites(for: ids, entries: policy.inAppSites, items: items) }
         plan.downtimeExceptions.formUnion(sites(plan.downtimeExceptions))
         plan.breakExceptions.formUnion(sites(plan.breakExceptions))
+        if let prohibited = plan.prohibited {
+            let named = prohibited.items
+            plan.prohibited?.exceptions.formUnion(sites(prohibited.exceptions).filter { site in
+                !named.contains(site) && items[site]?.match.map(named.contains) != true
+            })
+        }
         // The Enforcer lets Always Allowed through every limit itself; its apps' sites go with the grants' here.
         plan.limitExceptions.formUnion(sites(plan.limitExceptions.union(plan.alwaysAllowed)))
         // Not the sites a window names itself (Apple's item or a scanned one): it shields them, and the block page and

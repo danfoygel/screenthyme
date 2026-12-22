@@ -14,6 +14,8 @@ enum Enforcer {
     static let extraMinuteActivity = EnforcementActivity.extraMinute
     /// Re-applies the plan when a mandatory break ends (PLAN.md §15.13): with no use there are no wakes to lift it.
     static let breakEndActivity = EnforcementActivity.breakEnd
+    /// Re-applies the plan when the schedule changes the family policy in effect: a mode starting or ending.
+    static let modeChangeActivity = EnforcementActivity.modeChange
     /// iOS allows 20 activities per app; the wake alarm needs one, and the retired token matcher (`tm`) one until launch
     /// stops it.
     static let maxActivities = 18
@@ -43,16 +45,18 @@ enum Enforcer {
             let policy = (AppGroup.loadPolicy(now: now) ?? Policy(kidID: kid.id, enabled: false)).resolved(items: items)
             let usage = UsageSnapshot.todayUsage(kid: kid, now: now)
             let exempt = exemptItems(items).union(webMirrored(items, now: now))
-            let inEffect = utilizationNow(policy: policy, now: now)
-            if EnforcementPlanner.trackBreaks(policy: policy, utilization: inEffect?.rule, ruleEnds: inEffect?.until,
+            let mode = modeNow(policy: policy, now: now)
+            let inEffect = mode?.inEffect
+            let rule = inEffect?.policy.utilization.isLimited == true ? inEffect?.policy.utilization : nil
+            if EnforcementPlanner.trackBreaks(policy: policy, utilization: rule, ruleEnds: mode?.until,
                                               items: items, usage: usage, state: &state, now: now, exempt: exempt),
-               let until = state.breaks.breakUntil, let utilization = inEffect?.rule {
+               let until = state.breaks.breakUntil, let utilization = rule {
                 let used = Int(state.breaks.used(at: now, windowMinutes: utilization.windowMinutes) / 60)
                 try? AppGroup.journal.append(.note("break until \(until.formatted(date: .omitted, time: .shortened)): \(used) min used of \(utilization.percent)% of \(utilization.windowMinutes) min"))
             }
             clearRetiredStores(now: now)
             let plan = EnforcementPlanner.plan(policy: policy, items: items, usage: usage, state: state, now: now,
-                                               endingWindows: endingWindows, exempt: exempt)
+                                               endingWindows: endingWindows, exempt: exempt, inEffect: inEffect)
             let warnings = LimitWarning.due(in: plan, limits: policy.limits, percents: policy.limitWarningPercents,
                                              sent: &state.limitWarnings)
             AppGroup.save(state, to: AppGroup.enforcementStateURL)
@@ -72,7 +76,7 @@ enum Enforcer {
             if !reached.isEmpty { try? AppGroup.limitsReached.append(contentsOf: reached) }
             AppGroup.save(AppliedPlan(plan: plan, at: now, limitNames: limitNames, unshielded: unshielded),
                           to: AppGroup.enforcementURL)
-            registerActivities(policy: policy, plan: plan, items: items, now: now)
+            registerActivities(policy: policy, plan: plan, items: items, modeChange: mode?.until, now: now)
             return plan
         }
     }
@@ -87,16 +91,18 @@ enum Enforcer {
         UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: id, content: content, trigger: nil))
     }
 
-    /// The utilization in effect (PLAN.md "Utilization"): the one of the family policy that applies now by the kid's
-    /// schedule, where the phone is, as this phone knows them, and until when at most (the schedule's next change). Nil
-    /// when none limits use, or the policy is off.
-    static func utilizationNow(policy: Policy, now: Date = Date()) -> (rule: Utilization, until: Date?)? {
+    /// The family policy that applies now by the kid's schedule, where the phone is, as this phone knows them
+    /// (PLAN.md "Schedule and modes"): its utilization gives breaks, its prohibited categories shields. `inEffect` is
+    /// nil for a mode (or Default) without one; `until` is when the schedule may next change it. Nil when no policy the
+    /// schedule uses enforces anything, or the kid's policy is off.
+    static func modeNow(policy: Policy, now: Date = Date()) -> (mode: ModeNow, inEffect: PolicyInEffect?, until: Date?)? {
         guard policy.enabled else { return nil }
         let schedule = policy.schedule
         let policies = AppGroup.familyPolicies()
-        let used = Set(schedule.modes.compactMap(\.policy) + [schedule.defaultPolicy].compactMap { $0 })
-        // Most wakes: no policy the schedule uses limits use, so where the phone is doesn't matter.
-        guard used.contains(where: { policies[$0]?.utilization.isLimited == true }) else { return nil }
+        // Most wakes: no policy the schedule uses enforces anything, so where the phone is doesn't matter.
+        guard schedule.familyPolicyIDs.contains(where: { id in
+            policies[id].map { !$0.isDeleted && $0.enforcesAnything } == true
+        }) else { return nil }
         let places = AppGroup.familyPlaces()?.places ?? []
         var location: KnownLocation?
         if schedule.modes.contains(where: { $0.geofence != nil }) {
@@ -106,8 +112,9 @@ enum Enforcer {
             location = KnownLocation.latest(events: events, places: places, now: now)
         }
         let mode = schedule.now(at: now, location: location, places: places)
-        guard let rule = mode.utilization(policies: policies) else { return nil }
-        return (rule, schedule.nextChange(after: now, now: mode))
+        let until = schedule.nextChange(after: now, now: mode)
+        let inEffect = mode.familyPolicy(policies: policies).map { PolicyInEffect(policy: $0, mode: mode.name, until: until) }
+        return (mode, inEffect, until)
     }
 
     static func loadState(now: Date = Date()) -> EnforcementDayState {
@@ -142,6 +149,9 @@ enum Enforcer {
         let policy = AppGroup.loadPolicy(now: now)
         // The occurrence of the window it answers, even while Downtime is paused.
         let windowStart = policy?.downtimeStart(grant.reason, at: now)
+        // For a prohibited category: the end of the mode it's given in, which it ends with.
+        var modeUntil: Date?
+        if case .prohibited = grant.reason, let policy { modeUntil = modeNow(policy: policy, now: now)?.until }
         // The use it counts from: the item's, or with none, the limit's (counted as `reconcile` counts it).
         var baseline = grant.itemID.flatMap { usage[$0] } ?? 0
         if grant.itemID == nil, case .limit = grant.reason, let policy {
@@ -164,7 +174,8 @@ enum Enforcer {
                 }
                 return
             }
-            state.grants.append(AppliedGrant(grant: grant, appliedAt: now, baselineSeconds: baseline, windowStart: windowStart))
+            state.grants.append(AppliedGrant(grant: grant, appliedAt: now, baselineSeconds: baseline, windowStart: windowStart,
+                                             modeUntil: modeUntil))
             applied = true
             try? AppGroup.grantHistory.append(grant)
             let answer = grant.isSelfApproved ? "self-approved" : grant.approved ? "approved" : "declined"
@@ -213,6 +224,14 @@ enum Enforcer {
         }
     }
 
+    /// The mode-change alarm: re-applies the plan with the policy now in effect. DeviceActivity can call a moment early,
+    /// and a reconcile before the change would find the same mode and wait for the alarm it already used: a call within
+    /// 30 s of a whole minute counts as at that minute.
+    static func modeChanged(now: Date = Date()) {
+        let minute = Calendar.current.dateInterval(of: .minute, for: now)?.end ?? now
+        reconcile(now: minute.timeIntervalSince(now) <= 30 ? minute : now)
+    }
+
     // MARK: - Stores
 
     /// Never blocked by Downtime or category limits, as with Apple's Screen Time: ScreenThyme itself (to ask for more
@@ -251,7 +270,8 @@ enum Enforcer {
         let exemptIDs = tokens.ids(of: exemptApps)
         let fitted = ShieldBudget.fit([plan.blockedItems.subtracting(exemptIDs),
                                        Set(plan.scopedDowntime.flatMap(\.items)).subtracting(allowedIDs).subtracting(exemptIDs),
-                                       plan.limitedItems.subtracting(allowedIDs).subtracting(exemptIDs)],
+                                       plan.limitedItems.subtracting(allowedIDs).subtracting(exemptIDs),
+                                       (plan.prohibited?.items ?? []).subtracting(allowedIDs).subtracting(exemptIDs)],
                                       items: items, use: use)
 
         let restrictions = ManagedSettingsStore(named: .init("restrictions"))
@@ -332,6 +352,28 @@ enum Enforcer {
                 : .specific(Tokens.capped(limited.categories), except: Tokens.capped(limitExceptions.apps))
             limits.shield.webDomainCategories = limited.categories.isEmpty ? nil
                 : .specific(Tokens.capped(limited.categories), except: Tokens.capped(limitExceptions.domains))
+        }
+
+        // The categories the family policy in effect prohibits: like Downtime for some apps, for as long as it's in
+        // effect. A category of the family's own is its apps one by one (within `ShieldBudget`'s cap).
+        let prohibitedStore = ManagedSettingsStore(named: .init("prohibited"))
+        if let prohibited = plan.prohibited {
+            var shielded = tokens.split(fitted.lists[3])
+            shielded.apps.subtract(allowed.apps)
+            shielded.domains.subtract(allowed.domains)
+            shieldOneByOne(shielded, in: prohibitedStore)
+            var exceptions = tokens.split(tokens.expandingCategories(prohibited.exceptions))
+            exceptions.apps.formUnion(allowed.apps)
+            exceptions.domains.formUnion(allowed.domains)
+            let moved = movedOut(of: prohibited.items)
+            exceptions.apps.formUnion(moved.apps)
+            exceptions.domains.formUnion(moved.domains)
+            prohibitedStore.shield.applicationCategories = shielded.categories.isEmpty ? nil
+                : .specific(Tokens.capped(shielded.categories), except: Tokens.capped(exceptions.apps))
+            prohibitedStore.shield.webDomainCategories = shielded.categories.isEmpty ? nil
+                : .specific(Tokens.capped(shielded.categories), except: Tokens.capped(exceptions.domains))
+        } else {
+            prohibitedStore.clearAllSettings()
         }
         return fitted.left
     }
@@ -442,7 +484,10 @@ enum Enforcer {
     /// One activity per Downtime interval (`dt.<id8>`, split `.a`/`.b` across midnight) and per limit but all-apps ones
     /// (`lim.<id8>`, one event `lim.<id8>.<budget>`). Re-registers only what changed: every registration replays
     /// passed thresholds.
-    private static func registerActivities(policy: Policy, plan: EnforcementPlan, items: [UUID: TrackedItem], now: Date) {
+    /// `modeChange`: when the schedule may next change the family policy in effect, while one it uses enforces
+    /// something; `mode.next` reconciles then, since nothing else wakes the extension when a mode starts or ends.
+    private static func registerActivities(policy: Policy, plan: EnforcementPlan, items: [UUID: TrackedItem],
+                                           modeChange: Date?, now: Date) {
         var desired: [String: (signature: String, register: (DeviceActivityCenter) throws -> Void)] = [:]
         if policy.enabled {
             for window in policy.downtime {
@@ -486,6 +531,11 @@ enum Enforcer {
                 try center.startMonitoring(DeviceActivityName(breakEndActivity), during: schedule.schedule)
             })
         }
+        if let ends = modeChange, let schedule = alarmSchedule(ending: ends, now: now) {
+            desired[modeChangeActivity] = ("\(schedule.fire.timeIntervalSince1970)", { center in
+                try center.startMonitoring(DeviceActivityName(modeChangeActivity), during: schedule.schedule)
+            })
+        }
         let registered = AppGroup.load([String: String].self, from: AppGroup.enforcementActivitiesURL) ?? [:]
         let center = DeviceActivityCenter()
         let active = Set(center.activities.map(\.rawValue))
@@ -495,7 +545,9 @@ enum Enforcer {
         }
         var now: [String: String] = [:]
         // The alarms first: they are the ones that must not be left out.
-        func rank(_ name: String) -> Int { name == extraMinuteActivity || name == breakEndActivity ? 0 : 1 }
+        func rank(_ name: String) -> Int {
+            name == extraMinuteActivity || name == breakEndActivity || name == modeChangeActivity ? 0 : 1
+        }
         let order = desired.sorted { (rank($0.key), $0.key) < (rank($1.key), $1.key) }
         for (name, entry) in order.prefix(maxActivities) {
             if registered[name] == entry.signature, active.contains(name) {

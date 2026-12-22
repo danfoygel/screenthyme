@@ -437,7 +437,9 @@ extension AppModel {
     /// for a test kid's screens the replayed day leaves empty (`SampleData`). `-addTestGrants <kid name>`: requests for
     /// more time and every kind of answer, today, on the kid's first limit (or a new "Games" limit);
     /// `-addTestCategories <kid name>`: Apple's category items for the kid's apps, with their custom categories;
-    /// `-addTestPolicyChanges <kid name>`: change history, the newest saves, one changing only a ruleset. Any of them together.
+    /// `-addTestPolicyChanges <kid name>`: change history, the newest saves, one changing only a ruleset;
+    /// `-addTestProhibited <kid name>`: a family policy prohibiting Games as the kid's Default (with -addTestCategories,
+    /// so the kid has Apple's Games category). Any of them together.
     /// Simulator builds only, and only for a test kid: the records go into this phone's mirror and nowhere else. A
     /// real phone's mirror would keep them, and later send a test kid's phone the made-up approvals nearby, or save the
     /// sample policy to iCloud with the next edit, so device builds leave this out. Stable ids, so a second launch
@@ -447,7 +449,8 @@ extension AppModel {
         let arguments = ProcessInfo.processInfo.arguments
         var batch = IngestBatch()
         var refused: [String] = []
-        for flag in ["-addTestGrants", "-addTestCategories", "-addTestPolicyChanges"] where !sampleDataHandled.contains(flag) {
+        for flag in ["-addTestGrants", "-addTestCategories", "-addTestPolicyChanges", "-addTestProhibited"]
+        where !sampleDataHandled.contains(flag) {
             guard let index = arguments.firstIndex(of: flag), index + 1 < arguments.count else { continue }
             let name = arguments[index + 1]
             // No such kid yet (the screen tour's setup launches before it makes one): the next launch tries again.
@@ -469,6 +472,10 @@ extension AppModel {
                 let sample = SampleData.categories(kid: kid, items: data.items(for: kid.id), policy: policy, now: now)
                 if sample.policy != policy { batch.policies.append(sample.policy) }
                 batch.items += sample.items
+            case "-addTestProhibited":
+                let sample = SampleData.prohibited(kid: kid, policy: policy, now: now)
+                if sample.policy != policy { batch.policies.append(sample.policy) }
+                batch.familyPolicies.append(sample.familyPolicy)
             default:
                 batch.policyChanges += SampleData.policyChanges(kid: kid, now: now)
             }

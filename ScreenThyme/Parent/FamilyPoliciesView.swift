@@ -3,7 +3,7 @@ import SwiftUI
 import ThymeCore
 
 /// The family's policies (PLAN.md, "Family policies"), by name: each opens to its utilization and its setting for every
-/// category. Shared by every kid; of the one in effect for a kid, only the utilization is enforced yet.
+/// category. Shared by every kid; a kid's phone enforces the one in effect: its utilization and prohibited categories.
 struct FamilyPoliciesView: View {
     @Environment(AppModel.self) private var model
     @State private var opened: FamilyPolicyID?
@@ -37,8 +37,8 @@ struct FamilyPoliciesView: View {
             } footer: {
                 Text("A policy sets how much of the time a phone can be used, and each category, Apple's and your "
                      + "own, to allowed or prohibited. Policies are for the whole family: give one to a kid's Default "
-                     + "or scheduled policy in Settings › Kids › the kid › Schedule. Only the utilization is enforced "
-                     + "yet, not the categories.")
+                     + "or scheduled policy in Settings › Kids › the kid › Schedule. The kid's phone enforces the one in "
+                     + "effect.")
             }
         }
         .navigationTitle("Policies")
@@ -249,7 +249,8 @@ private struct PolicyCategoriesSection: View {
             Text("Under each category, the apps and websites your kids used most in it in the last 7 days, or 30 when "
                  + "a category has few. Rename "
                  + "categories and add your own in Settings › Categories. A category added later starts "
-                 + "allowed.")
+                 + "allowed. While this policy is in effect, a prohibited category is blocked on the kid's phone, "
+                 + "except Always Allowed apps; your kid can ask for more time.")
         }
     }
 }

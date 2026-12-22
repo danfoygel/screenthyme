@@ -133,12 +133,14 @@ public struct AppDetails: Sendable {
         case downtime(name: String, until: Date)
         case limit(name: String)
         case blocked
+        /// Its category is prohibited by the family policy in effect for `mode`, until the schedule's next change.
+        case prohibited(mode: String, until: Date?)
         /// A mandatory break (PLAN.md §15.13).
         case breakTime(until: Date)
     }
 
     /// Whether `plan` blocks the app now, and why, in the order the block page gives: Downtime first, then limits,
-    /// then always blocked, then a break (the one that lasts longest first).
+    /// then always blocked, then a prohibited category, then a break (the one that lasts longest first).
     public func status(in plan: EnforcementPlan, policy: Policy) -> Status {
         guard policy.enabled else { return .notEnforced }
         guard !isExempt else { return .open }
@@ -152,6 +154,10 @@ public struct AppDetails: Sendable {
         }
         if let limit = limitReached(in: plan, policy: policy) { return .limit(name: limit.name) }
         if !plan.blockedItems.isDisjoint(with: reach) { return .blocked }
+        if let prohibited = plan.prohibited,
+           !prohibited.items.isDisjoint(with: reach) && prohibited.exceptions.isDisjoint(with: reach) {
+            return .prohibited(mode: prohibited.mode, until: prohibited.until)
+        }
         if let breakTime = plan.breakTime, reach.isDisjoint(with: plan.breakExceptions) {
             return .breakTime(until: breakTime.end)
         }
@@ -275,7 +281,7 @@ public struct AppDetails: Sendable {
         case let .limit(id): return limits.contains { $0.limit.id == id && accepts($0.limit) }
         case let .downtime(id): return itemID == nil && downtime.contains { $0.window.id == id }
         case .breakTime: return itemID == nil && !isAlwaysAllowed
-        case .blocked, .alwaysAllow: return false
+        case .blocked, .prohibited, .alwaysAllow: return false
         }
     }
 

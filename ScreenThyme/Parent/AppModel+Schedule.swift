@@ -50,3 +50,22 @@ extension AppModel {
         data.places.first { $0.id == id }?.name ?? "a removed place"
     }
 }
+
+extension FamilyData {
+    /// The family policy in effect for a kid at `now`, worked out from what has synced as the kid's phone works it out
+    /// (`Enforcer.modeNow`): the mode's (or Default's) by the schedule and where the phone was. Nil for none, or while
+    /// the kid's policy is off.
+    func policyInEffect(kid: UUID, policy: Policy, now: Date = Date()) -> PolicyInEffect? {
+        guard policy.enabled else { return nil }
+        let schedule = policy.schedule
+        var location: KnownLocation?
+        if schedule.modes.contains(where: { $0.geofence != nil }) {
+            let today = DayKey(now)
+            let events = placeEvents(kid: kid, from: today.adding(days: -LocationDay.lookbackDays), through: today)
+            location = KnownLocation.latest(events: events, places: places, now: now)
+        }
+        let mode = schedule.now(at: now, location: location, places: places)
+        guard let family = mode.familyPolicy(policies: familyPolicies.all) else { return nil }
+        return PolicyInEffect(policy: family, mode: mode.name, until: schedule.nextChange(after: now, now: mode))
+    }
+}

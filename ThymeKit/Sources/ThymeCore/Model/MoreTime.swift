@@ -44,10 +44,11 @@ public enum MoreTime {
         return "\(changed.by) changed it to \(length(minutes: minutes))"
     }
 
-    /// The choice that has no amount: Downtime and breaks end on their own.
+    /// The choice that has no amount: Downtime, breaks and the policy in effect end on their own.
     public static func restLabel(for reason: BlockReason) -> String {
         if case .downtime = reason { return "Until Downtime ends" }
         if reason == .breakTime { return "Until the break ends" }
+        if case .prohibited = reason { return "Until the scheduled policy ends" }
         return "The rest of today"
     }
 

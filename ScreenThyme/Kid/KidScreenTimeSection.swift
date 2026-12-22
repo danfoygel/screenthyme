@@ -37,7 +37,19 @@ struct KidScreenTimeSection: View {
                     LabeledContent(limit.name, value: plan.budgets[limit.id].map { "\(Format.minutes(used)) of \(Format.minutes($0))" }
                         ?? "no limit today")
                 }
-                let utilization = Enforcer.utilizationNow(policy: policy)?.rule
+                let inEffect = Enforcer.modeNow(policy: policy)?.inEffect
+                if let prohibited = plan.prohibited, let inEffect {
+                    let custom = CustomCategories(policy: policy, items: items)
+                    let names = inEffect.policy.prohibited.map(custom.name(of:)).sorted()
+                    NavigationLink {
+                        SelectedItemsView(title: "Not allowed", ids: prohibited.items, items: items,
+                                          footer: prohibited.until.map { "These are off until \(Format.time($0)), as \(inEffect.policy.name) says." }
+                                            ?? "These are off, as \(inEffect.policy.name) says.")
+                    } label: {
+                        LabeledContent("Not allowed now", value: ListFormatter.localizedString(byJoining: names))
+                    }
+                }
+                let utilization = inEffect.flatMap { $0.policy.utilization.isLimited ? $0.policy.utilization : nil }
                 if let utilization {
                     // The window's use as the Enforcer last took it in (each minute of use).
                     let used = Enforcer.loadState().breaks.used(at: Date(), windowMinutes: utilization.windowMinutes)
@@ -48,7 +60,7 @@ struct KidScreenTimeSection: View {
                         Text("\(Utilization.duration((min(used, utilization.budgetSeconds) / 60).rounded(.down) * 60)) of \(Utilization.duration(utilization.budgetSeconds)) used in the last \(Utilization.windowName(utilization.windowMinutes))")
                     }
                 }
-                if !plan.hasDowntime && policy.limits.isEmpty && utilization == nil {
+                if !plan.hasDowntime && policy.limits.isEmpty && utilization == nil && plan.prohibited == nil {
                     Text("No Downtime now and no limits.").foregroundStyle(.secondary)
                 }
                 itemList("Always Allowed", ids: policy.alwaysAllowed, items: items,
