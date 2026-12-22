@@ -30,10 +30,11 @@ extension AppModel {
         let events = data.placeEvents(kid: kid, from: DayKey(first).adding(days: -LocationDay.lookbackDays),
                                       through: DayKey(last))
         let policies = data.familyPolicies.all
+        let overrides = data.heldOverrides(kid: kid, from: first, through: last)
         var result: [ScheduledMode: SlotApplication] = [:]
         for slot in started {
             result[slot] = schedule.application(of: slot, events: events, places: data.places, policies: policies,
-                                                now: now)
+                                                overrides: overrides, now: now)
         }
         return result
     }
@@ -71,6 +72,14 @@ extension AppModel {
 }
 
 extension FamilyData {
+    /// The override the kid's policy held from `first` on, and after each save until `last`: a save that ended or
+    /// replaced one leaves the policy with no trace of it.
+    func heldOverrides(kid: UUID, from first: Date, through last: Date) -> [HeldOverride] {
+        // Saves and temporary changes changing back (answers to requests change no override, so add nothing).
+        let saves = Set(policyHistory(for: kid).map(\.at)).filter { $0 > first && $0 <= last }.sorted()
+        return ([first] + saves).map { HeldOverride(from: $0, override: storedPolicy(for: kid, at: $0)?.schedule.override) }
+    }
+
     /// The family policy in effect for a kid at `now`, worked out from what has synced as the kid's phone works it out
     /// (`Enforcer.modeNow`): the mode's (or Default's) by the schedule and where the phone was. Nil for none, or while
     /// the kid's policy is off.

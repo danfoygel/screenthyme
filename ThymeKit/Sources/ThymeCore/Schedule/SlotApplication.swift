@@ -49,12 +49,26 @@ public struct SlotApplication: Sendable, Hashable {
     public static let tolerance: TimeInterval = 60
 }
 
+/// The override (`Schedule.override`) a kid's policy held from `from` on, until the next one: from its saves, since a
+/// later save that ends or replaces an override leaves no trace of it in the policy.
+public struct HeldOverride: Sendable, Hashable {
+    public var from: Date
+    public var override: PolicyOverride?
+
+    public init(from: Date, override: PolicyOverride?) {
+        self.from = from
+        self.override = override
+    }
+}
+
 extension Schedule {
     /// Whether `slot` (one of `slots(on:)`) applied, up to `now`, from the kid's geofence crossings and visits
     /// (`events`, from `LocationDay.lookbackDays` before the slot's day through its end) and the family's places and
-    /// policies.
+    /// policies. `overrides`, in order, says which override the policy held when (from its history); without it, or
+    /// before its first, the schedule's own `override`.
     public func application(of slot: ScheduledMode, events: [PlaceEvent], places: [Place],
-                            policies: [UUID: FamilyPolicy], now: Date, calendar: Calendar = .current) -> SlotApplication {
+                            policies: [UUID: FamilyPolicy], overrides: [HeldOverride] = [], now: Date,
+                            calendar: Calendar = .current) -> SlotApplication {
         let end = min(slot.end, now)
         let isOngoing = now < slot.end
         guard end > slot.start else { return SlotApplication(verdict: .notStarted, isOngoing: isOngoing, until: end) }
@@ -68,14 +82,17 @@ extension Schedule {
             for other in slots(on: day, calendar: calendar) { points.formUnion([other.start, other.end]) }
             day = calendar.date(byAdding: .day, value: 1, to: day)!
         }
-        if let override { points.formUnion([override.start, override.end].compactMap { $0 }) }
+        for held in [HeldOverride(from: .distantPast, override: override)] + overrides {
+            points.insert(held.from)
+            if let override = held.override { points.formUnion([override.start, override.end].compactMap { $0 }) }
+        }
         let sorted = points.filter { $0 >= slot.start && $0 <= end }.sorted()
 
         // Each piece between two moments is one state throughout: its middle says which.
         var pieces: [(interval: DateInterval, state: SlotMoment)] = []
         for (from, to) in zip(sorted, sorted.dropFirst()) {
             let state = moment(of: slot, at: from + to.timeIntervalSince(from) / 2, locations: locations, places: places,
-                               policies: policies, calendar: calendar)
+                               policies: policies, overrides: overrides, calendar: calendar)
             if let last = pieces.last, last.state == state, last.interval.end == from {
                 pieces[pieces.count - 1].interval = DateInterval(start: last.interval.start, end: to)
             } else {
@@ -86,7 +103,7 @@ extension Schedule {
         let applied = pieces.filter { $0.state == .inEffect }.map(\.interval)
         let appliedTime = applied.map(\.duration).reduce(0, +)
         let total = end.timeIntervalSince(slot.start)
-        if total - appliedTime < SlotApplication.tolerance {
+        if appliedTime > 0, total - appliedTime < SlotApplication.tolerance {
             return SlotApplication(verdict: .applied, applied: applied, isOngoing: isOngoing, until: end)
         }
         if appliedTime >= SlotApplication.tolerance {
@@ -111,10 +128,11 @@ extension Schedule {
 
     /// Where `slot`'s mode stood at `date`, as `now` worked it out then.
     private func moment(of slot: ScheduledMode, at date: Date, locations: LocationHistory, places: [Place],
-                        policies: [UUID: FamilyPolicy], calendar: Calendar) -> SlotMoment {
+                        policies: [UUID: FamilyPolicy], overrides: [HeldOverride], calendar: Calendar) -> SlotMoment {
         var schedule = self
+        schedule.override = overrides.last(where: { $0.from <= date }).map(\.override) ?? override
         // An override counts only from when it was applied: before that the schedule ran.
-        if let override, override.start > date { schedule.override = nil }
+        if let held = schedule.override, held.start > date { schedule.override = nil }
         let now = schedule.now(at: date, location: locations.location(at: date), places: places, policies: policies,
                                calendar: calendar)
         if let override = now.override { return .overridden(override) }

@@ -116,6 +116,26 @@ struct SlotApplicationTests {
         #expect(overridden.verdict == .didNotApply(.overridden(allDay)))
     }
 
+    @Test func anOverrideEndedOrReplacedSinceStillCountsWhileThePolicyHeldIt() {
+        // Applied at 10 until a parent ends it, ended at 12: the policy now holds none.
+        let favorite = FamilyPolicy(name: "Homework")
+        let override = PolicyOverride(policy: favorite.id, name: "Homework", start: at(10, 0), end: nil, by: "Mom")
+        let held = [HeldOverride(from: at(0, 0), override: nil), HeldOverride(from: at(10, 0), override: override),
+                    HeldOverride(from: at(12, 0), override: nil)]
+        let result = Schedule(modes: [schoolMode]).application(of: slot, events: [enter(school, at(8, 0))],
+                                                               places: places, policies: [favorite.id: favorite],
+                                                               overrides: held, now: at(20, 0), calendar: utc)
+        #expect(result.verdict == .partly)
+        #expect(result.applied == [DateInterval(start: at(8, 30), end: at(10, 0)),
+                                   DateInterval(start: at(12, 0), end: at(15, 30))])
+    }
+
+    @Test func itsFirstSecondsElsewhereArentApplied() {
+        let result = application(Schedule(modes: [schoolMode]), [enter(home, at(7, 0))], now: at(8, 30, 30))
+        #expect(result.verdict == .didNotApply(.elsewhere))
+        #expect(result.isOngoing)
+    }
+
     @Test func aSlotNotYetBegunHasNoVerdict() {
         let result = application(Schedule(modes: [schoolMode]), [enter(school, at(8, 0))], now: at(8, 0))
         #expect(result.verdict == .notStarted)
