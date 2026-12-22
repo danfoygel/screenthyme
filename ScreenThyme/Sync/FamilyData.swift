@@ -524,7 +524,7 @@ final class FamilyData {
                 return false
             }
         }
-        endRebuild(logWhole: false)
+        endRebuild(fromScratch: false)
         SyncLog.shared.note("\(version): rebuilt from \(fetched) records fetched by name (\(deleted) gone) in "
             + "\(requests.count) requests, \(SyncTiming.seconds(clock.now - started))")
         return true
@@ -586,18 +586,21 @@ final class FamilyData {
             SyncLog.shared.note("mirror v\(Snapshot.currentVersion): the re-fetch ended; decoded its \(count) kept "
                 + "records again in \(SyncTiming.seconds(clock.now - started))")
         }
-        endRebuild(logWhole: true)
+        endRebuild(fromScratch: true)
     }
 
-    /// Drops the kids, rules and pings the rebuild didn't see, and ends it. After a fetch from scratch the raw records
-    /// hold the whole zone (`logWhole`); after a rebuild by name they hold no more than before.
-    private func endRebuild(logWhole: Bool) {
+    /// Ends the rebuild. A fetch from scratch reports no deletions, so it drops the kids, rules and pings it didn't
+    /// see, and the raw records then hold the whole zone. A rebuild by name learns of deletions as unknown names
+    /// (already ingested), so it drops nothing more, and the raw records hold no more than before.
+    private func endRebuild(fromScratch: Bool) {
         guard let seen = snapshot.rebuild?.seen else { return }
-        snapshot.kids = snapshot.kids.filter { seen.contains($0.key) }
-        snapshot.rules = snapshot.rules.filter { seen.contains($0.key) }
-        snapshot.pings = snapshot.pings.filter { seen.contains($0.key) }
+        if fromScratch {
+            snapshot.kids = snapshot.kids.filter { seen.contains($0.key) }
+            snapshot.rules = snapshot.rules.filter { seen.contains($0.key) }
+            snapshot.pings = snapshot.pings.filter { seen.contains($0.key) }
+        }
         snapshot.rebuild = nil
-        if logWhole { rawLog.markComplete() }
+        if fromScratch { rawLog.markComplete() }
         saveSnapshot()
         revision += 1
     }

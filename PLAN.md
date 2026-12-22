@@ -169,7 +169,7 @@ Apple's Screen Time.
   `Snapshot.currentDayFilesVersion` too, which fetches the zone from scratch. So does a bump that decodes records older
   builds dropped (a new record type): one fetched before the log began is in neither the old snapshot nor the log, so
   such a bump raises `Snapshot.rebuildByNameSince` to its own version. So too a bump with no token saved, or with an
-  old snapshot that couldn't be read: once dropped, a token comes back only at the end of the whole zone. Offline, the
+  old snapshot that couldn't be read: once dropped, a token comes back only at the end of the whole zone. Offline or busy, the
   fetch by name waits for the next refresh; any other failure, of a request or one record, fetches from scratch rather
   than stop every refresh at it. A request too large for CloudKit is split in halves.
 - A full re-fetch keeps showing the old snapshot, saves the change token after each page so it resumes, and blocks
