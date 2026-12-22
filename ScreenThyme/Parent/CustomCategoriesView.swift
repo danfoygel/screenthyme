@@ -7,7 +7,8 @@ import ThymeCore
 /// filters at the top) added up (`FamilyCategoryList`), opening to its apps and websites, most used first. The use is
 /// worked out off the main thread (`CategoryTallies`) when a filter or the data changes. Tapping one moves it to another category for every kid (`FamilyCategoryMoves`), saved at
 /// once and noted in each kid's change history; moved ones are marked. Categories can be renamed and added (the
-/// family's own, removable), and apps hidden from lists come last, to show again. An app's menu also opens its name and
+/// family's own, removable), and the Hidden category's apps come last (out of lists, their time counted nowhere), to
+/// show again. An app's menu also opens its name and
 /// icon (`AppLookSheet`).
 struct CustomCategoriesView: View {
     @Environment(AppModel.self) private var model
@@ -47,7 +48,7 @@ struct CustomCategoriesView: View {
         // sync's are worked out while the last ones stay.
         let current = loaded.flatMap { $0.key.range == key.range && $0.key.kid == key.kid ? $0 : nil }
         let uses = model.data.categoryUses(kid: kid?.id, tallies: current?.tallies ?? [:])
-        let rows = FamilyCategoryList.build(uses, family: model.data.categoryFamily, hidden: model.data.appNames)
+        let rows = FamilyCategoryList.build(uses, family: model.data.categoryFamily)
         let targets = rows.filter(\.isSetUp).sorted {
             ($0.name ?? "").localizedCaseInsensitiveCompare($1.name ?? "") == .orderedAscending
         }
@@ -70,9 +71,7 @@ struct CustomCategoriesView: View {
                                 if row.members.isEmpty {
                                     let span = current?.keptSince.map { "since \(Self.date($0))" }
                                         ?? "in the last \(range.dayCount) days"
-                                    Text(row.seconds > 0
-                                         ? "Its use \(span) was in apps hidden from lists."
-                                         : "Nothing used \(span).").foregroundStyle(.secondary)
+                                    Text("Nothing used \(span).").foregroundStyle(.secondary)
                                 }
                                 ForEach(row.members) { member in
                                     memberRow(member, in: row, targets: targets)
@@ -207,6 +206,9 @@ struct CustomCategoriesView: View {
                         }
                     }
                 }
+                Button(CustomCategories.hiddenKey, systemImage: "eye.slash") {
+                    Task { await model.setHidden(true, member.item) }
+                }
             }
             Button("Name and icon\u{2026}", systemImage: "pencil") { editingLook = member.item }
         } label: {
@@ -224,10 +226,10 @@ struct CustomCategoriesView: View {
         .tint(.primary)
     }
 
-    /// Every kid's apps and websites hidden from lists (`AppNames.hidden`), to show again.
+    /// Every kid's apps and websites in the Hidden category (`CustomCategories.hiddenKey`), to show again.
     @ViewBuilder
     private func hiddenSection(uses: [FamilyCategoryList.KidUse]) -> some View {
-        let hidden = FamilyCategoryList.hidden(uses, names: model.data.appNames)
+        let hidden = FamilyCategoryList.hidden(uses)
         if !hidden.isEmpty {
             Section {
                 ForEach(hidden) { item in
@@ -241,7 +243,7 @@ struct CustomCategoriesView: View {
             } header: {
                 Text("Hidden")
             } footer: {
-                Text("Left out of lists on every phone; their time still counts toward totals, categories and limits. Hide one from its details screen.")
+                Text("For ads, trackers and sign-in pages: left out of lists on every phone, and their time counts nowhere, not in day totals, categories or limits. Hide one from its details screen, or move it to Hidden above. Shown again, it goes back to Apple's category.")
             }
         }
     }

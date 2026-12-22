@@ -39,9 +39,10 @@ public enum CategoryExamples {
     public static let minimumSeconds: Double = 60
 
     /// Category key → its most used apps and websites, most first: at most `limit`, each used at least
-    /// `minimumSeconds` in all. Apps parents hid from lists (`AppNames`), iOS's sheets over apps, scanned items and
-    /// uncategorized apps are left out; a category nobody used has no entry.
-    public static func build(_ kids: [KidUse], hidden: AppNames = AppNames(), limit: Int = limit) -> [String: [Example]] {
+    /// `minimumSeconds` in all. Apps in the Hidden category (`CustomCategories.hiddenKey`, with `KidUse.items`
+    /// categorized), iOS's sheets over apps, scanned items and uncategorized apps are left out; a category nobody used
+    /// has no entry.
+    public static func build(_ kids: [KidUse], limit: Int = limit) -> [String: [Example]] {
         struct Total {
             var item: TrackedItem
             var most: Double
@@ -52,9 +53,7 @@ public enum CategoryExamples {
             for category in CategoryUsage.build(kid.seconds, items: kid.items, excluding: kid.mirrored) {
                 guard let key = category.name else { continue }
                 for app in category.apps {
-                    guard let item = kid.items[app.id], !item.isOverlay, !hidden.isHidden(item, in: kid.items) else {
-                        continue
-                    }
+                    guard let item = kid.items[app.id], !item.isOverlay else { continue }
                     let id = FamilyCategoryMoves.Key(item)
                     var total = totals[key]?[id] ?? Total(item: item, most: app.seconds, seconds: 0)
                     total.seconds += app.seconds

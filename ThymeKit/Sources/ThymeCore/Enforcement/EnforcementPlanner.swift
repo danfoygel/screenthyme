@@ -593,7 +593,8 @@ public enum EnforcementPlanner {
     }
 
     /// Seconds used by `targets`: apps and websites directly, categories through their apps and websites, each once.
-    /// `excluded` apps and categories don't count, directly or through a scanned item matched to them.
+    /// `excluded` apps and categories don't count, directly or through a scanned item matched to them, and neither does
+    /// the Hidden category (`items` categorized, `CustomCategories.isHidden`), even named itself.
     public static func seconds(of targets: Set<UUID>, items: [UUID: TrackedItem], usage: [UUID: Double],
                                excluding excluded: Set<UUID> = []) -> Double {
         let categories = categoryNames(targets, items: items)
@@ -601,7 +602,7 @@ public enum EnforcementPlanner {
         let excludedCategories = categoryNames(excluded, items: items)
         var counted = Set<UUID>()
         for (id, _) in usage {
-            guard let item = items[id], !excludedIDs.contains(id),
+            guard let item = items[id], !excludedIDs.contains(id), !CustomCategories.isHidden(item),
                   item.category.map(excludedCategories.contains) != true else { continue }
             // A matched scanned item repeats its match's use: count it as the match, so it counts once.
             let own = item.isScanned ? item.match ?? id : id
@@ -620,9 +621,11 @@ public enum EnforcementPlanner {
 
     /// Seconds of all use, for all-apps limits: Apple's per-app numbers except `excluded` apps (directly, through a
     /// scanned item matched to them, or through their category), minus excluded websites, which also count toward
-    /// Safari. Scanned items only repeat their match's use, and websites aren't added, so nothing counts twice.
-    public static func totalSeconds(items: [UUID: TrackedItem], usage: [UUID: Double], excluding excluded: Set<UUID> = [])
-        -> Double {
+    /// Safari. Scanned items only repeat their match's use, and websites aren't added, so nothing counts twice. Apps in
+    /// the Hidden category (`items` categorized) don't count unless `countingHidden`; hidden websites aren't taken off
+    /// their browser's time, as nearly all of theirs is inside other apps (ads), which Apple counts as those apps'.
+    public static func totalSeconds(items: [UUID: TrackedItem], usage: [UUID: Double], excluding excluded: Set<UUID> = [],
+                                    countingHidden: Bool = false) -> Double {
         let excludedIDs = excluded.union(excluded.compactMap { items[$0]?.match })
         let excludedCategories = categoryNames(excluded, items: items)
         var apps = 0.0
@@ -630,6 +633,7 @@ public enum EnforcementPlanner {
         for (id, seconds) in usage {
             guard let item = items[id], !item.isScanned else { continue }
             let isExcluded = excludedIDs.contains(id) || item.category.map(excludedCategories.contains) == true
+                || (!countingHidden && item.kind == .app && CustomCategories.isHidden(item))
             switch item.kind {
             case .app where !isExcluded: apps += seconds
             case .domain where isExcluded: excludedSites += seconds
@@ -637,6 +641,14 @@ public enum EnforcementPlanner {
             }
         }
         return max(0, apps - excludedSites)
+    }
+
+    /// Seconds of the Hidden category's apps (`items` categorized) that all-apps totals would otherwise count: what
+    /// leaves the day's total and the phone's in-use time (`DayTotal`). Not `excluded` ones (Safari's on their website).
+    public static func hiddenSeconds(items: [UUID: TrackedItem], usage: [UUID: Double], excluding excluded: Set<UUID> = [])
+        -> Double {
+        totalSeconds(items: items, usage: usage, excluding: excluded, countingHidden: true)
+            - totalSeconds(items: items, usage: usage, excluding: excluded)
     }
 
     /// A grant still has time left: minutes of the item's use, or of the clock for the whole phone or a scanned item,

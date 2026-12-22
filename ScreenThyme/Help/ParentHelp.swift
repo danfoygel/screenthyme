@@ -313,7 +313,7 @@ extension ScreenHelp {
                 "Every one of Apple's categories and the family's own, by the names you gave them. Tap one's setting "
                     + "to choose **Allowed** or **Prohibited**; each change is saved at once.",
                 "Under each category are up to three of the apps and websites your kids used most in it in the last "
-                    + "7 days, all kids together, with your moves between categories. Apps hidden from lists, and "
+                    + "7 days, all kids together, with your moves between categories. Hidden apps, and "
                     + "anything used less than a minute, aren't shown; a category nobody used shows none.",
                 "Rename categories and add your own in **Settings** › **Categories**. A category added "
                     + "later starts out allowed in every policy.",
@@ -594,9 +594,12 @@ extension ScreenHelp {
             ),
             topic(
                 "Hidden",
-                "**Hidden** lists apps and websites hidden from lists (ads, trackers, sign-in pages). Hide one from its "
-                    + "details screen; tap one here to show it again.",
-                "Their time still counts toward the day's total, their category and limits."
+                "**Hidden** is a category every family has, for ads, trackers and sign-in pages. Hide one from its "
+                    + "details screen, or choose **Hidden** in an app's **Move to** menu here; tap one under **Hidden** "
+                    + "to show it again, back in Apple's category.",
+                "Hidden apps and websites are left out of every list on every phone, and their time counts nowhere: "
+                    + "not in the day's total, a category's time or a limit.",
+                "Hidden can't be renamed or removed. Like any category, Downtime, limits and lists can name it."
             ),
             topic(
                 "Good to know",
@@ -616,7 +619,7 @@ extension ScreenHelp {
                 "**Your names and icons** comes first: the apps and websites you renamed or gave a picture, each with "
                     + "Apple's name under yours. The rest follow by name.",
                 "One row for each app or website, however many kids have it. Hidden ones are listed too, marked "
-                    + "**Hidden from lists**.",
+                    + "**Hidden**.",
                 "Search at the top finds an app by your name, Apple's, or its bundle ID or website."
             ),
             topic(

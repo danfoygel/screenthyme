@@ -12,7 +12,7 @@ struct AppNamesView: View {
 
     var body: some View {
         let all = AppNameList.build(model.data.sortedKids.map { model.data.items(for: $0.id) },
-                                    names: model.data.appNames,
+                                    names: model.data.appNames, moves: model.data.categoryMoves,
                                     appleName: { AppCatalog.shared.appleName(of: $0, in: [:]) })
         let rows = AppNameList.matching(all, query: query)
         let changed = rows.filter { $0.isRenamed || AppCatalog.shared.customIcon(for: $0.item) != nil }
@@ -60,7 +60,7 @@ struct AppNamesView: View {
                         Text("Apple's \u{201C}\(row.appleName)\u{201D}").font(.caption).foregroundStyle(.secondary)
                     }
                     if row.isHidden {
-                        Label("Hidden from lists", systemImage: "eye.slash").font(.caption).foregroundStyle(.secondary)
+                        Label("Hidden", systemImage: "eye.slash").font(.caption).foregroundStyle(.secondary)
                     }
                 }
                 Spacer()

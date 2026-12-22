@@ -233,10 +233,15 @@ public struct RuleEngine: Sendable {
         Int(((seconds ?? 0) / 60).rounded(.down))
     }
 
-    /// Today's use in clock minutes (`MonitorDayState.inUseMinutes`), less what Uncounted apps held (`DayTotal`).
+    /// Today's use in clock minutes (`MonitorDayState.inUseMinutes`), less what Uncounted apps and apps in the Hidden
+    /// category held (`DayTotal`).
     func countedMinutes(_ state: MonitorDayState) -> Int {
-        let uncounted = policy?.uncountedSeconds(items: items, usage: state.itemSeconds, mirrored: mirrored) ?? 0
-        return max(0, Int(state.inUseMinutes.rounded()) - Int((uncounted / 60).rounded()))
+        guard let policy else { return max(0, Int(state.inUseMinutes.rounded())) }
+        // Moved apps count with their custom category (Hidden among them), as `DayTotal` counts them.
+        let items = CustomCategories(policy: policy, items: items).categorizing(items)
+        let uncounted = policy.uncountedSeconds(items: items, usage: state.itemSeconds, mirrored: mirrored)
+        let hidden = EnforcementPlanner.hiddenSeconds(items: items, usage: state.itemSeconds, excluding: mirrored)
+        return max(0, Int(state.inUseMinutes.rounded()) - Int((uncounted / 60).rounded()) - Int((hidden / 60).rounded()))
     }
 
     func clock(_ date: Date) -> String {

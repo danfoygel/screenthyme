@@ -205,7 +205,7 @@ Apple's Screen Time.
 | `LinkKey` | the nearby link's family secret (§17) |
 | `IssueTracker` | the bug repository and token (§18) |
 | `PlaceEvent`, `FamilyPlaces` | where the kid's phone was, and the family's named places (§19) |
-| `AppNames` | one per family: names parents gave apps, websites and categories, and apps hidden from lists, by kind and identifier (§4.5, §15.14) |
+| `AppNames` | one per family: names parents gave apps, websites and categories, by kind and identifier (§4.5, §15.14); old records also hold apps hidden before Hidden was a category (`legacyHidden`) |
 | `AppIcon` | one per app or website: the icon parents chose for it, a 128 px JPEG, for every kid (§4.5) |
 | `AppSummary` | one per app or website: a sentence or two on what it is, by Apple Intelligence on one parent's phone, for every phone (§4.5) |
 | `AppLookChange` | one per parent's change to an app's name or icon: who, when, old → new, Apple's name; parents only (§4.5) |
@@ -911,12 +911,24 @@ nor a parent's phone once the policy has arrived.
   naming it) ask for Face ID (§15.16). Renames and removals are in the change history
   (`PolicyEdit.categoryRenamed`, `.categoriesRemoved`). A renamed Apple category shows Apple's name under the
   parents' on the Categories screen; the block page and kids' token labels still show Apple's.
-- **Hidden.** Parents can hide an app or website from lists (`AppNames.hidden`, by kind and identifier, on its
-  details screen; Categories › Hidden shows them again), for ads, trackers and sign-in pages. Lists leave them out:
-  a day's apps, the kid card's top three, the Day timeline's lanes, Time by category, the kid's Apps. Their time still
-  counts everywhere (totals, categories, limits). Hiding and showing are in Alerts › Edits (`AppLookChange`).
+- **Hidden.** Every family has a category of its own called Hidden (`CustomCategories.hiddenKey`), for ads, trackers
+  and sign-in pages, which Apple reports as websites of their own. It's fixed: it can't be renamed or removed, and no
+  other category can take its name. Hiding an app or website is moving it there, for every kid (its details screen's
+  Hide from lists, or Hidden in a Move to menu on the Categories screen); showing it again moves it back to Apple's
+  category. Like any move it asks for Face ID, is in each kid's change history (`PolicyEdit.categoryMove`), leaves
+  its Apple category's shields (`movedOut`), and rules can name Hidden like any category. Lists leave its apps and
+  websites out (`FamilyCategoryMoves.isHidden`): a day's apps, the kid card's top three, the Day timeline's lanes,
+  Time by category, the kid's Apps, the family policy screen's examples; the Categories screen lists them apart, last,
+  to show again. Their time counts nowhere: category totals (`CategoryUsage.build`), limit counts
+  (`EnforcementPlanner.seconds(of:)`, `totalSeconds`, on the kid's phone too) and the day's total (`DayTotal`, and
+  the kid phone's daily-total alerts) leave the Hidden category's apps out, as Uncounted does. A hidden website isn't
+  taken off its browser's time: nearly all of an ad site's time is inside another app, which Apple counts as that
+  app's (`BrowserSites.attributed` takes 99.7–100% of it off), and day totals leave websites out anyway.
+  Hiding was a flag before (`AppNames.hidden`, now `legacyHidden`): a parent's phone moves those into Hidden once at
+  launch, then saves the names without them. Old Alerts › Edits entries for hiding stay (`AppLookChange.hidden`).
 - **A whole plan at once** (development): a parent's phone launched with `-applyCategoryPlan` applies
-  Documents/category-plan.json (`CategoryPlan`: names, own categories, moves by kind and identifier, hidden) to
+  Documents/category-plan.json (`CategoryPlan`: names, own categories, moves by kind and identifier, hidden: moves to
+  Hidden) to
   every kid with a policy, skipping Face ID like `-addTestRules`, then deletes the file. A move's `to` is a key or a
   new name; mistakes (an unknown category, a name taken) apply nothing.
 
@@ -996,8 +1008,8 @@ phone with a home button) comes first for:
 - Every change to a family policy ("Family policies"): adding, renaming, its utilization, each category, deleting.
   Renaming asks too, though it changes nothing enforced: one rule for every change is easier to trust, and it's
   once per foreground anyway.
-- Categories (§15.14): adding, renaming, removing, moving an app or website. An app's or website's name, icon, and
-  hiding it from lists (`AppNames`, `AppIcon`): either could hide what an app is.
+- Categories (§15.14): adding, renaming, removing, moving an app or website (hiding one too: a move to Hidden). An
+  app's or website's name and icon (`AppNames`, `AppIcon`): either could hide what an app is.
 - Alerts (adding, editing, deleting a rule: deleting one would stop an alert about the kid), the family's places
   (their geofences place schedules), where bug reports go (`IssueTracker`) and inviting someone to the family (whoever
   joins can read and change everything).

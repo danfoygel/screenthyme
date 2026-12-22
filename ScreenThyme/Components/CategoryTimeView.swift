@@ -27,9 +27,14 @@ struct CategoryTimeView: View {
                 if total.uncountedMinutes > 0 {
                     LabeledContent("Uncounted", value: Format.minutes(total.uncountedMinutes))
                 }
+                if total.hiddenMinutes > 0 {
+                    LabeledContent("Hidden", value: Format.minutes(total.hiddenMinutes))
+                }
             } footer: {
                 if total.uncountedMinutes > 0 {
                     Text("Uncounted apps are left out of the day's total. Their time still shows in their category.")
+                } else if total.hiddenMinutes > 0 {
+                    Text("Apps parents hid (in their Hidden category) are left out of the day's total and every list.")
                 }
             }
             if categories.isEmpty {
@@ -39,9 +44,8 @@ struct CategoryTimeView: View {
                 Section {
                     ForEach(categories) { category in
                         DisclosureGroup(isExpanded: isExpanded(category)) {
-                            // Apps parents hid (`AppNames.hidden`) still count in the category's time.
-                            ForEach(category.apps.filter { app in items[app.id].map { !hidden.isHidden($0, in: items) } ?? true },
-                                    id: \.id) { app in
+                            // The Hidden category's apps aren't in any (`CategoryUsage.build`).
+                            ForEach(category.apps, id: \.id) { app in
                                 ItemDetailsLink(item: items[app.id]) {
                                     LabeledContent {
                                         Text(Format.minutes(app.minutes)).monospacedDigit()
@@ -69,14 +73,6 @@ struct CategoryTimeView: View {
             case .family: await model.refresh()
             case .thisPhone: await model.sampleNow()
             }
-        }
-    }
-
-    /// Parents' hidden apps: the family's on a parent's phone, as fetched on the kid's.
-    private var hidden: AppNames {
-        switch source {
-        case .family: model.data.appNames
-        case .thisPhone: AppGroup.appNames() ?? AppNames()
         }
     }
 

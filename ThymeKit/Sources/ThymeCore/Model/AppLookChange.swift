@@ -10,7 +10,8 @@ public struct AppLookChange: Codable, Sendable, Hashable, Identifiable {
         case name(from: String?, to: String?)
         /// A picture chosen (`true`) or Apple's icon back (`false`), with the parent's name for it then, if any.
         case icon(chosen: Bool, name: String?)
-        /// Hidden from lists (`true`) or shown again (`false`), with the parent's name for it then, if any.
+        /// Hidden from lists (`true`) or shown again (`false`), with the parent's name for it then, if any. Only in
+        /// records saved before hiding became a move to the Hidden category (`PolicyEdit.categoryMove` now).
         case hidden(Bool, name: String?)
     }
 
@@ -63,8 +64,7 @@ public struct AppLookChange: Codable, Sendable, Hashable, Identifiable {
             return (chosen ? "Changed the icon of \(shown)" : "Put back Apple's icon for \(shown)", [])
         case let .hidden(hidden, name):
             let shown = AppNames.shown(name, apple: appleName)
-            return (hidden ? "Hid \(shown) from lists" : "Showed \(shown) in lists again",
-                    hidden ? ["Its time still counts"] : [])
+            return (hidden ? "Hid \(shown) from lists" : "Showed \(shown) in lists again", [])
         }
     }
 }

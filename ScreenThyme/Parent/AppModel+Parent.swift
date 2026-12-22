@@ -79,20 +79,40 @@ extension AppModel {
         return true
     }
 
-    /// Hides an app or website from lists on every phone, or shows it again (`AppNames.hidden`); its time still counts.
-    /// Asks for Face ID first.
+    /// Hides an app or website (a scanned one's match) for every kid by moving it to the Hidden category
+    /// (`CustomCategories.hiddenKey`, PLAN.md §15.14), or shows it again by moving it back to Apple's category: hidden,
+    /// it leaves every list and its time counts nowhere. A move like any other: Face ID first, and each kid's change
+    /// history notes it.
     func setHidden(_ hidden: Bool, _ item: TrackedItem) async {
-        guard data.appNames.isHidden(item, in: data.items) != hidden, await unlockAppLook(),
-              data.appNames.isHidden(item, in: data.items) != hidden else { return }
-        let names = data.appNames.hiding(hidden, item, in: data.items)
-        let named = AppNames.named(item, in: data.items)
-        let change = AppLookChange(at: names.updatedAt, by: senderName, kind: named.kind, identifier: named.identifier,
-                                   appleName: AppCatalog.shared.appleName(of: item, in: data.items),
-                                   what: .hidden(hidden, name: data.appNames.name(for: item, in: data.items)))
-        data.ingest(IngestBatch(appNames: [names], appLookChanges: [change]))
+        let item = AppNames.named(item, in: data.items)
+        guard data.categoryMoves.isHidden(item, in: data.items) != hidden else { return }
+        await move(item, toKey: hidden ? CustomCategories.hiddenKey : nil)
+    }
+
+    /// Moves the apps and websites parents hid before hiding was the Hidden category (`AppNames.legacyHidden`) into it,
+    /// for every kid, then saves the family's names without them, so it happens once. Without Face ID, like set-up: it
+    /// keeps what parents chose. Names stay as they are if a kid's policy didn't save, to try again next launch.
+    func moveLegacyHiddenApps() async {
+        let names = data.appNames
+        guard !editsBlocked, !names.legacyHidden.isEmpty else { return }
+        var moves = data.categoryMoves
+        let keys = Set(names.legacyHiddenKeys)
+        for key in keys { moves.move(key, to: CustomCategories.hiddenKey) }
+        let family = data.categoryFamily
+        var saved = true
+        for kid in data.sortedKids where data.storedPolicy(for: kid.id) != nil
+            || data.items(for: kid.id).values.contains(where: { keys.contains(FamilyCategoryMoves.Key($0)) }) {
+            let policy = data.policy(for: kid.id)
+            let updated = policy.withCustomCategories(items: data.items(for: kid.id))
+                .withFamilyMoves(moves, items: data.items(for: kid.id)).withFamilyCategories(family)
+            if updated != policy, !(await send(updated)) { saved = false }
+        }
+        guard saved else { return }
+        let cleared = names.withoutLegacyHidden()
+        data.ingest(IngestBatch(appNames: [cleared]))
         guard let store else { return }
         do {
-            try await PendingSaves.save([names.record(in: store.zoneID), change.record(in: store.zoneID)], to: store)
+            try await PendingSaves.save([cleared.record(in: store.zoneID)], to: store)
         } catch { show(error) }
     }
 
@@ -161,7 +181,9 @@ extension AppModel {
     }
 
     /// Saves without asking for Face ID: for setting up what a newer build adds to a policy, which changes no rule.
-    private func send(_ policy: Policy, until: Date? = nil, startedFrom: Policy? = nil) async {
+    /// False when the save failed (not offline: that's kept to retry).
+    @discardableResult
+    private func send(_ policy: Policy, until: Date? = nil, startedFrom: Policy? = nil) async -> Bool {
         let now = Date()
         // The copy this edit started from, as it saves: another parent's save fetched since then is kept.
         let base = (startedFrom ?? data.storedPolicy(for: policy.kidID))?.current(at: now)
@@ -180,7 +202,7 @@ extension AppModel {
         data.ingest(IngestBatch(policies: [policy], policyChanges: changes))
         nearby.sendUpdates()
         scheduleDeliveryCheck(.changeNotReceived(since: policy.updatedAt, grant: nil), kidID: policy.kidID)
-        guard let store else { return }
+        guard let store else { return true }
         do {
             // Merged with another parent's save made since, if there was one (`PolicySaves`); the history keeps
             // this phone's own edit.
@@ -192,7 +214,9 @@ extension AppModel {
             try await PendingSaves.save(changes.map { try $0.record(in: store.zoneID) }, to: store)
         } catch {
             show(error)
+            return false
         }
+        return true
     }
 
     /// Gives a kid's policy a custom category for each of Apple's categories the kid's phone has seen, moves every
@@ -212,11 +236,16 @@ extension AppModel {
     /// moves in each kid's policy (`FamilyCategoryMoves`), saved for each it changes. Kids with no policy yet get it at
     /// set-up. `item` is any kid's copy of it (the family Categories screen shows the most used one).
     func move(_ item: TrackedItem, to category: String) async {
-        guard !refuseWhileRebuilding(), await unlockPolicyEdits(kidName: nil) else { return }
-        var moves = data.categoryMoves
         // "<category> (Apple's)", Apple's own category for this copy, is back to Apple's for every kid: another kid's
         // phone may file the app elsewhere, and there it goes back to that.
-        moves.move(item, to: category == item.category ? nil : category)
+        await move(item, toKey: category == item.category ? nil : category)
+    }
+
+    /// Moves an app or website to the category with key `category` for every kid; nil is back to Apple's.
+    private func move(_ item: TrackedItem, toKey category: String?) async {
+        guard !refuseWhileRebuilding(), await unlockPolicyEdits(kidName: nil) else { return }
+        var moves = data.categoryMoves
+        moves.move(item, to: category)
         // A category a kid's phone hasn't seen is added with the family's name: saved under its key, that kid's newer
         // policy would undo a rename for every kid (`FamilyCategories` goes by the newest).
         let family = data.categoryFamily
@@ -306,12 +335,8 @@ extension AppModel {
             let plan = try JSONDecoder().decode(CategoryPlan.self, from: Data(contentsOf: url))
             let kids = data.sortedKids.filter { data.storedPolicy(for: $0.id) != nil }
             let before = kids.map { data.policy(for: $0.id) }
-            let (after, names) = try plan.applied(to: before, items: data.items, appNames: data.appNames, now: now)
+            let after = try plan.applied(to: before, items: data.items)
             for (old, new) in zip(before, after) where old != new { await save(new) }
-            if names != data.appNames {
-                data.ingest(IngestBatch(appNames: [names]))
-                if let store { try await PendingSaves.save([names.record(in: store.zoneID)], to: store) }
-            }
             try? FileManager.default.removeItem(at: url)
             message = "Category plan applied: \(plan.moves.count) moves, \(plan.custom.count) new categories, "
                 + "\(plan.renamed.count) renamed, \(plan.hidden.count) hidden."
@@ -748,8 +773,8 @@ extension FamilyData {
                                                  items: categorized,
                                                  mirrored: webMirrored(kid: kid, items: items, today: today, days: 30)))
         }
-        let recent = CategoryExamples.build(week, hidden: appNames)
-        return CategoryExamples.filling(recent, from: CategoryExamples.build(month, hidden: appNames))
+        let recent = CategoryExamples.build(week)
+        return CategoryExamples.filling(recent, from: CategoryExamples.build(month))
     }
 }
 

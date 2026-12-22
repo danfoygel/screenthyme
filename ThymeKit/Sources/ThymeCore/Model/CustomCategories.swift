@@ -29,6 +29,21 @@ public struct CustomCategories: Sendable {
         self.moved = moved
     }
 
+    /// The key of the family's Hidden category (PLAN.md §15.14): one of the family's own that every family has, named
+    /// "Hidden" for good (it can't be renamed or removed). Apps and websites moved into it (ads, trackers, sign-in
+    /// pages) leave the lists, and their time counts nowhere: not in day totals, category totals or limits.
+    public static let hiddenKey = "Hidden"
+
+    /// Whether `item`, with its category as `categorizing` gives it, is in the Hidden category.
+    public static func isHidden(_ item: TrackedItem?) -> Bool {
+        item?.kind != .category && item?.category == hiddenKey
+    }
+
+    /// Whether `item` (a scanned one through its match) is in the Hidden category.
+    public func isHidden(_ item: TrackedItem) -> Bool {
+        group(of: item)?.category == Self.hiddenKey
+    }
+
     /// The category name `item` counts under: its custom category's for one moved, else Apple's.
     public func categoryName(of item: TrackedItem) -> String? {
         moved[item.id]?.category ?? item.category
@@ -145,16 +160,18 @@ extension Policy {
         return id
     }
 
-    /// Renames the category with key `key`; an empty name, or the key itself, goes back to the key.
+    /// Renames the category with key `key`; an empty name, or the key itself, goes back to the key. Hidden keeps its
+    /// name.
     public mutating func renameCategory(_ key: String, to name: String) {
+        guard key != CustomCategories.hiddenKey else { return }
         let name = FamilyCategories.cleaned(name) ?? key
         for index in groups.indices where groups[index].category == key { groups[index].name = name }
     }
 
     /// Removes a category of the parents' own and every use of it; its apps go back to Apple's categories. Never one of
-    /// Apple's, even one marked own by mistake.
+    /// Apple's, even one marked own by mistake, and never Hidden.
     public mutating func removeOwnCategory(_ key: String) {
-        guard !CustomCategories.appleCategories.contains(key) else { return }
+        guard !CustomCategories.appleCategories.contains(key), key != CustomCategories.hiddenKey else { return }
         for group in groups where group.isOwn && group.category == key { removeGroup(group.id) }
     }
 
@@ -257,6 +274,29 @@ public struct FamilyCategoryMoves: Sendable, Hashable {
     public mutating func emptying(_ category: String) {
         categories = categories.filter { $0.value != category }
     }
+
+    /// No moves.
+    public init() {
+        categories = [:]
+    }
+
+    /// The apps and websites in the Hidden category (`CustomCategories.hiddenKey`), by kind and identifier.
+    public var hidden: Set<Key> {
+        Set(categories.filter { $0.value == CustomCategories.hiddenKey }.keys)
+    }
+
+    /// Whether `item` (a scanned one through its match) is in the Hidden category, for every kid: lists leave it out.
+    public func isHidden(_ item: TrackedItem, in items: [UUID: TrackedItem]) -> Bool {
+        guard !categories.isEmpty else { return false }
+        let named = item.isScanned ? item.match.flatMap { items[$0] } ?? item : item
+        return Self.moves(named) && categories[Key(named)] == CustomCategories.hiddenKey
+    }
+
+    /// `items` without the hidden ones, for lists.
+    public func listed(_ items: [TrackedItem], in all: [UUID: TrackedItem]) -> [TrackedItem] {
+        guard categories.values.contains(CustomCategories.hiddenKey) else { return items }
+        return items.filter { !isHidden($0, in: all) }
+    }
 }
 
 extension Policy {
@@ -290,10 +330,11 @@ extension Policy {
 public struct FamilyCategories: Sendable, Hashable {
     /// Category key → the name parents gave it, where it isn't the key.
     public private(set) var names: [String: String]
-    /// The keys of the family's own categories.
+    /// The keys of the family's own categories, Hidden (`CustomCategories.hiddenKey`) always among them.
     public private(set) var own: Set<String>
 
     /// From the kids' policies: a key's name from the newest policy that has the category, own categories from any.
+    /// Hidden is every family's, with its own name.
     public init(policies: [Policy]) {
         var named: [String: String] = [:]
         var own: Set<String> = []
@@ -305,6 +346,8 @@ public struct FamilyCategories: Sendable, Hashable {
                 if group.isOwn, !CustomCategories.appleCategories.contains(key) { own.insert(key) }
             }
         }
+        own.insert(CustomCategories.hiddenKey)
+        named[CustomCategories.hiddenKey] = nil
         names = named.filter { $0.key != $0.value }
         self.own = own
     }
@@ -312,8 +355,9 @@ public struct FamilyCategories: Sendable, Hashable {
     /// The name category `key` shows with.
     public func name(of key: String) -> String { names[key] ?? key }
 
-    /// Without category `key`: it's being removed, so set-up mustn't add it back or keep its name.
+    /// Without category `key`: it's being removed, so set-up mustn't add it back or keep its name. Never Hidden.
     public mutating func remove(_ key: String) {
+        guard key != CustomCategories.hiddenKey else { return }
         own.remove(key)
         names[key] = nil
     }

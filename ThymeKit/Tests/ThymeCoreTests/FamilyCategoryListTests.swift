@@ -86,27 +86,35 @@ struct FamilyCategoryListTests {
         #expect(rows.map(\.key) == ["Other", "Games"])
     }
 
-    /// Apps hidden from lists aren't members but still count in the total; the hidden list has one of each app across
-    /// the kids. The family's own categories are marked, and set-up ones nobody used are still listed.
-    @Test func hiddenAppsCountButAreListedApart() {
+    /// Hides `item` in `policy` (a move to Hidden, as `setHidden` makes for every kid).
+    func hide(_ item: TrackedItem, in policy: inout Policy, items: [UUID: TrackedItem]) {
+        policy = policy.withFamilyCategories(FamilyCategories(policies: [policy]))
+        policy.move(item.id, to: Policy.categoryGroupID(kid: policy.kidID, category: CustomCategories.hiddenKey), items: items)
+    }
+
+    /// Hidden apps count nowhere and aren't members; the hidden list has one of each app across the kids, and Hidden
+    /// has no row. The family's own categories are marked, and set-up ones nobody used are still listed.
+    @Test func hiddenAppsCountNowhereAndAreListedApart() {
         let robloxA = item(first, .app, "com.roblox.robloxmobile", category: "Games")
         let robloxB = item(second, .app, "com.roblox.robloxmobile", category: "Games")
         let chess = item(second, .app, "com.chess.iphone", category: "Games")
         let kids = [
-            kid(first, [item(first, .category, "Games"), robloxA], seconds: [(robloxA, 300)]) { policy, _ in
+            kid(first, [item(first, .category, "Games"), robloxA], seconds: [(robloxA, 300)]) { policy, items in
                 policy.addOwnCategory("Homework")
+                hide(robloxA, in: &policy, items: items)
             },
-            kid(second, [item(second, .category, "Games"), robloxB, chess], seconds: [(robloxB, 300), (chess, 120)]),
+            kid(second, [item(second, .category, "Games"), robloxB, chess], seconds: [(robloxB, 300), (chess, 120)]) {
+                policy, items in hide(robloxB, in: &policy, items: items)
+            },
         ]
-        let names = AppNames().hiding(true, robloxA, in: kids[0].items, at: start)
 
-        let rows = FamilyCategoryList.build(kids, family: FamilyCategories(policies: kids.map(\.policy)), hidden: names)
+        let rows = FamilyCategoryList.build(kids, family: FamilyCategories(policies: kids.map(\.policy)))
 
         #expect(rows.map(\.key) == ["Games", "Homework"])
-        #expect(rows[0].seconds == 720)
+        #expect(rows[0].seconds == 120)
         #expect(rows[0].members.map(\.item.id) == [chess.id])
         #expect(rows[1].isOwn && rows[1].isSetUp && rows[1].members.isEmpty)
-        let hidden = FamilyCategoryList.hidden(kids, names: names)
+        let hidden = FamilyCategoryList.hidden(kids)
         #expect(hidden.map(\.identifier) == ["com.roblox.robloxmobile"])
     }
 
@@ -123,15 +131,17 @@ struct FamilyCategoryListTests {
         #expect(rows[0].members.map(\.item.id) == [small.id, tiny.id])
     }
 
-    /// Use only in hidden apps leaves no members, though the row has time.
-    @Test func setUpCategoryWithOnlyHiddenUseHasNoMembers() {
+    /// Use only in hidden apps leaves the category with no time and no members.
+    @Test func setUpCategoryWithOnlyHiddenUseHasNoTime() {
         let secret = item(first, .app, "com.example.secret", category: "Other")
-        let kids = [kid(first, [item(first, .category, "Other"), secret], seconds: [(secret, 30)])]
-        let names = AppNames().hiding(true, secret, in: kids[0].items, at: start)
+        let kids = [kid(first, [item(first, .category, "Other"), secret], seconds: [(secret, 30)]) { policy, items in
+            hide(secret, in: &policy, items: items)
+        }]
 
-        let rows = FamilyCategoryList.build(kids, family: FamilyCategories(policies: kids.map(\.policy)), hidden: names)
+        let rows = FamilyCategoryList.build(kids, family: FamilyCategories(policies: kids.map(\.policy)))
 
-        #expect(rows[0].seconds == 30)
+        #expect(rows.map(\.key) == ["Other"])
+        #expect(rows[0].seconds == 0)
         #expect(rows[0].members.isEmpty)
     }
 
