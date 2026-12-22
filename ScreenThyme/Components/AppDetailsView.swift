@@ -38,7 +38,7 @@ struct AppDetailsView: View {
                 }
                 StatusRow(status: data.hasPolicy ? data.plan.map { details.status(in: $0, policy: data.policy) } : nil,
                           hasPolicy: data.hasPolicy)
-                AppCategoryRow(item: item)
+                AppCategoryRow(item: item, details: details, data: data)
             } footer: {
                 if details.usageItem == nil {
                     Text("Not matched to Apple's data yet, so its use isn't known.")
@@ -414,46 +414,51 @@ struct AppDetailsView: View {
 struct AppCategoryRow: View {
     @Environment(AppModel.self) private var model
     let item: TrackedItem
+    let details: AppDetails
+    let data: AppDetailsData
+
+    /// Whether the row is a menu that moves it: a parent's phone, an Apple item (not a scanned copy) that can move.
+    static func isMovable(_ details: AppDetails, isParent: Bool) -> Bool {
+        isParent && details.usageItem.map(FamilyCategoryMoves.moves) == true
+    }
 
     @ViewBuilder
     var body: some View {
-        let data = model.isParent ? AppDetailsData.parent(model.data, kid: item.kidID) : AppDetailsData.empty
-        let details = AppDetails(item: item, items: data.items, policy: data.policy, exempt: Enforcer.exemptItems(data.items))
-    let custom = CustomCategories(policy: data.policy, items: data.items)
-    let current = details.categoryName
-    let apple = (details.usageItem ?? item).category
-    let label = LabeledContent {
-        HStack(spacing: 4) {
-            Text(current.map(custom.name) ?? "None")
-            if model.isParent, details.usageItem.map(FamilyCategoryMoves.moves) == true {
-                Image(systemName: "chevron.up.chevron.down").font(.caption)
-            }
-        }
-        .foregroundStyle(.secondary)
-    } label: {
-        Text("Category")
-        if current != apple {
-            Text("Moved from \(apple.map(custom.name) ?? "no category")")
-        }
-    }
-    if model.isParent, let movable = details.usageItem, FamilyCategoryMoves.moves(movable) {
-        let choices = FamilyCategoryList.moveChoices(policies: model.data.categoryUses().map(\.policy),
-                                                     family: model.data.categoryFamily, current: current,
-                                                     apple: movable.category)
-        Menu {
-            Section("Move to, for every kid") {
-                ForEach(choices) { choice in
-                    Button(choice.title) { Task { await model.move(movable, to: choice.key) } }
+        let custom = CustomCategories(policy: data.policy, items: data.items)
+        let current = details.categoryName
+        let apple = (details.usageItem ?? item).category
+        let label = LabeledContent {
+            HStack(spacing: 4) {
+                Text(current.map(custom.name) ?? "None")
+                if model.isParent, details.usageItem.map(FamilyCategoryMoves.moves) == true {
+                    Image(systemName: "chevron.up.chevron.down").font(.caption)
                 }
             }
+            .foregroundStyle(.secondary)
         } label: {
+            Text("Category")
+            if current != apple {
+                Text("Moved from \(apple.map(custom.name) ?? "no category")")
+            }
+        }
+        if model.isParent, let movable = details.usageItem, FamilyCategoryMoves.moves(movable) {
+            let choices = FamilyCategoryList.moveChoices(policies: model.data.categoryUses().map(\.policy),
+                                                         family: model.data.categoryFamily, current: current,
+                                                         apple: movable.category)
+            Menu {
+                Section("Move to, for every kid") {
+                    ForEach(choices) { choice in
+                        Button(choice.title) { Task { await model.move(movable, to: choice.key) } }
+                    }
+                }
+            } label: {
+                label
+            }
+            .tint(.primary)
+            .disabled(model.editsBlocked || choices.isEmpty)
+        } else {
             label
         }
-        .tint(.primary)
-        .disabled(model.editsBlocked || choices.isEmpty)
-    } else {
-        label
-    }
     }
 }
 
@@ -469,15 +474,20 @@ struct AppLookSheet: View {
     static let syncingNote = "Still syncing with iCloud. You can change the name, icon and category once it finishes."
 
     var body: some View {
+        let data = AppDetailsData.parent(model.data, kid: item.kidID)
+        let details = AppDetails(item: item, items: data.items, policy: data.policy, exempt: Enforcer.exemptItems(data.items))
         NavigationStack {
             Form {
                 AppNameSection(item: item, items: items)
                 AppIconSection(item: item, items: items)
                 Section {
-                    AppCategoryRow(item: item)
+                    AppCategoryRow(item: item, details: details, data: data)
                 } footer: {
-                    Text(model.editsBlocked ? Self.syncingNote
-                         : "Moves it to another category for every kid. Tap the row to choose.")
+                    if model.editsBlocked {
+                        Text(Self.syncingNote)
+                    } else if AppCategoryRow.isMovable(details, isParent: model.isParent) {
+                        Text("Moves it to another category for every kid. Tap the row to choose.")
+                    }
                 }
             }
             .navigationTitle("Name, icon and category")
