@@ -449,7 +449,7 @@ extension AppModel {
         let arguments = ProcessInfo.processInfo.arguments
         var batch = IngestBatch()
         var refused: [String] = []
-        for flag in ["-addTestGrants", "-addTestCategories", "-addTestPolicyChanges", "-addTestProhibited"]
+        for flag in ["-addTestGrants", "-addTestCategories", "-addTestPolicyChanges", "-addTestProhibited", "-addTestOverride"]
         where !sampleDataHandled.contains(flag) {
             guard let index = arguments.firstIndex(of: flag), index + 1 < arguments.count else { continue }
             let name = arguments[index + 1]
@@ -476,6 +476,10 @@ extension AppModel {
                 let sample = SampleData.prohibited(kid: kid, policy: policy, now: now)
                 if sample.policy != policy { batch.policies.append(sample.policy) }
                 batch.familyPolicies.append(sample.familyPolicy)
+            case "-addTestOverride":
+                let sample = SampleData.override(kid: kid, policy: policy, now: now)
+                if sample.policy != policy { batch.policies.append(sample.policy) }
+                batch.familyPolicies += sample.familyPolicies
             default:
                 batch.policyChanges += SampleData.policyChanges(kid: kid, now: now)
             }

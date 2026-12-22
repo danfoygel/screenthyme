@@ -81,6 +81,18 @@ extension ScreenHelp {
                     + "the **Places** tab."
             ),
             topic(
+                "Favorite policies",
+                "Today, a button for each of the family's favorite policies (star one in **Settings** › **Policies**). "
+                    + "Tap one to apply it to this kid in place of their schedule: **For** some time from now, "
+                    + "**Until** a time (tomorrow's, if it's passed today), or **Until I end it**. It asks for Face ID, "
+                    + "as any change to your kid's rules does.",
+                "While it's on, it says which, until when and who applied it, and your kid's phone enforces that "
+                    + "policy's utilization and prohibited categories, offline too, whatever the schedule says. It "
+                    + "reaches the phone with its next check, about a minute while it's used. Your kid can't end it.",
+                "**Change** chooses a new end, counted from now; **End now** goes back to the schedule. Tapping "
+                    + "another favorite applies that one instead. Each is in the **Change history**."
+            ),
+            topic(
                 "Schedule",
                 "The day's scheduled policies from your kid's schedule, in order, with their times and where each applies. Today, "
                     + "the one your kid is in now is marked **Now**. Tap **Schedule** to change it."
@@ -97,6 +109,28 @@ extension ScreenHelp {
                 "**Day timeline**, **Time by category** and **Pickups and notifications** show the day other ways. "
                     + "**Change history** lists every change to this kid's Screen Time.",
                 "**Rules and health** opens this kid's Screen Time, Schedule, phone health and alert rules."
+            ),
+        ]
+    )
+
+    static let policyOverride = ScreenHelp(
+        "Apply a favorite policy",
+        summary: "How long this kid follows the favorite policy in place of their schedule.",
+        [
+            topic(
+                "How long",
+                "**For** counts from now. **Until** is a time of day: today's, or tomorrow's if it's already passed. "
+                    + "**Until I end it** stays on until a parent ends it on the kid's page.",
+                "**Apply** asks for Face ID, saves it in the kid's rules and in the **Change history**, and it reaches "
+                    + "the kid's phone with its next check, about a minute while it's used. The phone ends it by itself "
+                    + "at its end, offline too.",
+                "Changing one already on chooses a new end, counted from now."
+            ),
+            topic(
+                "What it does",
+                "Until it ends, the kid's phone enforces this policy whatever their schedule says: its utilization "
+                    + "(breaks) and its prohibited categories, which only Always Allowed apps, ScreenThyme and Phone get "
+                    + "past. The block page names the policy. Your kid can't end it."
             ),
         ]
     )
@@ -246,6 +280,12 @@ extension ScreenHelp {
                 "Each policy has a name of its own. Type a new one and tap **Done**, or go back, to save it."
             ),
             topic(
+                "Favorite",
+                "A favorite is a button on each kid's page (**Kids** › the kid), to apply this policy to that kid for a "
+                    + "while, until a time or until you end it, in place of their schedule. Favorites have a star in "
+                    + "the list of policies."
+            ),
+            topic(
                 "Utilization",
                 "**Use** is how much of the time the phone can be used, and **Measured over** the stretch of the clock "
                     + "it's counted in. At 75% of any hour, 45 minutes of use in a row means a 15 minute break; 30 "
@@ -280,7 +320,7 @@ extension ScreenHelp {
             ),
             topic(
                 "Face ID",
-                "Every change here asks for Face ID first: the name, **Use**, **Measured over**, each category's "
+                "Every change here asks for Face ID first: the name, **Favorite**, **Use**, **Measured over**, each category's "
                     + "setting and **Delete policy**. Once it matches, more changes need nothing more until you leave "
                     + "ScreenThyme or lock the phone, so no one else can change the rules on your phone.",
                 "If it doesn't match, or you cancel, nothing is saved and the screen shows what was saved before."

@@ -111,7 +111,8 @@ enum Enforcer {
             let events = AppGroup.placeEvents.readTail(maxBytes: 256 * 1024).filter { $0.at >= since }
             location = KnownLocation.latest(events: events, places: places, now: now)
         }
-        let mode = schedule.now(at: now, location: location, places: places)
+        // An override whose policy was deleted, or hasn't arrived, leaves the schedule in effect.
+        let mode = schedule.now(at: now, location: location, places: places, policies: policies)
         let until = schedule.nextChange(after: now, now: mode)
         let inEffect = mode.familyPolicy(policies: policies).map { PolicyInEffect(policy: $0, mode: mode.name, until: until) }
         return (mode, inEffect, until)

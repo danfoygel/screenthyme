@@ -12,11 +12,13 @@ extension AppModel {
         return KnownLocation.latest(events: events, places: data.places, now: now)
     }
 
-    /// The mode the kid is in now, by the schedule in force; nil for a kid with no modes.
+    /// The mode the kid is in now, by the schedule in force (or a parent's override); nil for a kid with no modes and
+    /// no override.
     func modeNow(kid: UUID, now: Date = Date()) -> ModeNow? {
         let schedule = data.policy(for: kid, now: now).schedule
-        guard !schedule.modes.isEmpty else { return nil }
-        return schedule.now(at: now, location: knownLocation(kid: kid, now: now), places: data.places)
+        let policies = data.familyPolicies.all
+        guard !schedule.modes.isEmpty || schedule.override(at: now, policies: policies) != nil else { return nil }
+        return schedule.now(at: now, location: knownLocation(kid: kid, now: now), places: data.places, policies: policies)
     }
 
     /// A family policy's name, for a mode; a deleted one says so.
@@ -64,7 +66,7 @@ extension FamilyData {
             let events = placeEvents(kid: kid, from: today.adding(days: -LocationDay.lookbackDays), through: today)
             location = KnownLocation.latest(events: events, places: places, now: now)
         }
-        let mode = schedule.now(at: now, location: location, places: places)
+        let mode = schedule.now(at: now, location: location, places: places, policies: familyPolicies.all)
         guard let family = mode.familyPolicy(policies: familyPolicies.all) else { return nil }
         return PolicyInEffect(policy: family, mode: mode.name, until: schedule.nextChange(after: now, now: mode))
     }

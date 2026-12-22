@@ -12,13 +12,17 @@ public struct Schedule: Codable, Sendable, Hashable {
     /// The family policy (`FamilyPolicy.id`) that applies when no mode is in effect; none when nil. Like a mode's, a
     /// deleted one stays named until a parent chooses another.
     public var defaultPolicy: UUID?
+    /// A favorite family policy a parent applied for a while in place of the schedule (PLAN.md "Overrides"); it stays
+    /// here after it ends, doing nothing, until a parent applies or ends another.
+    public var override: PolicyOverride?
 
     /// What a kid is in when no mode is.
     public static let defaultModeName = "Default"
 
-    public init(modes: [ScheduleMode] = [], defaultPolicy: UUID? = nil) {
+    public init(modes: [ScheduleMode] = [], defaultPolicy: UUID? = nil, override: PolicyOverride? = nil) {
         self.modes = modes
         self.defaultPolicy = defaultPolicy
+        self.override = override
     }
 
     /// Schedules saved before a field existed still load.
@@ -26,15 +30,36 @@ public struct Schedule: Codable, Sendable, Hashable {
         let container = try decoder.container(keyedBy: CodingKeys.self)
         modes = try container.decodeIfPresent([ScheduleMode].self, forKey: .modes) ?? []
         defaultPolicy = try container.decodeIfPresent(UUID.self, forKey: .defaultPolicy)
+        self.override = try? container.decodeIfPresent(PolicyOverride.self, forKey: .override)
     }
 
     /// The mode with `id`.
     public func mode(_ id: UUID) -> ScheduleMode? { modes.first { $0.id == id } }
 
-    /// The family policies the schedule uses: Default's and every mode's, so a mode starting finds its policy on the
-    /// kid's phone without the internet.
+    /// The family policies the schedule uses: Default's, every mode's and an override's, so a mode starting finds its
+    /// policy on the kid's phone without the internet.
     public var familyPolicyIDs: Set<UUID> {
-        Set(modes.compactMap(\.policy) + [defaultPolicy].compactMap { $0 })
+        Set(modes.compactMap(\.policy) + [defaultPolicy, override?.policy].compactMap { $0 })
+    }
+
+    /// The override, while it's in effect at `date`.
+    public func override(at date: Date) -> PolicyOverride? {
+        override.flatMap { $0.isInEffect(at: date) ? $0 : nil }
+    }
+
+    /// The override, while it's in effect at `date` and its family policy is one `policies` has, not deleted: a
+    /// deleted policy, or one this phone hasn't got yet, leaves the kid on the schedule rather than on no policy.
+    public func override(at date: Date, policies: [UUID: FamilyPolicy]) -> PolicyOverride? {
+        override(at: date).flatMap { policies[$0.policy].map(\.isDeleted) == false ? $0 : nil }
+    }
+
+    /// `now(at:location:places:)`, leaving out an override whose family policy `policies` lacks or has deleted
+    /// (`override(at:policies:)`): what the kid's phone enforces, and what parents' phones say it does.
+    public func now(at date: Date, location: KnownLocation?, places: [Place], policies: [UUID: FamilyPolicy],
+                    calendar: Calendar = .current) -> ModeNow {
+        var schedule = self
+        if schedule.override(at: date) != nil, override(at: date, policies: policies) == nil { schedule.override = nil }
+        return schedule.now(at: date, location: location, places: places, calendar: calendar)
     }
 
     /// The modes scheduled at `date`, top first, with the occurrence of their times containing it. When two of a mode's
@@ -48,9 +73,14 @@ public struct Schedule: Codable, Sendable, Hashable {
     }
 
     /// The mode in effect at `date` where the phone is (`location`, nil when unknown): the top one scheduled then whose
-    /// geofence, if it has one, holds the phone. The others scheduled then say why they aren't.
+    /// geofence, if it has one, holds the phone. The others scheduled then say why they aren't. While an override is in
+    /// effect, it is, and no mode.
     public func now(at date: Date, location: KnownLocation?, places: [Place], calendar: Calendar = .current) -> ModeNow {
         var result = ModeNow(defaultPolicy: defaultPolicy)
+        if let override = override(at: date) {
+            result.override = override
+            return result
+        }
         for scheduled in scheduled(at: date, calendar: calendar) {
             let verdict = scheduled.mode.geofence.map { $0.contains(location, places: places) } ?? true
             if result.inEffect == nil, verdict == true {
@@ -65,8 +95,9 @@ public struct Schedule: Codable, Sendable, Hashable {
     /// The first moment after `date` when the clock can change which mode is in effect (`now`, the one at `date`): the
     /// end of the one in effect, or the start of a mode above it (outside every mode, of any mode), today or tomorrow.
     /// Geofences aren't checked: a mode starting where the phone isn't changes nothing, and crossings come by
-    /// themselves. Nil when nothing is scheduled until the end of tomorrow.
+    /// themselves. Nil when nothing is scheduled until the end of tomorrow. During an override, its end (nil for none).
     public func nextChange(after date: Date, now: ModeNow, calendar: Calendar = .current) -> Date? {
+        if let override = now.override { return override.end.flatMap { $0 > date ? $0 : nil } }
         let above = now.inEffect.flatMap { current in modes.firstIndex { $0.id == current.mode.id } } ?? modes.count
         let ids = Set(modes.prefix(above).map(\.id))
         let tomorrow = calendar.date(byAdding: .day, value: 1, to: date)!
@@ -251,23 +282,104 @@ public struct ModeNow: Sendable, Hashable {
         public var locationUnknown: Bool
     }
 
-    /// Nil: the default mode (`Schedule.defaultModeName`).
+    /// Nil: the default mode (`Schedule.defaultModeName`), or an override.
     public var inEffect: ScheduledMode?
     /// Scheduled now, above the one in effect, but the phone isn't (or isn't known to be) where they apply.
     public var elsewhere: [Elsewhere] = []
     /// The schedule's `defaultPolicy`, for when no mode is in effect.
     public var defaultPolicy: UUID?
+    /// A parent's override, in place of every mode and Default.
+    public var override: PolicyOverride?
 
-    public init(inEffect: ScheduledMode? = nil, elsewhere: [Elsewhere] = [], defaultPolicy: UUID? = nil) {
+    public init(inEffect: ScheduledMode? = nil, elsewhere: [Elsewhere] = [], defaultPolicy: UUID? = nil,
+                override: PolicyOverride? = nil) {
         self.inEffect = inEffect
         self.elsewhere = elsewhere
         self.defaultPolicy = defaultPolicy
+        self.override = override
     }
 
-    public var name: String { inEffect?.mode.name ?? Schedule.defaultModeName }
-    /// The family policy that applies now: the mode in effect's (nil for a mode without one), or outside every mode
-    /// the default policy (nil when there's none).
-    public var policy: UUID? { inEffect.map { $0.mode.policy } ?? defaultPolicy }
+    /// The mode's name, the override's policy's, or Default.
+    public var name: String { override?.name ?? inEffect?.mode.name ?? Schedule.defaultModeName }
+    /// The family policy that applies now: an override's, the mode in effect's (nil for a mode without one), or outside
+    /// every mode the default policy (nil when there's none).
+    public var policy: UUID? { override?.policy ?? inEffect.map { $0.mode.policy } ?? defaultPolicy }
+}
+
+/// A favorite family policy (`FamilyPolicy.isFavorite`) a parent applied to a kid for a while, in place of the
+/// schedule (PLAN.md "Overrides"): from when it was applied for some time, until a time, or until a parent ends it. In
+/// the kid's policy (`Schedule.override`), so it syncs and keeps history with it, and the kid's phone ends it by itself
+/// at `end`, offline too.
+public struct PolicyOverride: Codable, Sendable, Hashable {
+    /// The family policy (`FamilyPolicy.id`).
+    public var policy: UUID
+    /// The policy's name when it was applied, for the kid's phone and the block page.
+    public var name: String
+    public var start: Date
+    /// Nil: until a parent ends it.
+    public var end: Date?
+    /// The parent who applied it, or last changed its end.
+    public var by: String
+
+    public init(policy: UUID, name: String, start: Date, end: Date?, by: String) {
+        self.policy = policy
+        self.name = name
+        self.start = start
+        self.end = end
+        self.by = by
+    }
+
+    /// Until its end, from whenever it was applied: the kid's phone's clock may be a little behind the parent's.
+    public func isInEffect(at date: Date) -> Bool {
+        end.map { date < $0 } ?? true
+    }
+
+    /// "until 20:00", "until Sat 9:00" (not today), or "until a parent ends it".
+    public func untilText(now: Date, calendar: Calendar = .current) -> String {
+        guard let end else { return "until a parent ends it" }
+        return "until \(Self.time(end, now: now, calendar: calendar))"
+    }
+
+    /// "20:00", or "Sat 9:00" when it's not on `now`'s day.
+    static func time(_ date: Date, now: Date, calendar: Calendar) -> String {
+        let minute = calendar.component(.hour, from: date) * 60 + calendar.component(.minute, from: date)
+        let clock = RuleCondition.clock(minute)
+        guard !calendar.isDate(date, inSameDayAs: now) else { return clock }
+        return "\(calendar.shortWeekdaySymbols[calendar.component(.weekday, from: date) - 1]) \(clock)"
+    }
+
+    /// How long a parent applies an override for.
+    public enum Length: Sendable, Hashable {
+        /// For some minutes from now.
+        case minutes(Int)
+        /// Until a time of day (minutes past midnight): today's, or tomorrow's when that's passed.
+        case until(minuteOfDay: Int)
+        /// Until a parent ends it.
+        case indefinitely
+
+        /// The choices for "For".
+        public static let minuteChoices = [30, 60, 90, 120, 180, 240, 360, 480]
+
+        /// When an override applied at `now` ends; nil for never.
+        public func end(from now: Date, calendar: Calendar = .current) -> Date? {
+            switch self {
+            case let .minutes(minutes):
+                return now.addingTimeInterval(Double(max(minutes, 1)) * 60)
+            case let .until(minuteOfDay):
+                let today = calendar.date(byAdding: .minute, value: minuteOfDay, to: calendar.startOfDay(for: now))!
+                return today > now ? today : calendar.date(byAdding: .day, value: 1, to: today)!
+            case .indefinitely:
+                return nil
+            }
+        }
+
+        /// "30 min", "1 h 30 min", "2 h".
+        public static func minutesText(_ minutes: Int) -> String {
+            let (hours, rest) = (minutes / 60, minutes % 60)
+            if hours == 0 { return "\(rest) min" }
+            return rest == 0 ? "\(hours) h" : "\(hours) h \(rest) min"
+        }
+    }
 }
 
 /// Where the kid's phone last was, for modes' geofences: a family place it's inside, and its coordinates (the
