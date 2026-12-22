@@ -274,7 +274,11 @@ public enum Reconstructor {
             let width = min(60, span / Double(count))
             // Several minutes per wake is normal (one wake per `RollingLadder.step`); faster than real time isn't.
             let inferred = Double(count) * 60 > span + tolerance
-            if replay > 0 { replays.append((point.at, min(replay, count))) }
+            // Replayed minutes raise their run's cap only as far as the delivery squeezed them: those that still fit
+            // in the time since the delivery before are in the run's length already.
+            let squeezed = Int(((Double(count) * 60 - span) / 60).rounded(.up))
+            let credit = min(replay, count, max(0, squeezed))
+            if credit > 0 { replays.append((point.at, credit)) }
             for offset in 0..<count {
                 let end = point.at.addingTimeInterval(-Double(offset) * width)
                 minutes.append(InUseMinute(start: end.addingTimeInterval(-width), end: end, inferred: inferred))
@@ -286,9 +290,9 @@ public enum Reconstructor {
 
     /// The in-use minutes in clock time: each run counts its minutes, capped at the run's own length, so a count
     /// running faster than the clock can't add more time than passed. Capping by run rather than by fire lets a late
-    /// wake's minute and an early one's even out. Replayed minutes still among the in-use ones (`inUseMinutes`'s
-    /// `replays`, at their delivery's fire) raise their run's cap by as many minutes, and the minutes before tracking
-    /// count as they are.
+    /// wake's minute and an early one's even out. Replayed minutes still among the in-use ones and squeezed into less
+    /// time than they count (`inUseMinutes`'s `replays`, at their delivery's fire) raise their run's cap by as many
+    /// minutes, and the minutes before tracking count as they are.
     static func clockMinutes(_ minutes: [InUseMinute], runs: [DateInterval], preTracking: Int,
                              replays: [(at: Date, minutes: Int)] = []) -> Int {
         var replayed = [Int](repeating: 0, count: runs.count)
