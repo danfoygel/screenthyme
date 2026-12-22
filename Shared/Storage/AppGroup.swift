@@ -120,12 +120,17 @@ enum AppGroup {
     static var outbox: JSONLinesFile<AlertRecord> { JSONLinesFile(url: container.appending(path: "Outbox/alerts.jsonl")) }
     static var outboxLedger: JSONLinesFile<UUID> { JSONLinesFile(url: container.appending(path: "Outbox/uploaded.jsonl")) }
     /// Usage samples, a file per day with its own ledger (`SampleStore`). Builds before kept them all in
-    /// `Outbox/samples.jsonl`, moved into day files at the first use.
+    /// `Outbox/samples.jsonl`, moved into day files by the app: at its first use of them, and at launch and in
+    /// background refresh in either role (`AppModel.moveLegacySamples`). Never by the extension, which a large old file
+    /// runs out of memory.
     static var samples: SampleStore {
         SampleStore(directory: container.appending(path: "Outbox/Samples"),
                     legacy: SampleStore.Legacy(samples: container.appending(path: "Outbox/samples.jsonl"),
-                                               ledger: container.appending(path: "Outbox/samples-uploaded.jsonl")))
+                                               ledger: container.appending(path: "Outbox/samples-uploaded.jsonl")),
+                    movesLegacyOnUse: !isAppExtension)
     }
+    /// Whether this process is an extension (the monitor), not the app.
+    static var isAppExtension: Bool { Bundle.main.bundleURL.pathExtension == "appex" }
     static var newItems: JSONLinesFile<TrackedItem> { JSONLinesFile(url: container.appending(path: "Outbox/items.jsonl")) }
     static var requests: JSONLinesFile<TimeRequest> { JSONLinesFile(url: container.appending(path: "Outbox/requests.jsonl")) }
     static var requestsLedger: JSONLinesFile<UUID> { JSONLinesFile(url: container.appending(path: "Outbox/requests-uploaded.jsonl")) }
