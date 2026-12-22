@@ -205,6 +205,9 @@ final class FamilyData {
             /// Kids, rules and pings the re-fetch has seen. A fetch from scratch reports no deletions, so those still
             /// unseen at its end were deleted.
             var seen: Set<UUID> = []
+            /// A build with another snapshot version took over the re-fetch: what earlier builds decoded is decoded
+            /// again from the raw records once it ends. Optional, so an older snapshot still opens.
+            var redecode: Bool?
         }
     }
 
@@ -349,10 +352,19 @@ final class FamilyData {
         guard let data = try? Data(contentsOf: directory.appending(path: "snapshot.json")) else { return }
         let saved = try? JSONDecoder.thyme.decode(Snapshot.self, from: data)
         if let saved { snapshot = saved }
-        if saved?.version != Snapshot.currentVersion {
+        if let saved, saved.version != Snapshot.currentVersion, saved.rebuild?.started == true, rawLog.isFilling {
+            // A build with another version installed during a re-fetch from scratch: starting over would throw away
+            // hours of pages (a re-fetch moves only while the app is open). Fetch on, keeping each page in the raw
+            // records as before, and decode them all again at the end, with this build's types.
+            SyncLog.shared.note("mirror v\(saved.version) → v\(Snapshot.currentVersion) during a re-fetch from scratch: "
+                + "fetching on, to decode the kept records again when it ends")
+            snapshot.version = Snapshot.currentVersion
+            snapshot.rebuild?.redecode = true
+        } else if saved?.version != Snapshot.currentVersion {
             // Another build's snapshot (or an unreadable one) can lack records or fields that build didn't know:
-            // fetch everything again, showing what it has meanwhile. Emptying it hid kids and their limits for hours
-            // while the re-fetch ran, and a policy saved from that empty mirror would have replaced the kid's.
+            // rebuild it from the raw records (`rebuildLocally`), else fetch everything again, showing what it has
+            // meanwhile. Emptying it hid kids and their limits for hours while the re-fetch ran, and a policy saved
+            // from that empty mirror would have replaced the kid's.
             snapshot.version = Snapshot.currentVersion
             snapshot.rebuild = Snapshot.Rebuild()
         }
@@ -368,19 +380,42 @@ final class FamilyData {
 
     /// The change token was dropped: the zone is fetched from scratch, and the raw records with it.
     func rebuildStarted() {
+        SyncLog.shared.note("mirror v\(Snapshot.currentVersion): fetching the zone from scratch")
         rawLog.startFullFetch()
         snapshot.rebuild?.started = true
         saveSnapshot()
     }
 
-    /// Rebuilds the mirror from the raw records instead of fetching the zone, when they hold all of it as of `token`
-    /// (the change token saved now). False when they don't: fetch from scratch.
-    func rebuildLocally(token: Data?) async -> Bool {
-        guard rebuildNeedsReset, rawLog.covers(token: token) else { return false }
+    /// Rebuilds the mirror from the raw records instead of fetching the zone, when they hold all of it (`token`: the
+    /// change token saved now). When they hold it as of a token of their own, `adopt` is handed that one first, to
+    /// fetch on from: the zone sends again what changed after it. False when they don't hold all of it: fetch from
+    /// scratch. Each verdict, and why, goes to the sync log.
+    func rebuildLocally(token: Data?, adopt: (Data) -> Void) async -> Bool {
+        guard rebuildNeedsReset else { return false }
+        let version = "mirror v\(Snapshot.currentVersion)"
+        switch rawLog.coverage(savedToken: token) {
+        case .covers:
+            break
+        case let .coversAt(kept):
+            // Before anything is rebuilt: should iOS end the app in between, the next launch finds the two tokens
+            // the same and rebuilds again.
+            adopt(kept)
+            SyncLog.shared.note("\(version): the kept records end at another change token than the saved one "
+                + "(\(token == nil ? "none saved" : "they differ")): fetching on from theirs")
+        case let .partial(reason):
+            SyncLog.shared.note("\(version): not rebuilt from the kept records, as \(reason)")
+            return false
+        }
+        let clock = ContinuousClock()
+        let started = clock.now
         let log = rawLog
-        let batch = await Task.detached(priority: .userInitiated) { IngestBatch.decoding(log.records()) }.value
+        let (batch, count) = await Task.detached(priority: .userInitiated) {
+            let records = log.records()
+            return (IngestBatch.decoding(records), records.count)
+        }.value
         ingestRebuildPage(batch)
-        rebuildDone()
+        await rebuildDone()
+        SyncLog.shared.note("\(version): rebuilt from \(count) kept records in \(SyncTiming.seconds(clock.now - started))")
         return true
     }
 
@@ -395,8 +430,21 @@ final class FamilyData {
         ingest(batch)
     }
 
-    /// The re-fetch reached the end of the zone: drops the kids, rules and pings it didn't see.
-    func rebuildDone() {
+    /// The re-fetch reached the end of the zone: decodes the raw records again if a build with another snapshot
+    /// version took it over, and drops the kids, rules and pings it didn't see.
+    func rebuildDone() async {
+        if snapshot.rebuild?.redecode == true {
+            let clock = ContinuousClock()
+            let started = clock.now
+            let log = rawLog
+            let (batch, count) = await Task.detached(priority: .userInitiated) {
+                let records = log.records()
+                return (IngestBatch.decoding(records), records.count)
+            }.value
+            ingestRebuildPage(batch)
+            SyncLog.shared.note("mirror v\(Snapshot.currentVersion): the re-fetch ended; decoded its \(count) kept "
+                + "records again in \(SyncTiming.seconds(clock.now - started))")
+        }
         guard let seen = snapshot.rebuild?.seen else { return }
         snapshot.kids = snapshot.kids.filter { seen.contains($0.key) }
         snapshot.rules = snapshot.rules.filter { seen.contains($0.key) }
@@ -414,7 +462,9 @@ final class FamilyData {
         // Most pages of a catch-up hold only records kept in day files (`keepDayRecords`): the snapshot is rewritten
         // only for the rest.
         let snapshotRecords = batch.withoutDayRecords
-        rawLog.append(keepsPlaceEvents ? batch.raw : batch.raw.filter { $0.type != PlaceEvent.recordType })
+        for failure in rawLog.append(keepsPlaceEvents ? batch.raw : batch.raw.filter { $0.type != PlaceEvent.recordType }) {
+            SyncLog.shared.note("kept records: \(failure)")
+        }
         for kid in batch.kids { snapshot.kids[kid.id] = kid }
         for item in batch.items { snapshot.items[item.id] = item }
         for epoch in batch.epochs { snapshot.epochs[epoch.id] = epoch }

@@ -180,6 +180,12 @@ enum ChangeFetcher {
         UserDefaults.standard.removeObject(forKey: "changeToken.\(store.zoneID.ownerName).\(store.zoneID.zoneName)")
     }
 
+    /// Fetches on from `token` (archived, as `tokenData(for:)` returns it): the one the mirror's raw records end at,
+    /// when they're rebuilt from (`FamilyData.rebuildLocally`).
+    static func setToken(_ token: Data, for store: CloudStore) {
+        UserDefaults.standard.set(token, forKey: "changeToken.\(store.zoneID.ownerName).\(store.zoneID.zoneName)")
+    }
+
     /// The saved token, archived as saved: what the mirror's `RawRecordLog` notes after each fetch it keeps.
     static func tokenData(for store: CloudStore) -> Data? {
         UserDefaults.standard.data(forKey: "changeToken.\(store.zoneID.ownerName).\(store.zoneID.zoneName)")

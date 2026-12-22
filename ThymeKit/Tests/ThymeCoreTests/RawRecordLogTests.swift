@@ -35,6 +35,58 @@ struct RawRecordLogTests {
         #expect(log.records().isEmpty)
     }
 
+    @Test func coversTheZoneAtItsOwnTokenWhenTheSavedOneDiffers() {
+        let kept = Data("t1".utf8)
+        log.startFullFetch()
+        log.append([record("Kid.a", "1")])
+        log.fetched(token: kept)
+        log.markComplete()
+        #expect(log.coverage(savedToken: kept) == .covers)
+        // iOS ended the app between the log's save and the change token's, or a build without the log fetched on.
+        #expect(log.coverage(savedToken: Data("t2".utf8)) == .coversAt(token: kept))
+        #expect(log.coverage(savedToken: nil) == .coversAt(token: kept))
+        #expect(!log.covers(token: Data("t2".utf8)))
+    }
+
+    @Test func saysWhyItDoesntCoverTheZone() {
+        #expect(log.coverage(savedToken: nil) == .partial(reason: "it was never filled by a full fetch"))
+        log.startFullFetch()
+        log.append([record("Kid.a", "1")])
+        log.fetched(token: Data("t1".utf8))
+        #expect(log.coverage(savedToken: Data("t1".utf8)) == .partial(reason: "its full fetch hasn't ended"))
+        log.startFullFetch()
+        log.append([record("Kid.a", "1")])
+        log.markComplete()
+        #expect(log.coverage(savedToken: nil) == .partial(reason: "it noted no change token"))
+    }
+
+    @Test func aWriteLostDuringAFullFetchLeavesItPartialAfterTheFetchEnds() throws {
+        #expect(!log.isFilling)
+        log.startFullFetch()
+        log.append([record("Kid.a", "1")])
+        #expect(log.isFilling)
+        // Something in the way of the records file: the next page can't be kept.
+        let file = log.directory.appending(path: "records.jsonl")
+        try FileManager.default.removeItem(at: file)
+        try FileManager.default.createDirectory(at: file, withIntermediateDirectories: true)
+        let failures = log.append([record("Kid.b", "1")])
+        #expect(failures.count == 1)
+        #expect(failures.first?.hasPrefix("keeping 1 records failed") == true)
+        try FileManager.default.removeItem(at: file)
+        log.append([record("Kid.c", "1")])
+        log.fetched(token: Data("t1".utf8))
+        #expect(!log.isFilling)
+        log.markComplete()
+        #expect(!log.state.complete)
+        #expect(log.coverage(savedToken: Data("t1".utf8)) == .partial(reason: failures[0]))
+        // The next full fetch starts clean.
+        log.startFullFetch()
+        log.append([record("Kid.a", "1")])
+        log.fetched(token: Data("t1".utf8))
+        log.markComplete()
+        #expect(log.coverage(savedToken: Data("t1".utf8)) == .covers)
+    }
+
     @Test func compactsOnceOverwrittenLinesPileUp() {
         for version in 0..<5100 {
             log.append([record("Kid.a", "\(version)")])
