@@ -169,7 +169,9 @@ final class AppModel {
             data.keepsPlaceEvents = isParent
             // A mirror of another format is rebuilt from the records it kept, else fetched from scratch, keeping each
             // page as it comes (`FamilyData.isRebuilding`).
-            if data.rebuildNeedsReset, await !data.rebuildLocally(token: ChangeFetcher.tokenData(for: store)) {
+            if data.rebuildNeedsReset,
+               await !data.rebuildLocally(token: ChangeFetcher.tokenData(for: store),
+                                          adopt: { ChangeFetcher.setToken($0, for: store) }) {
                 ChangeFetcher.resetToken(for: store)
                 data.rebuildStarted()
             }
@@ -200,7 +202,7 @@ final class AppModel {
             let batch = try await ChangeFetcher.fetch(store: store, page: pageWise ? keep : nil,
                                                       timing: log.page(_:cloudKit:decode:keeping:))
             fetchEnded = clock.now
-            if rebuilding { data.rebuildDone() }
+            if rebuilding { await data.rebuildDone() }
             if !pageWise { data.ingest(batch) }
             kept = clock.now
             data.fetched(token: ChangeFetcher.tokenData(for: store))

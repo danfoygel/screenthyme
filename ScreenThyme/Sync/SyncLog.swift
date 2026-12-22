@@ -44,6 +44,11 @@ final class SyncLog {
         write("fetch (\(reason.rawValue)) skipped: one is running\(running)")
     }
 
+    /// A line of its own: how the mirror was rebuilt, or what its raw records failed to keep (`FamilyData`).
+    func note(_ line: String) {
+        write(line)
+    }
+
     func noteIngest(_ duration: Duration) {
         pageIngest = duration
     }

@@ -159,8 +159,11 @@ Apple's Screen Time.
 - The mirror carries a snapshot version: bump it when stored types change. It also keeps every fetched record as
   CloudKit sent it (`RawRecordLog`, FamilyData/raw), so a bump decodes those again on the phone (well under a second)
   instead of fetching the whole zone (~15,000 records, about a minute). The log is whole only after a full fetch it
-  began, and only while the change token is the one it noted. A full re-fetch keeps showing the old snapshot, saves
-  the change token after each page so it resumes, and blocks policy and rule saves until it ends.
+  began, and only while every write since reached the disk. When the saved change token isn't the one it noted (iOS
+  ended the app between the two saves, say), the phone rebuilds from it anyway and fetches on from its token, which
+  brings again whatever changed after it. A full re-fetch keeps showing the old snapshot, saves the change token after
+  each page so it resumes, and blocks policy and rule saves until it ends. A bump during one fetches on rather than
+  starting over, and decodes the whole log again when it ends. Each verdict, and why, goes to sync-diagnostics.txt.
 
 ### 4.4 Data model (CloudKit record types, `Model/Records.swift` and `Model/Policy.swift`)
 
