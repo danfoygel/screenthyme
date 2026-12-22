@@ -76,7 +76,13 @@ struct RebuildingNotice: View {
         if model.data.isRebuilding {
             Section {
                 Label {
-                    Text("Syncing with iCloud. Kids, limits and history may be missing until it finishes; changes to Screen Time, rules and places wait until then.")
+                    VStack(alignment: .leading, spacing: 6) {
+                        // Every half minute too, so the time left counts down between pages.
+                        TimelineView(.periodic(from: .now, by: 30)) { context in
+                            progress(now: context.date)
+                        }
+                        Text("Kids, limits and history may be missing until it finishes; changes to Screen Time, rules and places wait until then.")
+                    }
                 } icon: {
                     ProgressView()
                 }
@@ -84,6 +90,35 @@ struct RebuildingNotice: View {
                 .foregroundStyle(.secondary)
             }
         }
+    }
+
+    /// "Syncing with iCloud: 62%", a bar, the time left while the app is open and how far it has come
+    /// (`RebuildProgress`); just "Syncing with iCloud." until the first page.
+    @ViewBuilder private func progress(now: Date) -> some View {
+        if let progress = model.data.rebuildProgress, let fraction = progress.fraction(now: now) {
+            VStack(alignment: .leading, spacing: 4) {
+                Text("Syncing with iCloud: \(fraction.formatted(.percent.precision(.fractionLength(0))))")
+                    .foregroundStyle(.primary)
+                ProgressView(value: fraction)
+                Text(progress.remaining(now: now)
+                    .map { "\(RebuildProgress.describe(remaining: $0)) left while ScreenThyme is open" }
+                     ?? "Working out the time left")
+                    .foregroundStyle(.primary)
+                Text(fetched(progress))
+            }
+            .monospacedDigit()
+            .fixedSize(horizontal: false, vertical: true)
+        } else {
+            Text("Syncing with iCloud.")
+                .foregroundStyle(.primary)
+        }
+    }
+
+    /// "22,800 records so far, up to Jun 24"
+    private func fetched(_ progress: RebuildProgress) -> String {
+        let records = "\(progress.records.formatted()) records so far"
+        guard let last = progress.lastChange else { return records }
+        return "\(records), up to \(last.formatted(.dateTime.month(.abbreviated).day()))"
     }
 }
 
@@ -295,6 +330,7 @@ struct KidDayView: View {
                     Text("Uncounted apps are left out of the day's total. Their time still shows under each one.")
                 }
             }
+            if day == DayKey(Date()) { FavoritePoliciesSection(kid: kid) }
             DayScheduleSection(kid: kid, day: day)
             Section {
                 NavigationLink { KidTimelineView(source: .family(kid), day: day) } label: {

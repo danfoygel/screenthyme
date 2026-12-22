@@ -60,4 +60,19 @@ struct IssueHoldTests {
         #expect(HealthIssue.notAuthorized(status: "denied").holdKey == nil)
         #expect(HealthIssue.permissionDenied(.backgroundRefresh).holdKey == nil)
     }
+
+    @Test func staleWaitsForASyncAfterTheSilenceReachedItsHours() {
+        let since = now
+        let hours = 3
+        let after = since.addingTimeInterval(3 * 3600 + 60)
+        func can(_ sync: Date?, rebuilding: Bool = false, catchingUp: Bool = false) -> Bool {
+            IssueHold.copyCanConfirmStale(since: since, staleHours: hours, lastSyncAt: sync,
+                                          isRebuilding: rebuilding, isCatchingUp: catchingUp)
+        }
+        #expect(can(after))
+        #expect(!can(nil))
+        #expect(!can(since.addingTimeInterval(3600)))
+        #expect(!can(after, rebuilding: true))
+        #expect(!can(after, catchingUp: true))
+    }
 }

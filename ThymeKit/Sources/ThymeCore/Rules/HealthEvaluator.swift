@@ -33,20 +33,37 @@ public enum HealthIssue: Sendable, Hashable {
         isUrgent || self == .outdatedBuild
     }
 
-    public var summary: String {
-        switch self {
+    public var summary: String { summary(now: Date()) }
+
+    /// Times not today carry their day: a phone offline since three days ago at 10 PM read as tonight.
+    public func summary(now: Date, calendar: Calendar = .current, locale: Locale = .current) -> String {
+        let moment = { (date: Date) in Self.moment(date, now: now, calendar: calendar, locale: locale) }
+        return switch self {
         case .neverReported: "Hasn't reported yet"
         case let .notAuthorized(status): "Screen Time access is \(status)"
         case .dataAccessLost: "No usage data access: was Screen Time set up in Settings?"
         case let .activitiesMissing(names): "\(names.count) monitoring schedule(s) missing"
-        case let .stale(since): "Offline since \(since.formatted(date: .omitted, time: .shortened))"
+        case let .stale(since): "Offline since \(moment(since))"
         case let .backlog(count): "\(count) events waiting to upload"
         case let .permissionDenied(permission): permission.offSummary
         case .lowPowerMode: "Low Power Mode is on: updates may be late"
         case let .changeNotReceived(since, grant):
-            grant == nil ? "The change saved at \(since.formatted(date: .omitted, time: .shortened)) hasn't arrived"
-                : "More time approved at \(since.formatted(date: .omitted, time: .shortened)) hasn't arrived"
+            grant == nil ? "The change saved at \(moment(since)) hasn't arrived"
+                : "More time approved at \(moment(since)) hasn't arrived"
         case .outdatedBuild: "ScreenThyme is an older build: install the latest"
+        }
+    }
+
+    /// The time alone today, with the weekday in the last six days ("Thu 10:06 PM"), else with the date
+    /// ("Dec 2 at 10:06 PM", in English).
+    static func moment(_ date: Date, now: Date, calendar: Calendar, locale: Locale) -> String {
+        let style = Date.FormatStyle(locale: locale, calendar: calendar, timeZone: calendar.timeZone)
+        let days = calendar.dateComponents([.day], from: calendar.startOfDay(for: date),
+                                           to: calendar.startOfDay(for: now)).day ?? 0
+        return switch days {
+        case 0: date.formatted(style.hour().minute())
+        case 1...6: date.formatted(style.weekday(.abbreviated).hour().minute())
+        default: date.formatted(style.month(.abbreviated).day().hour().minute())
         }
     }
 }

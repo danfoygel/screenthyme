@@ -8,7 +8,9 @@ import Foundation
 /// Days are kept: the kid's Apps screen and an app's details draw a year's (and all time's) heat map from them.
 ///
 /// Builds before it kept every sample in one file, with one ledger (`legacy`), read and decoded whole at every upload;
-/// the first use moves them into day files, once, under the store's lock.
+/// the first use moves them into day files, once, under the store's lock. Not in the monitor extension
+/// (`movesLegacyOnUse` false): a large old file read whole there runs it out of memory at every wake, before it rolls
+/// the wake alarm or uploads. There it writes and reads day files only, and the app moves the old file (`moveLegacy`).
 public struct SampleStore: Sendable {
     public struct Legacy: Sendable {
         public var samples: URL
@@ -22,10 +24,14 @@ public struct SampleStore: Sendable {
 
     public let directory: URL
     public let legacy: Legacy?
+    /// Whether reading or writing moves the old single file first. When false, the old file waits for `moveLegacy`,
+    /// and its samples aren't read (nor uploaded) until then.
+    public let movesLegacyOnUse: Bool
 
-    public init(directory: URL, legacy: Legacy? = nil) {
+    public init(directory: URL, legacy: Legacy? = nil, movesLegacyOnUse: Bool = true) {
         self.directory = directory
         self.legacy = legacy
+        self.movesLegacyOnUse = movesLegacyOnUse
     }
 
     public func append(_ samples: [UsageSample]) throws {
@@ -76,17 +82,24 @@ public struct SampleStore: Sendable {
     }
 
     /// The samples the ledgers don't list, oldest day first, reading only days not found fully uploaded at their
-    /// file's present size.
-    public func pending() -> Pending {
+    /// file's present size. At most `limit` of them (all when nil), so a backlog goes up over several uploads: a day
+    /// cut short isn't noted as done, and the next upload reads it again.
+    public func pending(limit: Int? = nil) -> Pending {
         migrateIfNeeded()
         let done = loadDone()
         var pending = Pending()
         for day in days() {
+            if let limit, pending.samples.count >= limit { break }
             let url = file(for: day).url
             if let size = Self.size(of: url), done[day.description] == size { continue }
             guard let data = try? Data(contentsOf: url) else { continue }
             let uploaded = Set(ledger(for: day).readAll())
-            pending.samples += JSONLinesFile<UsageSample>.decode(data).filter { !uploaded.contains($0.id) }
+            let daySamples = JSONLinesFile<UsageSample>.decode(data).filter { !uploaded.contains($0.id) }
+            if let limit, pending.samples.count + daySamples.count > limit {
+                pending.samples += daySamples.prefix(limit - pending.samples.count)
+                break
+            }
+            pending.samples += daySamples
             pending.sizes[day] = data.count
         }
         return pending
@@ -137,10 +150,17 @@ public struct SampleStore: Sendable {
 
     // MARK: - The single file of builds before
 
-    /// Moves the old single file's samples into day files, with their ledger entries, under the store's lock. Safe
-    /// to repeat after it stopped partway (killed): a day file gets only samples it doesn't have yet, and the old file
-    /// goes last.
+    /// Moves the old file first, unless this process leaves that to the app (`movesLegacyOnUse`).
     func migrateIfNeeded() {
+        guard movesLegacyOnUse else { return }
+        moveLegacy()
+    }
+
+    /// Moves the old single file's samples into day files, with their ledger entries, under the store's lock. Safe
+    /// to repeat after it stopped partway (killed), and beside samples written to day files meanwhile: a day file gets
+    /// only samples it doesn't have yet, and the old file goes last. Reads the old file whole: the app's to run, never
+    /// the extension's.
+    public func moveLegacy() {
         guard let legacy else { return }
         let fileManager = FileManager.default
         guard fileManager.fileExists(atPath: legacy.samples.path) || fileManager.fileExists(atPath: legacy.ledger.path)

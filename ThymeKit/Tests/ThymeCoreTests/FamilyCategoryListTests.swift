@@ -147,4 +147,33 @@ struct FamilyCategoryListTests {
         let other = rows.first { $0.key == "Other" }
         #expect(other?.members.contains { $0.item.id == small.id } == true)
     }
+
+    /// An app's "Move to" menu: every kid's set-up categories but the one it's in, by the family's names, with Apple's
+    /// own category for it marked.
+    @Test func moveChoicesListOtherCategoriesByName() {
+        let site = item(first, .domain, "www.example.com", category: "Other")
+        let kids = [
+            kid(first, [item(first, .category, "Other"), item(first, .category, "Games"), site]) { policy, items in
+                _ = policy.addOwnCategory("Homework")
+                policy.move(site.id, to: Policy.categoryGroupID(kid: first, category: "Games"), items: items)
+            },
+            kid(second, [item(second, .category, "Education")]) { policy, _ in policy.renameCategory("Education", to: "School") },
+        ]
+        let family = FamilyCategories(policies: kids.map(\.policy))
+
+        let choices = FamilyCategoryList.moveChoices(policies: kids.map(\.policy), family: family, current: "Games",
+                                                     apple: site.category)
+
+        #expect(choices.map(\.key) == ["Homework", "Other", "Education"])
+        #expect(choices.map(\.title) == ["Homework", "Other (Apple's)", "School"])
+    }
+
+    /// One with no category can go to any of them; none is marked Apple's.
+    @Test func moveChoicesForNoCategoryListEveryCategory() {
+        let kids = [kid(first, [item(first, .category, "Games"), item(first, .category, "Other")])]
+        let choices = FamilyCategoryList.moveChoices(policies: kids.map(\.policy),
+                                                     family: FamilyCategories(policies: kids.map(\.policy)),
+                                                     current: nil, apple: nil)
+        #expect(choices.map(\.title) == ["Games", "Other"])
+    }
 }

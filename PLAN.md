@@ -164,8 +164,11 @@ Apple's Screen Time.
 - The mirror carries a snapshot version: bump it when stored types change. It also keeps every fetched record as
   CloudKit sent it (`RawRecordLog`, FamilyData/raw), so a bump decodes those again on the phone (well under a second)
   instead of fetching the whole zone (~15,000 records, about a minute). The log is whole only after a full fetch it
-  began, and only while the change token is the one it noted. A full re-fetch keeps showing the old snapshot, saves
-  the change token after each page so it resumes, and blocks policy and rule saves until it ends.
+  began, and only while every write since reached the disk. When the saved change token isn't the one it noted (iOS
+  ended the app between the two saves, say), the phone rebuilds from it anyway and fetches on from its token, which
+  brings again whatever changed after it. A full re-fetch keeps showing the old snapshot, saves the change token after
+  each page so it resumes, and blocks policy and rule saves until it ends. A bump during one fetches on rather than
+  starting over, and decodes the whole log again when it ends. Each verdict, and why, goes to sync-diagnostics.txt.
 
 ### 4.4 Data model (CloudKit record types, `Model/Records.swift` and `Model/Policy.swift`)
 
@@ -913,7 +916,8 @@ like Swimming (Tue–Fri 15:30–16:45, at the Rec Center) or Skiing (Fri 12–1
 resort). Each mode can use one of the family's policies ("Family policies"), and so can **Default**, the rest of the
 time; the kid's phone enforces the policy of the one in effect: its **utilization** ("Utilization") and its prohibited **categories** ("Family policies"). On
 screen, modes are called **scheduled policies** ("Add scheduled policy"), and the time outside them all is
-**Default**; the code and synced records keep the names `ScheduleMode` and `Policy.schedule`.
+**Default**; the code and synced records keep the names `ScheduleMode` and `Policy.schedule`. A parent can put a favorite
+policy in place of all of it for a while ("Overrides").
 - **Model (`ThymeCore/Schedule`):** a `ScheduleMode` has a name, `times` (`ModeTime`: start and end minute, past
   midnight when the end is earlier, on weekdays of the day it starts; none means every day, as for Downtime) and an
   optional `ModeGeofence`: a family place (§19), and either inside its own fence (`miles` nil) or within `miles` of its
@@ -935,7 +939,9 @@ screen, modes are called **scheduled policies** ("Add scheduled policy"), and th
   history entries (mode added, removed, changed, reordered, default policy changed; places and policies named by the
   parents' mirror).
 - **Screens:** the Kids screen's card shows the mode now and until when (`ModeLabel`); a kid's page shows the day's
-  slots (`Schedule.slots`, last night's carrying over), the one now marked, and links to the Schedule; Settings › Kids
+  slots (`Schedule.slots`, last night's carrying over), the one now marked, each with a geofence marked with whether
+  it applied (`Schedule.application`: when it was in effect, by the kid's stays as `KnownLocation.latest` would have
+  seen them, and if never, why), and links to the Schedule; Settings › Kids
   › the kid › Schedule (`ScheduleView`) shows the mode now, Default's policy and the modes in order (Edit to reorder, swipe to delete),
   each in a sheet (`ModeEditor`: name, times, where, policy; a time pushes `ModeTimeEditor`). A policy's own screen
   (Settings › Policies › the policy) lists the kids' modes and Defaults that use it. The kid's own phone shows its
@@ -1084,6 +1090,37 @@ spacing ignored (`FamilyPolicies.isTaken`).
   they started from. Deleting marks it (`deletedAt`) and saves it like any edit rather than deleting the record, so
   a deletion made offline goes out later, and a deletion on either phone stands over an edit.
 - **Categories shown:** Apple's 13 and the family's own (`FamilyPolicies.categories`), by the family's names.
+
+### Overrides
+
+A parent can apply one of the family's **favorite** policies to a kid for a while, in place of the kid's schedule:
+Homework for 2 hours, School until 8 PM, or Lockdown until a parent ends it.
+- **Favorites:** `FamilyPolicy.isFavorite`, a switch on the policy's screen (Settings › Policies › the policy ›
+  Favorite), saved and merged like its other fields (Face ID first); favorites have a star in the list.
+- **Where:** on a parent's phone, the kid's page (Kids › the kid), today only: **Favorite policies**, a button for
+  each favorite (`FavoritePoliciesSection`). A tap opens `OverrideSheet`: **For** some time from now (30 min to
+  8 h), **Until** a time of day (tomorrow's when it has passed today), or **Until I end it**
+  (`PolicyOverride.Length`). The kid's phone shows it and obeys; the kid can't start, change or end one.
+- **Model:** `Schedule.override`, a `PolicyOverride` (the family policy, its name then, start, end or nil, the
+  parent's name), so it travels in the kid's `Policy` record: it saves like any policy edit (`AppModel.save`: Face ID,
+  permanent, merged field by field by `replaying`, sent nearby) and the change history says "Applied “Homework” in
+  place of the schedule", "Changed when “Homework” ends", "Ended “Homework”" (`PolicyEdit.override`). An ended one
+  stays in the record doing nothing until the next.
+- **In effect:** while `isInEffect` (before its end, from whenever: the kid's clock may be behind the parent's),
+  `Schedule.now` returns it as `ModeNow.override`, with no mode in effect and none elsewhere: `ModeNow.policy` is its
+  policy and `ModeNow.name` its name, so everything that follows the mode in effect follows it: the Enforcer's
+  utilization and prohibited categories, the block page ("isn't allowed during Homework, until 8:00 PM"),
+  `FamilyData.policyInEffect`, a kid's card and Screen Time (`ModeLabel` shows `OverrideLabel`). `nextChange` is its
+  end, so the `mode.next` alarm ends it on time, offline too; with no end, none.
+- **Its policy gone:** an override whose family policy is deleted, or isn't on the kid's phone yet, is left out
+  (`Schedule.now(…, policies:)`, `override(at:policies:)`): the kid's phone follows the schedule rather than no
+  policy, and parents' phones say so. Deleting a policy says which kids it's applied to now go back to their schedule.
+- **Getting its policy there:** `Schedule.familyPolicyIDs` includes the override's, so the kid's phone keeps it and
+  nearby links send it. When a policy arrives naming a family policy the phone hasn't kept, `KidSync` fetches it in
+  the same sync rather than at the next wake.
+- **During it:** the kid's page shows which, until when and who applied it, with **Change…** (the same sheet; the new
+  end counts from now) and **End now** (asks first; back to the schedule). Tapping another favorite applies that one
+  instead. A parent's phone on an older build drops the field when it saves the kid's policy, ending the override.
 
 ## 16. Losing data access, and iOS's count restarting
 

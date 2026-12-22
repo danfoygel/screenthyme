@@ -148,6 +148,39 @@ public enum FamilyCategoryList {
         return rows.sorted { ($0.seconds, $1.name ?? "") > ($1.seconds, $0.name ?? "") }
     }
 
+    /// A choice in an app's or website's "Move to" menu.
+    public struct MoveChoice: Sendable, Hashable, Identifiable {
+        /// The category's key, which `FamilyCategoryMoves.move` takes.
+        public var key: String
+        /// The name it shows with, "Games (Apple's)" for Apple's own category for the app: choosing that moves it back.
+        public var title: String
+
+        public var id: String { key }
+
+        public init(key: String, title: String) {
+            self.key = key
+            self.title = title
+        }
+    }
+
+    /// The "Move to" menu of an app or website in category `current` (its key; nil for none), as on the Categories
+    /// screen: every category set up in any kid's policy but that one, by name, with Apple's own category for it
+    /// (`apple`) marked.
+    public static func moveChoices(policies: [Policy], family: FamilyCategories, current: String?,
+                                   apple: String?) -> [MoveChoice] {
+        let keys = Set(policies.flatMap { $0.groups.filter(\.isCategory).compactMap(\.category) })
+        return keys.filter { $0 != current }
+            .map { key in (key: key, name: family.name(of: key)) }
+            .sorted {
+                switch $0.name.localizedCaseInsensitiveCompare($1.name) {
+                case .orderedAscending: true
+                case .orderedDescending: false
+                case .orderedSame: $0.key < $1.key
+                }
+            }
+            .map { MoveChoice(key: $0.key, title: $0.key == apple ? "\($0.name) (Apple's)" : $0.name) }
+    }
+
     /// Every kid's apps and websites hidden from lists (`AppNames.hidden`), one for each bundle ID or domain, by name.
     public static func hidden(_ kids: [KidUse], names: AppNames) -> [TrackedItem] {
         var hidden: [FamilyCategoryMoves.Key: TrackedItem] = [:]

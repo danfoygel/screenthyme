@@ -101,6 +101,7 @@ extension Policy {
             replayValue(&mode, \.policy, old, new, only)
         }
         replayValue(&policy, \.schedule.defaultPolicy, old, new, only)
+        replayValue(&policy, \.schedule.override, old, new, only)
         // The order is the modes' priority: a reorder replays too, unless (reverting) the order was changed again since.
         let (oldIDs, newIDs) = (old.schedule.modes.map(\.id), new.schedule.modes.map(\.id))
         let kept = Set(oldIDs).intersection(newIDs)

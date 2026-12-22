@@ -129,6 +129,29 @@ public enum SampleData {
         return (policy, school)
     }
 
+    // MARK: Overrides
+
+    /// Two favorite family policies, "Homework (sample)" (prohibiting Games and Social, 50% of each hour) and "Lockdown
+    /// (sample)" (prohibiting Games, Social and Entertainment), with Homework applied to the kid for the next 2 hours by
+    /// a parent (PLAN.md "Overrides"). Ids are the same for every kid: family policies are the family's.
+    public static func override(kid: Kid, policy: Policy, now: Date) -> (policy: Policy, familyPolicies: [FamilyPolicy]) {
+        let homework = FamilyPolicy(id: Replay.stableUUID("sample-data", "family-policy", "homework"),
+                                    name: "Homework (sample)", settings: ["Games": .prohibited, "Social": .prohibited],
+                                    utilization: Utilization(percent: 50), isFavorite: true, updatedAt: now)
+        let lockdown = FamilyPolicy(id: Replay.stableUUID("sample-data", "family-policy", "lockdown"),
+                                    name: "Lockdown (sample)",
+                                    settings: ["Games": .prohibited, "Social": .prohibited, "Entertainment": .prohibited],
+                                    isFavorite: true, updatedAt: now)
+        var policy = policy
+        policy.kidID = kid.id
+        if policy.schedule.override(at: now)?.policy != homework.id {
+            policy.schedule.override = PolicyOverride(policy: homework.id, name: homework.name, start: now,
+                                                      end: now.addingTimeInterval(2 * 3600), by: parents.0)
+            policy.updatedAt = now
+        }
+        return (policy, [homework, lockdown])
+    }
+
     // MARK: Change history
 
     /// A few saves of the kid's policy in the last four minutes, by both parents: the first policy, a limit changed and

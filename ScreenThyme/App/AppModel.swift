@@ -21,6 +21,8 @@ final class AppModel {
     /// The parent's Alerts screen: what this phone has shown, and the family's bug reports.
     let alertFeed = AlertFeedState()
     @ObservationIgnored var nearbyTicker: Task<Void, Never>?
+    /// When the fetch under way kept its last page (or began), for the pace of a re-fetch.
+    @ObservationIgnored private var lastPageAt: ContinuousClock.Instant?
     /// Kid, in the background: the time a parent's phone woke this app for (`AppModel+Nearby`).
     @ObservationIgnored var nearbyWake: (task: UIBackgroundTaskIdentifier, end: Task<Void, Never>)?
     /// Parent controls (`AppModel+Nearby`). Kid: unlocked by a parent's phone nearby, in memory only, so they lock
@@ -91,6 +93,7 @@ final class AppModel {
         defer { isLaunching = false }
         BackgroundRefresh.schedule()
         DevicePermissions.prepare()
+        await moveLegacySamples()
         await migrateToWakeAlarm()
         await ensureSubscriptions()
         switch config.role {
@@ -124,12 +127,21 @@ final class AppModel {
         await bugFiler.sync()
     }
 
+    /// Moves an older build's single samples file into day files (`SampleStore.moveLegacy`), in either role: the
+    /// monitor extension writes samples on any phone with a kid in its config (a parent's in test mode too), and leaves
+    /// the move to the app, as reading a large old file whole would run it out of memory. Off the main thread: the file
+    /// can be megabytes.
+    func moveLegacySamples() async {
+        await Task.detached(priority: .utility) { AppGroup.samples.moveLegacy() }.value
+    }
+
     func handlePush() async {
         await refresh(.push)
         if isKid { await flush() }
     }
 
     func backgroundRefresh() async {
+        await moveLegacySamples()
         if isKid {
             await sampleNow()
             refreshInventory()
@@ -169,7 +181,9 @@ final class AppModel {
             data.keepsPlaceEvents = isParent
             // A mirror of another format is rebuilt from the records it kept, else fetched from scratch, keeping each
             // page as it comes (`FamilyData.isRebuilding`).
-            if data.rebuildNeedsReset, await !data.rebuildLocally(token: ChangeFetcher.tokenData(for: store)) {
+            if data.rebuildNeedsReset,
+               await !data.rebuildLocally(token: ChangeFetcher.tokenData(for: store),
+                                          adopt: { ChangeFetcher.setToken($0, for: store) }) {
                 ChangeFetcher.resetToken(for: store)
                 data.rebuildStarted()
             }
@@ -185,9 +199,12 @@ final class AppModel {
             let keep: @MainActor (IngestBatch, Data?, Bool) -> Void = { [self] page, token, moreComing in
                 let ingestStarted = clock.now
                 defer { log.noteIngest(clock.now - ingestStarted) }
+                // From asking for this page (when the one before was kept) to now: the re-fetch's pace.
+                let pageSeconds = lastPageAt.map { (ingestStarted - $0).seconds }
+                defer { lastPageAt = clock.now }
                 let newAlerts: [AlertRecord]
                 if rebuilding {
-                    data.ingestRebuildPage(page)
+                    data.ingestRebuildPage(page, seconds: pageSeconds)
                     newAlerts = page.alerts.filter { !known.contains($0.id) }
                 } else {
                     newAlerts = data.ingest(page)
@@ -197,14 +214,16 @@ final class AppModel {
                 if moreComing { isCatchingUp = true }
             }
             fetchStarted = clock.now
+            lastPageAt = fetchStarted
             let batch = try await ChangeFetcher.fetch(store: store, page: pageWise ? keep : nil,
                                                       timing: log.page(_:cloudKit:decode:keeping:))
             fetchEnded = clock.now
-            if rebuilding { data.rebuildDone() }
+            if rebuilding { await data.rebuildDone() }
             if !pageWise { data.ingest(batch) }
             kept = clock.now
             data.fetched(token: ChangeFetcher.tokenData(for: store))
             lastSyncAt = Date()
+            isCatchingUp = false
             isOffline = false
             // This phone's own build is current before the gate opens (`publishBuild` comes later in launch).
             if let build = phoneBuild { data.ingest(IngestBatch(phoneBuilds: [build])) }

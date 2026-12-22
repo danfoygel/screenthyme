@@ -93,7 +93,8 @@ Tools/phones.sh logs <phone> [minutes]           # sudo log collect: needs a cab
 # first run on a Simulator adds the tour's setup). The 4th argument adds launch arguments: sample data the replayed day
 # lacks, for the test kid (SampleData): -addTestGrants (requests and every kind of answer), -addTestCategories (Apple's
 # category items), -addTestPolicyChanges (Change history, one changing only a ruleset), -addTestProhibited (a Default
-# policy prohibiting Games, with -addTestCategories), together if need be
+# policy prohibiting Games, with -addTestCategories), -addTestOverride (two favorite policies, one applied for 2 hours),
+# together if need be; -addTestRebuild (no kid name: the Syncing notice of a re-fetch under way, this launch only)
 Tools/ScreenMap/shot.sh "Kids/Leo/Day timeline" [out.jpg] [simulator] ["-addTestGrants Leo"]
 
 # Session worktrees that are merged, clean and unused for 2 days (each holds ~1 GB of build): dry run, then --delete

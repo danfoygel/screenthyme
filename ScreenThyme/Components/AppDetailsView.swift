@@ -38,6 +38,7 @@ struct AppDetailsView: View {
                 }
                 StatusRow(status: data.hasPolicy ? data.plan.map { details.status(in: $0, policy: data.policy) } : nil,
                           hasPolicy: data.hasPolicy)
+                categoryRow(details, data: data)
             } footer: {
                 if details.usageItem == nil {
                     Text("Not matched to Apple's data yet, so its use isn't known.")
@@ -102,6 +103,49 @@ struct AppDetailsView: View {
     private func loadKid() {
         kidData = .kid()
         kidLoads += 1
+    }
+
+    // MARK: - Category
+
+    /// Its category, "None" without one. On parents' phones a menu that moves the app or website (Apple's item, not a
+    /// scanned copy) to another category for every kid, as Settings › Categories does (`AppModel.move`).
+    @ViewBuilder
+    private func categoryRow(_ details: AppDetails, data: AppDetailsData) -> some View {
+        let custom = CustomCategories(policy: data.policy, items: data.items)
+        let current = details.categoryName
+        let apple = (details.usageItem ?? item).category
+        let label = LabeledContent {
+            HStack(spacing: 4) {
+                Text(current.map(custom.name) ?? "None")
+                if model.isParent, details.usageItem.map(FamilyCategoryMoves.moves) == true {
+                    Image(systemName: "chevron.up.chevron.down").font(.caption)
+                }
+            }
+            .foregroundStyle(.secondary)
+        } label: {
+            Text("Category")
+            if current != apple {
+                Text("Moved from \(apple.map(custom.name) ?? "no category")")
+            }
+        }
+        if model.isParent, let movable = details.usageItem, FamilyCategoryMoves.moves(movable) {
+            let choices = FamilyCategoryList.moveChoices(policies: model.data.categoryUses().map(\.policy),
+                                                         family: model.data.categoryFamily, current: current,
+                                                         apple: movable.category)
+            Menu {
+                Section("Move to, for every kid") {
+                    ForEach(choices) { choice in
+                        Button(choice.title) { Task { await model.move(movable, to: choice.key) } }
+                    }
+                }
+            } label: {
+                label
+            }
+            .tint(.primary)
+            .disabled(model.editsBlocked || choices.isEmpty)
+        } else {
+            label
+        }
     }
 
     // MARK: - Use
@@ -342,9 +386,6 @@ struct AppDetailsView: View {
                 LabeledContent(usageItem.kind == .domain ? "Website" : "Bundle ID") {
                     Text(usageItem.identifier).textSelection(.enabled)
                 }
-            }
-            if let category = details.categoryName {
-                LabeledContent("Category", value: CustomCategories(policy: data.policy, items: data.items).name(of: category))
             }
             if let listing {
                 ForEach(listing.rows, id: \.label) { row in

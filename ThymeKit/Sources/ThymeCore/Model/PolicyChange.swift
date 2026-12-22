@@ -107,6 +107,8 @@ public enum PolicyEdit: Sendable, Hashable {
     case modesReordered([String])
     /// The family policy outside every mode (`Schedule.defaultPolicy`); nil for none.
     case defaultPolicy(from: UUID?, to: UUID?)
+    /// A favorite policy applied in place of the schedule, its end changed, or ended (`Schedule.override`).
+    case override(from: PolicyOverride?, to: PolicyOverride?)
     /// Policies saved before schedules replaced rulesets (`LegacyRuleSets`): the default rulesets set up, by name.
     case ruleSetsSetUp([String])
     case ruleSetAdded(LegacyRuleSet)
@@ -148,6 +150,9 @@ public enum PolicyEdit: Sendable, Hashable {
         if oldOrder.map(\.id) != newOrder.map(\.id) { edits.append(.modesReordered(newOrder.map(\.name))) }
         if old.schedule.defaultPolicy != new.schedule.defaultPolicy {
             edits.append(.defaultPolicy(from: old.schedule.defaultPolicy, to: new.schedule.defaultPolicy))
+        }
+        if old.schedule.override != new.schedule.override {
+            edits.append(.override(from: old.schedule.override, to: new.schedule.override))
         }
         edits += changes(old.groups.filter { !$0.isCategory }, new.groups.filter { !$0.isCategory },
                          added: PolicyEdit.groupAdded, removed: PolicyEdit.groupRemoved, changed: PolicyEdit.groupChanged)
@@ -378,6 +383,8 @@ public enum PolicyEdit: Sendable, Hashable {
             return ("Reordered scheduled policies", [names.joined(separator: ", ")])
         case let .defaultPolicy(from, to):
             return ("Changed the default policy", ["\(from.map(name) ?? "None") → \(to.map(name) ?? "none")"])
+        case let .override(from, to):
+            return Self.describeOverride(from: from, to: to, calendar: calendar, name: name)
         case let .ruleSetsSetUp(names):
             return ("Set up rulesets", [names.joined(separator: ", ")])
         case let .ruleSetAdded(set):
@@ -395,6 +402,26 @@ public enum PolicyEdit: Sendable, Hashable {
         case let .ruleSetChosen(choice):
             guard let choice else { return ("Back to each day's own ruleset", []) }
             return ("Switched to \u{201C}\(choice.name)\u{201D}", [choice.span(calendar: calendar)])
+        }
+    }
+
+    /// "Applied “Homework” in place of the schedule", "Changed when “Homework” ends" or "Ended “Homework”".
+    private static func describeOverride(from: PolicyOverride?, to: PolicyOverride?, calendar: Calendar,
+                                         name: (UUID) -> String) -> (title: String, details: [String]) {
+        func until(_ override: PolicyOverride) -> String {
+            override.untilText(now: override.start, calendar: calendar).capitalizedFirst
+        }
+        switch (from, to) {
+        // The same policy again while it was still on; after it ended (it stays in the schedule), applied anew.
+        case let (from?, to?) where from.policy == to.policy && from.isInEffect(at: to.start):
+            return ("Changed when \u{201C}\(name(to.policy))\u{201D} ends", ["\(until(from)) → \(to.untilText(now: to.start, calendar: calendar))"])
+        case let (_, to?):
+            return ("Applied \u{201C}\(name(to.policy))\u{201D} in place of the schedule",
+                    [until(to)] + (from.flatMap { $0.isInEffect(at: to.start) ? ["Instead of \u{201C}\(name($0.policy))\u{201D}"] : nil } ?? []))
+        case let (from?, nil):
+            return ("Ended \u{201C}\(name(from.policy))\u{201D}", ["Back to the schedule"])
+        case (nil, nil):
+            return ("Changed nothing", [])
         }
     }
 

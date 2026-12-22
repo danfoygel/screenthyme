@@ -3,11 +3,20 @@ import ThymeCore
 
 /// The scheduled policy (a mode, in the code) a kid is in now (PLAN.md "Schedule and modes"), until when, and the
 /// ones scheduled now that aren't in effect because the phone isn't where they apply: on a kid's card, the kid's Schedule screen and the kid's own phone.
+/// A parent's override (PLAN.md "Overrides") shows in its place.
 struct ModeLabel: View {
     let now: ModeNow
     let placeName: (UUID) -> String
 
     var body: some View {
+        if let override = now.override {
+            OverrideLabel(override: override)
+        } else {
+            modeLabel
+        }
+    }
+
+    private var modeLabel: some View {
         VStack(alignment: .leading, spacing: 2) {
             Label {
                 Text(now.name).bold() + Text(now.inEffect.map { " until \(Format.time($0.end))" } ?? "")
@@ -33,6 +42,34 @@ struct ModeLabel: View {
     }
 }
 
+/// A parent's override, in place of the schedule: "Homework until 8:00 PM", applied by whom.
+struct OverrideLabel: View {
+    let override: PolicyOverride
+    /// The policy's name now, when known (it may have been renamed since).
+    var name: String?
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Label {
+                Text(name ?? override.name).bold() + Text(" " + Self.until(override))
+            } icon: {
+                Image(systemName: "star.circle.fill")
+            }
+            .foregroundStyle(.orange)
+            Text("Applied by \(override.by), in place of the schedule")
+                .font(.caption)
+                .foregroundStyle(.secondary)
+        }
+    }
+
+    /// "until 8:00 PM", "until Sat 9:00 AM", or "until a parent ends it".
+    static func until(_ override: PolicyOverride, now: Date = Date()) -> String {
+        guard let end = override.end else { return "until a parent ends it" }
+        return Calendar.current.isDate(end, inSameDayAs: now) ? "until \(Format.time(end))"
+            : "until \(end.formatted(.dateTime.weekday(.abbreviated))) \(Format.time(end))"
+    }
+}
+
 /// The mode the kid is in now, on the kid's own phone, from its own location events and the family's places; nothing
 /// without a schedule.
 struct KidModeRow: View {
@@ -53,13 +90,14 @@ struct KidModeRow: View {
     }
 
     private func compute() -> ModeNow? {
-        guard !schedule.modes.isEmpty else { return nil }
         let date = Date()
+        let policies = AppGroup.familyPolicies()
+        guard !schedule.modes.isEmpty || schedule.override(at: date, policies: policies) != nil else { return nil }
         let since = date.addingTimeInterval(-Double(LocationDay.lookbackDays) * 86_400)
         let events = AppGroup.placeEvents.readAll().filter { $0.at >= since }
         let places = AppGroup.familyPlaces()?.places ?? []
         return schedule.now(at: date, location: KnownLocation.latest(events: events, places: places, now: date),
-                            places: places)
+                            places: places, policies: policies)
     }
 
     private static func placeName(_ id: UUID) -> String {
