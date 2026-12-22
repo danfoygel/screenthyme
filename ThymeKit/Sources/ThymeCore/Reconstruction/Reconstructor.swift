@@ -63,6 +63,11 @@ public struct DayTimeline: Sendable {
     /// Fires dropped as impossible.
     public var suspectFires: Int
     public var lastTotalFireAt: Date?
+    /// How long the phone was in use, in clock minutes: each run of use counts its ladder minutes but never more than
+    /// the run lasted, plus the minutes before tracking. iOS's count can run faster than the clock (an app showing an
+    /// ad in a web view counts about twice), so `totalMinutes` can be far above the time that passed
+    /// (`Reconstructor.clockMinutes`).
+    public var clockMinutes: Int = 0
 
     /// Apple's total over apps and websites (websites also count toward Safari, so this can double count).
     public var appMinutes: Int {
@@ -81,6 +86,10 @@ public enum Reconstructor {
     static let catchUpWindow: TimeInterval = 900
     /// Samples this close together are one stretch on a lane.
     static let blockGap: TimeInterval = 5
+    /// Total fires closer together than this are iOS replaying minutes already counted (a registration's catch-up, a
+    /// chain of rolls), not use as it happens: even a count running twice as fast as the clock fires only about every
+    /// 30 s. Their minutes count as they are, never capped by the time they took (`clockMinutes`).
+    public static let replayGap: TimeInterval = 5
 
     public static func build(_ input: DayInput) -> DayTimeline {
         var input = input
@@ -89,7 +98,7 @@ public enum Reconstructor {
         // iOS's sheets over an app are in its time already.
         input.samples.removeAll { input.overlays.contains($0.itemID) }
         let total = clean(input.total, dayStart: input.dayStart)
-        let (inUse, preTracking) = inUseMinutes(total.points, dayStart: input.dayStart,
+        let (inUse, preTracking, replays) = inUseMinutes(total.points, dayStart: input.dayStart,
                                                 trackingStarts: input.trackingStarts)
         let stretches = CheckIns.stretches(input)
         let pieces = CheckIns.pieces(stretches, websites: input.websites, browsers: input.browsers)
@@ -102,6 +111,8 @@ public enum Reconstructor {
                                    preTrackingMinutes: preTracking,
                                    suspectFires: total.suspects,
                                    lastTotalFireAt: total.points.last?.at)
+        timeline.clockMinutes = clockMinutes(timeline.inUse, runs: timeline.runs, preTracking: preTracking,
+                                             replays: replays)
         timeline.attributed = usage(BrowserSites.attributed(input.samples, websites: input.websites, browsers: input.browsers))
             .filter { $0.value.seconds >= 1 }
         return timeline
@@ -222,20 +233,27 @@ public enum Reconstructor {
     /// Each total fire ends one in-use minute. A jump of n minutes is spread back from the fire, squeezed if needed,
     /// unless it's a registration's catch-up: those minutes happened before tracking and are only counted.
     static func inUseMinutes(_ points: [FirePoint], dayStart: Date,
-                             trackingStarts: [Date] = []) -> (minutes: [InUseMinute], preTracking: Int) {
+                             trackingStarts: [Date] = [])
+        -> (minutes: [InUseMinute], preTracking: Int, replays: [(at: Date, minutes: Int)]) {
         var deliveries: [FirePoint] = []
+        // Each delivery's replayed minutes: fires within `replayGap` of the one before (always the same delivery).
+        var replayed: [Int] = []
         for point in points {
             if let last = deliveries.last, point.at.timeIntervalSince(last.at) < coalesce {
+                if point.at.timeIntervalSince(last.at) < replayGap { replayed[replayed.count - 1] += point.minute - last.minute }
                 deliveries[deliveries.count - 1] = point
             } else {
                 deliveries.append(point)
+                replayed.append(0)
             }
         }
         var minutes: [InUseMinute] = []
         var preTracking = 0
+        var replays: [(at: Date, minutes: Int)] = []
         var previous = FirePoint(minute: 0, at: dayStart)
-        for point in deliveries {
+        for (point, replay) in zip(deliveries, replayed) {
             var count = point.minute - previous.minute
+            var replay = replay
             // A registration's catch-up: more minutes than have passed since tracking started. Only the excess is
             // before tracking; minutes that fit in the elapsed time are real use.
             if count > 1, let start = trackingStarts.last(where: { $0 <= point.at }), inCatchUp(point.at, starts: [start]) {
@@ -244,6 +262,8 @@ public enum Reconstructor {
                 if excess > 0 {
                     preTracking += excess
                     count -= excess
+                    // The replays counted before tracking are counted there, not again as their run's.
+                    replay = max(0, replay - excess)
                 }
             }
             guard count > 0 else {
@@ -254,13 +274,44 @@ public enum Reconstructor {
             let width = min(60, span / Double(count))
             // Several minutes per wake is normal (one wake per `RollingLadder.step`); faster than real time isn't.
             let inferred = Double(count) * 60 > span + tolerance
+            // Replayed minutes raise their run's cap only as far as the delivery squeezed them: those that still fit
+            // in the time since the delivery before are in the run's length already.
+            let squeezed = Int(((Double(count) * 60 - span) / 60).rounded(.up))
+            let credit = min(replay, count, max(0, squeezed))
+            if credit > 0 { replays.append((point.at, credit)) }
             for offset in 0..<count {
                 let end = point.at.addingTimeInterval(-Double(offset) * width)
                 minutes.append(InUseMinute(start: end.addingTimeInterval(-width), end: end, inferred: inferred))
             }
             previous = point
         }
-        return (minutes.sorted { $0.start < $1.start }, preTracking)
+        return (minutes.sorted { $0.start < $1.start }, preTracking, replays)
+    }
+
+    /// The in-use minutes in clock time: each run counts its minutes, capped at the run's own length, so a count
+    /// running faster than the clock can't add more time than passed. Capping by run rather than by fire lets a late
+    /// wake's minute and an early one's even out. Replayed minutes still among the in-use ones and squeezed into less
+    /// time than they count (`inUseMinutes`'s `replays`, at their delivery's fire) raise their run's cap by as many
+    /// minutes, and the minutes before tracking count as they are.
+    static func clockMinutes(_ minutes: [InUseMinute], runs: [DateInterval], preTracking: Int,
+                             replays: [(at: Date, minutes: Int)] = []) -> Int {
+        var replayed = [Int](repeating: 0, count: runs.count)
+        for replay in replays {
+            if let run = runs.firstIndex(where: { $0.start <= replay.at && replay.at <= $0.end }) {
+                replayed[run] += replay.minutes
+            }
+        }
+        var seconds = 0.0
+        var index = 0
+        for (run, interval) in runs.enumerated() {
+            var count = 0
+            while index < minutes.count, minutes[index].start <= interval.end {
+                count += 1
+                index += 1
+            }
+            seconds += min(Double(count) * 60, interval.duration + Double(replayed[run]) * 60)
+        }
+        return Int((seconds / 60).rounded()) + preTracking
     }
 
     static func mergeRuns(_ minutes: [InUseMinute], gap: TimeInterval = runGap) -> [DateInterval] {

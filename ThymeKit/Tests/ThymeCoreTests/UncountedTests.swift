@@ -25,7 +25,8 @@ struct UncountedTests {
     func day(total: Int, _ use: [UUID: Double]) -> DayTimeline {
         DayTimeline(inUse: [], coverage: [], runs: [], blocks: [],
                     items: use.mapValues { ItemUsage(seconds: $0, firstAt: at(9, 0), lastAt: at(10, 0)) },
-                    totalMinutes: total, preTrackingMinutes: 0, suspectFires: 0, lastTotalFireAt: nil)
+                    totalMinutes: total, preTrackingMinutes: 0, suspectFires: 0, lastTotalFireAt: nil,
+                    clockMinutes: total)
     }
 
     @Test func staysInsideAlwaysAllowed() {

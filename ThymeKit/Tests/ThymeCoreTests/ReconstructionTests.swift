@@ -92,6 +92,79 @@ struct ReconstructionTests {
         #expect(result.inUse.count == 2)
     }
 
+    @Test func clockMinutesMatchTheLadderAtNormalSpeed() {
+        let (_, result) = timeline([
+            SyntheticSession(item: youtube, start: at(9, 0), minutes: 10),
+            SyntheticSession(item: roblox, start: at(15, 0), minutes: 30),
+        ])
+        #expect(result.totalMinutes == 40 && result.clockMinutes == 40)
+    }
+
+    @Test func clockMinutesCapALadderRunningFasterThanTheClock() {
+        // An app with an ad's web view: iOS counts two minutes for each one that passes, a fire every 30 s from 14:00;
+        // then 10 min at normal speed after a break.
+        var points = (1...61).map { FirePoint(minute: $0, at: at(14, 0, Double($0) * 30)) }
+        points += (62...71).map { FirePoint(minute: $0, at: at(16, $0 - 61)) }
+        let result = Reconstructor.build(DayInput(dayStart: dayStart, total: points))
+        #expect(result.totalMinutes == 71)
+        #expect(result.suspectFires == 0)
+        // The first fire's minute fills the minute before it, the other 60 take 30 s each: 31 min, then 10.
+        #expect(result.clockMinutes == 41)
+    }
+
+    @Test func clockMinutesAbsorbAWakesJitter() {
+        // A wake every minute of use, each delivered up to 8 s late, at random: the run still counts every minute.
+        var generator = SystemRandomNumberGenerator()
+        let points = (1...45).map { FirePoint(minute: $0, at: at(10, $0, Double.random(in: 0...8, using: &generator))) }
+        let result = Reconstructor.build(DayInput(dayStart: dayStart, total: points))
+        #expect(result.clockMinutes == 45)
+    }
+
+    @Test func clockMinutesKeepTheMinutesBeforeTracking() {
+        var points = (1...143).map { FirePoint(minute: $0, at: at(17, 39, 41.9 + Double($0) * 0.004)) }
+        points.append(FirePoint(minute: 144, at: at(17, 45)))
+        let result = Reconstructor.build(DayInput(dayStart: dayStart, total: points, trackingStarts: [at(17, 39)]))
+        #expect(result.preTrackingMinutes == 142)
+        #expect(result.clockMinutes == 144)
+    }
+
+    @Test func clockMinutesStillCapAFastCountAfterACatchUp() {
+        // A registration at 17:39 while the phone is in use: 143 minutes replayed in a burst (142 before tracking), then
+        // an app with an ad's web view: 60 more minutes counted in 30, one fire every 30 s.
+        var points = (1...143).map { FirePoint(minute: $0, at: at(17, 39, 41.9 + Double($0) * 0.004)) }
+        points += (144...203).map { FirePoint(minute: $0, at: at(17, 40, Double($0 - 143) * 30)) }
+        let result = Reconstructor.build(DayInput(dayStart: dayStart, total: points, trackingStarts: [at(17, 39)]))
+        #expect(result.totalMinutes == 203)
+        #expect(result.preTrackingMinutes == 142)
+        // 142 before tracking, then a run from 17:38:42 to 18:10: about 31 min.
+        #expect(abs(result.clockMinutes - 173) <= 1)
+    }
+
+    @Test func clockMinutesStillCapAFastCountAfterALateCatchUp() {
+        // Minute 19 at 14:19, a registration at 14:50, and iOS holds the fires until 15:00, then replays minutes
+        // 20–61 at once: 32 before tracking, 10 real ones at 14:50–15:00, not squeezed. Then an app with an ad's web
+        // view: 60 more minutes counted in 30, one fire every 30 s.
+        var points = [FirePoint(minute: 19, at: at(14, 19))]
+        points += (20...61).map { FirePoint(minute: $0, at: at(15, 0, Double($0 - 20) * 0.01)) }
+        points += (62...121).map { FirePoint(minute: $0, at: at(15, 0, 0.41 + Double($0 - 61) * 30)) }
+        let result = Reconstructor.build(DayInput(dayStart: dayStart, total: points, trackingStarts: [at(14, 50)]))
+        #expect(result.totalMinutes == 121)
+        #expect(result.preTrackingMinutes == 32)
+        // 19, then 32 before tracking, then a run from 14:50 to 15:30 holding 70 minutes, capped at its 40: the 9
+        // replayed minutes that fit in 14:50–15:00 don't raise the cap again.
+        #expect(abs(result.clockMinutes - 91) <= 1)
+    }
+
+    @Test func clockMinutesKeepReplaysWithNoTrackingStart() {
+        // A restart's replay with no tracking start journaled, split in two by a 40 s pause in the rolls: the second
+        // delivery's minutes are squeezed into those 40 s, but they're replays, so they all count.
+        var points = (1...60).map { FirePoint(minute: $0, at: at(8, 0, Double($0) * 0.4)) }
+        points += (61...120).map { FirePoint(minute: $0, at: at(8, 1, Double($0 - 60) * 0.4)) }
+        let result = Reconstructor.build(DayInput(dayStart: dayStart, total: points))
+        #expect(result.totalMinutes == 120)
+        #expect(result.clockMinutes == 120)
+    }
+
     @Test func liveStatus() {
         let (input, result) = timeline([SyntheticSession(item: youtube, start: at(16, 0), minutes: 30)])
         #expect(LiveStatus.compute(result, input: input, now: at(16, 31)) ==
