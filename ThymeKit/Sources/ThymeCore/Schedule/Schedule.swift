@@ -407,17 +407,23 @@ public struct KnownLocation: Sendable, Hashable {
     public static func latest(events: [PlaceEvent], places: [Place], now: Date) -> KnownLocation? {
         let stays = PlaceStays.build(events, places: places, now: now)
         guard let stay = stays.last, stay.isOpen || now.timeIntervalSince(stay.end) <= recent else { return nil }
-        let at = stay.isOpen ? now : stay.end
+        return KnownLocation(stay: stay, at: stay.isOpen ? now : stay.end, visits: PlaceStays.visits(events),
+                             places: places, now: now)
+    }
+
+    /// Where a stay says the phone was, as of `at`: a place's centre, or for a stay elsewhere the coordinates of the
+    /// visit it came from (`visits`, one event each: `PlaceStays.visits`). Nil for one while moving.
+    init?(stay: PlaceStay, at: Date, visits: [PlaceEvent], places: [Place], now: Date) {
         switch stay.whereabouts {
         case let .place(id):
             let place = places.first { $0.id == id }
-            return KnownLocation(place: id, latitude: place?.latitude, longitude: place?.longitude, at: at)
+            self.init(place: id, latitude: place?.latitude, longitude: place?.longitude, at: at)
         case .elsewhere:
             // The visit the stay came from: the latest one with coordinates that overlaps it.
-            let visit = PlaceStays.visits(events).last {
+            let visit = visits.last {
                 $0.latitude != nil && $0.longitude != nil && $0.at <= stay.end && ($0.departure ?? now) >= stay.start
             }
-            return KnownLocation(latitude: visit?.latitude, longitude: visit?.longitude, at: at)
+            self.init(latitude: visit?.latitude, longitude: visit?.longitude, at: at)
         case .unknown:
             return nil
         }

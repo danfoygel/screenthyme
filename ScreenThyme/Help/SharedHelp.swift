@@ -120,6 +120,8 @@ extension ScreenHelp {
                 topic(
                     "At the top",
                     "Whether it's **Open now**, in Downtime, over a limit, **Blocked**, not allowed by the scheduled policy in effect or on a break, and until when.",
+                    "Its **Category**, or **None** when Apple's data names none. \"Moved from…\" means a parent moved "
+                        + "it from Apple's category: Downtime, limits and lists treat it as its new category's.",
                     "A note under it says when it isn't matched yet: its use or its blocking may not be known."
                 ),
                 topic(
@@ -133,7 +135,7 @@ extension ScreenHelp {
                 topic(
                     "Rules",
                     "**Lists** shows the lists it's in: the ones you added, and **Always Allowed**, "
-                        + "**Uncounted** and **Blocked**. Its category is under **About**. "
+                        + "**Uncounted** and **Blocked**. "
                         + "\"Through…\" means it's in because of a list or its category.",
                     "**Downtime** and **Limits** list what covers it. Each limit shows the time used today across "
                         + "everything it counts, out of the limit plus any extra time given today.",
@@ -147,7 +149,7 @@ extension ScreenHelp {
                         + "the App Store's description or the website's home page. It's written once and every phone in "
                         + "the family shows it. It's missing until a parent's phone with Apple Intelligence writes it, "
                         + "and for an app or website with nothing to go on.",
-                    "Its kind, bundle ID or website, category, when it was first seen and whether it's matched to the "
+                    "Its kind, bundle ID or website, when it was first seen and whether it's matched to the "
                         + "app scan. A website has **Open in Safari**.",
                     "For an app in the App Store, its **age rating** with the content behind it (\"Infrequent/Mild "
                         + "Cartoon or Fantasy Violence\"), **price** and **developer** from the store, and "
@@ -165,12 +167,15 @@ extension ScreenHelp {
                             + "included. **Use Apple's name** (or clearing the field) takes it back.",
                         "**Icon** shows a picture from Photos instead of Apple's icon, cropped to a square, on every "
                             + "phone and for every kid. **Use Apple's icon** takes it back.",
+                        "**Category** moves it to another category, for every kid, as **Settings** › **Categories** "
+                            + "does: Downtime, limits and lists then treat it as that category's, and the move is in "
+                            + "each kid's change history. \"(Apple's)\" moves it back to Apple's category.",
                         "**Where**, when the kid's location is shared, shows where it was used, today or over the "
                             + "last 7 days.",
                         "**Hide from lists**, for ads, trackers and sign-in pages, leaves it out of the lists of apps on "
                             + "every phone. Its time still counts. **Show in lists** brings it back, as does Screen Time › "
                             + "Categories › Hidden.",
-                        "Changing its name or icon, and hiding it, ask for Face ID, unless it matched since you opened ScreenThyme.",
+                        "Changing its name, icon or category, and hiding it, ask for Face ID, unless it matched since you opened ScreenThyme.",
                         "**Change** and **End now**, under time you gave that's still running, make it longer or "
                             + "shorter, or end it early: what it let through is blocked again once its time is up.",
                         "**Edit Screen Time** opens the kid's Downtime, limits and lists.",

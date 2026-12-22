@@ -30,6 +30,7 @@ struct PolicyView: View {
             } footer: {
                 Text("ScreenThyme blocks apps itself because it holds \(kid.displayName)'s usage data, which Apple's Screen Time then can't use. Don't set up Screen Time for \(kid.displayName) in Settings: it would take the data back.")
             }
+            .disabled(model.editsBlocked)
         Section("Downtime") {
             ForEach(policy.downtime) { window in
                 Button { editingWindow = window } label: {
@@ -50,6 +51,7 @@ struct PolicyView: View {
                 editingWindow = DowntimeWindow(name: "Bedtime", startMinute: 21 * 60 + 30, endMinute: 7 * 60)
             }
         }
+        .disabled(model.editsBlocked)
         Section {
             let today = model.data.grants.values.filter { $0.kidID == kid.id && Calendar.current.isDateInToday($0.at) }
             ForEach(policy.limits) { limit in
@@ -90,6 +92,7 @@ struct PolicyView: View {
         } footer: {
             Text("Always Allowed apps, ScreenThyme and Phone don't count toward limits. Extra time is what a parent gave today when \(kid.displayName) asked for more, plus any \(kid.displayName) approved for themselves when no parent answered; time asked from one app is for that app only.")
         }
+        .disabled(model.editsBlocked)
         Section {
             // By position, checked: a swipe's delete can redraw a row whose index is gone.
             ForEach(Array(policy.limitWarningPercents.enumerated()), id: \.offset) { index, percent in
@@ -116,6 +119,7 @@ struct PolicyView: View {
         } footer: {
             Text("A notification on \(kid.displayName)'s phone once that much of a limit's time is used today, for each limit. Each comes once a day; more time starts them over.")
         }
+        .disabled(model.editsBlocked)
         Section {
             let rule = policy.selfApproval
             let selfApproval = Binding(get: { rule }, set: { rule in update(draft ?? policy) { $0.selfApproval = rule } })
@@ -136,6 +140,7 @@ struct PolicyView: View {
                 Text("After asking, \(kid.displayName) sees a countdown. Until it ends, only a parent can answer; after it, \(kid.displayName) can approve the request with a reason, and you're alerted at once. Never for Blocked apps or Always Allow.")
             }
         }
+        .disabled(model.editsBlocked)
             let reverts = stored.reverts(through: .distantFuture).filter { !$0.edits.isEmpty }
             if !reverts.isEmpty {
                 Section {
@@ -183,17 +188,19 @@ struct PolicyView: View {
             } footer: {
                 Text("Always Allowed apps work during Downtime and don't count toward limits. Uncounted ones, chosen from those, don't count toward the day's total either. Blocked apps never open. Websites inside apps follow their app's rules there. ScreenThyme and Phone are always allowed. Lists you add do nothing by themselves: choose one in Downtime, a limit, Always Allowed, Uncounted or Blocked to use all of it at once, and a change to it changes everything that uses it.")
             }
+            .disabled(model.editsBlocked)
             Section {
                 NavigationLink("Content & Privacy") { RestrictionsView(restrictions: binding(policy, \.restrictions)) }
             }
+            .disabled(model.editsBlocked)
             Section {
                 NavigationLink { PolicyHistoryView(kid: kid) } label: {
                     Label("Change history", systemImage: "clock.arrow.circlepath")
                 }
             }
         }
-        // A draft started from a mirror being re-fetched would replace the kid's policy when saved.
-        .disabled(model.editsBlocked)
+        // Editing is blocked section by section (`.disabled(model.editsBlocked)` above), not on the whole Form: a disabled
+        // Form can't scroll, and a draft started from a mirror being re-fetched would replace the kid's policy when saved.
         .navigationTitle("Screen Time")
         .bugButton(help: .policy)
         .modifier(PolicyDraftToolbar(kid: kid, stored: stored, draft: $draft, draftBase: draftBase, familyEdits: $familyEdits))

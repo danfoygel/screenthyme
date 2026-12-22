@@ -36,9 +36,16 @@ struct IngestBatch: Sendable {
     var deletedRecordNames: [String] = []
     /// The fetched records as CloudKit sent them, for the mirror's `RawRecordLog`.
     var raw: [RawRecord] = []
+    /// The oldest and newest change dates of the fetched records: how far a re-fetch has come (`RebuildProgress`).
+    var changedFrom: Date?
+    var changedThrough: Date?
 
     /// A fetched record: decoded, and kept as it came.
     mutating func add(_ record: CKRecord) {
+        if let changed = record.modificationDate {
+            changedFrom = min(changedFrom ?? changed, changed)
+            changedThrough = max(changedThrough ?? changed, changed)
+        }
         guard let payload = record["payload"] as? Data else { return }
         raw.append(RawRecord(name: record.recordID.recordName, type: record.recordType, payload: payload))
         add(type: record.recordType, payload: payload)
@@ -125,6 +132,8 @@ struct IngestBatch: Sendable {
         familyPolicies += other.familyPolicies
         deletedRecordNames += other.deletedRecordNames
         raw += other.raw
+        changedFrom = [changedFrom, other.changedFrom].compactMap { $0 }.min()
+        changedThrough = [changedThrough, other.changedThrough].compactMap { $0 }.max()
     }
 
     var isEmpty: Bool {
@@ -218,6 +227,8 @@ final class FamilyData {
             /// records outside day files are fetched again by name, keeping the change token (`rebuildByName`).
             /// Optional, so an older snapshot still opens (nil: fetch from scratch).
             var keepsDayFiles: Bool?
+            /// How far it has come, for the Syncing notice. Optional, so an older snapshot still opens.
+            var progress: RebuildProgress?
         }
     }
 
@@ -351,7 +362,23 @@ final class FamilyData {
 
     /// A full re-fetch of the family zone is under way: kids, policies and rules may be missing or out of date until
     /// it ends, so nothing a parent saves may be built from them.
-    var isRebuilding: Bool { snapshot.rebuild != nil }
+    var isRebuilding: Bool { snapshot.rebuild != nil || sampleRebuild != nil }
+
+    /// Simulator screenshots only (`-addTestRebuild`): a made-up re-fetch, for this launch, never saved.
+    private var sampleRebuild: RebuildProgress?
+
+    /// A re-fetch about 40% through, at two seconds a page, for the Syncing notice's screenshot.
+    func showSampleRebuild(now: Date) {
+        #if targetEnvironment(simulator)
+        var progress = RebuildProgress()
+        let start = now.addingTimeInterval(-300 * 86_400)
+        for page in 0..<120 {
+            progress.add(records: 190, from: start.addingTimeInterval(Double(page) * 86_400),
+                         through: start.addingTimeInterval(Double(page + 1) * 86_400), seconds: 2.1)
+        }
+        sampleRebuild = progress
+        #endif
+    }
 
     /// The re-fetch hasn't started: drop the change token, then call `rebuildStarted()`.
     var rebuildNeedsReset: Bool { snapshot.rebuild?.started == false }
@@ -502,10 +529,21 @@ final class FamilyData {
     }
 
     /// One page of the re-fetch, kept as it arrives so an interrupted re-fetch loses none of it.
-    func ingestRebuildPage(_ batch: IngestBatch) {
+    /// `seconds`: from asking CloudKit for the page to now, for the time the re-fetch has left; nil for records that
+    /// didn't come from CloudKit pages (a rebuild from the raw records).
+    func ingestRebuildPage(_ batch: IngestBatch, seconds: Double? = nil) {
         snapshot.rebuild?.seen.formUnion(batch.kids.map(\.id) + batch.rules.map(\.id) + batch.pings.map(\.id))
+        if let seconds, snapshot.rebuild != nil {
+            var progress = snapshot.rebuild?.progress ?? RebuildProgress()
+            progress.add(records: batch.raw.count, from: batch.changedFrom, through: batch.changedThrough,
+                         seconds: seconds)
+            snapshot.rebuild?.progress = progress
+        }
         ingest(batch)
     }
+
+    /// How far the re-fetch under way has come (`isRebuilding`), once a page has arrived.
+    var rebuildProgress: RebuildProgress? { snapshot.rebuild?.progress ?? sampleRebuild }
 
     /// The re-fetch reached the end of the zone: decodes the raw records again if a build with another snapshot
     /// version took it over, and drops the kids, rules and pings it didn't see.
