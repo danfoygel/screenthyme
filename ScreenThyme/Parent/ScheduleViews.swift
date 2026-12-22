@@ -43,6 +43,7 @@ struct ScheduleView: View {
                 Text(model.data.familyPolicies.listed.isEmpty ? "Add the family's policies in Settings › Policies first."
                      : "The policy \(kid.displayName) follows outside every scheduled policy, from the family's policies in Settings › Policies. \(kid.displayName)'s phone enforces it whenever no scheduled policy is in effect.")
             }
+            .disabled(model.editsBlocked)
             Section {
                 ForEach(modes) { mode in
                     Button { editingMode = mode } label: {
@@ -59,14 +60,15 @@ struct ScheduleView: View {
             } footer: {
                 Text("A scheduled policy is in effect at its times, and only at its place if it has one. Where times overlap, the higher one wins. Outside them all, \(kid.displayName) is in \(Schedule.defaultModeName), with its policy above. \(kid.displayName)'s phone enforces the policy of the one in effect: its utilization, and its prohibited categories, which only Always Allowed apps get past.")
             }
+            .disabled(model.editsBlocked)
             Section {
                 NavigationLink { PolicyHistoryView(kid: kid) } label: {
                     Label("Change history", systemImage: "clock.arrow.circlepath")
                 }
             }
         }
-        // A draft started from a mirror being re-fetched would replace the kid's policy when saved.
-        .disabled(model.editsBlocked)
+        // Editing is blocked section by section (`.disabled(model.editsBlocked)` above), not on the whole Form: a disabled
+        // Form can't scroll, and a draft started from a mirror being re-fetched would replace the kid's policy when saved.
         .navigationTitle("Schedule")
         .bugButton(help: .schedule)
         .toolbar {
@@ -76,6 +78,7 @@ struct ScheduleView: View {
                     Button(editMode.isEditing ? "Done" : "Reorder") {
                         withAnimation { editMode = editMode.isEditing ? .inactive : .active }
                     }
+                    .disabled(model.editsBlocked)
                 }
             }
         }
