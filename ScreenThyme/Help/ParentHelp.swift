@@ -38,7 +38,9 @@ extension ScreenHelp {
                     + "while it's open; pull down to refresh now.",
                 "The day's total leaves out apps you've marked **Uncounted**.",
                 "A kid appears once their phone joins the family. Invite them from **Settings**.",
-                "While **Syncing with iCloud** shows, kids or history may be missing, and changes wait until it ends.",
+                "While **Syncing with iCloud** shows, kids or history may be missing, and changes wait until it ends. "
+                    + "It shows how far it has come and about how long it has left, while ScreenThyme is open: "
+                    + "in the background iOS gives it only moments.",
                 "**Catching up with iCloud** shows when ScreenThyme fetches a lot of changes at once, usually after it "
                     + "wasn't open for a while. The cards fill in as they arrive: until it ends, the latest use may "
                     + "be missing."
