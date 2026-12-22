@@ -23,7 +23,13 @@ struct FamilyPoliciesView: View {
                     // pushed here finds no destination (a blank screen with a warning).
                     NavigationLink { FamilyPolicyView(id: policy.id) } label: {
                         VStack(alignment: .leading, spacing: 2) {
-                            Text(policy.name)
+                            HStack(spacing: 4) {
+                                Text(policy.name)
+                                if policy.isFavorite {
+                                    Image(systemName: "star.fill").font(.caption).foregroundStyle(.orange)
+                                        .accessibilityLabel("Favorite")
+                                }
+                            }
                             Text(Self.summary(policy, categories: categories, family: family))
                                 .font(.caption)
                                 .foregroundStyle(.secondary)
@@ -38,7 +44,7 @@ struct FamilyPoliciesView: View {
                 Text("A policy sets how much of the time a phone can be used, and each category, Apple's and your "
                      + "own, to allowed or prohibited. Policies are for the whole family: give one to a kid's Default "
                      + "or scheduled policy in Settings › Kids › the kid › Schedule. The kid's phone enforces the one in "
-                     + "effect.")
+                     + "effect. Favorites (★) are buttons on each kid's page, to apply for a while in place of the schedule.")
             }
         }
         .navigationTitle("Policies")
@@ -123,6 +129,7 @@ struct FamilyPolicyView: View {
                 Text("Another policy has this name.").foregroundStyle(.orange)
             }
         }
+        FavoriteSection(policy: policy)
         UtilizationSection(id: id, policy: policy)
         PolicyCategoriesSection(id: id, policy: policy)
         let users = model.uses(of: id)
@@ -154,6 +161,26 @@ struct FamilyPolicyView: View {
               FamilyPolicy.cleaned(nameText) != policy.name, let renamed = policy.renamed(nameText) else { return }
         Task {
             if await !model.save(familyPolicy: renamed) { nameText = model.data.familyPolicies.all[id]?.name ?? policy.name }
+        }
+    }
+}
+
+/// Whether the policy is a favorite: a button on each kid's page (Kids › the kid) that applies it for a while, in place
+/// of the kid's schedule (PLAN.md "Overrides"). Saved at once, after Face ID.
+private struct FavoriteSection: View {
+    @Environment(AppModel.self) private var model
+    let policy: FamilyPolicy
+
+    var body: some View {
+        Section {
+            Toggle(isOn: Binding(get: { policy.isFavorite }, set: { favorite in
+                Task { await model.save(familyPolicy: policy.setting(favorite: favorite)) }
+            })) {
+                Label("Favorite", systemImage: "star")
+            }
+            .disabled(model.editsBlocked)
+        } footer: {
+            Text("A favorite is a button on each kid's page (Kids › the kid), to apply this policy for a while, until a time or until you end it, in place of the kid's schedule.")
         }
     }
 }

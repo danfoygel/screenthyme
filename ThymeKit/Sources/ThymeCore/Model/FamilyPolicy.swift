@@ -28,22 +28,27 @@ public struct FamilyPolicy: Codable, Sendable, Hashable, Identifiable {
     public var settings: [String: Setting]
     /// How much of the time the phone may be used, enforced with breaks on the kid's phone (`BreakTracker`).
     public var utilization: Utilization
+    /// A favorite shows as a quick button on each kid's page on parents' phones, to apply for a while in place of the
+    /// kid's schedule (`PolicyOverride`, PLAN.md "Overrides").
+    public var isFavorite: Bool
     public var updatedAt: Date
     /// When a parent deleted it. Kept as a record rather than deleted from iCloud, so a deletion made offline goes out
     /// later like any save, and an edit and a deletion on two phones end as the later of the two.
     public var deletedAt: Date?
 
     public init(id: UUID = UUID(), name: String, settings: [String: Setting] = [:],
-                utilization: Utilization = .unlimited, updatedAt: Date = Date(), deletedAt: Date? = nil) {
+                utilization: Utilization = .unlimited, isFavorite: Bool = false, updatedAt: Date = Date(),
+                deletedAt: Date? = nil) {
         self.id = id
         self.name = name
         self.settings = settings
         self.utilization = utilization
+        self.isFavorite = isFavorite
         self.updatedAt = updatedAt
         self.deletedAt = deletedAt
     }
 
-    private enum CodingKeys: String, CodingKey { case id, name, settings, utilization, updatedAt, deletedAt }
+    private enum CodingKeys: String, CodingKey { case id, name, settings, utilization, isFavorite, updatedAt, deletedAt }
 
     /// A setting a later build added is left out, so the rest of the policy still loads.
     public init(from decoder: any Decoder) throws {
@@ -53,6 +58,7 @@ public struct FamilyPolicy: Codable, Sendable, Hashable, Identifiable {
         let raw = try container.decodeIfPresent([String: String].self, forKey: .settings) ?? [:]
         settings = raw.compactMapValues(Setting.init(rawValue:))
         utilization = (try? container.decodeIfPresent(Utilization.self, forKey: .utilization)) ?? .unlimited
+        isFavorite = try container.decodeIfPresent(Bool.self, forKey: .isFavorite) ?? false
         updatedAt = try container.decode(Date.self, forKey: .updatedAt)
         deletedAt = try container.decodeIfPresent(Date.self, forKey: .deletedAt)
     }
@@ -75,6 +81,14 @@ public struct FamilyPolicy: Codable, Sendable, Hashable, Identifiable {
     public func setting(utilization: Utilization, at now: Date = Date()) -> FamilyPolicy {
         var copy = self
         copy.utilization = utilization
+        copy.updatedAt = now
+        return copy
+    }
+
+    /// A favorite or not, saved at `now`.
+    public func setting(favorite: Bool, at now: Date = Date()) -> FamilyPolicy {
+        var copy = self
+        copy.isFavorite = favorite
         copy.updatedAt = now
         return copy
     }
@@ -110,11 +124,13 @@ public struct FamilyPolicy: Codable, Sendable, Hashable, Identifiable {
     /// This policy, the one in iCloud, with another phone's save made on top of it: that phone started from `base` (nil
     /// for a policy it added) and saved `ours`. The name and each category `ours` changed from `base` take its value;
     /// everything else keeps this one's, so two parents editing one policy close together keep both edits, and the
-    /// later save wins where both changed the same thing. So does the utilization. A deletion on either phone stands.
+    /// later save wins where both changed the same thing. So do the utilization and being a favorite. A deletion on
+    /// either phone stands.
     public func merging(_ ours: FamilyPolicy, base: FamilyPolicy?) -> FamilyPolicy {
         var policy = self
         if ours.name != base?.name { policy.name = ours.name }
         if ours.utilization != base?.utilization ?? .unlimited { policy.utilization = ours.utilization }
+        if ours.isFavorite != base?.isFavorite ?? false { policy.isFavorite = ours.isFavorite }
         // Settings are only ever set, never cleared, so what `ours` changed is what it holds unlike `base`.
         for (key, setting) in ours.settings where setting != base?.settings[key] { policy.settings[key] = setting }
         if policy.deletedAt == nil, let deleted = ours.deletedAt { policy.deletedAt = deleted }
@@ -152,6 +168,9 @@ public struct FamilyPolicies: Sendable, Hashable {
     public init(_ policies: [UUID: FamilyPolicy] = [:]) {
         all = policies
     }
+
+    /// The listed policies that are favorites, by name.
+    public var favorites: [FamilyPolicy] { listed.filter(\.isFavorite) }
 
     /// The policies not deleted, by name.
     public var listed: [FamilyPolicy] {

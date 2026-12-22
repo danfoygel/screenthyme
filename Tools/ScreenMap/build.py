@@ -235,7 +235,7 @@ p.node("changeTime", 2, 3.25, "Change the time", "ChangeTimeSheet", "Cancel / Ap
 p.node("placeEditor", 2, 4.5, "Name this place", "PlaceEditor", "name, fence, visits; Remove", kind="sheet")
 p.node("issue", 2, 5.75, "#‹number›", "IssueView (BugFiler)", "a filed report as GitHub has it,\nwith replies", h=72)
 
-p.node("kidDay", 2, 2, "‹kid›", "KidDayView", "one day: totals, apps, sites")
+p.node("kidDay", 2, 2, "‹kid›", "KidDayView", "one day: totals, apps, sites;\ntoday, favorite policies", h=72)
 p.node("sharing", 2, 7, "Share the family", "UICloudSharingController", "family owner only", kind="apple")
 p.node("issues", 2, 8, "Bug reports", "IssueTrackerView", "GitHub repository and token")
 p.node("myPhone", 2, 9, "Your phone", "MyPhoneSettingsView", "name, nearby, notifications")
@@ -250,6 +250,7 @@ p.node("perms", 3, 11, "Permissions", "PermissionsView", "this phone's, each kid
 p.node("timeline", 3, 0, "Timeline", "KidTimelineView", "zoom, Options menu")
 p.node("categories", 3, 1, "Categories", "CategoryTimeView", "the day by Apple's category")
 p.node("history", 3, 2, "Change history", "PolicyHistoryView", "saves, changes back, answers")
+p.node("override", 3, 4.1, "Apply ‹policy›", "OverrideSheet", "For, Until, Until I end it", kind="sheet")
 p.node("pickups", 3, 5.1, "Pickups", "PickupsView", "pickups, notifications by app, hour")
 p.node("locationDay", 3, 3.1, "‹place›", "LocationDayView", "apps used there, times there")
 p.node("kidSettings", 3, 6, "‹kid›", "KidSettingsView", "rules and health")
@@ -282,7 +283,7 @@ p.node("modeTime", 6, 0, "Time", "ModeTimeEditor", "From, Until, days")
 p.node("select", 6, 0, "‹list name›", "ItemSelectionView",
        "Search and tick categories,\napps, websites and lists.\n\nTitled after what it edits:\nDowntime, Limit, the list's\nname, Always Allowed,\nUncounted, Blocked, an app's\nwebsites or Choose an app.",
        rows=(1, 5))
-p.node("familyPolicy", 6, 9, "‹policy›", "FamilyPolicyView", "name; each category Allowed or\nProhibited, saved at once;\nscheduled policies using it; Delete", h=88)
+p.node("familyPolicy", 6, 9, "‹policy›", "FamilyPolicyView", "name, Favorite; each category Allowed\nor Prohibited, saved at once;\nscheduled policies using it; Delete", h=88)
 p.node("domains", 6, 6, "‹website list›", "DomainListView", "Always allow, Never allow\nor Allowed websites", h=72)
 p.node("appDetails", 6, 7.5, "‹app›", "AppDetailsView", "✎ name and icon; lists, limits, use,\nrequests; hide from lists; Edit Screen Time › PolicyView", h=72)
 
@@ -306,6 +307,7 @@ p.edge("kidDay", "history", "Change history")
 p.edge("kidDay", "pickups", "Pickups and notifications")
 p.edge("kidDay", "kidSettings", "Rules and health", dp=-12)
 p.edge("kidDay", "locationDay", "Where › a place")
+p.edge("kidDay", "override", "a favorite, or Change…", kind="sheet")
 p.edge("alerts", "changeTime", "Change", kind="sheet")
 p.edge("alerts", "issue", "Bugs › a report")
 p.edge("places", "placeEditor", "a spot or place", kind="sheet")

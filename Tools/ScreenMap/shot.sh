@@ -11,7 +11,8 @@
 # <launch args> are words added to the app's launch arguments, for sample data the replayed day doesn't have, for the
 # test kid (AppModel.handleSampleDataArguments): "-addTestGrants Leo" (requests for more time and every kind of answer),
 # "-addTestCategories Leo" (Apple's category items), "-addTestPolicyChanges Leo" (Change history), "-addTestProhibited
-# Leo" (a Default policy prohibiting Games; with -addTestCategories), or several together.
+# Leo" (a Default policy prohibiting Games; with -addTestCategories), "-addTestOverride Leo" (two favorite policies,
+# one applied for 2 hours), or several together.
 set -e
 usage='usage: shot.sh "<path>" [out.jpg] [simulator] ["<launch args>"]'
 PATH_TAPS=${1:?$usage}

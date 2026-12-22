@@ -295,6 +295,7 @@ struct KidDayView: View {
                     Text("Uncounted apps are left out of the day's total. Their time still shows under each one.")
                 }
             }
+            if day == DayKey(Date()) { FavoritePoliciesSection(kid: kid) }
             DayScheduleSection(kid: kid, day: day)
             Section {
                 NavigationLink { KidTimelineView(source: .family(kid), day: day) } label: {

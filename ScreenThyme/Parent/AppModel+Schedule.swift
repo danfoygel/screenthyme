@@ -12,10 +12,11 @@ extension AppModel {
         return KnownLocation.latest(events: events, places: data.places, now: now)
     }
 
-    /// The mode the kid is in now, by the schedule in force; nil for a kid with no modes.
+    /// The mode the kid is in now, by the schedule in force (or a parent's override); nil for a kid with no modes and
+    /// no override.
     func modeNow(kid: UUID, now: Date = Date()) -> ModeNow? {
         let schedule = data.policy(for: kid, now: now).schedule
-        guard !schedule.modes.isEmpty else { return nil }
+        guard schedule.hasModes(at: now) else { return nil }
         return schedule.now(at: now, location: knownLocation(kid: kid, now: now), places: data.places)
     }
 
