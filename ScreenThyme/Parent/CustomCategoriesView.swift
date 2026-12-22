@@ -7,10 +7,13 @@ import ThymeCore
 /// filters at the top) added up (`FamilyCategoryList`), opening to its apps and websites, most used first. The use is
 /// worked out off the main thread (`CategoryTallies`) when a filter or the data changes. Tapping one moves it to another category for every kid (`FamilyCategoryMoves`), saved at
 /// once and noted in each kid's change history; moved ones are marked. Categories can be renamed and added (the
-/// family's own, removable), and apps hidden from lists come last, to show again.
+/// family's own, removable), and apps hidden from lists come last, to show again. An app's menu also opens its name and
+/// icon (`AppLookSheet`).
 struct CustomCategoriesView: View {
     @Environment(AppModel.self) private var model
     @State private var expanded: Set<String> = []
+    /// The app or website whose name and icon are being edited (`AppLookSheet`), from its menu.
+    @State private var editingLook: TrackedItem?
     /// The category being renamed (its key), or "" while adding one.
     @State private var naming: String?
     @State private var nameText = ""
@@ -149,6 +152,9 @@ struct CustomCategoriesView: View {
         } message: {
             Text("For every kid. Its apps and websites go back to Apple's categories, and Downtime, limits, Always Allowed and Blocked stop naming it.")
         }
+        .sheet(item: $editingLook) { item in
+            AppLookSheet(item: item, items: model.data.items(for: item.kidID))
+        }
         .task {
             // What a kid's Categories screen set up for that kid when it opened, for every kid.
             for kid in model.data.sortedKids { await model.setUpCustomCategories(for: kid) }
@@ -202,6 +208,7 @@ struct CustomCategoriesView: View {
                     }
                 }
             }
+            Button("Name and icon\u{2026}", systemImage: "pencil") { editingLook = member.item }
         } label: {
             LabeledContent {
                 Text(member.seconds > 0 ? RawUsageView.duration(member.seconds) : "").monospacedDigit()
