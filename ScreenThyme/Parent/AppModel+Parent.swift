@@ -183,7 +183,7 @@ extension AppModel {
     /// Saves without asking for Face ID: for setting up what a newer build adds to a policy, which changes no rule.
     /// False when the save failed (not offline: that's kept to retry).
     @discardableResult
-    private func send(_ policy: Policy, until: Date? = nil, startedFrom: Policy? = nil) async -> Bool {
+    func send(_ policy: Policy, until: Date? = nil, startedFrom: Policy? = nil) async -> Bool {
         let now = Date()
         // The copy this edit started from, as it saves: another parent's save fetched since then is kept.
         let base = (startedFrom ?? data.storedPolicy(for: policy.kidID))?.current(at: now)
@@ -476,6 +476,8 @@ extension AppModel {
         var batch = IngestBatch()
         var refused: [String] = []
         if arguments.contains("-addTestRebuild") { data.showSampleRebuild(now: now) }
+        // The Simulator has no iCloud account, so no Wife360 places (`refreshWife360Places` leaves these alone).
+        if arguments.contains("-addTestPlaces") { data.wife360Places = SampleData.places }
         for flag in ["-addTestGrants", "-addTestCategories", "-addTestPolicyChanges", "-addTestProhibited", "-addTestOverride"]
         where !sampleDataHandled.contains(flag) {
             guard let index = arguments.firstIndex(of: flag), index + 1 < arguments.count else { continue }

@@ -3,21 +3,45 @@ import Foundation
 import MapKit
 import ThymeCore
 
-/// The family's places and where kids' phones were, on parents' phones (PLAN.md §19).
+/// The family's places (Wife360's) and where kids' phones were (PLAN.md §19).
 extension AppModel {
-    /// Saves the family's places, after Face ID: schedules' geofences use them. Kids' phones fetch them by name
-    /// (`KidSync`) and fence them. False when nothing was saved (still syncing, or no match).
-    @discardableResult
-    func save(places: [Place]) async -> Bool {
-        // The whole list is saved: one built from a mirror still re-fetching could drop places.
-        guard !refuseWhileRebuilding(),
-              await unlockPolicyEdits(kidName: nil, reason: "Confirm it's you to change the family's places.")
-        else { return false }
-        let record = FamilyPlaces(places: places)
-        data.ingest(IngestBatch(familyPlaces: [record]))
-        guard let store else { return true }
-        do { try await PendingSaves.save([record], to: store) } catch { show(error) }
-        return true
+    /// Fetches the family's places from Wife360 after a family sync (PLAN.md §19, "Places from Wife360"): on a kid's
+    /// phone at most every half hour, fencing any change; on a parent's at launch or every minute or so, then moving
+    /// kids' schedules from the places named in ScreenThyme before to Wife360's.
+    func refreshWife360Places(_ reason: SyncReason) async {
+        #if targetEnvironment(simulator)
+        if ProcessInfo.processInfo.arguments.contains("-addTestPlaces") { return }
+        #endif
+        let interval: TimeInterval = switch (isParent, reason) {
+        case (_, .launch): 0
+        case (true, .poll), (true, .push), (true, .background): 5 * 60
+        case (true, _): 60
+        case (false, _): 30 * 60
+        }
+        let outcome = await Wife360PlaceFetch.refresh(interval: interval)
+        if isKid {
+            if case .places = outcome { PlaceWatcher.shared.reloadFamilyPlaces() }
+        } else {
+            if case let .places(places) = outcome, data.wife360Places != places { data.wife360Places = places }
+            // After every sync, fetched or not: a kid's heartbeat saying its phone has Wife360's places may just have come.
+            await moveSchedulesToWife360Places()
+        }
+    }
+
+    /// Moves each kid's schedule geofences from places named in ScreenThyme before to the Wife360 places where they were
+    /// (`PlaceAliases`); those with none were dropped and show as removed. Without Face ID, like set-up: it keeps
+    /// where parents chose. Each policy saves once: then no old place is left in it. Only for a kid whose phone has
+    /// Wife360's places (its heartbeat says some; none means it read an empty or other group): a phone that can't read them would find none of the new ones, and its
+    /// modes with a place would stop. Until then the kid's phone reads the old ones as the new (`AppGroup.loadPolicy`).
+    func moveSchedulesToWife360Places() async {
+        let aliases = data.placeAliases
+        guard !editsBlocked, !aliases.isEmpty else { return }
+        for kid in data.sortedKids where data.storedPolicy(for: kid.id) != nil
+            && (data.heartbeats[kid.id]?.wife360Places ?? 0) > 0 {
+            let policy = data.policy(for: kid.id)
+            let moved = policy.withPlaceAliases(aliases)
+            if moved != policy { await send(moved) }
+        }
     }
 
     /// The visits of one kid's phone (or every kid's) over a range, one event per visit.

@@ -81,7 +81,7 @@ struct RebuildingNotice: View {
                         TimelineView(.periodic(from: .now, by: 30)) { context in
                             progress(now: context.date)
                         }
-                        Text("Kids, limits and history may be missing until it finishes; changes to Screen Time, rules and places wait until then.")
+                        Text("Kids, limits and history may be missing until it finishes; changes to Screen Time and rules wait until then.")
                     }
                 } icon: {
                     ProgressView()

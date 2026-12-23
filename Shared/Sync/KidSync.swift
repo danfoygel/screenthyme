@@ -25,12 +25,11 @@ enum KidSync {
         }
         let ruleSetID = id(RuleSet.recordType, kid.id)
         let policyID = id(Policy.recordType, kid.id)
-        let placesID = id(FamilyPlaces.recordType, FamilyPlaces.fixedID)
         let namesID = id(AppNames.recordType, AppNames.fixedID)
         var ids = open.map { id(TimeGrant.recordType, $0.id) }
         // A parent may end or change a running approval: the same record, with its end or new minutes.
         if due {
-            ids += [ruleSetID, policyID, placesID, namesID] + runningGrants(now: now).map { id(TimeGrant.recordType, $0) }
+            ids += [ruleSetID, policyID, namesID] + runningGrants(now: now).map { id(TimeGrant.recordType, $0) }
                 + familyPolicyIDs().map { id(FamilyPolicy.recordType, $0) }
         }
         do {
@@ -46,8 +45,6 @@ enum KidSync {
                         savePolicy(policy)
                     } else if let grant = TimeGrant.decode(record) {
                         Enforcer.apply(grant, now: now)
-                    } else if let places = FamilyPlaces.decode(record) {
-                        saveFamilyPlaces(places)
                     } else if let names = AppNames.decode(record) {
                         saveAppNames(names)
                     } else if let family = FamilyPolicy.decode(record) {
@@ -161,13 +158,12 @@ enum KidSync {
         }
     }
 
-    /// Stores the family's places if newer. The app fences them when it next runs (`PlaceWatcher`).
-    static func saveFamilyPlaces(_ places: FamilyPlaces) {
+    /// Stores the family's places as Wife360 last had them (`Wife360PlaceFetch`); `PlaceWatcher` fences them.
+    static func saveWife360Places(_ places: [Place], fetchedAt: Date = Date()) {
         AppGroup.withLock("places") {
-            guard places.updatedAt > (AppGroup.familyPlaces()?.updatedAt ?? .distantPast) else { return }
-            try? FileManager.default.createDirectory(at: AppGroup.familyPlacesURL.deletingLastPathComponent(),
+            try? FileManager.default.createDirectory(at: AppGroup.wife360PlacesURL.deletingLastPathComponent(),
                                                      withIntermediateDirectories: true)
-            AppGroup.save(places, to: AppGroup.familyPlacesURL)
+            AppGroup.save(FamilyPlaces(places: places, updatedAt: fetchedAt), to: AppGroup.wife360PlacesURL)
         }
     }
 

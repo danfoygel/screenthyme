@@ -81,8 +81,8 @@ extension ScreenHelp {
                     + "most use (other locations and while moving count too) get colours, named below it. The rest are "
                     + "grey, and so is an hour whose use is mostly from before the phone shared its location or from "
                     + "a day it didn't. Tap a square for its numbers.",
-                "**Where** splits the day's use by place, when your kid's phone shares its location. Name places in "
-                    + "the **Places** tab."
+                "**Where** splits the day's use by place, when your kid's phone shares its location. Places come "
+                    + "from **Wife360** › **Places**."
             ),
             topic(
                 "Favorite policies",
@@ -647,31 +647,29 @@ extension ScreenHelp {
 
     static let places = ScreenHelp(
         "Places",
-        summary: "A map of where your kids' phones stayed. Name the spots that matter, like "
-            + "Home or School, to see how much each app is used there.",
+        summary: "A map of where your kids' phones stayed, and your family's places from Wife360, like Home or "
+            + "School, to see how much each app is used there.",
         [
             topic(
                 "The map",
                 "Choose **Day**, **Week**, **Month**, **Year** or **All time** above the map for the visits it, the "
                     + "counts and **Not named yet** cover.",
                 "Blue circles are your family's places. Orange circles are spots where a phone stayed that no place "
-                    + "covers, with the number of visits; tap one to name it.",
+                    + "covers, with the number of visits.",
                 "A circle's width shows how unsure iOS was of where the phone was."
             ),
             topic(
                 "Places and spots",
-                "Tap a place to rename it, move it, change its fence or remove it. Tap a spot under **Not named yet** "
-                    + "to name it: its name starts as the nearest named spot on the map inside the fence, if there is "
-                    + "one. A spot with such a name shows \u{201C}near\u{201D} and that name under its address.",
+                "Your family's places come from Wife360: add, rename, move or remove them in **Wife360** › "
+                    + "**Places**. ScreenThyme picks up changes within a few minutes.",
+                "Tap a place or a spot to see it on a map with its address and visits. A spot with a named point "
+                    + "nearby shows \u{201C}near\u{201D} and that name under its address.",
                 "The **Sort** menu beside **Not named yet** orders the spots by **Most visits** (the default) or "
                     + "**Most recent**, newest visit first.",
-                "To move a place's center, drag the map under the pin; its address follows.",
-                "The **Fence** slider sets how far a place reaches, from 100 m to 5 km: use during a visit inside it "
-                    + "counts there. A big place like a ski area needs a wide fence, or a mode for it turns off each "
-                    + "time the phone goes past the edge. Kids' phones also note arriving and leaving, but iOS misses "
-                    + "fences under 100 m.",
-                "Kids' phones watch 20 places at most.",
-                "Saving or removing a place asks for Face ID, unless it matched since you opened ScreenThyme."
+                "Use during a visit inside a place's fence counts there. Kids' phones also note arriving and "
+                    + "leaving, but iOS misses fences under 100 m.",
+                "iOS lets a phone watch 20 fences, so with more places a kid's phone watches the nearest ones and "
+                    + "those its schedule uses."
             ),
             topic(
                 "Good to know",
@@ -679,7 +677,8 @@ extension ScreenHelp {
                 "Use during a visit no place covers shows as **Other locations**, and use outside any visit as "
                     + "**While moving**.",
                 "Visits come from iOS a few minutes after the phone arrives or leaves, sometimes later.",
-                "Your kid's phone needs to allow ScreenThyme location Always, with Precise Location."
+                "Your kid's phone needs to allow ScreenThyme location Always, with Precise Location, and its iCloud "
+                    + "account needs to be in your family's Wife360."
             ),
         ]
     )

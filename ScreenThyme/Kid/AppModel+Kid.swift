@@ -184,7 +184,8 @@ extension AppModel {
                          notifications: DevicePermissions.limitWarnings,
                          lowPowerMode: DevicePermissions.lowPowerMode,
                          lastTokenPairing: InventoryRefresh.load().appsAt,
-                         lastParentUnlock: lastParentUnlock)
+                         lastParentUnlock: lastParentUnlock,
+                         wife360Places: AppGroup.load(FamilyPlaces.self, from: AppGroup.wife360PlacesURL)?.places.count)
     }
 
     /// A day of this phone's capture as a trace file, for the replay tool and test fixtures (PLAN.md §7.2).

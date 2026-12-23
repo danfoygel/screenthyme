@@ -17,8 +17,8 @@ ThymeKit/            local Swift package, product ThymeCore: pure logic, no Appl
   Details/           AppDetails: one app's groups, lists, Downtime, limits, use and requests (its details screen)
   Link/              nearby link protocol: LinkKey (family secret), LinkSession (hello, AES-GCM frames), LinkBundle
   Energy/            EnergyLedger: our processes' daily energy from kernel counters (sampled by Shared/Energy)
-  Places/            Place, FamilyPlaces, PlaceEvent, PlaceStays, LocationDay, VisitClusters: geofences and visits →
-                     stays → use by place; visits → spots to name (PLAN.md §19)
+  Places/            Place, PlaceEvent, PlaceStays, LocationDay, VisitClusters: geofences and visits → stays → use by
+                     place; Wife360Place, PlaceAliases, FencePlan: the places from Wife360, the nearest fenced (PLAN.md §19)
   Schedule/          Schedule: a kid's modes, their times and geofences, the mode now (PLAN.md "Schedule and modes")
   Mac/               MacUsage: a Mac's front-app spans → samples and fires (the Mac spike, PLAN.md §20)
   Sync/              SyncTiming: a family fetch's timing per page, for the app's sync log
@@ -94,7 +94,8 @@ Tools/phones.sh logs <phone> [minutes]           # sudo log collect: needs a cab
 # lacks, for the test kid (SampleData): -addTestGrants (requests and every kind of answer), -addTestCategories (Apple's
 # category items), -addTestPolicyChanges (Change history, one changing only a ruleset), -addTestProhibited (a Default
 # policy prohibiting Games, with -addTestCategories), -addTestOverride (two favorite policies, one applied for 2 hours),
-# together if need be; -addTestRebuild (no kid name: the Syncing notice of a re-fetch under way, this launch only)
+# together if need be; -addTestRebuild (no kid name: the Syncing notice of a re-fetch under way, this launch only);
+# -addTestPlaces (no kid name: Home and School as the family's places; the screen tour always adds it)
 Tools/ScreenMap/shot.sh "Kids/Leo/Day timeline" [out.jpg] [simulator] ["-addTestGrants Leo"]
 
 # Session worktrees that are merged, clean and unused for 2 days (each holds ~1 GB of build): dry run, then --delete
@@ -241,6 +242,12 @@ xcrun devicectl device process launch --device <udid> --terminate-existing com.d
   reconciles at the schedule's next change. `Policy.breaks` is retired: kept for old saves' history, never enforced.
   Rulesets are gone: a
   policy saved with them loads with the rules of the one in effect on most days.
+- **The family's places come from Wife360** (PLAN.md §19, "Places from Wife360"): the app (never an extension) reads
+  the `Place` records of the family's Wife360 zone (`group-<uuid>`) from `iCloud.com.danfoygel.wife360`, which only the
+  app's App ID has (ticked by hand in the developer portal). ScreenThyme never writes places; parents add and change
+  them in Wife360. Wife360's `Place` JSON (`id` "place-<uuid>", `name`, `coordinate`, `radius`) is decoded here
+  (`Wife360Place`): a change there changes this. Kids' phones fence the nearest 19 and those the schedule uses
+  (`FencePlan`).
 - Token `Label`s don't render inside menus (menu-style `Picker`); use lists.
 - Quick simulator taps don't flip SwiftUI `Toggle`s; use a ~0.2 s press.
 - `DeviceActivityEvent` with no tokens means all activity (the wake alarm).

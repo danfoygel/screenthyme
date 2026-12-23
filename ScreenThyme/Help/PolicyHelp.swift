@@ -336,7 +336,7 @@ extension ScreenHelp {
                 "A scheduled policy is in effect at its times, on its days. A time past midnight belongs to the day it starts.",
                 "One with a place applies only while your kid's phone is there: inside the place's own fence, or "
                     + "within the miles you chose of it. Where the phone is comes from the places watched on it "
-                    + "(the Places tab), so it can be a few minutes behind; while it's on the move or unknown, it "
+                    + "(your family's places, from Wife360), so it can be a few minutes behind; while it's on the move or unknown, it "
                     + "isn't in effect.",
                 "When two scheduled policies' times overlap, the higher one in the list wins. **Reorder** (shown when nothing is waiting to be saved) lets you drag them into "
                     + "order.",
@@ -367,7 +367,7 @@ extension ScreenHelp {
                         + "(**Until**). Skiing might be Friday 12–3pm and Saturday and Sunday 9am–3pm: two times. "
                         + "Tap a time to change it; swipe it left to delete it.",
                     "Under **Where**, choose **Anywhere**, **At a place** (inside the place's fence) or **Near a "
-                        + "place** (within the miles you choose of it). Places are named on the Places tab.",
+                        + "place** (within the miles you choose of it). Places are added in **Wife360** › **Places**.",
                     "Under **Policy**, choose one of the family's policies, or **None**. Policies are made in "
                         + "**Settings** › **Policies**; one deleted there shows as deleted here until you choose "
                         + "another."

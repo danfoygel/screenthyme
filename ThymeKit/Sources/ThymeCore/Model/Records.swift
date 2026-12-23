@@ -251,6 +251,9 @@ public struct Heartbeat: Codable, Sendable, Hashable, Identifiable {
     /// The last time a parent's phone unlocked this phone's parent controls (`ParentUnlock`), so the other parent
     /// sees it. Nil before the first, and from older builds.
     public var lastParentUnlock: ParentUnlock?
+    /// How many of the family's places the phone has from Wife360 (PLAN.md §19): a parent's phone moves the kid's
+    /// schedule to Wife360's places only once it has them. Nil before the first fetch worked, and from older builds.
+    public var wife360Places: Int?
 
     public init(id: UUID = UUID(), kidID: UUID, at: Date, source: HeartbeatSource, authStatus: String,
                 activeActivities: [String], expectedActivities: [String], appVersion: String,
@@ -258,7 +261,7 @@ public struct Heartbeat: Codable, Sendable, Hashable, Identifiable {
                 backgroundRefresh: PermissionState? = nil, cellularData: PermissionState? = nil,
                 bluetooth: PermissionState? = nil, localNetwork: PermissionState? = nil, iCloud: PermissionState? = nil,
                 location: PermissionState? = nil, notifications: PermissionState? = nil, lowPowerMode: Bool? = nil,
-                lastTokenPairing: Date? = nil, lastParentUnlock: ParentUnlock? = nil) {
+                lastTokenPairing: Date? = nil, lastParentUnlock: ParentUnlock? = nil, wife360Places: Int? = nil) {
         self.id = id
         self.kidID = kidID
         self.at = at
@@ -280,6 +283,7 @@ public struct Heartbeat: Codable, Sendable, Hashable, Identifiable {
         self.lowPowerMode = lowPowerMode
         self.lastTokenPairing = lastTokenPairing
         self.lastParentUnlock = lastParentUnlock
+        self.wife360Places = wife360Places
     }
 }
 

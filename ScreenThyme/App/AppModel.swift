@@ -259,10 +259,6 @@ final class AppModel {
                         showUnlessOffline(error)
                     }
                 }
-                if let places = batch.familyPlaces.last {
-                    KidSync.saveFamilyPlaces(places)
-                    PlaceWatcher.shared.reloadFamilyPlaces()
-                }
                 if let names = batch.appNames.last { KidSync.saveAppNames(names) }
                 if batch.pings.contains(where: { $0.kidID == kid.id && $0.at > (lastHeartbeatAt ?? .distantPast) }) {
                     await sendHeartbeat(.ping)
@@ -272,6 +268,8 @@ final class AppModel {
                 notifyHealthIssues()
                 await publishParentPhone()
             }
+            // After the family's records: a parent's phone maps the places named in ScreenThyme before to Wife360's.
+            await refreshWife360Places(reason)
             log.end("done", before: fetchStarted.map { $0 - started },
                     atEnd: kept.flatMap { kept in fetchEnded.map { kept - $0 } }, after: kept.map { clock.now - $0 })
         } catch {

@@ -58,7 +58,9 @@ targets:
         # S4: iOS 26.4 data access (approvedWithDataAccess, DeviceActivityData.activityData). PLAN.md §3, §12.
         com.apple.developer.family-controls.app-and-website-usage: true
         com.apple.security.application-groups: [group.com.danfoygel.screenthyme]
-        com.apple.developer.icloud-container-identifiers: [iCloud.com.danfoygel.screenthyme]
+        # Wife360's container too: the family's places come from it (PLAN.md §19, "Places from Wife360"). Ticked by
+        # hand on this App ID in the developer portal: the App Store Connect API key can't add a container.
+        com.apple.developer.icloud-container-identifiers: [iCloud.com.danfoygel.screenthyme, iCloud.com.danfoygel.wife360]
         com.apple.developer.icloud-services: [CloudKit]
         aps-environment: development
     info:

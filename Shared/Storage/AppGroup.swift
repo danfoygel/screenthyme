@@ -95,14 +95,20 @@ enum AppGroup {
     static var uploadHealthURL: URL { container.appending(path: "upload-health.json") }
     /// Pickup reports waiting to go up (`PickupOutbox`), under the "pickups" lock.
     static var pickupsURL: URL { container.appending(path: "pickups.json") }
-    /// The places the location test marked on this phone (`[Place]`), and what iOS said about where the phone is
-    /// (PLAN.md §19): crossings of every fence and visits, uploaded for parents.
+    /// The places the location test once marked on this phone (`[Place]`): retired, `PlaceWatcher` deletes the file.
     static var placesURL: URL { container.appending(path: "Places/places.json") }
+    /// What iOS said about where the phone is (PLAN.md §19): crossings of every fence and visits, uploaded for parents.
     static var placeEvents: JSONLinesFile<PlaceEvent> { JSONLinesFile(url: container.appending(path: "Places/events.jsonl")) }
     static var placeEventsLedger: JSONLinesFile<UUID> { JSONLinesFile(url: container.appending(path: "Places/events-uploaded.jsonl")) }
-    /// The family's places, as parents named them (`FamilyPlaces`): `KidSync` fetches them, `PlaceWatcher` fences them.
+    /// The places parents named in ScreenThyme before places came from Wife360 (`FamilyPlaces`), as last fetched.
     static var familyPlacesURL: URL { container.appending(path: "Places/family-places.json") }
-    static func familyPlaces() -> FamilyPlaces? { load(FamilyPlaces.self, from: familyPlacesURL) }
+    /// The family's places from Wife360 (`FamilyPlaces`, PLAN.md §19): the app fetches them (`Wife360PlaceFetch`), and
+    /// `PlaceWatcher` fences them.
+    static var wife360PlacesURL: URL { container.appending(path: "Places/wife360-places.json") }
+    /// The family's places: Wife360's once they were fetched; until then, those parents named in ScreenThyme before.
+    static func familyPlaces() -> FamilyPlaces? {
+        load(FamilyPlaces.self, from: wife360PlacesURL) ?? load(FamilyPlaces.self, from: familyPlacesURL)
+    }
     /// The family policies this kid's schedule uses (`[FamilyPolicy]`), under the "family-policies" lock: `KidSync`
     /// and the app's fetch write them, the `Enforcer` takes the utilization in effect from them.
     static var familyPoliciesURL: URL { container.appending(path: "family-policies.json") }
@@ -158,7 +164,23 @@ enum AppGroup {
 
     /// The policy in force at `now`: temporary changes that ended are changed back (`Policy.current(at:)`). The file
     /// keeps them until the next fetch replaces it.
-    static func loadPolicy(now: Date = Date()) -> Policy? { load(Policy.self, from: policyURL)?.current(at: now) }
+    /// The kid's policy in effect. A schedule saved before places came from Wife360 can still name places parents named
+    /// in ScreenThyme until a parent's phone moves it (`moveSchedulesToWife360Places`): those read as the Wife360 places
+    /// where they were, once this phone has Wife360's (`placeAliases`).
+    static func loadPolicy(now: Date = Date()) -> Policy? {
+        guard let policy = load(Policy.self, from: policyURL)?.current(at: now) else { return nil }
+        guard !policy.schedule.placeIDs.isEmpty else { return policy }
+        let aliases = placeAliases()
+        return aliases.isEmpty ? policy : policy.withPlaceAliases(aliases)
+    }
+
+    /// Each place parents named in ScreenThyme before to the Wife360 place where it was (`PlaceAliases`), on this phone;
+    /// empty until it has Wife360's places.
+    static func placeAliases() -> [UUID: UUID] {
+        guard let new = load(FamilyPlaces.self, from: wife360PlacesURL)?.places,
+              let old = load(FamilyPlaces.self, from: familyPlacesURL)?.places else { return [:] }
+        return PlaceAliases.build(old: old, new: new)
+    }
     static func savePolicy(_ policy: Policy) { save(policy, to: policyURL) }
 
     /// The family's moves as this kid's policy holds them, for lists on the kid's phone: its Hidden category's apps
