@@ -475,7 +475,7 @@ struct DowntimeEditor: View {
                         } label: {
                             LabeledContent("Included", value: "\(window.items.count)")
                         }
-                        SelectionRows(ids: window.items, items: items, groups: groups)
+                        SelectionRows(ids: $window.items, items: items, groups: groups)
                     }
                 } header: {
                     Text("Blocks")
@@ -541,7 +541,7 @@ struct LimitEditor: View {
                         } label: {
                             LabeledContent("Included", value: "\(limit.items.count)")
                         }
-                        SelectionRows(ids: limit.items, items: items, groups: groups)
+                        SelectionRows(ids: $limit.items, items: items, groups: groups)
                     }
                 } header: {
                     Text("Apps, websites, categories and lists")
@@ -588,15 +588,23 @@ struct LimitEditor: View {
     }
 }
 
-/// The groups and items of a selection, groups first.
+/// The groups and items of a selection, groups first. Swipe a row left to take it out.
 struct SelectionRows: View {
-    let ids: Set<UUID>
+    @Binding var ids: Set<UUID>
     let items: [UUID: TrackedItem]
     let groups: [ItemGroup]
 
     var body: some View {
-        ForEach(groups.filter { ids.contains($0.id) }.sorted { $0.name < $1.name }) { GroupName(group: $0) }
-        ForEach(ids.compactMap { items[$0] }.sorted { $0.displayName < $1.displayName }) { ItemName(item: $0) }
+        ForEach(groups.filter { ids.contains($0.id) }.sorted { $0.name < $1.name }) { group in
+            GroupName(group: group).swipeActions { removeButton(group.id) }
+        }
+        ForEach(ids.compactMap { items[$0] }.sorted { $0.displayName < $1.displayName }) { item in
+            ItemName(item: item).swipeActions { removeButton(item.id) }
+        }
+    }
+
+    private func removeButton(_ id: UUID) -> some View {
+        Button("Remove", role: .destructive) { ids.remove(id) }
     }
 }
 
@@ -619,7 +627,7 @@ struct GroupEditor: View {
                     } label: {
                         LabeledContent("Included", value: "\(group.items.count)")
                     }
-                    SelectionRows(ids: group.items, items: items, groups: [])
+                    SelectionRows(ids: $group.items, items: items, groups: [])
                 } header: {
                     Text("Apps, websites and categories")
                 } footer: {
