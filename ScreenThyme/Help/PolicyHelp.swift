@@ -121,7 +121,8 @@ extension ScreenHelp {
                 "Give it a **Name**, then choose when it starts (**From**) and ends (**Until**). It can run past "
                     + "midnight, like a bedtime.",
                 "**Whole phone** blocks everything but Always Allowed apps, ScreenThyme and Phone. **Some apps** "
-                    + "blocks only what's under **Included**, and everything else keeps working.",
+                    + "blocks only what's under **Included**, and everything else keeps working. Swipe one of those left "
+                    + "and tap **Remove** to take it out.",
                 "Under **Days**, turn on the days it's for. With none on, it's every day."
             ),
             topic(
@@ -157,7 +158,7 @@ extension ScreenHelp {
                 "What it limits",
                 "**All apps and websites** counts everything but Always Allowed apps, ScreenThyme and Phone.",
                 "Otherwise, tap **Included** to choose apps, websites, categories and lists. Their time adds up "
-                    + "toward the one limit.",
+                    + "toward the one limit. Swipe one in the list below left and tap **Remove** to take it out.",
                 "An iPhone blocks at most 50 apps one by one, for limits, Downtime and Blocked together; the note "
                     + "below warns you past that. Categories and **All apps and websites** have no such cap."
             ),
@@ -209,7 +210,8 @@ extension ScreenHelp {
         [
             topic(
                 "Setting it up",
-                "Give the list a **Name**, then tap **Included** to choose what's in it.",
+                "Give the list a **Name**, then tap **Included** to choose what's in it. Swipe one below left and tap "
+                    + "**Remove** to take it out.",
                 "An app can be in several lists. A list you add can't hold other lists."
             ),
             topic(
