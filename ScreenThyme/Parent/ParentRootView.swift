@@ -465,7 +465,7 @@ struct RunningGrantRow: View {
         let amount = ShieldContext.describe(minutes: grant.givenMinutes)
         VStack(alignment: .leading, spacing: 8) {
             HStack {
-                if let item { ItemName(item: item) }
+                if let item { ItemName(item: item, name: AppCatalog.shared.name(of: item, in: model.data.items) ?? item.displayName) }
                 Spacer()
                 Text(Format.relative(grant.at)).font(.caption).foregroundStyle(.secondary)
             }

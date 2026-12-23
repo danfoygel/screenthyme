@@ -196,7 +196,9 @@ struct AlertsView: View {
                 Text("Time given today that may not have run out yet (one that ran past its clock minutes stays under Answered until midnight). End it and the kid's phone blocks again at its next minute of use, or at once when it's nearby.")
             }
         }
-        let closed = model.data.closedRequests(now: now).filter { matches($0.kidID) }
+        // A grant that may still be running is listed above: its request joins Answered once its minutes pass.
+        let closed = model.data.closedRequests(now: now)
+            .filter { matches($0.kidID) && model.data.grants[$0.id]?.mightBeRunning(at: now) != true }
         let hasExpired = closed.contains { model.data.state(of: $0, now: now) == .expired }
         if !closed.isEmpty {
             Section {
@@ -508,7 +510,7 @@ private struct AnsweredRequestRow: View {
                 Label("Self-approved, no parent answered", systemImage: "exclamationmark.triangle.fill")
                     .font(.caption.bold()).foregroundStyle(.orange)
             }
-            if let item { ItemName(item: item) }
+            if let item { ItemName(item: item, name: AppCatalog.shared.name(of: item, in: model.data.items) ?? item.displayName) }
             Text(request.reason == .alwaysAllow ? "To always allow it"
                  : "More time " + RequestRow.describe(request.reason, itemID: request.itemID,
                                                       policy: model.data.policy(for: request.kidID)))
