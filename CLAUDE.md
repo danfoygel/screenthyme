@@ -23,7 +23,7 @@ ThymeKit/            local Swift package, product ThymeCore: pure logic, no Appl
   Mac/               MacUsage: a Mac's front-app spans → samples and fires (the Mac spike, PLAN.md §20)
   Sync/              SyncTiming: a family fetch's timing per page, for the app's sync log
   BugReport/         the family's GitHub repo and token for bug reports (IssueTracker)
-  Replay/            Trace, retarget/schedule, synthetic traces and scenarios
+  Replay/            Trace, retarget/schedule, synthetic traces and scenarios; Inspection, LimitReport (thyme-inspect)
 ThymeBugs/           local Swift package, app only: ScreenThyme's BugFiler settings (BugReports), the old queue's migration.
                      Apart from ThymeKit so ThymeKit never needs the private BugFiler
 Shared/              compiled into the app AND the monitor extension: App Group files, SharedConfig, CloudKit records, Uploader
@@ -78,7 +78,9 @@ xcodebuild -project ScreenThyme.xcodeproj -scheme ScreenThyme \
 # origin/main, builds once, retries asleep phones for 3 minutes, one install at a time across worktrees.
 Tools/phones.sh status
 Tools/phones.sh install all [--launch]           # not --launch on a kid's phone unless asked: it takes over the screen
-Tools/phones.sh pull <phone> [group|mirror|app]  # prints the copy's directory (private: delete it when done)
+Tools/phones.sh pull <phone> [group|mirror|app] [--since <report's createdAt>] [--fresh]
+                                                 # prints the copy's directory (private): one made in the last 30 min,
+                                                 # and not before --since, is used again; kept a day for later sessions
 Tools/phones.sh launch <phone> -- -addTestRules <kid name>
 Tools/phones.sh logs <phone> [minutes]           # sudo log collect: needs a cable and Dan's password, so run it in a terminal tab
 
@@ -88,6 +90,13 @@ Tools/phones.sh logs <phone> [minutes]           # sudo log collect: needs a cab
 (cd ThymeKit && swift run thyme-inspect items <group>/items.json [text])
 (cd ThymeKit && swift run thyme-inspect journal <group>/Journal/journal-YYYY-MM-DD.jsonl [text])
 (cd ThymeKit && swift run thyme-inspect show <any .json> [<items.json> | <mirror dir>])
+# A limit question: each limit worked out by EnforcementPlanner itself (its items, budget, grants, use by Apple's totals
+# and by samples, exhausted, what passes it and why, when it was reached); --day for an earlier day's samples
+(cd ThymeKit && swift run thyme-inspect limits <group> [limit name] [--day YYYY-MM-DD])
+# One line per sample, with running totals; samples sharing a start (refetches) marked
+(cd ThymeKit && swift run thyme-inspect samples <group>/Outbox/Samples/samples-YYYY-MM-DD.jsonl [item text or id prefix])
+# For a question thyme-inspect can't answer, add a subcommand (ThymeKit/Sources/thyme-inspect) rather than a package
+# in a temp folder: that rebuilds ThymeCore cold (about 5 minutes).
 
 # One screen in the Simulator, without tapping by hand: the taps from launch, "/"-separated (about 1½ minutes; the
 # first run on a Simulator adds the tour's setup). The 4th argument adds launch arguments: sample data the replayed day
