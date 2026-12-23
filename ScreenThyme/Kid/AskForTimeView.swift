@@ -47,6 +47,9 @@ struct AskForTimeView: View {
                         Text(context.title(for: reason))
                     }
                     if sent == nil {
+                        if let why = context.noExtraMinuteReason(for: target) {
+                            Section { Label(why, systemImage: "info.circle").foregroundStyle(.secondary) }
+                        }
                         Section("How much more time") {
                             MoreTimePicker(minutes: $minutes, restLabel: MoreTime.restLabel(for: reason))
                         }
