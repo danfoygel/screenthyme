@@ -19,10 +19,15 @@ public enum HealthIssue: Sendable, Hashable {
     /// The phone runs an older ScreenThyme build than another family phone (`BuildCheck`). Not notified: the Kids
     /// screen's banner says it.
     case outdatedBuild
+    /// The phone has had none of the family's places from Wife360 for longer than `HealthEvaluator.wife360Grace`
+    /// while it watches places (PLAN.md §19): its place-based modes may not switch on. `reason`: what its last fetch
+    /// said ("not in a Wife360 family", "failed: CKError 9"), or that Wife360 has none.
+    case noWife360Places(since: Date, reason: String)
 
     public var isUrgent: Bool {
         switch self {
-        case .notAuthorized, .dataAccessLost, .activitiesMissing, .stale, .permissionDenied, .changeNotReceived: true
+        case .notAuthorized, .dataAccessLost, .activitiesMissing, .stale, .permissionDenied, .changeNotReceived,
+             .noWife360Places: true
         case .neverReported, .backlog, .lowPowerMode, .outdatedBuild: false
         }
     }
@@ -51,6 +56,7 @@ public enum HealthIssue: Sendable, Hashable {
             grant == nil ? "The change saved at \(moment(since)) hasn't arrived"
                 : "More time approved at \(moment(since)) hasn't arrived"
         case .outdatedBuild: "ScreenThyme is an older build: install the latest"
+        case let .noWife360Places(since, reason): "No places from Wife360 since \(moment(since)): \(reason)"
         }
     }
 
@@ -75,6 +81,11 @@ public enum HealthEvaluator {
     public static let dataAccessStatus = "approved with data access"
     /// How long a change or approval may take to reach the phone before parents are told (`changeNotReceived`).
     public static let deliveryWarning: TimeInterval = 15 * 60
+    /// How long a phone watching places may go without Wife360's before parents are told (`noWife360Places`). A day:
+    /// a kid's phone fetches only when ScreenThyme runs on it (launch, background refreshes, visit and fence wakes), at
+    /// most every half hour, so a phone off or offline overnight, or iCloud failing for a while, would otherwise alert
+    /// for nothing; and places change rarely, while the phone keeps using the places it had.
+    public static let wife360Grace: TimeInterval = 24 * 3600
 
     public static func issues(latest: Heartbeat?, lastFireAt: Date?, now: Date, staleHours: Int = 3,
                               wakingStartMinute: Int = 7 * 60, wakingEndMinute: Int = 22 * 60,
@@ -113,6 +124,12 @@ public enum HealthEvaluator {
         }
         if latest.lowPowerMode == true {
             issues.append(.lowPowerMode)
+        }
+        // Only from builds that send their fetch (an older one's nil `wife360Places` says nothing), and only while
+        // places are watched; a heartbeat with places clears it.
+        if latest.location != nil, (latest.wife360Places ?? 0) == 0, let fetch = latest.wife360Fetch,
+           let since = fetch.withoutPlacesSince, now.timeIntervalSince(since) > wife360Grace {
+            issues.append(.noWife360Places(since: since, reason: fetch.worked ? "Wife360 has none" : fetch.outcome))
         }
         return issues + undelivered
     }

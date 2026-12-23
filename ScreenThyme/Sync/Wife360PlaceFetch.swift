@@ -29,6 +29,7 @@ enum Wife360PlaceFetch {
     private static let fetchedAtKey = "wife360PlacesFetchedAt"
     private static let outcomeKey = "wife360PlacesOutcome"
     private static let workedKey = "wife360PlacesWorked"
+    private static let reportKey = "wife360FetchReport"
 
     /// When this phone last asked Wife360's container, and what came of it: for the Places screens.
     static var lastAttempt: (at: Date, summary: String, worked: Bool)? {
@@ -36,6 +37,12 @@ enum Wife360PlaceFetch {
         guard let at = defaults.object(forKey: fetchedAtKey) as? Date, let summary = defaults.string(forKey: outcomeKey)
         else { return nil }
         return (at, summary, defaults.bool(forKey: workedKey))
+    }
+
+    /// The last attempt and since when this phone has had no Wife360 places, for a kid's heartbeat: parents are told
+    /// when that lasts (`HealthIssue.noWife360Places`).
+    static var report: Wife360FetchReport? {
+        UserDefaults.standard.data(forKey: reportKey).flatMap { try? JSONDecoder.thyme.decode(Wife360FetchReport.self, from: $0) }
     }
 
     /// Fetches the places and stores them for the app group when that worked; skipped (nil) within `interval` of the
@@ -49,6 +56,9 @@ enum Wife360PlaceFetch {
         defaults.set(outcome.summary, forKey: outcomeKey)
         if case let .places(places) = outcome { KidSync.saveWife360Places(places, fetchedAt: now) }
         defaults.set(outcome.worked, forKey: workedKey)
+        let report = Wife360FetchReport.after(report, at: now, outcome: outcome.summary, worked: outcome.worked,
+                                              places: AppGroup.load(FamilyPlaces.self, from: AppGroup.wife360PlacesURL)?.places.count)
+        defaults.set(try? JSONEncoder.thyme.encode(report), forKey: reportKey)
         return outcome
     }
 

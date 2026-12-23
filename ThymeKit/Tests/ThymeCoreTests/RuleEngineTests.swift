@@ -240,6 +240,40 @@ struct HealthEvaluatorTests {
             == [.permissionDenied(.location)])
     }
 
+    @Test func noWife360PlacesAfterADay() {
+        let day: TimeInterval = 86_400
+        let now = at(10, 0)
+        var latest = heartbeat(at: now - 60)
+        latest.location = .allowed
+        let failing = Wife360FetchReport(at: now - 600, outcome: "not in a Wife360 family", worked: false,
+                                         withoutPlacesSince: now - day - 60)
+        let issue = HealthIssue.noWife360Places(since: now - day - 60, reason: "not in a Wife360 family")
+        func issues() -> [HealthIssue] { HealthEvaluator.issues(latest: latest, lastFireAt: nil, now: now, calendar: utc) }
+        // An older build sends no fetch: its nil count says nothing.
+        #expect(issues().isEmpty)
+        latest.wife360Fetch = failing
+        #expect(issues() == [issue])
+        #expect(issue.isUrgent && issue.flagsCard)
+        #expect(summary(issue, now: now) == "No places from Wife360 since Fri 9:59 AM: not in a Wife360 family")
+        // Within the grace period.
+        latest.wife360Fetch?.withoutPlacesSince = now - day + 60
+        #expect(issues().isEmpty)
+        // A fetch that worked but found none.
+        latest.wife360Fetch = Wife360FetchReport(at: now - 600, outcome: "0 places", worked: true,
+                                                 withoutPlacesSince: now - 2 * day)
+        latest.wife360Places = 0
+        #expect(issues() == [.noWife360Places(since: now - 2 * day, reason: "Wife360 has none")])
+        // Not while places aren't watched.
+        latest.location = nil
+        #expect(issues().isEmpty)
+        // A heartbeat with places clears it, even while its last fetch failed (the phone keeps the places it had).
+        latest.location = .allowed
+        latest.wife360Places = 21
+        latest.wife360Fetch = Wife360FetchReport(at: now - 600, outcome: "failed: CKError 4", worked: false,
+                                                 withoutPlacesSince: nil)
+        #expect(issues().isEmpty)
+    }
+
     @Test func permissionCatalogue() {
         for permission in DevicePermission.allCases {
             let used = permission.purpose(onKidPhone: true) != nil || permission.purpose(onKidPhone: false) != nil

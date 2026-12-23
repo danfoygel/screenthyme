@@ -1384,6 +1384,14 @@ Goal: say where each app was used ("YouTube: 50 min at home, 12 at school") with
   the list, or a Place that doesn't decode fails it), and until the first one works the places parents named in
   ScreenThyme before stand in. The app's App ID has Wife360's container, ticked by hand in the developer portal (the
   App Store Connect API key can't add one); the extensions don't.
+- **A kid's phone without Wife360's places:** its heartbeat carries how many it has (`Heartbeat.wife360Places`) and
+  its last fetch (`Heartbeat.wife360Fetch`, `Wife360FetchReport`: when, what came of it, and since when the phone has
+  had none: no fetch has worked yet, or the last that did found none). While it watches places (`Heartbeat.location`
+  set), a phone with none for more than a day is an urgent health issue on parents' phones (`HealthIssue.noWife360Places`,
+  "No places from Wife360 since…: not in a Wife360 family"), notified once and cleared by a heartbeat with places. A
+  day (`HealthEvaluator.wife360Grace`), as the phone fetches only when the app runs, at most every half hour: a phone
+  off overnight or a passing iCloud failure shouldn't alert, and it keeps the places it had meanwhile. Builds from
+  before `wife360Fetch` say nothing: their nil `wife360Places` can't be told from a phone that has none.
 - **More places than fences:** iOS watches 20 regions per app, so with more than 19 places a kid's phone fences those
   its schedule's modes use, wherever it is, then the nearest by the distance to their fence, plus a re-plan circle
   around itself reaching the fence of the nearest place left out (200 m to 50 km): leaving it plans again around a
