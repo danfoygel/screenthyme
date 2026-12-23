@@ -1378,7 +1378,7 @@ Goal: say where each app was used ("YouTube: 50 min at home, 12 at school") with
 - **Parents' Places tab:** a map of visits over a range the parent picks (Day to All time). Visits no place covers are grouped into spots
   (`VisitClusters`: within the larger of their accuracies, 50 m at least, the most precise seeding spots). Tapping a
   spot names it: the place is centered on the spot, weighted by precision, with a fence of its median accuracy or
-  spread (100 m to 1 km, adjustable). The family's places are one record, `FamilyPlaces.<fixed id>`, last writer wins.
+  spread (100 m to 1 km); a parent can set 100 m to 5 km, for big places like a ski area. The family's places are one record, `FamilyPlaces.<fixed id>`, last writer wins.
 - **Use by location:** a kid's day's Where section (`LocationDayView`), an app's Where in its details (today or the
   last 7 days), and Raw location (the day's visits on a map, stays, and every event with coordinates, accuracy, the
   place it matched and how late it came).

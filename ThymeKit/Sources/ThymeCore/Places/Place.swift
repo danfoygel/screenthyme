@@ -13,7 +13,29 @@ public struct Place: Codable, Sendable, Hashable, Identifiable {
     public static let defaultRadius: Double = 150
     /// The smallest fence a parent can set: iOS misses crossings of smaller ones.
     public static let minimumRadius: Double = 100
-    public static let maximumRadius: Double = 1000
+    /// The largest fence a parent can set: big enough for a ski area or a campus, where a smaller fence turns a
+    /// place's mode off at each trip past its edge.
+    public static let maximumRadius: Double = 5000
+    /// The largest fence suggested for a spot kids' phones stayed at: a vague visit's spread shouldn't make one huge.
+    public static let maximumSuggestedRadius: Double = 1000
+
+    /// The fence sizes a parent picks from: 25 m apart up to 1 km, then 250 m apart up to `maximumRadius`, so a
+    /// slider over them stays fine-grained where most places are.
+    public static let radiusChoices: [Double] =
+        Array(stride(from: minimumRadius, through: 1000, by: 25)) + Array(stride(from: 1250, through: maximumRadius, by: 250))
+
+    /// The index in `radiusChoices` of the choice nearest `radius` (a fence saved before, or suggested, may be between).
+    public static func radiusChoiceIndex(nearest radius: Double) -> Int {
+        radiusChoices.indices.min { abs(radiusChoices[$0] - radius) < abs(radiusChoices[$1] - radius) } ?? 0
+    }
+
+    /// A fence's size for display: meters under 1 km ("150 m"), else kilometers ("1 km", "2.5 km").
+    public static func radiusText(_ radius: Double) -> String {
+        guard radius >= 1000 else { return "\(Int(radius.rounded())) m" }
+        let tenths = (radius / 100).rounded()
+        return tenths.truncatingRemainder(dividingBy: 10) == 0
+            ? "\(Int(tenths / 10)) km" : String(format: "%.1f km", tenths / 10)
+    }
 
     public init(id: UUID = UUID(), name: String, latitude: Double, longitude: Double, radius: Double = Place.defaultRadius) {
         self.id = id
