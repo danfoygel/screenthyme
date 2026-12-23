@@ -7,7 +7,8 @@ import ThymeCore
 struct UsageSnapshot: Codable {
     var day: DayKey
     var at: Date
-    /// Hour start (seconds since 1970) → item key ("app:<bundle id>" / "web:<domain>") → seconds.
+    /// Hour start (seconds since 1970) → item key ("app:<bundle id>" / "web:<domain>") → seconds: each at the highest
+    /// a fetch today gave it (`HourlyTotals.keepingHighest`).
     var hours: [String: [String: Double]]
 
     static func load() -> UsageSnapshot? {
@@ -46,7 +47,7 @@ struct UsageSnapshot: Codable {
     }
 
     /// Each hour's seconds per app and website item.
-    private func forEachItem(kid: Kid, _ body: (UUID, Date, Double) -> Void) {
+    func forEachItem(kid: Kid, _ body: (UUID, Date, Double) -> Void) {
         for (hour, items) in hours {
             let start = Date(timeIntervalSince1970: Double(hour) ?? 0)
             for (key, seconds) in items {
