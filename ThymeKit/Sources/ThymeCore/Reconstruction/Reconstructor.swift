@@ -93,7 +93,8 @@ public enum Reconstructor {
 
     public static func build(_ input: DayInput) -> DayTimeline {
         var input = input
-        input.samples = ItemAliases.apply(input.aliases, to: input.samples)
+        // Refetches before aliases: an alias's samples share their fetch's start with its target's.
+        input.samples = ItemAliases.apply(input.aliases, to: UsageSample.latestPerStart(input.samples))
         let apple = input.samples
         // iOS's sheets over an app are in its time already.
         input.samples.removeAll { input.overlays.contains($0.itemID) }

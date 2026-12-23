@@ -809,7 +809,7 @@ enum CategoryTallies {
             var days: [DayKey: [UsageSample]] = [:]
             for (day, file) in kid.files {
                 if Task.isCancelled { return nil }
-                days[day] = Array(file.read().values)
+                days[day] = UsageSample.latestPerStart(Array(file.read().values))
             }
             tallies[kid.id] = FamilyCategoryList.tally(days: days, items: kid.items, range: inputs.range,
                                                        today: inputs.today, lastImport: kid.lastImport)

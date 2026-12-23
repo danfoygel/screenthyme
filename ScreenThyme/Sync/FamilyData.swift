@@ -738,13 +738,15 @@ final class FamilyData {
         return fireStore.values(KidDay(kid: kid, day: day))
     }
 
+    /// A kid's samples of a day, without refetches (`UsageSample.latestPerStart`): every screen's count of its use.
     func samples(kid: UUID, day: DayKey) -> [UsageSample] {
         _ = revision
-        return sampleStore.values(KidDay(kid: kid, day: day))
+        return UsageSample.latestPerStart(sampleStore.values(KidDay(kid: kid, day: day)))
     }
 
     /// A kid's sample files for `days`, to read off the main thread with `DayRecordFile.read` (which, unlike the load
-    /// `samples(kid:day:)` makes, never rewrites them): the family Categories screen's year is 365 days a kid.
+    /// `samples(kid:day:)` makes, never rewrites them): the family Categories screen's year is 365 days a kid. Their
+    /// samples hold refetches, as `samples(kid:day:)` doesn't: read them through `UsageSample.latestPerStart`.
     func sampleFiles(kid: UUID, days: [DayKey]) -> [DayRecordFile<UsageSample>] {
         days.map { sampleStore.file(KidDay(kid: kid, day: $0)) }
     }

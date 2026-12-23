@@ -48,10 +48,11 @@ public struct SampleStore: Sendable {
         }
     }
 
-    /// One day's samples, in the order they were written.
+    /// One day's samples, in the order they were written, without refetches (`UsageSample.latestPerStart`). An upload
+    /// (`pending`) sends them all.
     public func samples(on day: DayKey) -> [UsageSample] {
         migrateIfNeeded()
-        return file(for: day).readAll()
+        return UsageSample.latestPerStart(file(for: day).readAll())
     }
 
     /// These days' samples, oldest day first.
