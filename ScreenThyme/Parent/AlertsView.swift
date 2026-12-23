@@ -189,7 +189,12 @@ struct AlertsView: View {
             .sorted { $0.at > $1.at }
         if !running.isEmpty {
             Section {
-                ForEach(running) { RunningGrantRow(grant: $0) }
+                ForEach(running) { grant in
+                    let request = model.data.requests[grant.id]
+                    RunningGrantRow(grant: grant,
+                                    isNew: request.flatMap { model.feedItem(for: $0, now: now) }.map(isNew) ?? false,
+                                    note: request?.note)
+                }
             } header: {
                 Text("More time running now")
             } footer: {

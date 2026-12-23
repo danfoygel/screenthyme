@@ -456,6 +456,10 @@ enum SelfApproval {
 struct RunningGrantRow: View {
     @Environment(AppModel.self) private var model
     let grant: TimeGrant
+    /// The request this answers is new to the parent (Alerts › Requests).
+    var isNew = false
+    /// The kid's note on the request, when it's shown here.
+    var note: String?
 
     var body: some View {
         let kid = model.data.kids[grant.kidID]?.displayName ?? "Your kid"
@@ -465,6 +469,7 @@ struct RunningGrantRow: View {
         let amount = ShieldContext.describe(minutes: grant.givenMinutes)
         VStack(alignment: .leading, spacing: 8) {
             HStack {
+                if isNew { Circle().fill(.blue).frame(width: 8, height: 8).accessibilityLabel("New") }
                 if let item { ItemName(item: item, name: AppCatalog.shared.name(of: item, in: model.data.items) ?? item.displayName) }
                 Spacer()
                 Text(Format.relative(grant.at)).font(.caption).foregroundStyle(.secondary)
@@ -476,6 +481,7 @@ struct RunningGrantRow: View {
             } else {
                 Text("\(grant.by) gave \(kid) \(amount) \(reason).")
             }
+            if let note, note != grant.selfApproval { Text("\u{201C}\(note)\u{201D}").italic() }
             if let changed = grant.changed, let title = MoreTime.changeTitle(of: grant) {
                 Text("\(title) at \(Format.time(changed.at)).").foregroundStyle(.secondary)
             }
