@@ -183,6 +183,21 @@ struct ShieldContext {
         return today.canTakeExtraMinute(itemID: scope.itemID, reason: scope.reason, windowStart: windowStart) ? scope : nil
     }
 
+    /// Why the block page offers no one more minute for `target`, for the request page; nil when it is offered (or
+    /// there's nothing blocking `target`).
+    func noExtraMinuteReason(for target: Target) -> String? {
+        guard let blockReason = reason(for: target), extraMinuteScope(for: target) == nil else { return nil }
+        let minute = MoreTime.oneMoreMinute.title(minutes: config.extraMinuteLength).lowercased()
+        switch blockReason {
+        case .blocked, .prohibited:
+            return "Blocked apps don't get \(minute). Ask your parents below."
+        case .downtime: return "You've already used \(minute) for \(target.name) during this Downtime."
+        case .limit: return "You've already used \(minute) for this limit."
+        case .breakTime: return "You've already used \(minute) for this break."
+        case .alwaysAllow: return nil
+        }
+    }
+
     // MARK: - Requests
 
     /// What a request for `target` asks for: Downtime off for that app (or the whole phone, with no app), more time on
