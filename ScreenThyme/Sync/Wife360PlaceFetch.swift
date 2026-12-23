@@ -52,6 +52,12 @@ enum Wife360PlaceFetch {
         return outcome
     }
 
+    /// A Place record whose payload isn't the form `Wife360Place` reads.
+    struct Unreadable: LocalizedError {
+        var id: String
+        var errorDescription: String? { "a Wife360 Place it can't read (\(id))" }
+    }
+
     static func fetch() async -> Outcome {
         let container = CKContainer(identifier: Wife360.containerIdentifier)
         do {
@@ -97,11 +103,11 @@ enum Wife360PlaceFetch {
                     continue  // Removed in Wife360 since the list.
                 }
                 // Any other failure fails the fetch, which keeps the places stored before: saving a list missing one
-                // would drop its fence until the next fetch.
-                if let payload = record.encryptedValues[Wife360.payloadKey] as? Data,
-                   let place = Wife360Place.decode(payload: payload) {
-                    places.append(place)
-                }
+                // would drop its fence until the next fetch. So does a Place that doesn't decode (Wife360 changed
+                // its format).
+                guard let payload = record.encryptedValues[Wife360.payloadKey] as? Data,
+                      let place = Wife360Place.decode(payload: payload) else { throw Unreadable(id: record.recordID.recordName) }
+                places.append(place)
             }
         }
         return places

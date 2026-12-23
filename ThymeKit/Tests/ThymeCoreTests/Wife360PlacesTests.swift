@@ -37,13 +37,16 @@ struct Wife360PlacesTests {
         let home = Place(name: "Home", latitude: 0, longitude: 0, radius: 150)
         let school = Place(name: "School", latitude: 0.02, longitude: 0, radius: 150)    // ~2.2 km away
         let park = Place(name: "Park", latitude: 0.05, longitude: 0, radius: 150)        // nothing in Wife360
-        let wifeHome = Place(name: "Home", latitude: 0.0008, longitude: 0, radius: 100)  // ~90 m off: inside
-        let wifeTown = Place(name: "Town", latitude: 0.03, longitude: 0, radius: 2000)  // School's centre is inside
-        let wifeNearSchool = Place(name: "School", latitude: 0.0205, longitude: 0, radius: 100)  // nearer centre
-        let aliases = PlaceAliases.build(old: [home, school, park], new: [wifeHome, wifeTown, wifeNearSchool])
+        let pool = Place(name: "Pool", latitude: 0.04, longitude: 0, radius: 100)        // inside Town only
+        let wifeHome = Place(name: "Home", latitude: 0.0008, longitude: 0, radius: 100)  // ~90 m off: same spot
+        let wifeTown = Place(name: "Town", latitude: 0.03, longitude: 0, radius: 5000)  // around School and Pool
+        let wifeNearSchool = Place(name: "School", latitude: 0.0205, longitude: 0, radius: 100)  // ~56 m off
+        let aliases = PlaceAliases.build(old: [home, school, park, pool], new: [wifeHome, wifeTown, wifeNearSchool])
         #expect(aliases[home.id] == wifeHome.id)
         #expect(aliases[school.id] == wifeNearSchool.id)
         #expect(aliases[park.id] == nil)
+        // A big place around a small one isn't it: the pool's mode doesn't spread over the town.
+        #expect(aliases[pool.id] == nil)
         // A place already in both keeps its id.
         #expect(PlaceAliases.build(old: [wifeHome], new: [wifeHome]).isEmpty)
     }
@@ -63,6 +66,13 @@ struct Wife360PlacesTests {
         #expect(moved.schedule.modes[0].geofence?.miles == 2)
         #expect(moved.schedule.placeIDs == [new, other])
         #expect(policy.withPlaceAliases([:]) == policy)
+
+        // A temporary change's policies too: one that ends puts back its `before`.
+        var temporary = policy
+        temporary.temporary = [TemporaryChange(id: UUID(), until: Date(), before: policy, after: policy)]
+        let movedTemporary = temporary.withPlaceAliases([old: new]).temporary[0]
+        #expect(movedTemporary.before.schedule.placeIDs == [new, other])
+        #expect(movedTemporary.after.schedule.placeIDs == [new, other])
     }
 
     /// Places 1 km apart along the equator, 100 m fences.

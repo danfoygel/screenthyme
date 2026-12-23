@@ -72,14 +72,15 @@ public struct Wife360Place: Decodable, Sendable, Hashable {
 /// ScreenThyme's own places from before Wife360's, each to the Wife360 place where it was (PLAN.md §19): kids'
 /// schedules move to that place, and old events at it show at it. Places with none were dropped.
 public enum PlaceAliases {
-    /// An old place matches a new one when either's centre is inside the other's fence; the nearest centre wins.
+    /// An old place matches a new one when their centres are within the smaller of the two fences, so both mark the same
+    /// spot: a big place around a small one (a town around a pool) isn't it. The nearest centre wins.
     public static func build(old: [Place], new: [Place]) -> [UUID: UUID] {
         let newIDs = Set(new.map(\.id))
         var aliases: [UUID: UUID] = [:]
         for place in old where !newIDs.contains(place.id) {
             let match = new
                 .map { (place: $0, distance: Place.distance(place.latitude, place.longitude, $0.latitude, $0.longitude)) }
-                .filter { $0.distance <= max(place.radius, $0.place.radius) }
+                .filter { $0.distance <= min(place.radius, $0.place.radius) }
                 .min { ($0.distance, $0.place.id.uuidString) < ($1.distance, $1.place.id.uuidString) }
             if let match { aliases[place.id] = match.place.id }
         }
@@ -114,10 +115,16 @@ extension Schedule {
 }
 
 extension Policy {
-    /// Its schedule's geofences at the places their old places became (`PlaceAliases`).
+    /// Its schedule's geofences at the places their old places became (`PlaceAliases`), its temporary changes' too: a
+    /// change that ends puts back its `before`.
     public func withPlaceAliases(_ aliases: [UUID: UUID]) -> Policy {
+        guard !aliases.isEmpty else { return self }
         var policy = self
         policy.schedule = schedule.withPlaceAliases(aliases)
+        for index in policy.temporary.indices {
+            policy.temporary[index].before = policy.temporary[index].before.withPlaceAliases(aliases)
+            policy.temporary[index].after = policy.temporary[index].after.withPlaceAliases(aliases)
+        }
         return policy
     }
 }
