@@ -217,13 +217,13 @@ extension ScreenHelp {
             topic(
                 "Setting it up",
                 "Switch on **Watch places**. It needs **Location access** set to Always; **Open Settings** goes "
-                    + "there.",
-                "Type a **Name** and tap **Mark this spot** to add where the phone is now, up to 20 places. Swipe "
-                    + "to delete one marked here."),
+                    + "there."),
             topic(
                 "What you see",
-                "Places marked \"(family)\" are named by parents on their phones and can't be removed here. "
-                    + "\"Region\" is what iOS last said about each place.",
+                "**Places** are your family's, from Wife360, where parents add and change them. \"Region\" is what "
+                    + "iOS last said about each place. With more places than iOS's 20 fences, the phone watches the "
+                    + "nearest ones and those its schedule uses (the others say \"not fenced\"), and plans again "
+                    + "once it's moved away.",
                 "**Today by place** adds up each app's use at each place. **Stays** lists when the phone was where.",
                 "**Events today** lists what iOS reported; the + is how late it told ScreenThyme."),
             topic(

@@ -18,7 +18,7 @@ final class ScreenTour: XCTestCase {
         continueAfterFailure = true
         app = XCUIApplication()
         // Bug reports go to a pretend GitHub in memory, with two example issues (PLAN.md §18).
-        app.launchArguments = ["-screenTour", "-pretendGitHub"]
+        app.launchArguments = ["-screenTour", "-pretendGitHub", "-addTestPlaces"]
         // More from Tools/ScreenMap/shot.sh, as words: sample data for a test kid ("-addTestGrants Leo",
         // `AppModel.handleSampleDataArguments`).
         app.launchArguments += (env["SCREEN_TOUR_ARGS"] ?? "").split(whereSeparator: \.isWhitespace).map(String.init)
@@ -259,22 +259,14 @@ final class ScreenTour: XCTestCase {
         back(); back()
         replay(onto: "Leo")
 
-        // Name the most visited spot (the replay's home), so Leo's day has a place besides other locations.
+        // The family's places come from Wife360, which the Simulator can't reach: sample ones stand in (`-addTestPlaces`).
         tab("Places")
-        let spot = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "visits ·")).firstMatch
-        guard let spot = scrollTo("a spot to name", wait: 3, { inView(spot, band()) ? spot : nil }) else { return }
-        spot.tap()
-        let name = app.textFields.firstMatch
-        if appear(name) {
-            name.tap()
-            // The Simulator's first keyboard of a run takes a while to come up.
-            appear(app.keyboards.firstMatch, 15)
-            // The editor may have filled in a nearby point's name.
-            let filled = (name.value as? String).map { $0 == name.placeholderValue ? 0 : $0.count } ?? 0
-            name.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: filled) + "Home")
+        let home = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Home")).firstMatch
+        if let home = scrollTo("the Home place", wait: 3, { inView(home, band()) ? home : nil }) {
+            home.tap()
+            snap("p-placeDetail")
+            tap("Done")
         }
-        snap("p-placeEditor")
-        tap("Save")
         // Below the map: a swipe on it would pan it instead of scrolling the list.
         for _ in 0..<3 {
             app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.62))

@@ -3,14 +3,14 @@ import MapKit
 import SwiftUI
 import ThymeCore
 
-/// The family's places (PLAN.md §19): a map of where kids' phones stayed over a range you choose, the places named so
-/// far, and the spots not named yet. Visits to one spot are one circle (`VisitClusters`); a parent names it, and kids'
-/// phones then watch it with a fence.
+/// The family's places (PLAN.md §19): a map of where kids' phones stayed over a range you choose, the family's places
+/// (Wife360's: added and changed there, `Wife360PlaceFetch`), and the spots no place covers. Visits to one spot are one
+/// circle (`VisitClusters`).
 struct PlacesView: View {
     @Environment(AppModel.self) private var model
     @State private var kidFilter: UUID?
     @AppStorage("placesRange") private var range: PlacesRange = .month
-    @State private var editing: PlaceEditor.Subject?
+    @State private var showing: PlaceDetail.Subject?
     @State private var position = MapCameraPosition.automatic
     @State private var spotOrder = SpotOrder.mostVisits
 
@@ -58,7 +58,7 @@ struct PlacesView: View {
                                 .foregroundStyle(.blue.opacity(0.18))
                                 .stroke(.blue, lineWidth: 2)
                             Annotation(place.name, coordinate: place.coordinate) {
-                                Button { editing = .place(place) } label: {
+                                Button { showing = .place(place) } label: {
                                     Image(systemName: "mappin.circle.fill")
                                         .font(.title2)
                                         .foregroundStyle(.white, .blue)
@@ -73,7 +73,7 @@ struct PlacesView: View {
                                 .foregroundStyle(.orange.opacity(0.18))
                                 .stroke(.orange, lineWidth: 1.5)
                             Annotation("", coordinate: cluster.coordinate) {
-                                Button { editing = .cluster(cluster) } label: {
+                                Button { showing = .cluster(cluster) } label: {
                                     Text("\(cluster.visits.count)")
                                         .font(.caption.bold())
                                         .foregroundStyle(.white)
@@ -94,7 +94,7 @@ struct PlacesView: View {
                         }
                     }
                 } footer: {
-                    Text("Blue: the family's places. Orange: where a kid's phone stayed that no place covers, with the number of visits; tap one to name it. Each circle is as wide as iOS's guess of where the phone was is uncertain.")
+                    Text("Blue: the family's places. Orange: where a kid's phone stayed that no place covers, with the number of visits; tap one to see its visits. Each circle is as wide as iOS's guess of where the phone was is uncertain.")
                 }
                 if model.data.sortedKids.count > 1 {
                     Picker("Kid", selection: $kidFilter) {
@@ -104,7 +104,7 @@ struct PlacesView: View {
                 }
                 Section {
                     ForEach(places) { place in
-                        Button { editing = .place(place) } label: {
+                        Button { showing = .place(place) } label: {
                             LabeledContent {
                                 Text("\(counts[place.id] ?? 0) visits")
                             } label: {
@@ -119,16 +119,22 @@ struct PlacesView: View {
                         .tint(.primary)
                     }
                     if places.isEmpty {
-                        Text("No places yet. Name a spot below or on the map.").foregroundStyle(.secondary)
+                        Text("No places yet. Add them in Wife360 › Places.").foregroundStyle(.secondary)
                     }
                 } header: {
                     Text("Places")
                 } footer: {
-                    Text("Use at a place counts there when a visit was inside its fence, or the phone's own fence said it was inside. Kids' phones watch \(FamilyPlaces.limit) places at most.")
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text("The family's places come from Wife360: add or change them in Wife360 › Places. Use at a place counts there when a visit was inside its fence, or the phone's own fence said it was inside.")
+                        if let attempt = Wife360PlaceFetch.lastAttempt, !attempt.worked {
+                            Text("Wife360, \(attempt.at.formatted(date: .abbreviated, time: .shortened)): \(attempt.summary)")
+                                .foregroundStyle(.orange)
+                        }
+                    }
                 }
                 Section {
                     ForEach(listed) { cluster in
-                        Button { editing = .cluster(cluster) } label: { ClusterRow(cluster: cluster) }
+                        Button { showing = .cluster(cluster) } label: { ClusterRow(cluster: cluster) }
                             .tint(.primary)
                     }
                     if clusters.isEmpty {
@@ -151,8 +157,8 @@ struct PlacesView: View {
             .navigationTitle("Places")
             .bugButton(help: .places)
             .refreshable { await model.refresh() }
-            .sheet(item: $editing) { subject in
-                PlaceEditor(subject: subject)
+            .sheet(item: $showing) { subject in
+                PlaceDetail(subject: subject)
             }
         }
     }
@@ -216,9 +222,9 @@ private struct ClusterRow: View {
     }
 }
 
-/// Names a spot, or renames, moves, resizes or removes a place. Dragging the map moves the center (the pin stays in
-/// the middle); a new spot's name starts as the nearest named point on the map inside the fence.
-struct PlaceEditor: View {
+/// A place or a spot no place covers: its fence or circle on a map, its address and its visits. Places are added and
+/// changed in Wife360, not here.
+struct PlaceDetail: View {
     enum Subject: Identifiable {
         case cluster(VisitCluster)
         case place(Place)
@@ -234,33 +240,25 @@ struct PlaceEditor: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
     let subject: Subject
-    @State private var name = ""
-    @State private var radius = Place.defaultRadius
     @State private var address: String?
-    /// Where the fence's center is: nil until the map moves it from the subject's own.
-    @State private var center: CLLocationCoordinate2D?
     @State private var camera = MapCameraPosition.automatic
-    /// The last name suggested from the map, replaced at the next suggestion unless the parent changed it.
-    @State private var suggestedName: String?
-    @State private var confirmingDelete = false
-    /// Every kid's visits over the map's days, read once rather than at each keystroke.
+    /// Every kid's visits over the map's days, read once.
     @State private var allVisits: [PlaceEvent] = []
 
     var body: some View {
-        let place = draft
         let visits = allVisits.filter { visit in
             switch subject {
             case let .cluster(cluster): cluster.visits.contains { $0.id == visit.id }
-            case .place: VisitClusters.place(of: visit, in: [place]) != nil
+            case let .place(place): VisitClusters.place(of: visit, in: [place]) != nil
             }
         }
         NavigationStack {
             Form {
                 Section {
                     Map(position: $camera) {
-                        MapCircle(center: place.coordinate, radius: radius)
-                            .foregroundStyle(.blue.opacity(0.18))
-                            .stroke(.blue, lineWidth: 2)
+                        MapCircle(center: center, radius: radius)
+                            .foregroundStyle(color.opacity(0.18))
+                            .stroke(color, lineWidth: 2)
                         ForEach(visits) { visit in
                             if let coordinate = visit.coordinate {
                                 MapCircle(center: coordinate, radius: max(visit.accuracy ?? 0, 5))
@@ -269,143 +267,70 @@ struct PlaceEditor: View {
                             }
                         }
                     }
-                    .overlay { CenterPin().allowsHitTesting(false) }
-                    .onMapCameraChange(frequency: .continuous) { context in moveCenter(to: context.region.center) }
                     .frame(height: 260)
                     .listRowInsets(EdgeInsets())
                 } footer: {
-                    VStack(alignment: .leading, spacing: 4) {
-                        if let address { Text(address) }
-                        Text("Drag the map to move the center.")
-                    }
+                    if let address { Text(address) }
                 }
                 Section {
-                    TextField("Name (like Home or School)", text: $name)
-                    VStack(alignment: .leading) {
-                        LabeledContent("Fence", value: "\(Int(radius)) m")
-                        Slider(value: $radius, in: Place.minimumRadius...Place.maximumRadius, step: 25)
+                    switch subject {
+                    case let .place(place):
+                        LabeledContent("Fence", value: "\(Int(place.radius)) m")
+                    case let .cluster(cluster):
+                        LabeledContent("Visits within", value: "±\(Int(cluster.accuracy)) m")
                     }
                 } footer: {
-                    Text("Use during a visit inside the fence counts here. Kids' phones also watch the fence and note arriving and leaving; iOS misses crossings of fences under \(Int(Place.minimumRadius)) m.")
+                    Text(isPlace
+                         ? "Change or remove it in Wife360 › Places. Use during a visit inside the fence counts here; kids' phones also watch the fence and note arriving and leaving."
+                         : "To make it a place, add it in Wife360 › Places. Until then, use during these visits shows as \u{201C}Other locations\u{201D}.")
                 }
                 Section("Visits · \(visits.count)") {
                     ForEach(visits.prefix(30)) { visit in
                         VisitRow(visit: visit, showsKid: true)
                     }
                 }
-                if case .place = subject {
-                    Section {
-                        Button("Remove place", role: .destructive) { confirmingDelete = true }
-                            .disabled(model.editsBlocked)
-                    }
-                }
             }
-            .navigationTitle(isNew ? "Name this place" : place.name)
+            .navigationTitle(title)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("Save") { save(place) }
-                        .disabled(name.trimmingCharacters(in: .whitespaces).isEmpty || model.editsBlocked
-                                  || isNew && model.data.places.count >= FamilyPlaces.limit)
-                }
-            }
-            .confirmationDialog("Remove \(place.name)?", isPresented: $confirmingDelete, titleVisibility: .visible) {
-                Button("Remove", role: .destructive) { remove(place) }
-            } message: {
-                Text("Its visits show as other locations again. Kids' phones stop watching it.")
+                ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } }
             }
         }
         .onAppear(perform: load)
-        .task(id: String(format: "%.5f,%.5f", place.latitude, place.longitude)) { await lookUp(place) }
+        .task { address = await Addresses.lookUp(latitude: center.latitude, longitude: center.longitude) }
     }
 
-    /// The address at the center and, for a new spot, a name; after the map stops for a moment.
-    private func lookUp(_ place: Place) async {
-        if center != nil {
-            try? await Task.sleep(for: .milliseconds(500))
-            guard !Task.isCancelled else { return }
+    private var isPlace: Bool {
+        if case .place = subject { true } else { false }
+    }
+
+    private var title: String {
+        switch subject {
+        case let .place(place): place.name
+        case .cluster: "Not a place"
         }
-        address = await Addresses.lookUp(latitude: place.latitude, longitude: place.longitude)
-        guard isNew, !Task.isCancelled else { return }
-        let suggestion = await Addresses.nearestPointOfInterest(latitude: place.latitude, longitude: place.longitude,
-                                                                within: max(radius, Place.minimumRadius))
-        guard !Task.isCancelled else { return }
-        if name.isEmpty || name == suggestedName { name = suggestion ?? "" }
-        suggestedName = suggestion
     }
 
-    /// Follows the map: moves of under a meter (the map settling on the first frame) keep the exact center.
-    private func moveCenter(to coordinate: CLLocationCoordinate2D) {
-        let original = origin
-        if center == nil,
-           Place.distance(original.latitude, original.longitude, coordinate.latitude, coordinate.longitude) < 1 {
-            return
-        }
-        center = coordinate
-    }
-
-    private var origin: CLLocationCoordinate2D {
+    private var center: CLLocationCoordinate2D {
         switch subject {
         case let .cluster(cluster): cluster.coordinate
         case let .place(place): place.coordinate
         }
     }
 
-    private var isNew: Bool {
-        if case .cluster = subject { true } else { false }
+    private var radius: Double {
+        switch subject {
+        case let .cluster(cluster): max(cluster.accuracy, 25)
+        case let .place(place): place.radius
+        }
     }
 
-    private var draft: Place {
-        let at = center ?? origin
-        return Place(id: subject.id, name: name, latitude: at.latitude, longitude: at.longitude, radius: radius)
-    }
+    private var color: Color { isPlace ? .blue : .orange }
 
     private func load() {
         allVisits = model.visits(kid: nil, range: .allTime).sorted { $0.at > $1.at }
-        switch subject {
-        case let .cluster(cluster):
-            radius = cluster.suggestedRadius
-        case let .place(place):
-            name = place.name
-            radius = place.radius
-        }
-        camera = .region(MKCoordinateRegion(center: origin, latitudinalMeters: max(radius * 5, 600),
+        camera = .region(MKCoordinateRegion(center: center, latitudinalMeters: max(radius * 5, 600),
                                             longitudinalMeters: max(radius * 5, 600)))
-    }
-
-    private func save(_ place: Place) {
-        var place = place
-        place.name = name.trimmingCharacters(in: .whitespaces)
-        var places = model.data.places
-        if let index = places.firstIndex(where: { $0.id == place.id }) {
-            places[index] = place
-        } else {
-            // A new id: the cluster's is its first visit's.
-            place.id = UUID()
-            places.append(place)
-        }
-        // Closes once saved: without Face ID the edit stays open, to try again or cancel.
-        Task { if await model.save(places: places) { dismiss() } }
-    }
-
-    private func remove(_ place: Place) {
-        let places = model.data.places.filter { $0.id != place.id }
-        Task { if await model.save(places: places) { dismiss() } }
-    }
-}
-
-/// The fence's center, fixed in the middle of the editor's map: a pin whose point is the center.
-private struct CenterPin: View {
-    var body: some View {
-        ZStack {
-            Circle().fill(.blue).frame(width: 8, height: 8).overlay(Circle().stroke(.white, lineWidth: 1.5))
-            Image(systemName: "mappin")
-                .font(.title)
-                .foregroundStyle(.red)
-                .shadow(radius: 1)
-                .alignmentGuide(VerticalAlignment.center) { $0[.bottom] }
-        }
     }
 }
 

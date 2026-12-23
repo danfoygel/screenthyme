@@ -56,6 +56,8 @@ weaken a control. `AppModel` and `ScreenThyme/Sync/` (what parents' phones save,
 `ThymeCore/Model/` and other Codable types (stored and synced formats: a renamed, removed or retyped stored field, or
 a changed enum case, breaks decoding of what's already saved); `ThymeCore/Rules/` (alerts, evaluated on the kid's
 phone, where a crash stops capture). A change there that only adds or adjusts helpers a parent's screen reads is low.
+The family's places come from Wife360's iCloud container (`Wife360Place`, `ScreenThyme/Sync/Wife360PlaceFetch.swift`):
+ScreenThyme reads them and must never write them, and kids' schedules switch modes by them.
 
 ## Fix
 

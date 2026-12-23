@@ -3,13 +3,11 @@ import SwiftUI
 import ThymeCore
 import UIKit
 
-/// The location test (PLAN.md §19): mark places (besides the family's, which parents name), then see what iOS reported,
-/// how late, and today's use by place.
+/// The location test (PLAN.md §19): which of the family's places (Wife360's) the phone fences, what iOS reported and how
+/// late, and today's use by place.
 struct PlacesTestView: View {
     @Environment(AppModel.self) private var model
     @State private var watcher = PlaceWatcher.shared
-    @State private var name = "Home"
-    @State private var marking = false
     @State private var enabled = PlaceWatcher.shared.isEnabled
 
     var body: some View {
@@ -39,35 +37,29 @@ struct PlacesTestView: View {
                      + "Parents see where the phone was, and where apps got used.")
             }
             Section {
+                let fenced = Set(watcher.fenced.map(\.id))
                 ForEach(watcher.places) { place in
-                    let isFamily = watcher.familyPlaces.contains { $0.id == place.id }
-                    LabeledContent(isFamily ? "\(place.name) (family)" : place.name) {
+                    LabeledContent(place.name) {
                         VStack(alignment: .trailing) {
-                            Text("\(Int(place.radius)) m")
+                            Text("\(Int(place.radius)) m\(fenced.contains(place.id) ? "" : ", not fenced")")
                             if let region = watcher.regions[place.id] {
                                 Text("Region: \(region.state) as of \(when(region.since))").font(.caption)
                             }
                         }
                     }
-                    .deleteDisabled(isFamily)
                 }
-                .onDelete { offsets in offsets.map { watcher.places[$0] }.forEach(watcher.remove) }
-                HStack {
-                    TextField("Name", text: $name)
-                    Button(marking ? "Finding…" : "Mark this spot") {
-                        marking = true
-                        Task {
-                            do { try await watcher.markHere(name: name) } catch { model.show(error) }
-                            marking = false
-                        }
-                    }
-                    .disabled(marking || name.isEmpty || !enabled || watcher.places.count >= 20)
+                if let radius = watcher.replanRadius {
+                    LabeledContent("Plans again beyond", value: "\(Int(radius)) m")
+                }
+                if let attempt = Wife360PlaceFetch.lastAttempt {
+                    LabeledContent("From Wife360", value: "\(attempt.summary), \(when(attempt.at))")
                 }
             } header: {
-                Text("Places")
+                Text("Places · \(watcher.places.count)")
             } footer: {
-                Text("“Region:” is what iOS's region monitoring last said about the place. Parents name the family's "
-                     + "places; those marked here are this phone's only.")
+                Text("The family's places come from Wife360, where parents add and change them. iOS watches "
+                     + "\(FencePlan.regionLimit) regions per app: with more places, the phone fences the nearest and those its "
+                     + "schedule uses, and plans again once it's moved away. “Region:” is what iOS last said about the place.")
             }
             Section("Today by place") {
                 ForEach(byPlace.sorted { total($0.value) > total($1.value) }, id: \.key) { whereabouts, apps in

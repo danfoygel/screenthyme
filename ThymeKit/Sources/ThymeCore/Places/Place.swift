@@ -1,7 +1,7 @@
 import Foundation
 
-/// A place a kid's phone watches with a geofence: home, school (PLAN.md §19). The family's are named by parents, from
-/// where kids' phones stayed (`VisitClusters`); the location test also marks its own on the kid's phone.
+/// A place a kid's phone watches with a geofence: home, school (PLAN.md §19). The family's come from Wife360
+/// (`Wife360Place`), where parents add and change them.
 public struct Place: Codable, Sendable, Hashable, Identifiable {
     public var id: UUID
     public var name: String
@@ -64,12 +64,11 @@ public enum PlaceNameSuggestion {
     }
 }
 
-/// The family's places, one record for all of them under a fixed name: parents save it, kids' phones fetch it by name
-/// and watch each place with a fence (PLAN.md §19).
+/// The family's places, all in one. Before places came from Wife360, parents saved them in ScreenThyme as one record
+/// under a fixed name, which phones fetched by name: it's kept, and read, only to move what used its places to
+/// Wife360's (`PlaceAliases`). Phones also keep Wife360's places in this form, as last fetched (PLAN.md §19).
 public struct FamilyPlaces: Codable, Sendable, Hashable, Identifiable {
     public static let fixedID = Replay.stableUUID("family-places")
-    /// A phone watches 20 fences at most, the location test's own included.
-    public static let limit = 20
 
     public var id: UUID
     public var places: [Place]

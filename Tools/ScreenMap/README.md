@@ -35,7 +35,8 @@ Tools/ScreenMap/publish.sh /tmp/screen-map                 # push to gh-pages
   items), `-addTestPolicyChanges Leo` (Change history), `-addTestProhibited Leo` (a Default policy prohibiting Games,
   with `-addTestCategories Leo`), `-addTestOverride Leo` (two favorite policies, one applied for 2 hours), alone or
   together (`SampleData`, ThymeKit); `-addTestRebuild` (no kid name: the Syncing notice of a re-fetch under way, for
-  that launch only).
+  that launch only); `-addTestPlaces` (no kid name: Home and School as the family's places, which the Simulator can't
+  fetch from Wife360; the tour always adds it).
 - It prints `TOUR saved <name>` for each screenshot, each test's time, and `TOUR missing <label>` for a button it
   couldn't find, which costs a scroll to the list's end and back. The helpers wait for what they need, never a fixed
   time, except a short settle before each screenshot: keep it that way when adding screens. The app runs with

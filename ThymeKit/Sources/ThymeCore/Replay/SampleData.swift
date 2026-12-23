@@ -8,6 +8,15 @@ public enum SampleData {
     /// What the parents' answers are signed with: no family's real names.
     public static let parents = ("Mom", "Dad")
 
+    /// The family's places for the Simulator, which can't fetch Wife360's (`-addTestPlaces`): the synthetic school day's
+    /// home and school (`SyntheticScenario.placeEvents`); its stop on the way back stays a spot no place covers.
+    public static let places: [Place] = [
+        Place(id: Replay.stableUUID("sample-data", "place", "Home"), name: "Home", latitude: 37.76950, longitude: -122.48300,
+              radius: 150),
+        Place(id: Replay.stableUUID("sample-data", "place", "School"), name: "School", latitude: 37.76990,
+              longitude: -122.46610, radius: 200),
+    ]
+
     /// The id of a sample record: the same on every launch, apart for each kid.
     public static func id(_ kind: String, _ name: String, kid: UUID) -> UUID {
         Replay.stableUUID("sample-data", kind, kid.uuidString, name)

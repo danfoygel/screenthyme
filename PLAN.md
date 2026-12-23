@@ -1367,18 +1367,43 @@ Goal: say where each app was used ("YouTube: 50 min at home, 12 at school") with
   touches only regions named by a place's id (`ownRegions`): iOS lists others among them too.
 - **Kid phone:** events go to App Group `Places/events.jsonl` (`PlaceEvent`: when it happened, when the app heard,
   coordinates for visits, which API) and upload as `PlaceEvent` records right away from the app and with the
-  extension's uploads otherwise (ledger `Places/events-uploaded.jsonl`). `KidSync` fetches `FamilyPlaces` at every wake
-  (`Places/family-places.json`), and `PlaceWatcher` fences the family's places before the Debug › Places test's own
-  ("Mark this spot"), re-adding a fence a parent moved or resized. `Places/diagnostics.txt` logs every start, raw
-  event and problem; `thyme-inspect` takes the copied `Places/` as a fourth argument.
+  extension's uploads otherwise (ledger `Places/events-uploaded.jsonl`). `PlaceWatcher` fences the family's places
+  (below), re-adding a fence moved or resized in Wife360. A fence just added reports only that the phone isn't there,
+  which isn't journaled as leaving. `Places/diagnostics.txt` logs every start, plan, raw event and problem;
+  `thyme-inspect` takes the copied `Places/` as a fourth argument.
+- **Places from Wife360:** the family's places are Wife360's (the family's location app, same team): ScreenThyme reads
+  them and never writes them; parents (Wife360's admins, the only members who can add or change one) edit them in
+  Wife360 › Places. The app, never an extension, reads the `Place` records of every `group-<uuid>` zone in
+  `iCloud.com.danfoygel.wife360` (the creator's private database, everyone else's shared one: the phone's iCloud
+  account must be in the family's Wife360), ids and types first, then the Places in full (`Wife360PlaceFetch`). Each
+  is one JSON payload in `encryptedValues["payload"]`; `Wife360Place` decodes the four fields used, and keeps the
+  UUID in Wife360's `place-<uuid>` id as the place's id. Kids' phones fetch at launch, background refreshes and each
+  visit or crossing wake, at most every half hour; parents' phones after each family sync, at most every minute (5 on
+  polls, pushes and background refreshes). What came is kept in App Group `Places/wife360-places.json`
+  (`AppGroup.familyPlaces`); a failed fetch keeps the last, and until the first one works the places parents named in
+  ScreenThyme before stand in. The app's App ID has Wife360's container, ticked by hand in the developer portal (the
+  App Store Connect API key can't add one); the extensions don't.
+- **More places than fences:** iOS watches 20 regions per app, so with more than 19 places a kid's phone fences those
+  its schedule's modes use, wherever it is, then the nearest by the distance to their fence, plus a re-plan circle
+  around itself reaching the fence of the nearest place left out (200 m to 50 km): leaving it plans again around a
+  location iOS has from the last 2 minutes, else a fresh fix (`FencePlan`, as Wife360 does). It also plans again at
+  every arrival iOS reports, when the places or the schedule's change, and at launch, from a location less than an
+  hour old, else a fix.
+- **ScreenThyme's places from before:** parents once named places in ScreenThyme (one `FamilyPlaces.<fixed id>`
+  record); it's kept but no longer fetched by kids or saved. Each of its places whose fence matches a Wife360 place
+  (either's centre inside the other's fence, the nearest centre winning; `PlaceAliases`) became that place: a parent's
+  phone moves every kid's schedule geofences to it once (saved without Face ID, as set-up is, with a change history
+  entry), and shows old events at it. Places with no match were dropped: their events and geofences show a removed
+  place.
 - **Logic (`ThymeCore/Places`):** `PlaceStays.build` turns crossings and visits into non-overlapping stays (a fence
   wins over a visit; a visit inside a fence counts as that place; a visit outside a fence ends that fence's stay).
   `LocationDay` shares each timeline block's seconds out among a family place, other locations (a visit no place
   covers) or moving (outside every visit).
 - **Parents' Places tab:** a map of visits over a range the parent picks (Day to All time). Visits no place covers are grouped into spots
   (`VisitClusters`: within the larger of their accuracies, 50 m at least, the most precise seeding spots). Tapping a
-  spot names it: the place is centered on the spot, weighted by precision, with a fence of its median accuracy or
-  spread (100 m to 1 km, adjustable). The family's places are one record, `FamilyPlaces.<fixed id>`, last writer wins.
+  place or a spot shows it (`PlaceDetail`: its circle, address and visits); places are added in Wife360. A failed
+  Wife360 fetch shows under the places. In the Simulator, which has no iCloud, `-addTestPlaces` stands in Home and
+  School (`SampleData.places`).
 - **Use by location:** a kid's day's Where section (`LocationDayView`), an app's Where in its details (today or the
   last 7 days), and Raw location (the day's visits on a map, stays, and every event with coordinates, accuracy, the
   place it matched and how late it came).

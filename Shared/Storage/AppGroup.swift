@@ -95,14 +95,20 @@ enum AppGroup {
     static var uploadHealthURL: URL { container.appending(path: "upload-health.json") }
     /// Pickup reports waiting to go up (`PickupOutbox`), under the "pickups" lock.
     static var pickupsURL: URL { container.appending(path: "pickups.json") }
-    /// The places the location test marked on this phone (`[Place]`), and what iOS said about where the phone is
-    /// (PLAN.md §19): crossings of every fence and visits, uploaded for parents.
+    /// The places the location test once marked on this phone (`[Place]`): retired, `PlaceWatcher` deletes the file.
     static var placesURL: URL { container.appending(path: "Places/places.json") }
+    /// What iOS said about where the phone is (PLAN.md §19): crossings of every fence and visits, uploaded for parents.
     static var placeEvents: JSONLinesFile<PlaceEvent> { JSONLinesFile(url: container.appending(path: "Places/events.jsonl")) }
     static var placeEventsLedger: JSONLinesFile<UUID> { JSONLinesFile(url: container.appending(path: "Places/events-uploaded.jsonl")) }
-    /// The family's places, as parents named them (`FamilyPlaces`): `KidSync` fetches them, `PlaceWatcher` fences them.
+    /// The places parents named in ScreenThyme before places came from Wife360 (`FamilyPlaces`), as last fetched.
     static var familyPlacesURL: URL { container.appending(path: "Places/family-places.json") }
-    static func familyPlaces() -> FamilyPlaces? { load(FamilyPlaces.self, from: familyPlacesURL) }
+    /// The family's places from Wife360 (`FamilyPlaces`, PLAN.md §19): the app fetches them (`Wife360PlaceFetch`), and
+    /// `PlaceWatcher` fences them.
+    static var wife360PlacesURL: URL { container.appending(path: "Places/wife360-places.json") }
+    /// The family's places: Wife360's once they were fetched; until then, those parents named in ScreenThyme before.
+    static func familyPlaces() -> FamilyPlaces? {
+        load(FamilyPlaces.self, from: wife360PlacesURL) ?? load(FamilyPlaces.self, from: familyPlacesURL)
+    }
     /// The family policies this kid's schedule uses (`[FamilyPolicy]`), under the "family-policies" lock: `KidSync`
     /// and the app's fetch write them, the `Enforcer` takes the utilization in effect from them.
     static var familyPoliciesURL: URL { container.appending(path: "family-policies.json") }

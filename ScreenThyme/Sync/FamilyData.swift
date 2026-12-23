@@ -264,9 +264,19 @@ final class FamilyData {
     var receipts: [UUID: PolicyReceipt] { snapshot.receipts }
     /// Off on a kid's phone: where kids' phones were is for parents only (PLAN.md §19).
     @ObservationIgnored var keepsPlaceEvents = true
-    /// The family's named places (PLAN.md §19).
-    var places: [Place] { snapshot.familyPlaces?.places ?? [] }
+    /// The family's places (PLAN.md §19): Wife360's once fetched, else those parents named in ScreenThyme before.
+    var places: [Place] { wife360Places ?? snapshot.familyPlaces?.places ?? [] }
+    /// The places parents named in ScreenThyme before places came from Wife360: the family zone's `FamilyPlaces`.
     var familyPlaces: FamilyPlaces? { snapshot.familyPlaces }
+    /// Wife360's places as this phone last fetched them (`Wife360PlaceFetch`); nil before the first time. Not part of the
+    /// mirror: it's kept in the app group's own file.
+    var wife360Places: [Place]? = AppGroup.load(FamilyPlaces.self, from: AppGroup.wife360PlacesURL)?.places
+    /// Each place named in ScreenThyme before to the Wife360 place where it was (`PlaceAliases`): its old events show
+    /// at that place, and kids' schedules are moved to it. Empty until Wife360's places were fetched.
+    var placeAliases: [UUID: UUID] {
+        guard let wife360Places, let old = snapshot.familyPlaces?.places else { return [:] }
+        return PlaceAliases.build(old: old, new: wife360Places)
+    }
     /// Icons parents chose for apps and websites, for every kid (`AppCatalog` shows them).
     var appIcons: [UUID: AppIcon] { snapshot.appIcons }
     /// Names parents gave apps, websites and categories, for every kid.
@@ -766,6 +776,8 @@ final class FamilyData {
             events += placeEventStore.values(KidDay(kid: kid, day: day))
             day = day.adding(days: 1)
         }
+        let aliases = placeAliases
+        if !aliases.isEmpty { events = events.map { $0.aliased(aliases) } }
         return events.sorted { ($0.at, $0.observedAt) < ($1.at, $1.observedAt) }
     }
 
