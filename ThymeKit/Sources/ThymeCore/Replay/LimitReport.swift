@@ -170,8 +170,11 @@ extension Inspection {
             let samples = UsageSample.latestPerStart(files.samples[day] ?? [])
             let fromSamples = AppDetails.usage(samples, items: apple)
             let fromApple = snapshot?.usage(kidID: files.policy.kidID, items: apple)
-            // What the Enforcer counts: Apple's totals. Without them (an earlier day), the samples.
-            let usage = fromApple ?? fromSamples
+            // What the Enforcer counts: Apple's totals. On the latest day without them (none fetched yet that day, or
+            // the file unreadable), nothing, as `UsageSnapshot.todayUsage` does. Only an earlier day, which the phone
+            // no longer enforces, is counted from its samples.
+            let isLatest = day == files.latestDay(calendar: calendar)
+            let usage = fromApple ?? (isLatest ? [:] : fromSamples)
             let neverBlocked = Set(apple.values.filter { $0.kind == .app && exemptBundleIDs.contains($0.identifier) }.map(\.id))
             let webMirrored = files.webMirror?.mirrored(items: apple, today: day, lastImport: files.lastAppsImport) ?? []
             let exempt = neverBlocked.union(webMirrored)
@@ -218,16 +221,20 @@ extension Inspection {
                 let counted = EnforcementPlanner.usedSeconds(limit, items: items, usage: usage,
                                                              alwaysAllowed: policy.alwaysAllowed, exempt: exempt)
                 var used = "  Used: \(minutes(counted)) (\(Int(counted)) s)"
+                let bySamples = EnforcementPlanner.usedSeconds(limit, items: items, usage: fromSamples,
+                                                               alwaysAllowed: policy.alwaysAllowed, exempt: exempt)
                 if fromApple != nil {
-                    let bySamples = EnforcementPlanner.usedSeconds(limit, items: items, usage: fromSamples,
-                                                                   alwaysAllowed: policy.alwaysAllowed, exempt: exempt)
                     used += " by Apple's totals, what the phone enforces · \(minutes(bySamples)) (\(Int(bySamples)) s) from samples"
+                } else if isLatest {
+                    used += ": the phone counts nothing, with no Apple's totals for this day (sampler-snapshot.json"
+                        + " missing, unreadable or from another day) · \(minutes(bySamples)) (\(Int(bySamples)) s) from samples"
                 } else {
                     used += " from samples (no Apple's totals for this day)"
                 }
                 out.append(used)
-                let perItem = usage.keys.compactMap { id -> (UUID, Double)? in
-                    let seconds = EnforcementPlanner.usedSeconds(limit, items: items, usage: [id: usage[id] ?? 0],
+                let shownUsage = usage.isEmpty ? fromSamples : usage
+                let perItem = shownUsage.keys.compactMap { id -> (UUID, Double)? in
+                    let seconds = EnforcementPlanner.usedSeconds(limit, items: items, usage: [id: shownUsage[id] ?? 0],
                                                                  alwaysAllowed: policy.alwaysAllowed, exempt: exempt)
                     return seconds >= 1 ? (id, seconds) : nil
                 }.sorted { $0.1 > $1.1 }

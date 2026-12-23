@@ -134,6 +134,18 @@ struct LimitReportTests {
         #expect(block(lines, "Social").contains("from samples (no Apple's totals for this day)"))
     }
 
+    @Test func withoutTodaysTotalsThePhoneCountsNothing() throws {
+        // Just after midnight, or before the Sampler's first fetch: Apple's totals are still the day before's.
+        var files = files
+        files.snapshot?.day = testDay.adding(days: -1, calendar: utc)
+        let lines = try Inspection.LimitReport.lines(files, now: at(14, 0), calendar: utc)
+        let social = block(lines, "Social")
+        #expect(social.contains("Used: 0 min (0 s): the phone counts nothing"))
+        #expect(social.contains("35 min (2100 s) from samples"))
+        #expect(social.contains("Instagram 1500 s · Snapchat 600 s"))
+        #expect(social.contains("Exhausted: no (recomputed: 0 of 30 min)"))
+    }
+
     @Test func loadsAPulledGroup() throws {
         let group = FileManager.default.temporaryDirectory.appending(path: "limit-report-\(UUID())")
         defer { try? FileManager.default.removeItem(at: group) }
