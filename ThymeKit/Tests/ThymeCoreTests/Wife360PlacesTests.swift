@@ -51,6 +51,22 @@ struct Wife360PlacesTests {
         #expect(PlaceAliases.build(old: [wifeHome], new: [wifeHome]).isEmpty)
     }
 
+    @Test func anOldPlaceMatchesTheSameNamedWifePlaceAroundIt() {
+        // Wife360 drew it bigger and a little off: ~1.4 km apart, more than the old 1 km fence, inside the new 2.2 km one.
+        let oldPark = Place(name: "Lakeside Park", latitude: 0, longitude: 0, radius: 1000)
+        let wifePark = Place(name: " lakeside  park", latitude: 0.0128, longitude: 0, radius: 2184)
+        #expect(PlaceAliases.build(old: [oldPark], new: [wifePark]) == [oldPark.id: wifePark.id])
+        // Named otherwise, it's still a big place around a small one.
+        let wifeTown = Place(name: "Town", latitude: 0.0128, longitude: 0, radius: 2184)
+        #expect(PlaceAliases.build(old: [oldPark], new: [wifeTown]).isEmpty)
+        // The same name, but its centre outside the new fence, isn't it.
+        let wifeSmall = Place(name: "Lakeside Park", latitude: 0.0128, longitude: 0, radius: 1300)
+        #expect(PlaceAliases.build(old: [oldPark], new: [wifeSmall]).isEmpty)
+        // The nearest centre still wins over a farther one of the same name.
+        let wifeNear = Place(name: "Lodge", latitude: 0.0001, longitude: 0, radius: 300)
+        #expect(PlaceAliases.build(old: [oldPark], new: [wifePark, wifeNear]) == [oldPark.id: wifeNear.id])
+    }
+
     @Test func aliasesMoveEventsAndScheduleGeofences() {
         let old = UUID(), new = UUID(), other = UUID()
         let event = PlaceEvent(kind: .enter, at: Date(), place: old)
