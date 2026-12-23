@@ -4,8 +4,8 @@ import Testing
 
 /// Apple's hourly data dropping an hour it already counted, then bringing it back (`HourlyTotals.keepingHighest`).
 struct HourlyTotalsTests {
-    let five = String(Int(at(17, 0).timeIntervalSince1970))
-    let eight = String(Int(at(20, 0).timeIntervalSince1970))
+    let ten = String(Int(at(10, 0).timeIntervalSince1970))
+    let two = String(Int(at(14, 0).timeIntervalSince1970))
     let app = "app:com.example.chat"
     let other = "app:com.example.notes"
 
@@ -27,38 +27,38 @@ struct HourlyTotalsTests {
     }
 
     @Test func aDroppedHourIsKeptAndItsReturnIsNotNewUse() {
-        // 5 PM counted, then a fetch at 8 PM without it, then one with it again and a minute more at 8 PM.
-        let first: HourlyTotals.Hours = [five: [app: 646.5]]
+        // 10 AM counted, then a fetch at 2 PM without it, then one with it again and a minute more at 2 PM.
+        let first: HourlyTotals.Hours = [ten: [app: 600]]
         var kept = HourlyTotals.keepingHighest(first, over: nil)
         #expect(kept == first)
 
-        let dropped: HourlyTotals.Hours = [eight: [app: 600]]
-        #expect(newSeconds(dropped, over: kept) == 600)
+        let dropped: HourlyTotals.Hours = [two: [app: 300]]
+        #expect(newSeconds(dropped, over: kept) == 300)
         kept = HourlyTotals.keepingHighest(dropped, over: kept)
-        #expect(kept[five]?[app] == 646.5)
-        #expect(sum(kept) == 1246.5)
+        #expect(kept[ten]?[app] == 600)
+        #expect(sum(kept) == 900)
 
-        let restored: HourlyTotals.Hours = [five: [app: 646.5], eight: [app: 660]]
+        let restored: HourlyTotals.Hours = [ten: [app: 600], two: [app: 360]]
         #expect(newSeconds(restored, over: kept) == 60)
         kept = HourlyTotals.keepingHighest(restored, over: kept)
-        #expect(sum(kept) == 1306.5)
+        #expect(sum(kept) == 960)
     }
 
     @Test func anHourLoweredForOneAppKeepsItsHighestAndTheOthersGrow() {
-        let kept: HourlyTotals.Hours = [five: [app: 646.5, other: 30]]
-        let fetched: HourlyTotals.Hours = [five: [app: 120, other: 90]]
+        let kept: HourlyTotals.Hours = [ten: [app: 600, other: 30]]
+        let fetched: HourlyTotals.Hours = [ten: [app: 120, other: 90]]
         let next = HourlyTotals.keepingHighest(fetched, over: kept)
-        #expect(next == [five: [app: 646.5, other: 90]])
+        #expect(next == [ten: [app: 600, other: 90]])
         #expect(newSeconds(fetched, over: kept) == 60)
     }
 
     @Test func theCountNeverGoesDown() {
         let fetches: [HourlyTotals.Hours] = [
-            [five: [app: 300]],
-            [five: [app: 646.5]],
+            [ten: [app: 300]],
+            [ten: [app: 600]],
             [:],
-            [five: [app: 200], eight: [other: 50]],
-            [five: [app: 650], eight: [other: 40, app: 10]],
+            [ten: [app: 200], two: [other: 50]],
+            [ten: [app: 660], two: [other: 40, app: 10]],
         ]
         var kept: HourlyTotals.Hours?
         var last = 0.0
@@ -68,6 +68,6 @@ struct HourlyTotalsTests {
             last = sum(next)
             kept = next
         }
-        #expect(kept == [five: [app: 650], eight: [other: 50, app: 10]])
+        #expect(kept == [ten: [app: 660], two: [other: 50, app: 10]])
     }
 }
