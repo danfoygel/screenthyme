@@ -224,6 +224,9 @@ import UIKit
             region.notifyOnEntry = false
             region.notifyOnExit = true
             manager.startMonitoring(for: region)
+            // Its centre can be up to an hour old: a phone already outside gets no crossing, so ask; outside plans again
+            // (`leftReplanCircle`, from a fresh fix when iOS's location is older).
+            manager.requestState(for: region)
         }
         for region in ownRegions {
             manager.requestState(for: region)
