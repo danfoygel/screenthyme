@@ -171,7 +171,6 @@ enum Sampler {
                     known[id]?.category = category
                     changed.insert(id)
                 }
-                result.itemSeconds[id, default: 0] += seen.seconds
                 let delta = seen.seconds - (previous?.hours[hour]?[key] ?? 0)
                 guard delta >= 1, !stale else { continue }
                 // Within the hour, the use happened after the previous fetch (or anywhere in it, on a first fetch).
@@ -201,11 +200,18 @@ enum Sampler {
         mirror.prune(today: day)
         AppGroup.save(mirror, to: AppGroup.webMirrorURL)
 
+        // Each hour and item at the highest Apple has given it today (`HourlyTotals.keepingHighest`): its data can drop
+        // an hour it already counted and bring it back later, which would lower today's count (limits block late) and
+        // then count the hour again as new use. Today's seconds per item, for the rules, are the snapshot's too.
+        let snapshot = UsageSnapshot(day: day, at: now, hours: HourlyTotals.keepingHighest(hours.mapValues { $0.mapValues(\.seconds) },
+                                                                                        over: previous?.hours))
+        snapshot.forEachItem(kid: kid) { id, _, seconds in result.itemSeconds[id, default: 0] += seconds }
+
         try? AppGroup.samples.append(result.samples)
         // The snapshot straight after the samples taken against the one before it. Stopped in between, the next fetch
         // takes them again from the same start, and readers keep only its sample (`UsageSample.latestPerStart`); saved
         // first, use would be lost instead. Items and new items need nothing from it: unknown ones are found again.
-        if !stale { UsageSnapshot(day: day, at: now, hours: hours.mapValues { $0.mapValues(\.seconds) }).save() }
+        if !stale { snapshot.save() }
         let changedItems = known.values.filter { item in
             firstEver || changed.contains(item.id) || result.newItems.contains { $0.id == item.id }
         }

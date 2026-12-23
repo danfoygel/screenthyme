@@ -503,6 +503,13 @@ So the only thresholds are the wake alarm's (§4.1): each wake fetches today's d
 the last fetch as samples. New apps, Safari and Settings are covered without a scan. Per-app thresholds were removed
 (history before `a860884`); old journals' `i.<itemUUID>.<minute>` fires are ignored.
 
+**Hours Apple takes back.** Apple's hourly data can drop an hour it already counted and bring it back hours later. The
+Sampler's snapshot (App Group `sampler-snapshot.json`), which the Enforcer counts today's use from and the next
+fetch takes its differences from, keeps each hour and item at the highest a fetch today gave it
+(`HourlyTotals.keepingHighest`). Kept as fetched, the dropped hour lowered today's count, so a limit blocked late,
+and its return read as new use, a second sample of it. The cost: an hour Apple lowers because it had over-counted
+stays at the higher value, so a limit can block a little early.
+
 ## 14. Rules and alerts delivery
 
 - Silent pushes are rationed: one delivered new rules to the kid app within ~2 minutes once, then nothing for a
