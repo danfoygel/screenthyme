@@ -704,6 +704,7 @@ extension HealthIssue {
         case let .changeNotReceived(since, grant): grant.map { "delivery.grant.\($0)" }
             ?? "delivery.change.\(Int(since.timeIntervalSince1970))"
         case .outdatedBuild: "outdated-build"
+        case .noWife360Places: "wife360-places"
         }
     }
 }

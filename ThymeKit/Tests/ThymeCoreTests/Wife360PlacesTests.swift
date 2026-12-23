@@ -119,4 +119,24 @@ struct Wife360PlacesTests {
         #expect(unknown.replanRadius == nil)
         #expect(unknown.needsLocation)
     }
+
+    @Test func fetchReportCountsTimeWithoutPlaces() {
+        let start = at(8, 0)
+        // A first attempt that brought none starts the count; later ones keep it.
+        let first = Wife360FetchReport.after(nil, at: start, outcome: "failed: CKError 9", worked: false, places: nil)
+        #expect(first.withoutPlacesSince == start)
+        let second = Wife360FetchReport.after(first, at: start + 1800, outcome: "not in a Wife360 family", worked: false,
+                                              places: nil)
+        #expect(second == Wife360FetchReport(at: start + 1800, outcome: "not in a Wife360 family", worked: false,
+                                             withoutPlacesSince: start))
+        // Places end it; a failure after that keeps them, so the count doesn't start again.
+        let worked = Wife360FetchReport.after(second, at: start + 3600, outcome: "3 places", worked: true, places: 3)
+        #expect(worked.withoutPlacesSince == nil)
+        let failed = Wife360FetchReport.after(worked, at: start + 5400, outcome: "failed: CKError 4", worked: false,
+                                              places: 3)
+        #expect(failed.withoutPlacesSince == nil)
+        // A fetch that found none starts it again.
+        let none = Wife360FetchReport.after(failed, at: start + 7200, outcome: "0 places", worked: true, places: 0)
+        #expect(none.withoutPlacesSince == start + 7200)
+    }
 }

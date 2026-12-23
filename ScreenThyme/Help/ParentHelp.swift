@@ -410,7 +410,9 @@ extension ScreenHelp {
             topic(
                 "Health",
                 "**All good** in green, or each problem in orange, like Screen Time access turned off, the phone "
-                    + "not reporting, or a change that hasn't reached it after 15 minutes.",
+                    + "not reporting, a change that hasn't reached it after 15 minutes, or no places from Wife360 for a "
+                    + "day while it watches places (its iCloud account isn't in your Wife360 family, say), so modes "
+                    + "tied to a place may not switch on.",
                 "**Last heartbeat** is when the phone last checked in; **Last usage event** the last use it "
                     + "reported. **Ping now** asks it to check in at once, though the request may not get through. "
                     + "Only the ScreenThyme app sends heartbeats, while use is reported in the background: an old "

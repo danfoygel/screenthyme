@@ -254,6 +254,10 @@ public struct Heartbeat: Codable, Sendable, Hashable, Identifiable {
     /// How many of the family's places the phone has from Wife360 (PLAN.md §19): a parent's phone moves the kid's
     /// schedule to Wife360's places only once it has them. Nil before the first fetch worked, and from older builds.
     public var wife360Places: Int?
+    /// The phone's last fetch of Wife360's places, and since when it has had none: parents are told when that lasts
+    /// (`HealthIssue.noWife360Places`). Nil before the phone first asked, and from older builds, which is how a phone
+    /// whose `wife360Places` is nil because its build is too old to say is told from one that has none.
+    public var wife360Fetch: Wife360FetchReport?
 
     public init(id: UUID = UUID(), kidID: UUID, at: Date, source: HeartbeatSource, authStatus: String,
                 activeActivities: [String], expectedActivities: [String], appVersion: String,
@@ -261,7 +265,8 @@ public struct Heartbeat: Codable, Sendable, Hashable, Identifiable {
                 backgroundRefresh: PermissionState? = nil, cellularData: PermissionState? = nil,
                 bluetooth: PermissionState? = nil, localNetwork: PermissionState? = nil, iCloud: PermissionState? = nil,
                 location: PermissionState? = nil, notifications: PermissionState? = nil, lowPowerMode: Bool? = nil,
-                lastTokenPairing: Date? = nil, lastParentUnlock: ParentUnlock? = nil, wife360Places: Int? = nil) {
+                lastTokenPairing: Date? = nil, lastParentUnlock: ParentUnlock? = nil, wife360Places: Int? = nil,
+                wife360Fetch: Wife360FetchReport? = nil) {
         self.id = id
         self.kidID = kidID
         self.at = at
@@ -284,6 +289,7 @@ public struct Heartbeat: Codable, Sendable, Hashable, Identifiable {
         self.lastTokenPairing = lastTokenPairing
         self.lastParentUnlock = lastParentUnlock
         self.wife360Places = wife360Places
+        self.wife360Fetch = wife360Fetch
     }
 }
 
