@@ -110,7 +110,7 @@ struct PlacesView: View {
                             } label: {
                                 Label {
                                     Text(place.name)
-                                    Text("\(Int(place.radius)) m fence")
+                                    Text("\(Place.radiusText(place.radius)) fence")
                                 } icon: {
                                     Image(systemName: "mappin.circle.fill").foregroundStyle(.blue)
                                 }
@@ -275,7 +275,7 @@ struct PlaceDetail: View {
                 Section {
                     switch subject {
                     case let .place(place):
-                        LabeledContent("Fence", value: "\(Int(place.radius)) m")
+                        LabeledContent("Fence", value: Place.radiusText(place.radius))
                     case let .cluster(cluster):
                         LabeledContent("Visits within", value: "±\(Int(cluster.accuracy)) m")
                     }

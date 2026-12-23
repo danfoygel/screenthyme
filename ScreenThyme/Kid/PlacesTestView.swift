@@ -41,7 +41,7 @@ struct PlacesTestView: View {
                 ForEach(watcher.places) { place in
                     LabeledContent(place.name) {
                         VStack(alignment: .trailing) {
-                            Text("\(Int(place.radius)) m\(fenced.contains(place.id) ? "" : ", not fenced")")
+                            Text("\(Place.radiusText(place.radius))\(fenced.contains(place.id) ? "" : ", not fenced")")
                             if let region = watcher.regions[place.id] {
                                 Text("Region: \(region.state) as of \(when(region.since))").font(.caption)
                             }

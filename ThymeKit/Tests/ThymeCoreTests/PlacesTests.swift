@@ -188,6 +188,44 @@ struct PlacesTests {
         #expect(clusters[1].suggestedRadius == Place.minimumRadius)
     }
 
+    @Test func aSpreadOutSpotsSuggestedFenceStaysUnderAKilometer() {
+        // Visits 3 km apart, each vague enough to reach the other: one spot, but its fence is only suggested up to 1 km.
+        let clusters = VisitClusters.build([visit(north: 0, accuracy: 3000), visit(north: 3000, accuracy: 3000)])
+        #expect(clusters.count == 1)
+        #expect(clusters[0].suggestedRadius == Place.maximumSuggestedRadius)
+        #expect(Place.maximumSuggestedRadius < Place.maximumRadius)
+    }
+
+    @Test func fenceSizesReachFiveKilometers() {
+        let choices = Place.radiusChoices
+        #expect(choices.first == Place.minimumRadius)
+        #expect(choices.last == Place.maximumRadius)
+        #expect(Place.maximumRadius == 5000)
+        #expect(zip(choices, choices.dropFirst()).allSatisfy { $0 < $1 })
+        #expect(choices.contains(150) && choices.contains(1000) && choices.contains(2500))
+        // 25 m apart up to 1 km, coarser after.
+        #expect(choices.filter { $0 <= 1000 }.count == 37)
+        #expect(Place.radiusChoices[Place.radiusChoiceIndex(nearest: 150)] == 150)
+        #expect(Place.radiusChoices[Place.radiusChoiceIndex(nearest: 137)] == 125)
+        #expect(Place.radiusChoices[Place.radiusChoiceIndex(nearest: 3100)] == 3000)
+        #expect(Place.radiusChoices[Place.radiusChoiceIndex(nearest: 9000)] == 5000)
+        #expect(Place.radiusChoices[Place.radiusChoiceIndex(nearest: 20)] == 100)
+    }
+
+    @Test func fenceSizeText() {
+        #expect(Place.radiusText(150) == "150 m")
+        #expect(Place.radiusText(975) == "975 m")
+        #expect(Place.radiusText(1000) == "1 km")
+        #expect(Place.radiusText(2500) == "2.5 km")
+        #expect(Place.radiusText(5000) == "5 km")
+    }
+
+    @Test func aWideFenceContainsAPointKilometersIn() {
+        let skiArea = Place(name: "Ski area", latitude: 0, longitude: 0, radius: Place.maximumRadius)
+        #expect(skiArea.contains(latitude: 4000 / 111_195, longitude: 0))
+        #expect(!skiArea.contains(latitude: 6000 / 111_195, longitude: 0))
+    }
+
     @Test func aVagueVisitDoesntJoinTwoSpots() {
         let visits = [
             visit(north: 0, accuracy: 20),
