@@ -83,9 +83,15 @@ ScreenThyme reads them and must never write them, and kids' schedules switch mod
 - The family's phones: Dan's (parent) and the kids'. `Tools/phones.sh status` names them (from `CLAUDE.local.md` in
   the main checkout) and says which answer; a report's From and Phone's role rows say whose phone sent it.
 - Copy a phone's data with `Tools/phones.sh pull <phone> group` (a kid's App Group: journal, outbox, `items.json`,
-  places), `mirror` (a parent's copy of every kid's data) or `app` (the app's Application Support). It prints where
-  the copy went, outside the repo; delete it when you're done.
-- Read it with `thyme-inspect` (CLAUDE.md's Commands): ids get their names. No throwaway scripts.
+  places), `mirror` (a parent's copy of every kid's data) or `app` (the app's Application Support), with
+  `--since <the report's createdAt>`. It prints where the copy went, outside the repo, and uses a copy made in the
+  last 30 minutes again rather than pulling, unless it's from before `--since` (`--fresh` pulls anyway). Keep the copy
+  for the next session (copies older than a day go at the next pull), and say in the "📱 Device data" comment how old
+  the data was: `pull` says it.
+- Read it with `thyme-inspect` (CLAUDE.md's Commands): ids get their names. No throwaway scripts. For a limit (why it
+  ran out, or didn't, or why a grant didn't raise it), start from `thyme-inspect limits <group>`, and
+  `thyme-inspect samples` for one app's samples; a question they can't answer gets a new subcommand, not a package in
+  a temp folder.
 - A phone that's asleep, locked or off Wi-Fi (4016, "unavailable", "not answering") counts as not reached: say so,
   don't wait or poll. Never `install`, `launch` or `logs`, and nothing else that writes to a phone or needs Dan's hands.
 

@@ -9,7 +9,7 @@ import ThymeCore
 let arguments = CommandLine.arguments
 guard arguments.count >= 2 else {
     print("usage: thyme-inspect <journal-YYYY-MM-DD.jsonl> [Samples/ | samples.jsonl] [items.json] [Places/]")
-    print("       thyme-inspect mirror|items|journal|show … (Commands.swift)")
+    print("       thyme-inspect mirror|items|journal|show|limits|samples … (Commands.swift)")
     exit(1)
 }
 if let command = Commands.all[arguments[1]] {

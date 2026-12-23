@@ -5,7 +5,7 @@
 #
 #   Tools/phones.sh status                         which phones answer, and the build each last got from here
 #   Tools/phones.sh install [phones] [--launch] [--wait <min>] [--no-build]
-#   Tools/phones.sh pull <phone> [group|mirror|app] [dest]
+#   Tools/phones.sh pull <phone> [group|mirror|app] [dest] [--since <time>] [--fresh]
 #   Tools/phones.sh launch <phone> [-- <app arguments>]
 #   Tools/phones.sh logs <phone> [minutes]         sudo log collect (needs a cable and the password: run it in a terminal)
 #
@@ -13,6 +13,11 @@
 # builds once, installs on every phone at once, retrying a phone that's asleep or off Wi-Fi for --wait minutes
 # (default 3), and prints one line per phone. Only one install runs at a time across worktrees. It doesn't launch the
 # app unless asked: a launch on a kid's phone takes over the screen. Exit status: 0 when every phone got the build.
+#
+# pull prints the copy's directory, and keeps it for the next session that asks: a copy made in the last 30 minutes is
+# used again instead of pulling (it says how old, on stderr), unless it's older than --since (a time: the report's
+# createdAt, 2026-12-23T08:56:23Z, or seconds since 1970) or --fresh is given. Copies older than a day are deleted at
+# the next pull. A failed pull leaves the copy there was.
 set -uo pipefail
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
 COMMON=$(cd "$ROOT" && cd "$(git rev-parse --git-common-dir)" && pwd)
@@ -139,10 +144,33 @@ install() {
     return $failed
 }
 
+# Seconds since 1970 from seconds since 1970, or an ISO 8601 time in UTC as GitHub gives it (2026-12-23T08:56:23Z).
+epoch() {
+    case "$1" in
+        *[!0-9]*) TZ=UTC date -j -f '%Y-%m-%dT%H:%M:%S' "${1%Z}" +%s 2>/dev/null ;;
+        *) echo "$1" ;;
+    esac
+}
+
+REUSE_MINUTES=30
+
 pull() {
-    local name=${1:?usage: pull <phone> [group|mirror|app] [dest]} what=${2:-group}
+    local usage="usage: pull <phone> [group|mirror|app] [dest] [--since <time>] [--fresh]"
+    local fresh=0 since=0 positional=()
+    while [ $# -gt 0 ]; do
+        case "$1" in
+            --fresh) fresh=1 ;;
+            --since) [ $# -ge 2 ] || die "$usage"; since=$(epoch "$2") || die "can't read --since \"$2\" (2026-12-23T08:56:23Z or seconds since 1970)"; shift ;;
+            --*) die "$usage" ;;
+            *) positional+=("$1") ;;
+        esac
+        shift
+    done
+    set -- "${positional[@]+"${positional[@]}"}"
+    local name=${1:?$usage} what=${2:-group}
     local udid; udid=$(pick "$name" | awk '{print $2}') || exit 2
-    local tmp=${TMPDIR:-/tmp}; local dest=${3:-${tmp%/}/screenthyme-phones/$name-$what}
+    local tmp=${TMPDIR:-/tmp}; local cache=${tmp%/}/screenthyme-phones
+    local dest=${3:-$cache/$name-$what}
     local args
     case "$what" in
         group) args=(--domain-type appGroupDataContainer --domain-identifier group.com.danfoygel.screenthyme --source Library/ScreenThyme) ;;
@@ -150,12 +178,31 @@ pull() {
         app) args=(--domain-type appDataContainer --domain-identifier $BUNDLE --source "Library/Application Support") ;;
         *) die "pull what? group, mirror or app" ;;
     esac
-    rm -rf "$dest"; mkdir -p "$dest"
+    local now; now=$(date +%s)
+    # Copies older than a day go: they're private, and no report still needs them.
+    local stamp
+    for stamp in "$cache"/*.pulled; do
+        [ -f "$stamp" ] || continue
+        if [ $((now - $(cat "$stamp" 2>/dev/null || echo 0))) -gt 86400 ]; then rm -rf "${stamp%.pulled}" "$stamp"; fi
+    done
+    stamp="$dest.pulled"
+    if [ $fresh -eq 0 ] && [ -f "$stamp" ] && [ -d "$dest" ]; then
+        local made; made=$(cat "$stamp" 2>/dev/null || echo 0)
+        local age=$((now - made))
+        if [ $age -lt $((REUSE_MINUTES * 60)) ] && [ "$made" -ge "$since" ]; then
+            echo "phones: $name's $what copy from $((age / 60)) min ago ($(date -r "$made" '+%H:%M')), not pulled again (--fresh to pull)" >&2
+            echo "$dest"; return 0
+        fi
+    fi
+    local next="$dest.new"
+    rm -rf "$next"; mkdir -p "$next"
     local out; out=$(mktemp)
-    if attempt $(($(date +%s) + 120)) "$out" device copy from --device "$udid" "${args[@]}" --destination "$dest"; then
-        rm -f "$out"; echo "$dest"
+    if attempt $(($(date +%s) + 120)) "$out" device copy from --device "$udid" "${args[@]}" --destination "$next"; then
+        rm -f "$out"; rm -rf "$dest"; mv "$next" "$dest"; date +%s >"$stamp"
+        echo "phones: $name's $what pulled just now ($(date '+%H:%M'))" >&2
+        echo "$dest"
     else
-        echo "phones: pull from $name failed: $(reason "$out")" >&2; rm -f "$out"; exit 1
+        echo "phones: pull from $name failed: $(reason "$out")" >&2; rm -f "$out"; rm -rf "$next"; exit 1
     fi
 }
 
@@ -192,5 +239,5 @@ status() {
 command=${1:-}; shift || true
 case "$command" in
     install|pull|launch|logs|status) "$command" "$@" ;;
-    *) sed -n '2,15p' "$0" | sed 's/^# \{0,1\}//'; exit 2 ;;
+    *) sed -n '2,20p' "$0" | sed 's/^# \{0,1\}//'; exit 2 ;;
 esac

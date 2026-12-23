@@ -8,11 +8,20 @@ import ThymeCore
 //   thyme-inspect items <items.json> [text]         a kid phone's items (App Group items.json), filtered by text
 //   thyme-inspect journal <journal.jsonl> [text]    the journal, one line per entry, filtered by text
 //   thyme-inspect show <file.json> [names]          any JSON file, pretty, ids named from [names]: an items.json or a
-//                                                   FamilyData dir (policy.json and items.json are checked against
-//                                                   their types first)
+//                                                   FamilyData dir (policy.json, items.json, enforcement-state.json
+//                                                   and enforcement.json are checked against their types first)
+//   thyme-inspect limits <group dir> [limit] [--day YYYY-MM-DD]
+//                                                   each limit worked out by EnforcementPlanner from a kid's pulled
+//                                                   App Group: items, budget, grants, use, exhausted, passes, reached
+//   thyme-inspect samples <samples.jsonl> [text] [items.json]
+//                                                   one line per sample of the matching items, running totals, samples
+//                                                   sharing a start marked (items.json found beside a pulled group's)
+//
+// For a question these can't answer, add a subcommand here rather than a package in a temp folder: that rebuilds
+// ThymeCore cold (about 5 minutes).
 enum Commands {
     static let all: [String: @Sendable ([String]) throws -> Void] = [
-        "mirror": mirror, "items": items, "journal": journal, "show": show,
+        "mirror": mirror, "items": items, "journal": journal, "show": show, "limits": limits, "samples": samples,
     ]
 
     struct Failure: Error, CustomStringConvertible { var description: String }
@@ -112,10 +121,50 @@ enum Commands {
         switch URL(filePath: path).lastPathComponent {
         case "policy.json": print(try pretty(JSONDecoder.thyme.decode(Policy.self, from: data), names: names))
         case "items.json": print(try pretty(JSONDecoder.thyme.decode([TrackedItem].self, from: data), names: names))
+        case "enforcement-state.json":
+            print(try pretty(JSONDecoder.thyme.decode(EnforcementDayState.self, from: data), names: names))
+        case "enforcement.json":
+            print(try pretty(JSONDecoder.thyme.decode(Inspection.AppliedPlan.self, from: data), names: names))
         default:
             let object = try JSONSerialization.jsonObject(with: data, options: [.fragmentsAllowed])
             let out = try JSONSerialization.data(withJSONObject: object, options: [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes])
             print(Inspection.annotate(String(decoding: out, as: UTF8.self), names: names))
         }
+    }
+
+    static func limits(_ arguments: [String]) throws {
+        let usage = "usage: limits <group dir> [limit name or id prefix] [--day YYYY-MM-DD]"
+        var rest = arguments
+        var day: DayKey?
+        if let index = rest.firstIndex(of: "--day") {
+            guard index + 1 < rest.count, let parsed = DayKey(string: rest[index + 1]) else { throw Failure(description: usage) }
+            day = parsed
+            rest.removeSubrange(index...(index + 1))
+        }
+        guard let directory = rest.first else { throw Failure(description: usage) }
+        let files = try Inspection.LimitReport.Files.load(group: URL(filePath: directory))
+        for line in try Inspection.LimitReport.lines(files, limit: rest.dropFirst().first, day: day) { print(line) }
+    }
+
+    static func samples(_ arguments: [String]) throws {
+        guard let path = arguments.first else { throw Failure(description: "usage: samples <samples.jsonl> [text or id prefix] [items.json]") }
+        let url = URL(filePath: path)
+        guard FileManager.default.fileExists(atPath: url.path) else { throw Failure(description: "can't read \(path)") }
+        // items.json from the arguments, else from the pulled group the file is in (Outbox/Samples/…).
+        var itemsPath = arguments.count > 2 ? arguments[2] : nil
+        if itemsPath == nil {
+            var directory = url.deletingLastPathComponent()
+            for _ in 0..<3 {
+                let candidate = directory.appending(path: "items.json")
+                if FileManager.default.fileExists(atPath: candidate.path) { itemsPath = candidate.path; break }
+                directory = directory.deletingLastPathComponent()
+            }
+        }
+        let items = try itemsPath.map { try JSONDecoder.thyme.decode([TrackedItem].self, from: read($0)) } ?? []
+        let byID = Dictionary(items.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
+        let samples = JSONLinesFile<UsageSample>(url: url).readAll()
+        let lines = Inspection.sampleLines(samples, items: byID, matching: arguments.dropFirst().first)
+        if lines.isEmpty { print("no samples\(arguments.count > 1 ? " of \(arguments[1])" : "")") }
+        for line in lines { print(line) }
     }
 }
