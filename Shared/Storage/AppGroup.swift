@@ -164,7 +164,23 @@ enum AppGroup {
 
     /// The policy in force at `now`: temporary changes that ended are changed back (`Policy.current(at:)`). The file
     /// keeps them until the next fetch replaces it.
-    static func loadPolicy(now: Date = Date()) -> Policy? { load(Policy.self, from: policyURL)?.current(at: now) }
+    /// The kid's policy in effect. A schedule saved before places came from Wife360 can still name places parents named
+    /// in ScreenThyme until a parent's phone moves it (`moveSchedulesToWife360Places`): those read as the Wife360 places
+    /// where they were, once this phone has Wife360's (`placeAliases`).
+    static func loadPolicy(now: Date = Date()) -> Policy? {
+        guard let policy = load(Policy.self, from: policyURL)?.current(at: now) else { return nil }
+        guard !policy.schedule.placeIDs.isEmpty else { return policy }
+        let aliases = placeAliases()
+        return aliases.isEmpty ? policy : policy.withPlaceAliases(aliases)
+    }
+
+    /// Each place parents named in ScreenThyme before to the Wife360 place where it was (`PlaceAliases`), on this phone;
+    /// empty until it has Wife360's places.
+    static func placeAliases() -> [UUID: UUID] {
+        guard let new = load(FamilyPlaces.self, from: wife360PlacesURL)?.places,
+              let old = load(FamilyPlaces.self, from: familyPlacesURL)?.places else { return [:] }
+        return PlaceAliases.build(old: old, new: new)
+    }
     static func savePolicy(_ policy: Policy) { save(policy, to: policyURL) }
 
     /// The family's moves as this kid's policy holds them, for lists on the kid's phone: its Hidden category's apps

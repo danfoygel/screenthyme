@@ -1380,7 +1380,8 @@ Goal: say where each app was used ("YouTube: 50 min at home, 12 at school") with
   UUID in Wife360's `place-<uuid>` id as the place's id. Kids' phones fetch at launch, background refreshes and each
   visit or crossing wake, at most every half hour; parents' phones after each family sync, at most every minute (5 on
   polls, pushes and background refreshes). What came is kept in App Group `Places/wife360-places.json`
-  (`AppGroup.familyPlaces`); a failed fetch keeps the last, and until the first one works the places parents named in
+  (`AppGroup.familyPlaces`); a failed fetch keeps the last (any record that didn't come fails it, but one removed
+  since the list), and until the first one works the places parents named in
   ScreenThyme before stand in. The app's App ID has Wife360's container, ticked by hand in the developer portal (the
   App Store Connect API key can't add one); the extensions don't.
 - **More places than fences:** iOS watches 20 regions per app, so with more than 19 places a kid's phone fences those
@@ -1392,9 +1393,11 @@ Goal: say where each app was used ("YouTube: 50 min at home, 12 at school") with
 - **ScreenThyme's places from before:** parents once named places in ScreenThyme (one `FamilyPlaces.<fixed id>`
   record); it's kept but no longer fetched by kids or saved. Each of its places whose fence matches a Wife360 place
   (either's centre inside the other's fence, the nearest centre winning; `PlaceAliases`) became that place: a parent's
-  phone moves every kid's schedule geofences to it once (saved without Face ID, as set-up is, with a change history
-  entry), and shows old events at it. Places with no match were dropped: their events and geofences show a removed
-  place.
+  phone moves a kid's schedule geofences to it once (saved without Face ID, as set-up is, with a change history
+  entry), and shows old events at it. It waits for the kid's heartbeat to say its phone has Wife360's places
+  (`Heartbeat.wife360Places`): a phone that can't read them would find none of the new ones. Until the move, a kid's
+  phone with Wife360's places reads its schedule's old places as the new (`AppGroup.loadPolicy`, from the old places
+  it kept). Places with no match were dropped: their events and geofences show a removed place.
 - **Logic (`ThymeCore/Places`):** `PlaceStays.build` turns crossings and visits into non-overlapping stays (a fence
   wins over a visit; a visit inside a fence counts as that place; a visit outside a fence ends that fence's stay).
   `LocationDay` shares each timeline block's seconds out among a family place, other locations (a visit no place

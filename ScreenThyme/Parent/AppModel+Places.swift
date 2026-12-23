@@ -18,22 +18,26 @@ extension AppModel {
         case (true, _): 60
         case (false, _): 30 * 60
         }
-        guard let outcome = await Wife360PlaceFetch.refresh(interval: interval), case let .places(places) = outcome else { return }
+        let outcome = await Wife360PlaceFetch.refresh(interval: interval)
         if isKid {
-            PlaceWatcher.shared.reloadFamilyPlaces()
+            if case .places = outcome { PlaceWatcher.shared.reloadFamilyPlaces() }
         } else {
-            if data.wife360Places != places { data.wife360Places = places }
+            if case let .places(places) = outcome, data.wife360Places != places { data.wife360Places = places }
+            // After every sync, fetched or not: a kid's heartbeat saying its phone has Wife360's places may just have come.
             await moveSchedulesToWife360Places()
         }
     }
 
     /// Moves each kid's schedule geofences from places named in ScreenThyme before to the Wife360 places where they were
     /// (`PlaceAliases`); those with none were dropped and show as removed. Without Face ID, like set-up: it keeps
-    /// where parents chose. Each policy saves once: then no old place is left in it.
+    /// where parents chose. Each policy saves once: then no old place is left in it. Only for a kid whose phone has
+    /// Wife360's places (its heartbeat says so): a phone that can't read them would find none of the new ones, and its
+    /// modes with a place would stop. Until then the kid's phone reads the old ones as the new (`AppGroup.loadPolicy`).
     func moveSchedulesToWife360Places() async {
         let aliases = data.placeAliases
         guard !editsBlocked, !aliases.isEmpty else { return }
-        for kid in data.sortedKids where data.storedPolicy(for: kid.id) != nil {
+        for kid in data.sortedKids where data.storedPolicy(for: kid.id) != nil
+            && data.heartbeats[kid.id]?.wife360Places != nil {
             let policy = data.policy(for: kid.id)
             let moved = policy.withPlaceAliases(aliases)
             if moved != policy { await send(moved) }

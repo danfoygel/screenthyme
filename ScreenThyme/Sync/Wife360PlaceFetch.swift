@@ -78,9 +78,10 @@ enum Wife360PlaceFetch {
         var moreComing = true
         while moreComing {
             let changes = try await database.recordZoneChanges(inZoneWith: zoneID, since: token, desiredKeys: [])
-            for case let .success(modification) in changes.modificationResultsByID.values
-            where modification.record.recordType == Wife360.placeRecordType {
-                ids.append(modification.record.recordID)
+            for result in changes.modificationResultsByID.values {
+                // A record that didn't come could be a place: a list without it isn't the family's places.
+                let modification = try result.get()
+                if modification.record.recordType == Wife360.placeRecordType { ids.append(modification.record.recordID) }
             }
             token = changes.changeToken
             moreComing = changes.moreComing
@@ -88,7 +89,15 @@ enum Wife360PlaceFetch {
         var places: [Wife360Place] = []
         for start in stride(from: 0, to: ids.count, by: 200) {
             let chunk = Array(ids[start..<min(start + 200, ids.count)])
-            for case let .success(record) in try await database.records(for: chunk).values {
+            for result in try await database.records(for: chunk).values {
+                let record: CKRecord
+                do {
+                    record = try result.get()
+                } catch let error as CKError where error.code == .unknownItem {
+                    continue  // Removed in Wife360 since the list.
+                }
+                // Any other failure fails the fetch, which keeps the places stored before: saving a list missing one
+                // would drop its fence until the next fetch.
                 if let payload = record.encryptedValues[Wife360.payloadKey] as? Data,
                    let place = Wife360Place.decode(payload: payload) {
                     places.append(place)
