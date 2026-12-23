@@ -1392,8 +1392,9 @@ Goal: say where each app was used ("YouTube: 50 min at home, 12 at school") with
   hour old, else a fix.
 - **ScreenThyme's places from before:** parents once named places in ScreenThyme (one `FamilyPlaces.<fixed id>`
   record); it's kept but no longer fetched by kids or saved. Each of its places whose fence matches a Wife360 place
-  (centres within the smaller of the two fences, so a big place around a small one isn't it; the nearest centre
-  winning; `PlaceAliases`) became that place, in its temporary changes too: a parent's
+  (centres within the smaller of the two fences, so a big place around a small one isn't it, or the same name, case
+  and spaces ignored, with its centre inside the new fence; the nearest centre winning; `PlaceAliases`) became that
+  place, in its temporary changes too: a parent's
   phone moves a kid's schedule geofences to it once (saved without Face ID, as set-up is, with a change history
   entry), and shows old events at it. It waits for the kid's heartbeat to say its phone has Wife360's places
   (`Heartbeat.wife360Places`): a phone that can't read them would find none of the new ones. Until the move, a kid's
