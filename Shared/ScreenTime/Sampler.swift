@@ -42,8 +42,10 @@ enum Sampler {
 
     /// Fetches, writes samples and new items to the outbox, and returns what changed. Serialized across processes.
     static func sample(kid: Kid, now: Date = Date()) async throws -> Result {
+        // A snapshot other than this one once the fetch is in was saved by another fetch meanwhile.
+        let before = UsageSnapshot.load()?.at
         let fetched = try await fetch(now: now)
-        return AppGroup.withLock("sampler") { record(fetched, kid: kid, now: now) }
+        return AppGroup.withLock("sampler") { record(fetched, kid: kid, now: now, snapshotBefore: before) }
     }
 
     /// What a sample from the extension got.
@@ -122,10 +124,15 @@ enum Sampler {
 
     // MARK: - Differences
 
-    private static func record(_ fetched: Fetched, kid: Kid, now: Date) -> Result {
+    private static func record(_ fetched: Fetched, kid: Kid, now: Date, snapshotBefore: Date?) -> Result {
         let hours = fetched.hours
         let day = DayKey(now)
         let previous = UsageSnapshot.load().flatMap { $0.day == day ? $0 : nil }
+        // A later fetch saved its snapshot while this one fetched (the app and the extension both sample): differences
+        // from its newer snapshot mean nothing here, and saving this older one over it would have the next fetch count
+        // its use again. Only one saved meanwhile: a clock moved back mustn't stop the samples and the snapshot the
+        // Enforcer counts today's use from.
+        let stale = previous.map { $0.at > now && $0.at != snapshotBefore } ?? false
         var known = Dictionary(AppGroup.loadItems().map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
         // On the very first fetch everything is "new"; only later discoveries count as new apps.
         let firstEver = known.isEmpty
@@ -166,13 +173,17 @@ enum Sampler {
                 }
                 result.itemSeconds[id, default: 0] += seen.seconds
                 let delta = seen.seconds - (previous?.hours[hour]?[key] ?? 0)
-                guard delta >= 1 else { continue }
+                guard delta >= 1, !stale else { continue }
                 // Within the hour, the use happened after the previous fetch (or anywhere in it, on a first fetch).
                 let start = max(hourStart, previous?.at ?? hourStart)
                 let end = min(hourEnd, now)
+                // Nothing of the hour after the previous fetch (it was after the hour): Apple counted the hour's last
+                // seconds late. They go at the hour's end, so they don't start where the hour's first sample did, which
+                // a refetch would (`UsageSample.latestPerStart`).
+                let placed = start < end ? start : max(hourStart, end.addingTimeInterval(-delta))
                 result.samples.append(UsageSample(id: Replay.stableUUID("sample", kid.id.uuidString, key, hour, "\(now.timeIntervalSince1970)"),
                                                   kidID: kid.id, itemID: id, day: day,
-                                                  start: start < end ? start : hourStart, end: end, seconds: delta,
+                                                  start: placed, end: end, seconds: delta,
                                                   reportedAt: now))
                 result.intervalSeconds[id, default: 0] += delta
             }
@@ -191,12 +202,15 @@ enum Sampler {
         AppGroup.save(mirror, to: AppGroup.webMirrorURL)
 
         try? AppGroup.samples.append(result.samples)
+        // The snapshot straight after the samples taken against the one before it. Stopped in between, the next fetch
+        // takes them again from the same start, and readers keep only its sample (`UsageSample.latestPerStart`); saved
+        // first, use would be lost instead. Items and new items need nothing from it: unknown ones are found again.
+        if !stale { UsageSnapshot(day: day, at: now, hours: hours.mapValues { $0.mapValues(\.seconds) }).save() }
         let changedItems = known.values.filter { item in
             firstEver || changed.contains(item.id) || result.newItems.contains { $0.id == item.id }
         }
         try? AppGroup.newItems.append(contentsOf: changedItems)
         AppGroup.saveItems(Array(known.values))
-        UsageSnapshot(day: day, at: now, hours: hours.mapValues { $0.mapValues(\.seconds) }).save()
         return result
     }
 
