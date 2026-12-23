@@ -194,7 +194,12 @@ struct ShieldContext {
         case .downtime, .limit, .breakTime:
             // One a day per app, whichever rule it was for; with no app, one per Downtime, limit or break.
             if requestScope(for: target)?.itemID != nil { return "You've already used \(minute) for \(target.name) today." }
-            return "You've already used \(minute) for this one."
+            let rule = switch blockReason {
+            case .downtime: "this Downtime"
+            case .limit: "this limit"
+            default: "this break"
+            }
+            return "You've already used \(minute) for \(rule)."
         case .alwaysAllow: return nil
         }
     }
