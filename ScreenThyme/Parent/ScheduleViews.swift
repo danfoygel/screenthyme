@@ -262,9 +262,9 @@ struct ModeEditor: View {
     private var whereFooter: String {
         switch area {
         case .anywhere: "It's in effect at its times wherever the phone is."
-        case .at: places.isEmpty ? "Name places on the Places tab first."
-            : "Only while the phone is inside the place's own fence, as set on the Places tab."
-        case .near: places.isEmpty ? "Name places on the Places tab first."
+        case .at: places.isEmpty ? "Add places in Wife360 › Places first."
+            : "Only while the phone is inside the place's own fence, as set in Wife360 › Places."
+        case .near: places.isEmpty ? "Add places in Wife360 › Places first."
             : "Only while the phone is within this distance of the place."
         }
     }

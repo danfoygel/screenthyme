@@ -81,8 +81,8 @@ extension ScreenHelp {
                     + "most use (other locations and while moving count too) get colours, named below it. The rest are "
                     + "grey, and so is an hour whose use is mostly from before the phone shared its location or from "
                     + "a day it didn't. Tap a square for its numbers.",
-                "**Where** splits the day's use by place, when your kid's phone shares its location. Name places in "
-                    + "the **Places** tab."
+                "**Where** splits the day's use by place, when your kid's phone shares its location. Places come "
+                    + "from **Wife360** › **Places**."
             ),
             topic(
                 "Favorite policies",

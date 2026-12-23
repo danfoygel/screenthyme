@@ -38,7 +38,7 @@ struct DayLocationsSection: View {
             } header: {
                 Text("Where")
             } footer: {
-                Text("Apps' use by where the phone was: at one of the family's places, during a visit somewhere else (other locations), or outside any visit (while moving). Name places in the Places tab.")
+                Text("Apps' use by where the phone was: at one of the family's places, during a visit somewhere else (other locations), or outside any visit (while moving). Add places in Wife360 › Places.")
             }
         }
     }
