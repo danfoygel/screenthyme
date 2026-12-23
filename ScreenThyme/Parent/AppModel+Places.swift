@@ -31,13 +31,13 @@ extension AppModel {
     /// Moves each kid's schedule geofences from places named in ScreenThyme before to the Wife360 places where they were
     /// (`PlaceAliases`); those with none were dropped and show as removed. Without Face ID, like set-up: it keeps
     /// where parents chose. Each policy saves once: then no old place is left in it. Only for a kid whose phone has
-    /// Wife360's places (its heartbeat says so): a phone that can't read them would find none of the new ones, and its
+    /// Wife360's places (its heartbeat says some; none means it read an empty or other group): a phone that can't read them would find none of the new ones, and its
     /// modes with a place would stop. Until then the kid's phone reads the old ones as the new (`AppGroup.loadPolicy`).
     func moveSchedulesToWife360Places() async {
         let aliases = data.placeAliases
         guard !editsBlocked, !aliases.isEmpty else { return }
         for kid in data.sortedKids where data.storedPolicy(for: kid.id) != nil
-            && data.heartbeats[kid.id]?.wife360Places != nil {
+            && (data.heartbeats[kid.id]?.wife360Places ?? 0) > 0 {
             let policy = data.policy(for: kid.id)
             let moved = policy.withPlaceAliases(aliases)
             if moved != policy { await send(moved) }
