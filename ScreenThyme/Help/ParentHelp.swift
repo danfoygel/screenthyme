@@ -666,8 +666,10 @@ extension ScreenHelp {
                 "The **Sort** menu beside **Not named yet** orders the spots by **Most visits** (the default) or "
                     + "**Most recent**, newest visit first.",
                 "To move a place's center, drag the map under the pin; its address follows.",
-                "The **Fence** slider sets how far a place reaches: use during a visit inside it counts there. "
-                    + "Kids' phones also note arriving and leaving, but iOS misses fences under 100 m.",
+                "The **Fence** slider sets how far a place reaches, from 100 m to 5 km: use during a visit inside it "
+                    + "counts there. A big place like a ski area needs a wide fence, or a mode for it turns off each "
+                    + "time the phone goes past the edge. Kids' phones also note arriving and leaving, but iOS misses "
+                    + "fences under 100 m.",
                 "Kids' phones watch 20 places at most.",
                 "Saving or removing a place asks for Face ID, unless it matched since you opened ScreenThyme."
             ),

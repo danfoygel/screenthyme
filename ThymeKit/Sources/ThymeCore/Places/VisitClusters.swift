@@ -17,7 +17,7 @@ public struct VisitCluster: Sendable, Hashable, Identifiable {
             guard let lat = visit.latitude, let lon = visit.longitude else { return nil }
             return Place.distance(latitude, longitude, lat, lon)
         }.max() ?? 0
-        return min(max(Place.minimumRadius, accuracy, spread), Place.maximumRadius).rounded()
+        return min(max(Place.minimumRadius, accuracy, spread), Place.maximumSuggestedRadius).rounded()
     }
 
     public var kids: Set<UUID> { Set(visits.compactMap(\.kidID)) }

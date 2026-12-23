@@ -110,7 +110,7 @@ struct PlacesView: View {
                             } label: {
                                 Label {
                                     Text(place.name)
-                                    Text("\(Int(place.radius)) m fence")
+                                    Text("\(Place.radiusText(place.radius)) fence")
                                 } icon: {
                                     Image(systemName: "mappin.circle.fill").foregroundStyle(.blue)
                                 }
@@ -282,8 +282,9 @@ struct PlaceEditor: View {
                 Section {
                     TextField("Name (like Home or School)", text: $name)
                     VStack(alignment: .leading) {
-                        LabeledContent("Fence", value: "\(Int(radius)) m")
-                        Slider(value: $radius, in: Place.minimumRadius...Place.maximumRadius, step: 25)
+                        LabeledContent("Fence", value: Place.radiusText(radius))
+                        // Over the choices, not meters: 25 m steps up to 1 km, 250 m after, up to 5 km.
+                        Slider(value: radiusChoice, in: 0...Double(Place.radiusChoices.count - 1), step: 1)
                     }
                 } footer: {
                     Text("Use during a visit inside the fence counts here. Kids' phones also watch the fence and note arriving and leaving; iOS misses crossings of fences under \(Int(Place.minimumRadius)) m.")
@@ -370,8 +371,27 @@ struct PlaceEditor: View {
             name = place.name
             radius = place.radius
         }
-        camera = .region(MKCoordinateRegion(center: origin, latitudinalMeters: max(radius * 5, 600),
-                                            longitudinalMeters: max(radius * 5, 600)))
+        camera = Self.camera(around: origin, radius: radius)
+    }
+
+    /// The map around a fence, with room to see its edge.
+    private static func camera(around center: CLLocationCoordinate2D, radius: Double) -> MapCameraPosition {
+        .region(MKCoordinateRegion(center: center, latitudinalMeters: max(radius * 5, 600),
+                                   longitudinalMeters: max(radius * 5, 600)))
+    }
+
+    /// The slider's place in `Place.radiusChoices`. A fence between two choices keeps its size until the slider moves.
+    private var radiusChoice: Binding<Double> {
+        Binding {
+            Double(Place.radiusChoiceIndex(nearest: radius))
+        } set: { index in
+            let index = min(max(Int(index.rounded()), 0), Place.radiusChoices.count - 1)
+            guard index != Place.radiusChoiceIndex(nearest: radius) else { return }
+            let choice = Place.radiusChoices[index]
+            radius = choice
+            // Zoom to keep the whole fence on the map: a 5 km fence fills a map framed for 150 m.
+            camera = Self.camera(around: center ?? origin, radius: choice)
+        }
     }
 
     private func save(_ place: Place) {
