@@ -165,6 +165,66 @@ struct ReconstructionTests {
         #expect(result.clockMinutes == 120)
     }
 
+    /// The wake alarm on time from 14:00 to 14:20, then behind during steady use: +8 after 9 min, +5 after 20, and the
+    /// other 15 at once 85 s later. On time again from there.
+    private var lateFires: [FirePoint] {
+        (1...20).map { FirePoint(minute: $0, at: at(14, $0)) }
+            + [FirePoint(minute: 28, at: at(14, 29)), FirePoint(minute: 33, at: at(14, 49)),
+               FirePoint(minute: 48, at: at(14, 50, 25))]
+            + (49...58).map { FirePoint(minute: $0, at: at(14, $0 + 2, 25)) }
+    }
+
+    @Test func lateMinutesFillTheEmptyTimeBeforeThem() {
+        let result = Reconstructor.build(DayInput(dayStart: dayStart, total: lateFires))
+        #expect(result.totalMinutes == 58)
+        #expect(result.inUse.count == 58)
+        // The 14 that don't fit in the 85 s are put back, faint, just before the 5 delivered at 14:49.
+        let faint = result.inUse.filter(\.inferred)
+        #expect(faint.count == 14)
+        #expect(faint.first?.start == at(14, 30) && faint.last?.end == at(14, 44))
+        // One run from 14:00 to the last fire, which holds every minute.
+        #expect(result.runs == [DateInterval(start: at(14, 0), end: at(15, 0, 25))])
+        #expect(result.clockMinutes == 58)
+        // No two minutes overlap.
+        #expect(zip(result.inUse, result.inUse.dropFirst()).allSatisfy { $0.end <= $1.start })
+    }
+
+    @Test func lateMinutesGoBackThroughEarlierGaps() {
+        // Two slow stretches before the catch-up: 9 empty minutes before 14:29's delivery, 9 before 14:39's.
+        let points = (1...19).map { FirePoint(minute: $0, at: at(14, $0)) }
+            + [FirePoint(minute: 20, at: at(14, 29)), FirePoint(minute: 21, at: at(14, 39)),
+               FirePoint(minute: 36, at: at(14, 40))]
+        let result = Reconstructor.build(DayInput(dayStart: dayStart, total: points))
+        let faint = result.inUse.filter(\.inferred)
+        // The nearest gap first, then the end of the one before it.
+        #expect(faint.map(\.start) == ([23, 24, 25, 26, 27] + Array(29...37)).map { at(14, $0) })
+        #expect(result.clockMinutes == 36)
+    }
+
+    @Test func lateMinutesWithNoEmptyTimeStaySqueezed() {
+        // In use every minute since midnight, then 15 minutes at once: nowhere to put them, so they share the minute
+        // they came in and the run's length caps them.
+        let points = (1...30).map { FirePoint(minute: $0, at: at(0, $0)) } + [FirePoint(minute: 45, at: at(0, 31))]
+        #expect(Reconstructor.lateMinutes(15, in: 60) == 14)
+        // Below `build`, which drops minutes the day hasn't had time for yet.
+        let minutes = Reconstructor.inUseMinutes(points, dayStart: dayStart).minutes
+        #expect(minutes.count == 45)
+        let squeezed = minutes.filter(\.inferred)
+        #expect(squeezed.count == 15 && squeezed.allSatisfy { $0.start >= at(0, 30).addingTimeInterval(-0.001) })
+        #expect(Reconstructor.clockMinutes(minutes, runs: Reconstructor.mergeRuns(minutes), preTracking: 0) == 31)
+    }
+
+    @Test func aFastCountsMinutesArentLate() {
+        // An app with an ad's web view, two minutes counted for each one that passes, and a wake missed now and then:
+        // 4 minutes in 2. The phone was idle before 14:00, and stays so.
+        let points = (1...30).map { FirePoint(minute: $0 * 4, at: at(14, $0 * 2)) }
+        let result = Reconstructor.build(DayInput(dayStart: dayStart, total: points))
+        #expect(result.totalMinutes == 120)
+        // The first delivery's 4 minutes go back from 14:02.
+        #expect(result.runs == [DateInterval(start: at(13, 58), end: at(15, 0))])
+        #expect(result.clockMinutes == 62)
+    }
+
     @Test func liveStatus() {
         let (input, result) = timeline([SyntheticSession(item: youtube, start: at(16, 0), minutes: 30)])
         #expect(LiveStatus.compute(result, input: input, now: at(16, 31)) ==

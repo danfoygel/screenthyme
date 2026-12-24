@@ -48,9 +48,9 @@ public struct MonitorDayState: Codable, Sendable, Equatable {
     public var repeatWakesSinceNew: Int?
     public var onlyRepeatsNoted: Bool?
     /// Total-use minutes in the current run, from its first fire, and the clock minutes of today's earlier runs (each
-    /// capped at its length) with the minutes a run's first fire jumped by and replayed ones (`Reconstructor.replayGap`):
-    /// `inUseMinutes`. Nil in a state from an
-    /// older build, which counts its total so far as it is.
+    /// capped at its length) with the minutes a run's first fire jumped by, replayed ones (`Reconstructor.replayGap`)
+    /// and ones delivered late (`Reconstructor.lateMinutes`): `inUseMinutes`. Nil in a state from an older build, which
+    /// counts its total so far as it is.
     public var runMinutes: Int?
     public var inUseBeforeRun: Double?
 
@@ -94,7 +94,12 @@ public struct MonitorDayState: Codable, Sendable, Equatable {
                 // them; they count as they are.
                 inUseBeforeRun = (inUseBeforeRun ?? 0) + Double(added)
             } else {
-                runMinutes = (runMinutes ?? 0) + added
+                // Minutes iOS delivered late are from before this run, as far as today has time for them there.
+                let span = lastTotalFireAt.map { wake.at.timeIntervalSince($0) } ?? 0
+                let before = (runStart ?? wake.at).timeIntervalSince(today.start(in: calendar)) / 60 - (inUseBeforeRun ?? 0)
+                let late = min(Reconstructor.lateMinutes(added, in: span), max(0, Int(before)))
+                inUseBeforeRun = (inUseBeforeRun ?? 0) + Double(late)
+                runMinutes = (runMinutes ?? 0) + added - late
             }
             lastTotalFireAt = wake.at
             totalMinute = minute

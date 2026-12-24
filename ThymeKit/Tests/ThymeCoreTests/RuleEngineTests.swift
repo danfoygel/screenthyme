@@ -113,6 +113,21 @@ struct RuleEngineTests {
         #expect(abs(state.inUseMinutes - 148) < 1)
     }
 
+    @Test func phoneUseCountsMinutesDeliveredLate() {
+        // Steady use that iOS counted late: on time to 14:20, +8 at 14:29, +5 at 14:49, then 15 at once 85 s later.
+        var state = MonitorDayState(day: testDay)
+        for minute in 1...20 { state.record(WakeObservation(at: at(14, minute), totalMinute: minute), calendar: utc) }
+        for (minute, time) in [(28, at(14, 29)), (33, at(14, 49)), (48, at(14, 50, 25))] {
+            state.record(WakeObservation(at: time, totalMinute: minute), calendar: utc)
+        }
+        #expect(state.inUseMinutes == 48)
+        // Just after midnight there's no earlier time to hold them: the run's length caps them.
+        state = MonitorDayState(day: testDay)
+        for minute in 1...10 { state.record(WakeObservation(at: at(0, minute), totalMinute: minute), calendar: utc) }
+        state.record(WakeObservation(at: at(0, 11), totalMinute: 25), calendar: utc)
+        #expect(state.inUseMinutes == 11)
+    }
+
     @Test func phoneUseFromAnOlderBuildsStateKeepsItsTotal() throws {
         var old = MonitorDayState(day: testDay)
         old.totalMinute = 50

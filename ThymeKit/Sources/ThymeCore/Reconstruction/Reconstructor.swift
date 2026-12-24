@@ -4,7 +4,7 @@ import Foundation
 public struct InUseMinute: Sendable, Hashable {
     public var start: Date
     public var end: Date
-    /// Spread out from a burst of fires rather than observed directly.
+    /// Spread out from a burst of fires, or put back where a late delivery left empty time, rather than observed directly.
     public var inferred: Bool
 }
 
@@ -231,8 +231,37 @@ public enum Reconstructor {
     /// Total fires closer together than this are one delivery (a catch-up), not separate minutes.
     static let coalesce: TimeInterval = 30
 
-    /// Each total fire ends one in-use minute. A jump of n minutes is spread back from the fire, squeezed if needed,
-    /// unless it's a registration's catch-up: those minutes happened before tracking and are only counted.
+    /// The minutes of a delivery of `count` that must be from before the delivery ahead of it, `span` earlier. iOS can
+    /// fall many minutes behind during steady use, then deliver them all at once. None while the count could just be
+    /// running fast (up to twice the clock, `DayTimeline.clockMinutes`): those minutes took the time they took.
+    static func lateMinutes(_ count: Int, in span: TimeInterval) -> Int {
+        guard Double(count) * 60 > 2 * span + tolerance else { return 0 }
+        return count - max(1, Int(span / 60))
+    }
+
+    /// Up to `count` whole minutes in the time before `limit` that `minutes` leave empty, latest first.
+    static func emptyMinutes(_ count: Int, before limit: Date, among minutes: [InUseMinute], dayStart: Date) -> [InUseMinute] {
+        var found: [InUseMinute] = []
+        var end = limit
+        func fill(from start: Date) {
+            while found.count < count, end.timeIntervalSince(start) >= 60 {
+                let next = end.addingTimeInterval(-60)
+                found.append(InUseMinute(start: next, end: end, inferred: true))
+                end = next
+            }
+        }
+        for minute in minutes.sorted(by: { $0.start > $1.start }) where found.count < count {
+            fill(from: minute.end)
+            end = min(end, minute.start)
+        }
+        fill(from: dayStart)
+        return found
+    }
+
+    /// Each total fire ends one in-use minute. A jump of n minutes is spread back from the fire. Minutes delivered late
+    /// (`lateMinutes`) go in the empty time before the previous delivery, nearest first; any that find none are
+    /// squeezed in after it. A registration's catch-up is different: its minutes happened before tracking and are only
+    /// counted.
     static func inUseMinutes(_ points: [FirePoint], dayStart: Date,
                              trackingStarts: [Date] = [])
         -> (minutes: [InUseMinute], preTracking: Int, replays: [(at: Date, minutes: Int)]) {
@@ -272,6 +301,12 @@ public enum Reconstructor {
                 continue
             }
             let span = point.at.timeIntervalSince(previous.at)
+            let late = lateMinutes(count, in: span)
+            if late > 0 {
+                let earlier = emptyMinutes(late, before: previous.at, among: minutes, dayStart: dayStart)
+                minutes += earlier
+                count -= earlier.count
+            }
             let width = min(60, span / Double(count))
             // Several minutes per wake is normal (one wake per `RollingLadder.step`); faster than real time isn't.
             let inferred = Double(count) * 60 > span + tolerance

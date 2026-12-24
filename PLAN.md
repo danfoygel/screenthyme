@@ -94,7 +94,10 @@ grant stops every activity, so the app re-registers after any authorization requ
 exactly), and tracking starts (minute-0 fires uploaded at each registration).
 
 - **In-use minutes:** each total fire ends one in-use minute. A registration's replay burst is counted as
-  "before tracking", not placed. Duplicates and fires faster than wall-clock time are dropped as suspect.
+  "before tracking", not placed. Duplicates and fires faster than wall-clock time are dropped as suspect. iOS can also
+  fall many minutes behind during steady use in one app, then deliver them at once: a delivery with more minutes than
+  twice the time since the one before it puts the rest in the empty time before that one, nearest first, marked as
+  estimated (`Reconstructor.lateMinutes`).
 - **Phone in use** (`DayTimeline.clockMinutes`) is in clock minutes: each run of use counts its minutes but never more
   than it lasted, plus the minutes before tracking. iOS's all-activity count can run faster than the clock: an app
   showing an ad in a web view counted 1.4–2 minutes for each one that passed, so the ladder's top minute was far above
