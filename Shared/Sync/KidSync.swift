@@ -109,7 +109,7 @@ enum KidSync {
             guard var file = AppGroup.load(PolicyReceiptFile.self, from: AppGroup.policyReceiptURL) else { return }
             // An older receipt's save can land after the current one's and replace it in CloudKit: send the current
             // one again.
-            file.uploadedAt = file.receipt.at == receipt.at ? receipt.at : nil
+            file.uploadedAt = file.receipt.at == receipt.at.wholeMilliseconds ? receipt.at : nil
             AppGroup.save(file, to: AppGroup.policyReceiptURL)
         }
     }
@@ -208,7 +208,7 @@ enum KidSync {
     /// Stores a newer policy and enforces it.
     static func savePolicy(_ policy: Policy) {
         let changed = AppGroup.withLock("policy") { () -> Bool in
-            guard policy.updatedAt > (AppGroup.loadPolicy()?.updatedAt ?? .distantPast) else { return false }
+            guard policy.updatedAt.isLaterSave(than: AppGroup.loadPolicy()?.updatedAt ?? .distantPast) else { return false }
             AppGroup.savePolicy(policy)
             return true
         }

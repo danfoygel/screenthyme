@@ -1053,9 +1053,9 @@ Kids' phones say what they've taken in, so parents can tell a change that's on i
   (`Uploader.flush`, in the same request as the fires). The app sends it after its own fetch, and nearby in the kid's
   bundle (`LinkBundle.receipts`). A first receipt doesn't know when its policy came.
 - **Parent phones:** `PolicyDelivery.status` compares it with the mirror: the latest save is on the phone once the
-  receipt's `policyUpdatedAt` is as new (a receipt newer than the mirror counts), each parent's answer once it's
-  listed; today's answers not listed are waiting, older ones unknown. A phone sending no receipts (an older build) is
-  unknown and never warns. Change history says "On ‹kid›'s phone at …" or "Not on ‹kid›'s phone yet" under the
+  receipt's `policyUpdatedAt` is as new (a receipt newer than the mirror counts; copies of one save's time can be up
+  to 3 ms apart, `Date.isLaterSave`), each parent's answer once it's listed; today's answers not listed are waiting,
+  older ones unknown. A phone sending no receipts (an older build) is unknown and never warns. Change history says "On ‹kid›'s phone at …" or "Not on ‹kid›'s phone yet" under the
   latest change and each answer; the kid's card says "Waiting for ‹kid›'s phone" after 5 minutes.
 - **Notifying:** after 15 minutes the latest save, or an approval not ended early, is a `HealthIssue.changeNotReceived`
   (urgent), notified once per change by `notifyHealthIssues` until the receipt catches up. A parent's phone checks

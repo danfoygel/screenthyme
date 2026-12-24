@@ -149,13 +149,16 @@ public struct JSONLinesFile<Element: Codable & Sendable>: Sendable {
 }
 
 extension JSONEncoder {
-    /// Shared format for every file and trace: ISO 8601 dates with fractional seconds, sorted keys.
+    /// Shared format for every file and trace: ISO 8601 dates in whole milliseconds, sorted keys. A date read back
+    /// and saved again stays the same.
     public static var thyme: JSONEncoder {
         let encoder = JSONEncoder()
         let format = Date.ISO8601FormatStyle(includingFractionalSeconds: true)
         encoder.dateEncodingStrategy = .custom { date, encoder in
             var container = encoder.singleValueContainer()
-            try container.encode(format.format(date))
+            // The format cuts to the millisecond, and a whole one can be stored as a hair less: a quarter of one more
+            // keeps it from losing a millisecond.
+            try container.encode(format.format(date.wholeMilliseconds.addingTimeInterval(0.00025)))
         }
         encoder.outputFormatting = [.sortedKeys]
         return encoder
@@ -172,7 +175,7 @@ extension JSONDecoder {
             let container = try decoder.singleValueContainer()
             let string = try container.decode(String.self)
             if let date = (try? fractional.parse(string)) ?? (try? plain.parse(string)) {
-                return date
+                return date.wholeMilliseconds
             }
             throw DecodingError.dataCorruptedError(in: container, debugDescription: "Bad date \(string)")
         }
