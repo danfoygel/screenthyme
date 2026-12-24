@@ -26,7 +26,8 @@ struct FamilyPoliciesView: View {
                             HStack(spacing: 4) {
                                 Text(policy.name)
                                 if policy.isFavorite {
-                                    Image(systemName: "star.fill").font(.caption).foregroundStyle(.orange)
+                                    Image(systemName: "star.fill").font(.caption)
+                                        .foregroundStyle(policy.color?.color ?? .orange)
                                         .accessibilityLabel("Favorite")
                                 }
                             }
@@ -172,7 +173,7 @@ struct FamilyPolicyView: View {
 }
 
 /// Whether the policy is a favorite: a button on each kid's page (Kids › the kid) that applies it for a while, in place
-/// of the kid's schedule (PLAN.md "Overrides"). Saved at once, after Face ID.
+/// of the kid's schedule (PLAN.md "Overrides"), and that button's color. Each saved at once, after Face ID.
 private struct FavoriteSection: View {
     @Environment(AppModel.self) private var model
     let policy: FamilyPolicy
@@ -185,8 +186,15 @@ private struct FavoriteSection: View {
                 Label("Favorite", systemImage: "star")
             }
             .disabled(model.editsBlocked)
+            if policy.isFavorite {
+                PolicyColorPicker(selection: policy.color) { color in
+                    Task { await model.save(familyPolicy: policy.setting(color: color)) }
+                }
+                .disabled(model.editsBlocked)
+            }
         } footer: {
-            Text("A favorite is a button on each kid's page (Kids › the kid), to apply this policy for a while, until a time or until you end it, in place of the kid's schedule.")
+            Text("A favorite is a button on each kid's page (Kids › the kid), to apply this policy for a while, until a time or until you end it, in place of the kid's schedule."
+                 + (policy.isFavorite ? " Its color is the button's, and the policy's wherever it shows as applied." : ""))
         }
     }
 }

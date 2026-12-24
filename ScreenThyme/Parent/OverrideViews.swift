@@ -3,7 +3,8 @@ import SwiftUI
 import ThymeCore
 
 /// Favorite policies on a kid's page (PLAN.md "Overrides"): a button for each of the family's favorites, which applies
-/// it to the kid for a while in place of the schedule, and the override on now, with Change and End now. Only for today.
+/// it to the kid for a while in place of the schedule, in its own color (`FamilyPolicy.color`), and the override on now,
+/// with Change and End now. Only for today.
 /// The list presents the sheet (`OverrideSheet`): on this Section, SwiftUI would give each row its own, and they'd close
 /// each other's.
 struct FavoritePoliciesSection: View {
@@ -21,7 +22,8 @@ struct FavoritePoliciesSection: View {
         if !favorites.isEmpty || current != nil {
             Section {
                 if let current {
-                    OverrideLabel(override: current, name: model.familyPolicyName(current.policy))
+                    OverrideLabel(override: current, name: model.familyPolicyName(current.policy),
+                                  color: model.data.familyPolicies.all[current.policy]?.color)
                     HStack {
                         Button("Change…") {
                             applying = OverrideChoice(policy: current.policy, name: model.familyPolicyName(current.policy),
@@ -43,14 +45,20 @@ struct FavoritePoliciesSection: View {
                     ScrollView(.horizontal, showsIndicators: false) {
                         HStack {
                             ForEach(favorites) { favorite in
-                                Button {
+                                let isOn = current?.policy == favorite.id
+                                let button = Button {
                                     applying = OverrideChoice(policy: favorite.id, name: favorite.name,
-                                                              current: current?.policy == favorite.id ? current : nil)
+                                                              current: isOn ? current : nil)
                                 } label: {
-                                    Label(favorite.name, systemImage: current?.policy == favorite.id ? "star.fill" : "star")
+                                    Label(favorite.name, systemImage: isOn ? "star.fill" : "star")
                                 }
-                                .buttonStyle(.bordered)
-                                .tint(current?.policy == favorite.id ? .orange : .accentColor)
+                                .tint(favorite.color?.color ?? .accentColor)
+                                // The one on now is filled in.
+                                if isOn {
+                                    button.buttonStyle(.borderedProminent).accessibilityAddTraits(.isSelected)
+                                } else {
+                                    button.buttonStyle(.bordered)
+                                }
                             }
                         }
                         .padding(.vertical, 2)

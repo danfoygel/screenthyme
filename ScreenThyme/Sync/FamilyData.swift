@@ -169,7 +169,7 @@ final class FamilyData {
         /// Bump when stored types change: a snapshot of another version (or an unreadable one) is rebuilt from the
         /// raw records (`rebuildLocally`), or when those aren't whole, from the records outside day files fetched
         /// again by name (`rebuildByName`), else fetched again from scratch, shown meanwhile.
-        static let currentVersion = 35
+        static let currentVersion = 36
         var version = currentVersion
         /// The form of the records kept in day files (fires, samples, pickups, place events). Bump it when theirs
         /// changes: a rebuild whose raw records aren't whole then fetches the zone from scratch, instead of keeping

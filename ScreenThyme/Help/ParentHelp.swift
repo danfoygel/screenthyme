@@ -88,7 +88,8 @@ extension ScreenHelp {
                 "Today, a button for each of the family's favorite policies (star one in **Settings** › **Policies**). "
                     + "Tap one to apply it to this kid in place of their schedule: **For** some time from now, "
                     + "**Until** a time (tomorrow's, if it's passed today), or **Until I end it**. It asks for Face ID, "
-                    + "as any change to your kid's rules does.",
+                    + "as any change to your kid's rules does. Each button has the color chosen on its policy's "
+                    + "screen; the one that's on is filled in, with a solid star.",
                 "While it's on, it says which, until when and who applied it, and your kid's phone enforces that "
                     + "policy's utilization and prohibited categories, offline too, whatever the schedule says. It "
                     + "reaches the phone with its next check, about a minute while it's used. Your kid can't end it.",
@@ -290,7 +291,10 @@ extension ScreenHelp {
                 "Favorite",
                 "A favorite is a button on each kid's page (**Kids** › the kid), to apply this policy to that kid for a "
                     + "while, until a time or until you end it, in place of their schedule. Favorites have a star in "
-                    + "the list of policies."
+                    + "the list of policies.",
+                "**Color** is a favorite's own: its button's, its star's in the list, and the policy's name while "
+                    + "it's applied, on your phone and the kid's. The first choice, the gray circle, is no color: "
+                    + "the button is the app's blue, and the rest orange."
             ),
             topic(
                 "Utilization",
@@ -327,7 +331,7 @@ extension ScreenHelp {
             ),
             topic(
                 "Face ID",
-                "Every change here asks for Face ID first: the name, **Favorite**, **Use**, **Measured over**, each category's "
+                "Every change here asks for Face ID first: the name, **Favorite**, **Color**, **Use**, **Measured over**, each category's "
                     + "setting and **Delete policy**. Once it matches, more changes need nothing more until you leave "
                     + "ScreenThyme or lock the phone, so no one else can change the rules on your phone.",
                 "If it doesn't match, or you cancel, nothing is saved and the screen shows what was saved before."
