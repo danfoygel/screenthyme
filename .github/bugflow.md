@@ -40,16 +40,11 @@ family phones. Most PRs are written by Claude Code sessions and merged by Dan, t
 
 ## Risk
 
-Rate it high if a mistake in it could plausibly:
-- raise a security concern: authentication, Face ID or parent unlock, the family link key or other crypto, tokens or
-  secrets, entitlements or permissions, anything a kid could use to get around a rule, block or parent control,
-  workflows or build settings;
-- corrupt or lose data: what's stored or synced and its format (Codable types, App Group files, the journal,
-  uploads, CloudKit records, the parent's mirror, migrations), deleting anything, or stopping capture (the wake
-  alarm, registration, the monitor extension);
-- affect privacy: what's collected, stored, logged, uploaded or shown, and to whom (location and places, bug
-  reports, anything leaving the phone), or personal data in this public repo.
-Otherwise low: for example wording, layout, colours, how a screen shows data it already has, or help text.
+Always high, even when it looks right:
+- a change to when Face ID or parent unlock is asked for, or to what can be done without it;
+- a migration or clean-up that rewrites or deletes data already saved: App Group files, the journal, the parent's
+  mirror, CloudKit records;
+- anything that sends the family's data somewhere new, or sends more of it off the phone than before.
 
 Read these closely: they don't make a fix high risk by themselves, but a mistake there can still lose data or
 weaken a control. `AppModel` and `ScreenThyme/Sync/` (what parents' phones save, and the parent's mirror);
@@ -58,6 +53,9 @@ a changed enum case, breaks decoding of what's already saved); `ThymeCore/Rules/
 phone, where a crash stops capture). A change there that only adds or adjusts helpers a parent's screen reads is low.
 The family's places come from Wife360's iCloud container (`Wife360Place`, `ScreenThyme/Sync/Wife360PlaceFetch.swift`):
 ScreenThyme reads them and must never write them, and kids' schedules switch modes by them.
+Also: the family link key and other crypto; entitlements; capture on the kid's phone (the wake alarm, registration, the
+monitor extension), which a mistake can stop without anyone noticing; anything a kid could use to get around a rule,
+block or parent control; and personal data in this public repo.
 
 ## Fix
 
