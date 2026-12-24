@@ -63,6 +63,21 @@ struct TemporaryChangeTests {
         #expect(back.alwaysAllowed == [roblox])
     }
 
+    @Test func websitesInsideAppsChangeBack() {
+        let (libby, browser, amazon, short) = (UUID(), UUID(), UUID(), UUID())
+        let kept = InAppSite(app: browser, sites: [amazon])
+        let base = Policy(kidID: kid, inAppSites: [kept])
+        var policy = saving({
+            $0.inAppSites[0].sites = [short]
+            $0.inAppSites.append(InAppSite(app: libby, sites: [amazon]))
+        }, to: base, days: 1, now: at(12, 0))
+        #expect(policy.current(at: at(23, 0)).inAppSites.count == 2)
+        #expect(policy.current(at: at(24, 0)).inAppSites == [kept])
+        // An app changed again since stays, as a later save left it.
+        policy.inAppSites[1].sites.insert(short)
+        #expect(policy.current(at: at(24, 0)).inAppSites == [kept, policy.inAppSites[1]])
+    }
+
     @Test func restrictionsChangeBackOneByOne() {
         var base = Policy(kidID: kid)
         base.restrictions.webFilter = .allowedOnly(["pbskids.org"])

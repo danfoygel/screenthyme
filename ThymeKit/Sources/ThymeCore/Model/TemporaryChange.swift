@@ -89,6 +89,10 @@ extension Policy {
         // What Always Allowed no longer holds can't come back as Uncounted.
         replaySet(&policy.uncounted, old.uncounted, new.uncounted)
         policy.uncounted.formIntersection(policy.alwaysAllowed)
+        policy.inAppSites = replayElements(inAppSites, old.inAppSites, new.inAppSites, only) { entry, old, new, only in
+            replayValue(&entry, \.app, old, new, only)
+            replaySet(&entry.sites, old.sites, new.sites)
+        }
         replayValue(&policy, \.breaks, old, new, only)
         replayValue(&policy, \.limitWarningPercents, old, new, only)
         replayValue(&policy, \.selfApproval, old, new, only)
@@ -166,7 +170,7 @@ private func replaySet<E>(_ set: inout Set<E>, _ old: Set<E>, _ new: Set<E>) {
     set.formUnion(new.subtracting(old))
 }
 
-/// Windows, limits, rulesets or groups by id: one the edit removed goes (with `onlyWhereUnchanged`, unless changed
+/// Windows, limits, rulesets, groups or apps with their own websites by id: one the edit removed goes (with `onlyWhereUnchanged`, unless changed
 /// since), one it added comes where it was unless already there, and one it changed is replayed field by field
 /// (`fields`). One deleted since stays deleted; one added since stays.
 private func replayElements<T: Identifiable & Equatable>(_ current: [T], _ old: [T], _ new: [T], _ onlyWhereUnchanged: Bool,
