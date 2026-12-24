@@ -246,6 +246,18 @@ struct ReconstructionTests {
         #expect(result.clockMinutes == 62)
     }
 
+    @Test func inUseStretchesJoinMinutesThatTouch() {
+        let result = Reconstructor.build(DayInput(dayStart: dayStart, total: lateFires))
+        // On time to 14:20, 7 more by 14:28, the late 15 (estimated), then on time again from 14:43.
+        #expect(result.inUseStretches == [
+            InUseMinute(start: at(14, 0), end: at(14, 20), inferred: false),
+            InUseMinute(start: at(14, 21), end: at(14, 28), inferred: false),
+            InUseMinute(start: at(14, 28), end: at(14, 43), inferred: true),
+            InUseMinute(start: at(14, 43), end: at(14, 47), inferred: false),
+            InUseMinute(start: at(14, 47, 30), end: at(14, 58, 30), inferred: false),
+        ])
+    }
+
     @Test func liveStatus() {
         let (input, result) = timeline([SyntheticSession(item: youtube, start: at(16, 0), minutes: 30)])
         #expect(LiveStatus.compute(result, input: input, now: at(16, 31)) ==

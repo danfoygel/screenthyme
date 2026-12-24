@@ -91,17 +91,17 @@ struct TimelineLanes: View {
             VStack(alignment: .leading, spacing: labelsGap) {
                 labels(ticks, axis: axis)
                 lane(title: inUseTitle, axis: axis) {
-                    ForEach(Array(timeline.inUse.enumerated()), id: \.offset) { _, minute in
-                        // An inferred minute (spread out from a burst of fires) is fainter than any app block.
-                        let opacity = minute.inferred ? 0.15 : 1
+                    ForEach(Array(timeline.inUseStretches.enumerated()), id: \.offset) { _, stretch in
+                        // Inferred minutes are half as strong: plainly in use beside the grey track, but not as sure.
+                        let opacity = stretch.inferred ? 0.5 : 1
                         if let location {
-                            ForEach(PlaceStays.segments(start: minute.start, end: minute.end, stays: location.stays),
+                            ForEach(PlaceStays.segments(start: stretch.start, end: stretch.end, stays: location.stays),
                                     id: \.self) { segment in
                                 bar(start: segment.start, end: segment.end, axis: axis)
                                     .fill(PlaceColors.color(segment.whereabouts, in: top).opacity(opacity))
                             }
                         } else {
-                            bar(start: minute.start, end: minute.end, axis: axis)
+                            bar(start: stretch.start, end: stretch.end, axis: axis)
                                 .fill(tint.opacity(opacity))
                         }
                     }

@@ -69,6 +69,20 @@ public struct DayTimeline: Sendable {
     /// (`Reconstructor.clockMinutes`).
     public var clockMinutes: Int = 0
 
+    /// `inUse` as stretches to draw: minutes that touch, and are equally sure, are one. Drawn minute by minute, a
+    /// zoomed-out day's bars overlap (each has a least width), and faint ones would add up to solid.
+    public var inUseStretches: [InUseMinute] {
+        var stretches: [InUseMinute] = []
+        for minute in inUse {
+            if let last = stretches.last, last.inferred == minute.inferred, minute.start.timeIntervalSince(last.end) < 1 {
+                stretches[stretches.count - 1].end = max(last.end, minute.end)
+            } else {
+                stretches.append(minute)
+            }
+        }
+        return stretches
+    }
+
     /// Apple's total over apps and websites (websites also count toward Safari, so this can double count).
     public var appMinutes: Int {
         Int((items.values.reduce(0) { $0 + $1.seconds } / 60).rounded())
