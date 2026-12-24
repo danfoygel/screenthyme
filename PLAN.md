@@ -553,9 +553,9 @@ too. Each app's own time, its blocks on the timeline, its category's time and th
 **More time:** the kid's `TimeRequest` (an item or none, the reason, 5 minutes to 4 hours on a stepper
 (`MoreTime.steps`) or the rest of today / until Downtime ends, and an optional note) becomes an Alert. A parent
 approves the amount asked or changes it, saved as `TimeGrant.<request id>`.
-- For a limit, a grant that names an app (or category) lets only that through for its minutes of use: the limit stays
-  used up for everything else, its category and all-apps shields leave the app out, and its use still counts. One that
-  names nothing (an all-apps limit's category shield) adds minutes to the limit today, counted from the limit's use
+- For a limit, a grant that names an app (or category) lets only that through for its minutes of use (an app with its
+  own websites, §15.3 `AppWebsites`): the limit stays used up for everything else, its category and all-apps shields
+  leave the app out, and its use still counts. One that names nothing (an all-apps limit's category shield) adds minutes to the limit today, counted from the limit's use
   when it's applied if that was past the limit (`AppliedGrant.baselineSeconds`, `EnforcementPlanner.budget`): 15
   minutes given at 50 of a 30-minute limit run to 65, not 45.
 - For Downtime, one that names an app lets only that app through; one that names nothing pauses Downtime on the whole
@@ -638,6 +638,17 @@ approves the amount asked or changes it, saved as `TimeGrant.<request id>`.
   grants, one more minute. Only as exceptions: Blocked, a limit or a Downtime window naming the site itself still
   shields its token, in every app and browser (it isn't made Always Allowed). Their use still counts. iOS can't scope a website exception to one app, so a browser that's let through too (Safari, if
   Always Allowed) opens the site as well; a shielded browser doesn't.
+- **A website shielded by its token shields the app it belongs to** (`AppWebsites`). A limit naming Instagram,
+  www.instagram.com and l.instagram.com kept the app blocked after a grant for it: the grant lifted the app's token,
+  but iOS's policy daemon (dmd) still found Instagram "Shielded", by the associated sites it lists for each app. iOS then
+  shows its own "Restricted" page (blue hourglass, OK closes the app): it asks our shield extension only for an app an
+  app or category shield names, and logs `ShieldError` for the rest. Category shields of websites don't do it: in
+  Downtime's "every website but what's allowed", Always Allowed apps with sites of their own stayed open. So a pass for
+  an app (a grant, one more minute; over a limit, Downtime for some apps, a prohibited category or Blocked) lets its
+  own websites through with it, Safari's copy too while it lasts; the pass's time still counts the app's use only. No
+  API lists an app's associated sites: they're guessed by name, a website whose domain's name (instagram in
+  l.instagram.com) is a word of the app's bundle ID after its developer, or Apple's name for the app. Apple's own apps
+  have none. Always Allowed doesn't do this yet: a rule naming an allowed app's website still blocks the app.
 - **A rescan can re-issue every token.** A scan drops only tokens the last scan picked, and a token picked again goes
   back to its item, match and all (tokens picked in Ask for more time are kept). Items it didn't pick lose their
   token but keep their match, so they say what they were. Policies follow an app to its new token

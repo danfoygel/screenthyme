@@ -237,6 +237,9 @@ xcrun devicectl device process launch --device <udid> --terminate-existing com.d
 - Matching by screenshot and by a parent's camera (QR codes from filtered reports) and the minute-of-use matcher
   (`tm`) are retired: Apple's lists match every app (PLAN.md §15.6). Launch stops `tm` and deletes their App Group
   files (`RetiredTokenMatcher`). `Heartbeat.lastTokenPairing` keeps its name: it's the last apps-list import.
+- **A website shielded by its token shields its own app**, with iOS's grey "Restricted" page (our shield extension
+  isn't asked). A pass for an app lets its websites through with it (`AppWebsites`, PLAN.md §15.3). In device logs,
+  dmd's verdict for each app lists the associated sites it went by.
 - A press on a category shield (Downtime) names only the category, so the kid picks the app in ScreenThyme's
   `AskForTimeView` (PLAN.md §15.4).
 - **Parent controls on a kid's phone** (scan, choose ScreenThyme, start monitoring, one more

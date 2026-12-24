@@ -291,6 +291,11 @@ public enum EnforcementPlanner {
         let extraMinutes = state.day == today ? state.extraMinutes.filter { $0.isActive(at: now) } : []
         plan.extraMinuteEnds = extraMinutes.map(\.until).min()
         plan.alwaysAllowed = policy.alwaysAllowed
+        // What a pass lets through: the item, and an app's own websites. iOS shields an app whose website a shield names
+        // by its token, with its own "Restricted" page (`AppWebsites`).
+        func withOwnSites(_ passed: Set<UUID>) -> Set<UUID> {
+            passed.union(AppWebsites.sites(of: passed, items: items))
+        }
 
         // Downtime for the whole phone: the first window that's on.
         for window in policy.downtime where window.isWholePhone && !endingWindows.contains(window.id) {
@@ -331,15 +336,15 @@ public enum EnforcementPlanner {
                 && isLeft($0, usage: usage, now: now) }.map(\.grant.itemID)
                 + extraMinutes.filter { $0.reason == reason }.map(\.itemID)
             guard !passes.contains(nil) else { continue }
-            for case let item? in passes {
-                scoped.items.remove(item)
-                scoped.exceptions.insert(item)
-            }
+            let passed = withOwnSites(Set(passes.compactMap { $0 }))
+            scoped.items.subtract(passed)
+            scoped.exceptions.formUnion(passed)
             if !scoped.items.isEmpty { plan.scopedDowntime.append(scoped) }
         }
 
-        // Limits. A grant that names an app (or a category) lets only that through the limit, for its minutes of use; one
-        // that names nothing (an all-apps limit's category shield) raises the limit for everything it counts.
+        // Limits. A grant that names an app (or a category) lets only that through the limit, with the app's own websites
+        // (`AppWebsites`), for its minutes of use; one that names nothing (an all-apps limit's category shield) raises the
+        // limit for everything it counts.
         let weekday = calendar.component(.weekday, from: now)
         for limit in policy.limits where limit.enabled {
             let used = Int(usedSeconds(limit, items: items, usage: usage, alwaysAllowed: policy.alwaysAllowed,
@@ -358,7 +363,8 @@ public enum EnforcementPlanner {
                 if limit.allApps {
                     plan.allAppsLimited = true
                 } else {
-                    plan.limitedItems.formUnion(limit.items.subtracting(policy.alwaysAllowed).subtracting(passes))
+                    plan.limitedItems.formUnion(limit.items.subtracting(policy.alwaysAllowed)
+                        .subtracting(withOwnSites(passes)))
                 }
             }
         }
@@ -369,7 +375,7 @@ public enum EnforcementPlanner {
                 other.id == limitID || plan.limitPasses[other.id]?.contains(item) == true
                     || !Self.counts(other, item: item, items: items, alwaysAllowed: policy.alwaysAllowed)
             }) {
-                plan.limitExceptions.insert(item)
+                plan.limitExceptions.formUnion(withOwnSites([item]))
             }
         }
         // One more minute lets the pressed item through every exhausted limit; the limit stays used up. An all-apps
@@ -379,7 +385,7 @@ public enum EnforcementPlanner {
             if policy.limits.contains(where: { $0.id == limitID && $0.allApps }) {
                 plan.allAppsLimited = false
             } else if let item = minute.itemID {
-                plan.limitedItems.remove(item)
+                plan.limitedItems.subtract(withOwnSites([item]))
             } else if let limit = policy.limits.first(where: { $0.id == limitID }) {
                 plan.limitedItems.subtract(limit.items)
             }
@@ -415,10 +421,9 @@ public enum EnforcementPlanner {
                     && isLeft(applied, usage: usage, now: now)
             }.map(\.grant.itemID)
             if !passes.contains(nil) {
-                for case let item? in passes {
-                    prohibited.items.remove(item)
-                    prohibited.exceptions.insert(item)
-                }
+                let passed = withOwnSites(Set(passes.compactMap { $0 }))
+                prohibited.items.subtract(passed)
+                prohibited.exceptions.formUnion(passed)
                 if !prohibited.items.isEmpty { plan.prohibited = prohibited }
             }
         }
@@ -427,12 +432,13 @@ public enum EnforcementPlanner {
         plan.blockedItems = policy.blocked
         for applied in grants {
             guard applied.grant.reason == .blocked, let item = applied.grant.itemID else { continue }
-            if isLeft(applied, usage: usage, now: now) { plan.blockedItems.remove(item) }
+            if isLeft(applied, usage: usage, now: now) { plan.blockedItems.subtract(withOwnSites([item])) }
         }
 
         // Websites an app opens in its own browser go through the "everything but" and category shields wherever the
         // app does (`InAppSites`). Only as exceptions: Blocked, a limit or a Downtime window naming the site itself
-        // still shields it by its token, in every app and browser.
+        // still shields it by its token, in every app and browser (a pass for the app whose own site it is lifts that,
+        // `AppWebsites`).
         func sites(_ ids: Set<UUID>) -> Set<UUID> { InAppSites.sites(for: ids, entries: policy.inAppSites, items: items) }
         plan.downtimeExceptions.formUnion(sites(plan.downtimeExceptions))
         plan.breakExceptions.formUnion(sites(plan.breakExceptions))
