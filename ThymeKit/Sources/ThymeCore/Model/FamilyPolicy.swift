@@ -31,26 +31,32 @@ public struct FamilyPolicy: Codable, Sendable, Hashable, Identifiable {
     /// A favorite shows as a quick button on each kid's page on parents' phones, to apply for a while in place of the
     /// kid's schedule (`PolicyOverride`, PLAN.md "Overrides").
     public var isFavorite: Bool
+    /// The color a parent gave it as a favorite: its button's, and its star's wherever it shows. Nil for none: each
+    /// place's own. Kept when it stops being a favorite.
+    public var color: PolicyColor?
     public var updatedAt: Date
     /// When a parent deleted it. Kept as a record rather than deleted from iCloud, so a deletion made offline goes out
     /// later like any save, and an edit and a deletion on two phones end as the later of the two.
     public var deletedAt: Date?
 
     public init(id: UUID = UUID(), name: String, settings: [String: Setting] = [:],
-                utilization: Utilization = .unlimited, isFavorite: Bool = false, updatedAt: Date = Date(),
-                deletedAt: Date? = nil) {
+                utilization: Utilization = .unlimited, isFavorite: Bool = false, color: PolicyColor? = nil,
+                updatedAt: Date = Date(), deletedAt: Date? = nil) {
         self.id = id
         self.name = name
         self.settings = settings
         self.utilization = utilization
         self.isFavorite = isFavorite
+        self.color = color
         self.updatedAt = updatedAt
         self.deletedAt = deletedAt
     }
 
-    private enum CodingKeys: String, CodingKey { case id, name, settings, utilization, isFavorite, updatedAt, deletedAt }
+    private enum CodingKeys: String, CodingKey {
+        case id, name, settings, utilization, isFavorite, color, updatedAt, deletedAt
+    }
 
-    /// A setting a later build added is left out, so the rest of the policy still loads.
+    /// A setting or color a later build added is left out, so the rest of the policy still loads.
     public init(from decoder: any Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
         id = try container.decode(UUID.self, forKey: .id)
@@ -59,6 +65,7 @@ public struct FamilyPolicy: Codable, Sendable, Hashable, Identifiable {
         settings = raw.compactMapValues(Setting.init(rawValue:))
         utilization = (try? container.decodeIfPresent(Utilization.self, forKey: .utilization)) ?? .unlimited
         isFavorite = try container.decodeIfPresent(Bool.self, forKey: .isFavorite) ?? false
+        color = (try? container.decodeIfPresent(String.self, forKey: .color)).flatMap(PolicyColor.init(rawValue:))
         updatedAt = try container.decode(Date.self, forKey: .updatedAt)
         deletedAt = try container.decodeIfPresent(Date.self, forKey: .deletedAt)
     }
@@ -89,6 +96,14 @@ public struct FamilyPolicy: Codable, Sendable, Hashable, Identifiable {
     public func setting(favorite: Bool, at now: Date = Date()) -> FamilyPolicy {
         var copy = self
         copy.isFavorite = favorite
+        copy.updatedAt = now
+        return copy
+    }
+
+    /// With `color` (nil for none), saved at `now`.
+    public func setting(color: PolicyColor?, at now: Date = Date()) -> FamilyPolicy {
+        var copy = self
+        copy.color = color
         copy.updatedAt = now
         return copy
     }
@@ -124,13 +139,14 @@ public struct FamilyPolicy: Codable, Sendable, Hashable, Identifiable {
     /// This policy, the one in iCloud, with another phone's save made on top of it: that phone started from `base` (nil
     /// for a policy it added) and saved `ours`. The name and each category `ours` changed from `base` take its value;
     /// everything else keeps this one's, so two parents editing one policy close together keep both edits, and the
-    /// later save wins where both changed the same thing. So do the utilization and being a favorite. A deletion on
-    /// either phone stands.
+    /// later save wins where both changed the same thing. So do the utilization, being a favorite and the color. A
+    /// deletion on either phone stands.
     public func merging(_ ours: FamilyPolicy, base: FamilyPolicy?) -> FamilyPolicy {
         var policy = self
         if ours.name != base?.name { policy.name = ours.name }
         if ours.utilization != base?.utilization ?? .unlimited { policy.utilization = ours.utilization }
         if ours.isFavorite != base?.isFavorite ?? false { policy.isFavorite = ours.isFavorite }
+        if ours.color != base?.color { policy.color = ours.color }
         // Settings are only ever set, never cleared, so what `ours` changed is what it holds unlike `base`.
         for (key, setting) in ours.settings where setting != base?.settings[key] { policy.settings[key] = setting }
         if policy.deletedAt == nil, let deleted = ours.deletedAt { policy.deletedAt = deleted }
@@ -158,6 +174,23 @@ public struct FamilyPolicy: Codable, Sendable, Hashable, Identifiable {
         if a.updatedAt != b.updatedAt { return a.updatedAt > b.updatedAt ? a : b }
         return b.isDeleted ? b : a
     }
+}
+
+/// The colors a favorite policy can have (`FamilyPolicy.color`): a fixed few, for a button filled with one under white text
+/// and for text on a light or dark background (so no yellow). Synced by name, so never rename one; the app gives each
+/// its look.
+public enum PolicyColor: String, Codable, Sendable, CaseIterable {
+    case red
+    case orange
+    case green
+    case teal
+    case blue
+    case indigo
+    case purple
+    case pink
+    case brown
+
+    public var label: String { rawValue.prefix(1).uppercased() + rawValue.dropFirst() }
 }
 
 /// The family's policies, as a parent's phone has them.

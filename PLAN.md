@@ -1150,6 +1150,10 @@ A parent can apply one of the family's **favorite** policies to a kid for a whil
 Homework for 2 hours, School until 8 PM, or Lockdown until a parent ends it.
 - **Favorites:** `FamilyPolicy.isFavorite`, a switch on the policy's screen (Settings › Policies › the policy ›
   Favorite), saved and merged like its other fields (Face ID first); favorites have a star in the list.
+- **Color:** a favorite can have one of a fixed few (`FamilyPolicy.color`, a `PolicyColor`), chosen under Favorite and
+  synced by name; a build that doesn't know the name shows none. It colors the favorite's button (the one on now is
+  filled in), its star in the list and `OverrideLabel`, on parents' phones and the kid's. Without one, the button is
+  the accent color and the rest orange. A parent's phone on an older build drops it when it saves that policy.
 - **Where:** on a parent's phone, the kid's page (Kids › the kid), today only: **Favorite policies**, a button for
   each favorite (`FavoritePoliciesSection`). A tap opens `OverrideSheet`: **For** some time from now (30 min to
   8 h), **Until** a time of day (tomorrow's when it has passed today), or **Until I end it**

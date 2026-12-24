@@ -167,4 +167,35 @@ struct PolicyOverrideTests {
         let json = #"{"id":"\#(UUID().uuidString)","name":"Old","updatedAt":0}"#
         #expect(try! JSONDecoder().decode(FamilyPolicy.self, from: Data(json.utf8)).isFavorite == false)
     }
+
+    @Test func colorSavesAndLoads() throws {
+        let purple = homework.setting(color: .purple, at: at(9, 1))
+        #expect(purple.updatedAt == at(9, 1))
+        #expect(try JSONDecoder().decode(FamilyPolicy.self, from: JSONEncoder().encode(purple)) == purple)
+        #expect(purple.setting(color: nil, at: at(9, 2)).color == nil)
+        // Saved before colors: none. One a later build added, or not a name at all: none, and the rest still loads.
+        for color in ["", #","color":"chartreuse""#, #","color":7"#, #","color":null"#] {
+            let json = #"{"id":"\#(UUID().uuidString)","name":"Old","isFavorite":true,"updatedAt":0\#(color)}"#
+            let policy = try JSONDecoder().decode(FamilyPolicy.self, from: Data(json.utf8))
+            #expect(policy.color == nil)
+            #expect(policy.isFavorite)
+        }
+    }
+
+    @Test func colorMerges() {
+        let base = FamilyPolicy(name: "Homework", isFavorite: true, color: .red, updatedAt: at(9, 0))
+        let renamed = base.renamed("Study", at: at(9, 2))!
+        // Ours changed it, or took it off: kept with the other phone's edit.
+        let ours = FamilyPolicy.toSave(base.setting(color: .teal, at: at(9, 1)), base: base, server: renamed, now: at(9, 5))
+        #expect(ours.color == .teal)
+        #expect(ours.name == "Study")
+        #expect(FamilyPolicy.toSave(base.setting(color: nil, at: at(9, 1)), base: base, server: renamed,
+                                    now: at(9, 5)).color == nil)
+        // Theirs did and ours didn't: theirs stays.
+        let theirs = base.setting(color: .blue, at: at(9, 1))
+        #expect(FamilyPolicy.toSave(renamed, base: base, server: theirs, now: at(9, 5)).color == .blue)
+        // Both did: the later save wins.
+        #expect(FamilyPolicy.toSave(base.setting(color: .pink, at: at(9, 3)), base: base, server: theirs,
+                                    now: at(9, 5)).color == .pink)
+    }
 }

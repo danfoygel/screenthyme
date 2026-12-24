@@ -6,11 +6,13 @@ import ThymeCore
 /// A parent's override (PLAN.md "Overrides") shows in its place.
 struct ModeLabel: View {
     let now: ModeNow
+    /// The family's policies, for the color of an override's.
+    let policies: [UUID: FamilyPolicy]
     let placeName: (UUID) -> String
 
     var body: some View {
         if let override = now.override {
-            OverrideLabel(override: override)
+            OverrideLabel(override: override, color: now.familyPolicy(policies: policies)?.color)
         } else {
             modeLabel
         }
@@ -42,11 +44,13 @@ struct ModeLabel: View {
     }
 }
 
-/// A parent's override, in place of the schedule: "Homework until 8:00 PM", applied by whom.
+/// A parent's override, in place of the schedule: "Homework until 8:00 PM", applied by whom, in its policy's color
+/// (orange without one).
 struct OverrideLabel: View {
     let override: PolicyOverride
     /// The policy's name now, when known (it may have been renamed since).
     var name: String?
+    let color: PolicyColor?
 
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
@@ -55,7 +59,7 @@ struct OverrideLabel: View {
             } icon: {
                 Image(systemName: "star.circle.fill")
             }
-            .foregroundStyle(.orange)
+            .foregroundStyle(color?.color ?? .orange)
             Text("Applied by \(override.by), in place of the schedule")
                 .font(.caption)
                 .foregroundStyle(.secondary)
@@ -75,14 +79,17 @@ struct OverrideLabel: View {
 struct KidModeRow: View {
     let schedule: Schedule
     @State private var now: ModeNow?
+    /// The family policies `now` was worked out with.
+    @State private var policies: [UUID: FamilyPolicy] = [:]
 
     var body: some View {
         Group {
-            if let now { ModeLabel(now: now, placeName: Self.placeName) }
+            if let now { ModeLabel(now: now, policies: policies, placeName: Self.placeName) }
         }
         // Again each minute while shown, so a mode starting or ending with the app open shows.
         .task(id: schedule) {
             while !Task.isCancelled {
+                policies = AppGroup.familyPolicies()
                 now = compute()
                 try? await Task.sleep(for: .seconds(60))
             }
@@ -91,7 +98,6 @@ struct KidModeRow: View {
 
     private func compute() -> ModeNow? {
         let date = Date()
-        let policies = AppGroup.familyPolicies()
         guard !schedule.modes.isEmpty || schedule.override(at: date, policies: policies) != nil else { return nil }
         let since = date.addingTimeInterval(-Double(LocationDay.lookbackDays) * 86_400)
         let events = AppGroup.placeEvents.readAll().filter { $0.at >= since }

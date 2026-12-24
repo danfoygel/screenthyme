@@ -24,7 +24,7 @@ struct ScheduleView: View {
             RebuildingNotice()
             if let now = model.modeNow(kid: kid.id) {
                 Section {
-                    ModeLabel(now: now, placeName: model.placeName)
+                    ModeLabel(now: now, policies: model.data.familyPolicies.all, placeName: model.placeName)
                     if let id = now.policy, model.data.familyPolicies.all[id]?.isDeleted == false {
                         NavigationLink { FamilyPolicyView(id: id) } label: {
                             LabeledContent("Policy", value: model.familyPolicyName(id))

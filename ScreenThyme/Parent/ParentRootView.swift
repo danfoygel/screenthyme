@@ -251,7 +251,7 @@ struct KidCard: View {
             }
             .font(.subheadline)
             if let mode = model.modeNow(kid: kid.id) {
-                ModeLabel(now: mode, placeName: model.placeName).font(.subheadline)
+                ModeLabel(now: mode, policies: model.data.familyPolicies.all, placeName: model.placeName).font(.subheadline)
             }
             if let night = Overnight.rest(yesterday: model.timeline(kid: kid.id, day: today.adding(days: -1)).timeline.runs,
                                           today: timeline.runs, dayStart: today.start()) {
