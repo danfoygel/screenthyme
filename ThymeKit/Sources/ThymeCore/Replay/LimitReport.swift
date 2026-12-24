@@ -274,7 +274,7 @@ extension Inspection {
                     if let applied = appliedGrants[grant.requestID] {
                         line += " · applied \(clock(applied.appliedAt)) at \(Int(applied.baselineSeconds)) s used"
                         if grant.approved, applied.grant.itemID != nil {
-                            line += EnforcementPlanner.isLeft(applied, usage: usage, now: now) ? ", time left" : ", used up"
+                            line += EnforcementPlanner.isLeft(applied, usage: usage, now: now, items: items) ? ", time left" : ", used up"
                         }
                     } else if grant.approved {
                         line += " · not in today's enforcement state"

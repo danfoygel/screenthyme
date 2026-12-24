@@ -7,17 +7,22 @@ public struct AppliedGrant: Codable, Sendable, Hashable {
     /// For grants that name an item: the item's use today when applied (the grant counts use after it). For a limit
     /// grant that names nothing: the limit's use when applied, which its minutes start from if the limit was past.
     public var baselineSeconds: Double
+    /// For grants that name an app: its own websites' use today when applied (`AppWebsites`). The grant lets them
+    /// through too, so their use after it counts against its minutes. Nil for a grant applied by an older build, whose
+    /// minutes count the app's use only.
+    public var sitesBaselineSeconds: Double?
     /// For Downtime grants: the start of the window occurrence the grant belongs to.
     public var windowStart: Date?
     /// For grants on a prohibited category: when the schedule next changed the policy in effect, as of the grant's
     /// arrival. The grant ends then, with the mode it was given in, even when a later stretch has the same policy.
     public var modeUntil: Date?
 
-    public init(grant: TimeGrant, appliedAt: Date, baselineSeconds: Double = 0, windowStart: Date? = nil,
-                modeUntil: Date? = nil) {
+    public init(grant: TimeGrant, appliedAt: Date, baselineSeconds: Double = 0, sitesBaselineSeconds: Double? = nil,
+                windowStart: Date? = nil, modeUntil: Date? = nil) {
         self.grant = grant
         self.appliedAt = appliedAt
         self.baselineSeconds = baselineSeconds
+        self.sitesBaselineSeconds = sitesBaselineSeconds
         self.windowStart = windowStart
         self.modeUntil = modeUntil
     }
@@ -291,6 +296,11 @@ public enum EnforcementPlanner {
         let extraMinutes = state.day == today ? state.extraMinutes.filter { $0.isActive(at: now) } : []
         plan.extraMinuteEnds = extraMinutes.map(\.until).min()
         plan.alwaysAllowed = policy.alwaysAllowed
+        // What a pass lets through: the item, and an app's own websites. iOS shields an app whose website a shield names
+        // by its token, with its own "Restricted" page (`AppWebsites`).
+        func withOwnSites(_ passed: Set<UUID>) -> Set<UUID> {
+            passed.union(AppWebsites.sites(of: passed, items: items))
+        }
 
         // Downtime for the whole phone: the first window that's on.
         for window in policy.downtime where window.isWholePhone && !endingWindows.contains(window.id) {
@@ -302,7 +312,7 @@ public enum EnforcementPlanner {
         if let downtime = plan.downtime {
             for applied in grants {
                 guard case let .downtime(windowID) = applied.grant.reason, windowID == downtime.windowID,
-                      applied.windowStart == downtime.interval.start, isLeft(applied, usage: usage, now: now) else { continue }
+                      applied.windowStart == downtime.interval.start, isLeft(applied, usage: usage, now: now, items: items) else { continue }
                 if let item = applied.grant.itemID {
                     plan.downtimeExceptions.insert(item)
                 } else {
@@ -328,18 +338,18 @@ public enum EnforcementPlanner {
                                                         items: targets.subtracting(policy.alwaysAllowed),
                                                         exceptions: policy.alwaysAllowed)
             let passes = grants.filter { $0.grant.reason == reason && $0.windowStart == interval.start
-                && isLeft($0, usage: usage, now: now) }.map(\.grant.itemID)
+                && isLeft($0, usage: usage, now: now, items: items) }.map(\.grant.itemID)
                 + extraMinutes.filter { $0.reason == reason }.map(\.itemID)
             guard !passes.contains(nil) else { continue }
-            for case let item? in passes {
-                scoped.items.remove(item)
-                scoped.exceptions.insert(item)
-            }
+            let passed = withOwnSites(Set(passes.compactMap { $0 }))
+            scoped.items.subtract(passed)
+            scoped.exceptions.formUnion(passed)
             if !scoped.items.isEmpty { plan.scopedDowntime.append(scoped) }
         }
 
-        // Limits. A grant that names an app (or a category) lets only that through the limit, for its minutes of use; one
-        // that names nothing (an all-apps limit's category shield) raises the limit for everything it counts.
+        // Limits. A grant that names an app (or a category) lets only that through the limit, with the app's own websites
+        // (`AppWebsites`), for its minutes of use; one that names nothing (an all-apps limit's category shield) raises the
+        // limit for everything it counts.
         let weekday = calendar.component(.weekday, from: now)
         for limit in policy.limits where limit.enabled {
             let used = Int(usedSeconds(limit, items: items, usage: usage, alwaysAllowed: policy.alwaysAllowed,
@@ -352,8 +362,9 @@ public enum EnforcementPlanner {
             let fired = limitFires[limit.id] == budget && !eventMiscounts(limit, policy: policy, items: apple)
             if used >= budget || fired {
                 plan.exhaustedLimits.insert(limit.id)
-                let passes = Set(grants.filter { $0.grant.reason == .limit(limit.id) && isLeft($0, usage: usage, now: now) }
-                    .compactMap(\.grant.itemID))
+                let passes = withOwnSites(Set(grants.filter {
+                    $0.grant.reason == .limit(limit.id) && isLeft($0, usage: usage, now: now, items: items)
+                }.compactMap(\.grant.itemID)))
                 if !passes.isEmpty { plan.limitPasses[limit.id] = passes }
                 if limit.allApps {
                     plan.allAppsLimited = true
@@ -379,7 +390,7 @@ public enum EnforcementPlanner {
             if policy.limits.contains(where: { $0.id == limitID && $0.allApps }) {
                 plan.allAppsLimited = false
             } else if let item = minute.itemID {
-                plan.limitedItems.remove(item)
+                plan.limitedItems.subtract(withOwnSites([item]))
             } else if let limit = policy.limits.first(where: { $0.id == limitID }) {
                 plan.limitedItems.subtract(limit.items)
             }
@@ -392,7 +403,7 @@ public enum EnforcementPlanner {
             plan.breakTime = DateInterval(start: start, end: until)
             plan.breakExceptions = policy.alwaysAllowed
             let passes = grants.filter { $0.grant.reason == .breakTime && $0.appliedAt >= start
-                && isLeft($0, usage: usage, now: now) }.map(\.grant.itemID)
+                && isLeft($0, usage: usage, now: now, items: items) }.map(\.grant.itemID)
                 + extraMinutes.filter { $0.reason == .breakTime && $0.at >= start }.map(\.itemID)
             if passes.contains(nil) {
                 plan.breakTime = nil
@@ -412,13 +423,12 @@ public enum EnforcementPlanner {
                                                         exceptions: policy.alwaysAllowed)
             let passes = grants.filter { applied in
                 applied.grant.reason == .prohibited(inEffect.policy.id) && applied.modeUntil.map { now < $0 } != false
-                    && isLeft(applied, usage: usage, now: now)
+                    && isLeft(applied, usage: usage, now: now, items: items)
             }.map(\.grant.itemID)
             if !passes.contains(nil) {
-                for case let item? in passes {
-                    prohibited.items.remove(item)
-                    prohibited.exceptions.insert(item)
-                }
+                let passed = withOwnSites(Set(passes.compactMap { $0 }))
+                prohibited.items.subtract(passed)
+                prohibited.exceptions.formUnion(passed)
                 if !prohibited.items.isEmpty { plan.prohibited = prohibited }
             }
         }
@@ -427,12 +437,13 @@ public enum EnforcementPlanner {
         plan.blockedItems = policy.blocked
         for applied in grants {
             guard applied.grant.reason == .blocked, let item = applied.grant.itemID else { continue }
-            if isLeft(applied, usage: usage, now: now) { plan.blockedItems.remove(item) }
+            if isLeft(applied, usage: usage, now: now, items: items) { plan.blockedItems.subtract(withOwnSites([item])) }
         }
 
         // Websites an app opens in its own browser go through the "everything but" and category shields wherever the
         // app does (`InAppSites`). Only as exceptions: Blocked, a limit or a Downtime window naming the site itself
-        // still shields it by its token, in every app and browser.
+        // still shields it by its token, in every app and browser (a pass for the app whose own site it is lifts that,
+        // `AppWebsites`).
         func sites(_ ids: Set<UUID>) -> Set<UUID> { InAppSites.sites(for: ids, entries: policy.inAppSites, items: items) }
         plan.downtimeExceptions.formUnion(sites(plan.downtimeExceptions))
         plan.breakExceptions.formUnion(sites(plan.breakExceptions))
@@ -656,12 +667,25 @@ public enum EnforcementPlanner {
 
     /// A grant still has time left: minutes of the item's use, or of the clock for the whole phone or a scanned item,
     /// whose use Apple's data doesn't report (always, for a grant until the window or day ends), unless a parent ended it.
-    static func isLeft(_ applied: AppliedGrant, usage: [UUID: Double], now: Date) -> Bool {
+    /// `items` (categorized or not) for an app grant's own websites, whose use counts with the app's
+    /// (`AppliedGrant.sitesBaselineSeconds`).
+    static func isLeft(_ applied: AppliedGrant, usage: [UUID: Double], now: Date,
+                       items: [UUID: TrackedItem] = [:]) -> Bool {
         guard !applied.grant.isEnded(at: now) else { return false }
         guard let minutes = applied.grant.minutes else { return true }
         guard let item = applied.grant.itemID, let used = usage[item] else {
             return now < applied.appliedAt.addingTimeInterval(Double(minutes) * 60)
         }
-        return used - applied.baselineSeconds < Double(minutes) * 60
+        var since = used - applied.baselineSeconds
+        if let sitesBaseline = applied.sitesBaselineSeconds {
+            since += AppWebsites.seconds(of: item, items: items, usage: usage) - sitesBaseline
+        }
+        return since < Double(minutes) * 60
+    }
+
+    /// A grant's `AppliedGrant.sitesBaselineSeconds`: its app's own websites' use in `usage`. Nil for one that names
+    /// nothing.
+    public static func sitesBaseline(for grant: TimeGrant, items: [UUID: TrackedItem], usage: [UUID: Double]) -> Double? {
+        grant.itemID.map { AppWebsites.seconds(of: $0, items: items, usage: usage) }
     }
 }
