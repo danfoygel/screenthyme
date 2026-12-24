@@ -165,28 +165,49 @@ struct ReconstructionTests {
         #expect(result.clockMinutes == 120)
     }
 
-    /// The wake alarm on time from 14:00 to 14:20, then behind during steady use: +8 after 9 min, +5 after 20, and the
-    /// other 15 at once 85 s later. On time again from there.
+    /// The wake alarm on time from 14:00 to 14:20, then behind during steady use: +7 after 8 min, +4 after 19, and the
+    /// other 16 at once 90 s later. On time again from there.
     private var lateFires: [FirePoint] {
         (1...20).map { FirePoint(minute: $0, at: at(14, $0)) }
-            + [FirePoint(minute: 28, at: at(14, 29)), FirePoint(minute: 33, at: at(14, 49)),
-               FirePoint(minute: 48, at: at(14, 50, 25))]
-            + (49...58).map { FirePoint(minute: $0, at: at(14, $0 + 2, 25)) }
+            + [FirePoint(minute: 27, at: at(14, 28)), FirePoint(minute: 31, at: at(14, 47)),
+               FirePoint(minute: 47, at: at(14, 48, 30))]
+            + (48...57).map { FirePoint(minute: $0, at: at(14, $0 + 1, 30)) }
     }
 
     @Test func lateMinutesFillTheEmptyTimeBeforeThem() {
         let result = Reconstructor.build(DayInput(dayStart: dayStart, total: lateFires))
-        #expect(result.totalMinutes == 58)
-        #expect(result.inUse.count == 58)
-        // The 14 that don't fit in the 85 s are put back, faint, just before the 5 delivered at 14:49.
+        #expect(result.totalMinutes == 57)
+        #expect(result.inUse.count == 57)
+        // The 15 that don't fit in the 90 s are put back, faint, just before the 4 delivered at 14:47.
         let faint = result.inUse.filter(\.inferred)
-        #expect(faint.count == 14)
-        #expect(faint.first?.start == at(14, 30) && faint.last?.end == at(14, 44))
+        #expect(faint.count == 15)
+        #expect(faint.first?.start == at(14, 28) && faint.last?.end == at(14, 43))
         // One run from 14:00 to the last fire, which holds every minute.
-        #expect(result.runs == [DateInterval(start: at(14, 0), end: at(15, 0, 25))])
-        #expect(result.clockMinutes == 58)
+        #expect(result.runs == [DateInterval(start: at(14, 0), end: at(14, 58, 30))])
+        #expect(result.clockMinutes == 57)
         // No two minutes overlap.
         #expect(zip(result.inUse, result.inUse.dropFirst()).allSatisfy { $0.end <= $1.start })
+    }
+
+    @Test func lateMinutesDeliveredOneFireEachAreTheSame() {
+        // The 16 late minutes as 16 fires, a fraction of a second or 2.5 s apart.
+        for gap in [0.004, 2.5] {
+            let points = lateFires.filter { $0.minute != 47 }
+                + (32...47).map { FirePoint(minute: $0, at: at(14, 48, 30 - Double(47 - $0) * gap)) }
+            let result = Reconstructor.build(DayInput(dayStart: dayStart, total: points))
+            #expect(result.inUse.filter { $0.inferred && $0.end <= at(14, 43) }.count == 15)
+            #expect(result.clockMinutes == 57)
+        }
+    }
+
+    @Test func aLongChainOfFastFiresIsntLate() {
+        // On time from 14:00 to 14:10, then a fire every 26 s, close enough that all 30 are one delivery: a count
+        // running faster than twice the clock is still capped at the time that passed.
+        let points = (1...10).map { FirePoint(minute: $0, at: at(14, $0)) }
+            + (11...40).map { FirePoint(minute: $0, at: at(14, 10, Double($0 - 10) * 26)) }
+        let result = Reconstructor.build(DayInput(dayStart: dayStart, total: points))
+        #expect(result.runs == [DateInterval(start: at(14, 0), end: at(14, 23))])
+        #expect(result.clockMinutes == 23)
     }
 
     @Test func lateMinutesGoBackThroughEarlierGaps() {

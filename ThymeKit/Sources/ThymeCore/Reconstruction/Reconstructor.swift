@@ -268,22 +268,33 @@ public enum Reconstructor {
         var deliveries: [FirePoint] = []
         // Each delivery's replayed minutes: fires within `replayGap` of the one before (always the same delivery).
         var replayed: [Int] = []
-        for point in points {
+        // Each delivery's late minutes, from each jump and the pause before it: a delivery can also be a long chain of
+        // fires from a fast count. Fires within `replayGap` are one jump.
+        var lates: [Int] = []
+        var before = FirePoint(minute: 0, at: dayStart)
+        var last = before
+        for (index, point) in points.enumerated() {
+            if point.at.timeIntervalSince(last.at) >= replayGap { before = last }
+            last = point
+            let jumpEnds = index + 1 == points.count || points[index + 1].at.timeIntervalSince(point.at) >= replayGap
+            let late = jumpEnds ? lateMinutes(point.minute - before.minute, in: point.at.timeIntervalSince(before.at)) : 0
             if let last = deliveries.last, point.at.timeIntervalSince(last.at) < coalesce {
                 if point.at.timeIntervalSince(last.at) < replayGap { replayed[replayed.count - 1] += point.minute - last.minute }
                 deliveries[deliveries.count - 1] = point
+                lates[lates.count - 1] += late
             } else {
                 deliveries.append(point)
                 replayed.append(0)
+                lates.append(late)
             }
         }
         var minutes: [InUseMinute] = []
         var preTracking = 0
         var replays: [(at: Date, minutes: Int)] = []
         var previous = FirePoint(minute: 0, at: dayStart)
-        for (point, replay) in zip(deliveries, replayed) {
+        for (index, point) in deliveries.enumerated() {
             var count = point.minute - previous.minute
-            var replay = replay
+            var replay = replayed[index]
             // A registration's catch-up: more minutes than have passed since tracking started. Only the excess is
             // before tracking; minutes that fit in the elapsed time are real use.
             if count > 1, let start = trackingStarts.last(where: { $0 <= point.at }), inCatchUp(point.at, starts: [start]) {
@@ -301,7 +312,8 @@ public enum Reconstructor {
                 continue
             }
             let span = point.at.timeIntervalSince(previous.at)
-            let late = lateMinutes(count, in: span)
+            // The whole delivery's too: minutes counted before tracking are gone from `count`.
+            let late = min(lates[index], lateMinutes(count, in: span))
             if late > 0 {
                 let earlier = emptyMinutes(late, before: previous.at, among: minutes, dayStart: dayStart)
                 minutes += earlier
