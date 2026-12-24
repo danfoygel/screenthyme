@@ -27,7 +27,7 @@ struct InAppSitesView: View {
                     } label: {
                         VStack(alignment: .leading, spacing: 2) {
                             ItemName(item: items[entry.app],
-                                     name: items[entry.app].flatMap { catalog.name(of: $0, in: items) })
+                                     name: items[entry.app].map { catalog.name(of: $0, in: items) ?? $0.displayName })
                             Text(siteNames(entry)).font(.caption).foregroundStyle(.secondary)
                         }
                     }
