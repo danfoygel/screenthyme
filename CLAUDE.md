@@ -288,6 +288,9 @@ xcrun devicectl device process launch --device <udid> --terminate-existing com.d
   place events are stored bumps `Snapshot.currentDayFilesVersion` too: the day files are then fetched from scratch. A
   bump that decodes records older builds dropped (a new record type) raises `Snapshot.rebuildByNameSince` to its own
   version: those records may be in neither the old snapshot nor a partial log, so the zone is fetched from scratch.
+- Files and records hold times in whole milliseconds (`JSONEncoder.thyme`). Stamp a time that's kept in memory and
+  compared with its saved copies with `Date.wholeMilliseconds`, and compare policy saves' times with `isLaterSave`:
+  copies saved by older builds can be 1–2 ms behind.
 - Record names are `<Type>.<uuid>`, saved with `.allKeys`, so every upload is idempotent. Except `Policy`: parents'
   saves merge onto the server's copy and use `.ifServerRecordUnchanged` (`PolicySaves`, `Policy.merging`), so two
   parents saving one kid close together keep both edits.

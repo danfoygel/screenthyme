@@ -66,6 +66,24 @@ struct PolicyReceiptTests {
         #expect(waiting.waiting == [PolicyDelivery.Waiting(since: at(14, 0), grant: nil)])
     }
 
+    @Test(arguments: [0.0004, 0.001, 0.002])
+    func aReceiptAFewMillisecondsBehindCountsAsOnThePhone(behind: TimeInterval) {
+        // Older builds' copies of a save's time lost up to 2 ms, and this phone's own copy had part of one more.
+        let policy = Policy(kidID: testKid.id, updatedAt: at(14, 0, 0.051))
+        let status = PolicyDelivery.status(
+            policy: policy, receipt: receipt(policy: at(14, 0, 0.051 - behind), received: at(14, 1)), grants: [],
+            requests: requests, now: at(14, 30), calendar: utc)
+        #expect(status.policy == .onPhone(at: at(14, 1)))
+        #expect(status.waiting.isEmpty)
+    }
+
+    @Test func aSaveSoonAfterTheOneOnThePhoneWaits() {
+        let policy = Policy(kidID: testKid.id, updatedAt: at(14, 0, 0.1))
+        let status = PolicyDelivery.status(policy: policy, receipt: receipt(policy: at(14, 0)), grants: [],
+                                           requests: requests, now: at(14, 30), calendar: utc)
+        #expect(status.policy == .waiting(since: at(14, 0, 0.1)))
+    }
+
     @Test func aReceiptNewerThanTheMirrorCountsAsOnThePhone() {
         // The other parent saved again, and this mirror hasn't fetched it yet.
         let policy = Policy(kidID: testKid.id, updatedAt: at(14, 0))

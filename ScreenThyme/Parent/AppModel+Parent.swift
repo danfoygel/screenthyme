@@ -184,7 +184,8 @@ extension AppModel {
     /// False when the save failed (not offline: that's kept to retry).
     @discardableResult
     func send(_ policy: Policy, until: Date? = nil, startedFrom: Policy? = nil) async -> Bool {
-        let now = Date()
+        // As the saved copies will have it: the kid's phone answers with their time (`PolicyDelivery`).
+        let now = Date().wholeMilliseconds
         // The copy this edit started from, as it saves: another parent's save fetched since then is kept.
         let base = (startedFrom ?? data.storedPolicy(for: policy.kidID))?.current(at: now)
         var policy = policy.current(at: now)

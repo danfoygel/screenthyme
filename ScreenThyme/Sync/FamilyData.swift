@@ -633,7 +633,8 @@ final class FamilyData {
         for report in batch.energy where report.updatedAt >= (snapshot.energy[report.id]?.updatedAt ?? .distantPast) {
             snapshot.energy[report.id] = report
         }
-        for policy in batch.policies where policy.updatedAt >= (snapshot.policies[policy.kidID]?.updatedAt ?? .distantPast) {
+        for policy in batch.policies
+        where !(snapshot.policies[policy.kidID]?.updatedAt ?? .distantPast).isLaterSave(than: policy.updatedAt) {
             snapshot.policies[policy.kidID] = policy
         }
         for change in batch.policyChanges { snapshot.policyChanges[change.id] = change }

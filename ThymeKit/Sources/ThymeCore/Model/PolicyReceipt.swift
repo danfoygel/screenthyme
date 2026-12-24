@@ -97,7 +97,7 @@ public enum PolicyDelivery {
         var status = Status(policy: nil, grants: [:], waiting: [])
         if let policy {
             if let receipt {
-                if let stored = receipt.policyUpdatedAt, stored >= policy.updatedAt {
+                if let stored = receipt.policyUpdatedAt, !policy.updatedAt.isLaterSave(than: stored) {
                     // Also when this mirror is behind the phone.
                     status.policy = .onPhone(at: receipt.policyReceivedAt)
                 } else {
