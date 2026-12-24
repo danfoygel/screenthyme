@@ -44,9 +44,10 @@ struct PolicyColorPicker: View {
                     Circle().fill(color.color)
                     if chosen { Image(systemName: "checkmark").font(.footnote.bold()).foregroundStyle(.white) }
                 } else {
-                    Circle().strokeBorder(.secondary, lineWidth: 1.5)
-                    Image(systemName: chosen ? "checkmark" : "slash.circle").font(.footnote.bold())
-                        .foregroundStyle(.secondary)
+                    // `Color.secondary`: `.secondary` alone is a lighter shade of the button's tint.
+                    Circle().strokeBorder(Color.secondary, lineWidth: 1.5)
+                    Image(systemName: chosen ? "checkmark" : "line.diagonal").font(.footnote.bold())
+                        .foregroundStyle(Color.secondary)
                 }
             }
             .frame(width: 30, height: 30)

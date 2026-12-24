@@ -293,7 +293,7 @@ extension ScreenHelp {
                     + "while, until a time or until you end it, in place of their schedule. Favorites have a star in "
                     + "the list of policies.",
                 "**Color** is a favorite's own: its button's, its star's in the list, and the policy's name while "
-                    + "it's applied, on your phone and the kid's. The first choice, the empty circle, is no color: "
+                    + "it's applied, on your phone and the kid's. The first choice, the gray circle, is no color: "
                     + "the button is the app's blue, and the rest orange."
             ),
             topic(
