@@ -745,9 +745,10 @@ only" ends at midnight). A temporary save adds a `TemporaryChange` to the policy
 - **The kid's phone changes back by itself**, offline too: `AppGroup.loadPolicy` returns `Policy.current(at:)`, with
   each ended change undone, so the Enforcer, block page and kid screens all see it; the wake alarm's midnight restart
   reconciles. Parents' phones work it out the same way (`FamilyData.policy(for:)`); their next save drops ended changes.
-- **Only what the change changed goes back** (`Policy.reverting`), where it still holds: a window, limit or group it
-  added goes unless edited since, one it removed comes back, one it changed goes back field by field; list items and
-  Content & Privacy settings likewise. A later save of the same thing wins. Changes ending together unwind latest
+- **Only what the change changed goes back** (`Policy.reverting`), where it still holds: a window, limit, group or
+  app with its own websites (§15.3) it added goes unless edited since, one it removed comes back, one it changed goes
+  back field by field; list items and Content & Privacy settings likewise. A merged save (`Policy.merging`) carries an
+  edit over the same way (`replaying`), so every field of the policy has to be in there: a test checks. A later save of the same thing wins. Changes ending together unwind latest
   first. Temporary changes follow new tokens like the rest of the policy.
 - **Change history:** the save says it's temporary and when it changes back; the change back is its own entry
   (`PolicyRevert`), shown under "Coming up" until then. The policy screen lists pending temporary changes.

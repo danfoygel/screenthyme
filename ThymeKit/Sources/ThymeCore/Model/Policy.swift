@@ -5,6 +5,8 @@ import Foundation
 /// "Schedule and modes"). Edited on parent phones and synced as one record, `Policy.<kid id>`.
 /// Items are `TrackedItem` ids (apps, websites and categories found in Apple's activity data) or `ItemGroup` ids, which
 /// stand for their items (`resolved`).
+/// A new field, here or in what it holds, goes into `replaying` too, or a merged save drops it and a temporary change
+/// to it never changes back (`PolicyMergeTests` checks every field).
 public struct Policy: Codable, Sendable, Hashable {
     public var kidID: UUID
     public var updatedAt: Date
