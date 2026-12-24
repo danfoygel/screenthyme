@@ -830,6 +830,8 @@ struct AppDetailsData {
                 return AppliedGrant(grant: grant, appliedAt: grant.at,
                                     baselineSeconds: EnforcementPlanner.baseline(for: grant, policy: policy, items: items,
                                                                                  usage: before, exempt: exempt),
+                                    sitesBaselineSeconds: EnforcementPlanner.sitesBaseline(for: grant, items: items,
+                                                                                           usage: before),
                                     modeUntil: modeUntil)
             }
         state.extraMinutes = family.extraMinutes.values.filter { $0.kidID == kid && DayKey($0.at) == today }

@@ -27,6 +27,13 @@ public enum AppWebsites {
         }.map(\.id))
     }
 
+    /// Seconds used today on `app`'s own websites, by Apple's items (a scanned one has its match's use too).
+    public static func seconds(of app: UUID, items: [UUID: TrackedItem], usage: [UUID: Double]) -> Double {
+        sites(of: [app], items: items).reduce(0) { total, id in
+            items[id]?.isScanned == false ? total + (usage[id] ?? 0) : total
+        }
+    }
+
     /// Words too common to name an app's website.
     static let genericWords: Set<String> = ["ios", "iphone", "ipad", "app", "apps", "mobile", "client", "free", "lite",
                                             "universal", "prod", "release", "main", "watchkitapp"]
@@ -37,8 +44,11 @@ public enum AppWebsites {
         guard let bundleID = apple?.identifier.lowercased(), !bundleID.hasPrefix("com.apple.") else { return [] }
         let words = bundleID.split(separator: ".").map(String.init)
         var keys = Set(words.count >= 3 ? words.dropFirst(2) : words.dropFirst(words.count > 1 ? 1 : 0))
+        // Apple's name, unless it's only the developer's ("Google" for com.google.GoogleMobile): every site of the
+        // developer's would be the app's.
         if let name = app.name ?? apple?.name {
-            keys.insert(String(name.lowercased().filter { $0.isASCII && ($0.isLetter || $0.isNumber) }))
+            let key = String(name.lowercased().filter { $0.isASCII && ($0.isLetter || $0.isNumber) })
+            if words.count < 3 || key != words[1] || keys.contains(key) { keys.insert(key) }
         }
         return keys.filter { $0.count >= 4 && !genericWords.contains($0) }
     }

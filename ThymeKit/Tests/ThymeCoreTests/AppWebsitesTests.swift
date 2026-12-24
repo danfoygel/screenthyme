@@ -30,10 +30,11 @@ struct AppWebsitesTests {
         return item
     }
 
-    func grant(_ reason: BlockReason, _ item: UUID, at date: Date) -> AppliedGrant {
+    func grant(_ reason: BlockReason, _ item: UUID, at date: Date, usage: [UUID: Double] = [:]) -> AppliedGrant {
         let request = TimeRequest(kidID: kid, itemID: item, reason: reason, minutes: 5, at: date)
-        return AppliedGrant(grant: TimeGrant(request: request, approved: true, minutes: 5, at: date, by: "Parent"),
-                            appliedAt: date)
+        let grant = TimeGrant(request: request, approved: true, minutes: 5, at: date, by: "Parent")
+        return AppliedGrant(grant: grant, appliedAt: date, baselineSeconds: usage[item] ?? 0,
+                            sitesBaselineSeconds: EnforcementPlanner.sitesBaseline(for: grant, items: items, usage: usage))
     }
 
     func plan(_ policy: Policy, usage: [UUID: Double] = [:], state: EnforcementDayState, at date: Date) -> EnforcementPlan {
@@ -52,6 +53,12 @@ struct AppWebsitesTests {
         let snapchat = TrackedItem(kidID: kid, kind: .app, identifier: "com.toyopagroup.picaboo", name: "Snapchat",
                                    firstSeen: dayStart)
         #expect(AppWebsites.keys(app: snapchat, items: [:]) == ["picaboo", "snapchat"])
+        // Apple's name for it is only its developer's: every google.com site would be the app's.
+        let google = TrackedItem(kidID: kid, kind: .app, identifier: "com.google.GoogleMobile", name: "Google",
+                                 firstSeen: dayStart)
+        #expect(AppWebsites.keys(app: google, items: [:]) == ["googlemobile"])
+        let reddit = TrackedItem(kidID: kid, kind: .app, identifier: "com.reddit.Reddit", name: "Reddit", firstSeen: dayStart)
+        #expect(AppWebsites.keys(app: reddit, items: [:]) == ["reddit"])
         let weather = TrackedItem(kidID: kid, kind: .app, identifier: "com.apple.weather", name: "Weather",
                                   firstSeen: dayStart)
         #expect(AppWebsites.keys(app: weather, items: [:]).isEmpty)
@@ -70,10 +77,31 @@ struct AppWebsitesTests {
             == [scannedInstagram.id, scannedWWW.id, scannedLinks.id, scannedReddit.id])
         state.grants = [grant(.limit(limit.id), scannedInstagram.id, at: at(20, 45))]
         let given = plan(policy, state: state, at: at(20, 46))
-        #expect(given.limitPasses == [limit.id: [scannedInstagram.id]])
+        #expect(given.limitPasses == [limit.id: instagramSites.union([scannedInstagram.id])])
         // Reddit isn't Instagram's: it stays shielded.
         #expect(given.limitedItems == [scannedReddit.id])
         #expect(given.limitExceptions == instagramSites.union([scannedInstagram.id]))
+    }
+
+    /// The grant's minutes count the app's use and its websites' together, from when it was applied.
+    @Test func anAppsWebsitesUseCountsAgainstItsGrant() {
+        let limit = AppLimit(name: "Instagram", items: [scannedInstagram.id, scannedWWW.id], minutes: 60)
+        let policy = Policy(kidID: kid, limits: [limit])
+        var state = EnforcementDayState(day: testDay)
+        state.limitFires[limit.id] = 60
+        // A scanned item has its match's use (`UsageSnapshot.todayUsage`): Apple's items alone count.
+        func usage(app: Double, site: Double) -> [UUID: Double] {
+            [instagram.id: app, scannedInstagram.id: app, www.id: site, scannedWWW.id: site]
+        }
+        state.grants = [grant(.limit(limit.id), scannedInstagram.id, at: at(20, 45), usage: usage(app: 3600, site: 600))]
+        #expect(state.grants[0].sitesBaselineSeconds == 600)
+        #expect(plan(policy, usage: usage(app: 3660, site: 780), state: state, at: at(20, 50)).limitedItems.isEmpty)
+        // 2 minutes in the app and 3 on its website: the 5 are used up.
+        #expect(plan(policy, usage: usage(app: 3720, site: 780), state: state, at: at(20, 50)).limitedItems
+            == [scannedInstagram.id, scannedWWW.id])
+        // A grant applied by an older build counts the app's use only.
+        state.grants[0].sitesBaselineSeconds = nil
+        #expect(plan(policy, usage: usage(app: 3720, site: 780), state: state, at: at(20, 50)).limitedItems.isEmpty)
     }
 
     @Test func otherPassesForAnAppLetItsWebsitesThrough() {

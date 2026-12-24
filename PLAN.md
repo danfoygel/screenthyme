@@ -645,10 +645,12 @@ approves the amount asked or changes it, saved as `TimeGrant.<request id>`.
   app or category shield names, and logs `ShieldError` for the rest. Category shields of websites don't do it: in
   Downtime's "every website but what's allowed", Always Allowed apps with sites of their own stayed open. So a pass for
   an app (a grant, one more minute; over a limit, Downtime for some apps, a prohibited category or Blocked) lets its
-  own websites through with it, Safari's copy too while it lasts; the pass's time still counts the app's use only. No
-  API lists an app's associated sites: they're guessed by name, a website whose domain's name (instagram in
-  l.instagram.com) is a word of the app's bundle ID after its developer, or Apple's name for the app. Apple's own apps
-  have none. Always Allowed doesn't do this yet: a rule naming an allowed app's website still blocks the app.
+  own websites through with it, Safari's copy too while it lasts. A grant's minutes count the websites' use with the
+  app's (`AppliedGrant.sitesBaselineSeconds`; a grant applied by an older build counts the app's only). No API lists
+  an app's associated sites: they're guessed by name, a website whose domain's name (instagram in l.instagram.com) is a
+  word of the app's bundle ID after its developer, or Apple's name for the app unless that's only the developer's
+  ("Google" for com.google.GoogleMobile). Apple's own apps have none. A rule that names the site but gives the app no
+  pass (Blocked naming only the site, another used-up limit) still blocks the app. Always Allowed doesn't do this yet: a rule naming an allowed app's website still blocks the app.
 - **A rescan can re-issue every token.** A scan drops only tokens the last scan picked, and a token picked again goes
   back to its item, match and all (tokens picked in Ask for more time are kept). Items it didn't pick lose their
   token but keep their match, so they say what they were. Policies follow an app to its new token

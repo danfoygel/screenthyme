@@ -154,12 +154,14 @@ enum Enforcer {
         var modeUntil: Date?
         if case .prohibited = grant.reason, let policy { modeUntil = modeNow(policy: policy, now: now)?.until }
         // The use it counts from: the item's, or with none, the limit's (counted as `reconcile` counts it).
+        let items = Dictionary(AppGroup.loadItems().map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
         var baseline = grant.itemID.flatMap { usage[$0] } ?? 0
         if grant.itemID == nil, case .limit = grant.reason, let policy {
-            let items = Dictionary(AppGroup.loadItems().map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
             baseline = EnforcementPlanner.baseline(for: grant, policy: policy, items: items, usage: usage,
                                                    exempt: exemptItems(items).union(webMirrored(items, now: now)))
         }
+        // An app's own websites go through with it (`AppWebsites`), and their use counts against its minutes.
+        let sitesBaseline = EnforcementPlanner.sitesBaseline(for: grant, items: items, usage: usage)
         var applied = false
         reconcile(now: now) { state in
             if let index = state.grants.firstIndex(where: { $0.grant.requestID == grant.requestID }) {
@@ -175,7 +177,8 @@ enum Enforcer {
                 }
                 return
             }
-            state.grants.append(AppliedGrant(grant: grant, appliedAt: now, baselineSeconds: baseline, windowStart: windowStart,
+            state.grants.append(AppliedGrant(grant: grant, appliedAt: now, baselineSeconds: baseline,
+                                             sitesBaselineSeconds: sitesBaseline, windowStart: windowStart,
                                              modeUntil: modeUntil))
             applied = true
             try? AppGroup.grantHistory.append(grant)
