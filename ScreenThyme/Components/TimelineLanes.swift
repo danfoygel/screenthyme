@@ -1,9 +1,10 @@
 import SwiftUI
 import ThymeCore
 
-/// The day timeline (PLAN.md §4.8): the in-use strip from total fires, then one lane per app or website used that
-/// day, from Apple's samples. A block's opacity is the share of its stretch the app was in use. Like the Day timeline
-/// (`UsageCalendar`), it joins an app's blocks across short pauses and leaves out use under 2 min, by the same setting.
+/// The day timeline (PLAN.md §4.8): one lane per app or website used that day, from Apple's samples, under the in-use
+/// strip, which is their sum (`InUseStrip`). A block's opacity is the share of its stretch the app was in use. Like the
+/// Day timeline (`UsageCalendar`), it joins an app's blocks across short pauses and leaves out use under 2 min, by the
+/// same setting.
 /// It spans the active hours (`TimelineSpan`); pinching zooms in around the fingers, and the axis and every lane scroll
 /// sideways together. A dotted line runs down every lane under each label.
 /// With where the phone was (a parent's view of a kid who shares location), the strip and blocks take the colour of
@@ -46,11 +47,13 @@ struct TimelineLanes: View {
     private let inset: CGFloat = 14
 
     var body: some View {
-        let span = span
-        let axis = self.axis(scale: drawnScale(span: span), span: span)
         // Once per body, not per bar or legend entry: a pinch re-runs body every frame.
+        let listed = listedBlocks
+        let shown = shown(listed)
+        let span = span(shown)
+        let axis = self.axis(scale: drawnScale(span: span), span: span)
         let top = topPlaces
-        let legend = legendPlaces(top: top)
+        let legend = legendPlaces(shown, top: top)
         return VStack(alignment: .leading, spacing: 10) {
             HStack {
                 Text("Timeline").font(.headline)
@@ -61,13 +64,12 @@ struct TimelineLanes: View {
                         .font(.subheadline)
                 }
             }
-            if timeline.inUse.isEmpty && shown.isEmpty {
-                Text("No use recorded.").foregroundStyle(.secondary)
+            if listed.isEmpty {
+                Text("No app use recorded.").foregroundStyle(.secondary)
+            } else if shown.isEmpty {
+                Text("Only short use (under 2 min).").foregroundStyle(.secondary)
             } else {
-                lanesView(axis, top: top)
-                if shown.isEmpty && !timeline.blocks.isEmpty {
-                    Text("Only short use (under 2 min).").font(.footnote).foregroundStyle(.secondary)
-                }
+                lanesView(shown, axis: axis, span: span, top: top)
                 if !legend.isEmpty {
                     placesLegend(legend)
                 }
@@ -83,7 +85,7 @@ struct TimelineLanes: View {
         }
     }
 
-    private func lanesView(_ axis: TimelineSpan, top: [Whereabouts]) -> some View {
+    private func lanesView(_ shown: [UsageBlock], axis: TimelineSpan, span: DateInterval, top: [Whereabouts]) -> some View {
         let blocks = Dictionary(grouping: shown, by: \.itemID)
         // Once per body: the labels and the gridlines share them.
         let ticks = axis.labels(dayStart: dayStart)
@@ -91,17 +93,20 @@ struct TimelineLanes: View {
             VStack(alignment: .leading, spacing: labelsGap) {
                 labels(ticks, axis: axis)
                 lane(title: inUseTitle, axis: axis) {
-                    ForEach(Array(timeline.inUse.enumerated()), id: \.offset) { _, minute in
-                        // An inferred minute (spread out from a burst of fires) is fainter than any app block.
-                        let opacity = minute.inferred ? 0.15 : 1
+                    let strip = inUse(shown)
+                    // Stretches that touch get no least width: zoomed out, they'd overlap and add up to darker.
+                    let touching = Set(strip.map(\.start)).intersection(strip.map(\.end))
+                    ForEach(strip, id: \.start) { stretch in
+                        let opacity = Self.opacity(stretch.intensity)
+                        let least = touching.contains(stretch.start) || touching.contains(stretch.end) ? 0 : Self.leastWidth
                         if let location {
-                            ForEach(PlaceStays.segments(start: minute.start, end: minute.end, stays: location.stays),
+                            ForEach(PlaceStays.segments(start: stretch.start, end: stretch.end, stays: location.stays),
                                     id: \.self) { segment in
-                                bar(start: segment.start, end: segment.end, axis: axis)
+                                bar(start: segment.start, end: segment.end, axis: axis, least: least)
                                     .fill(PlaceColors.color(segment.whereabouts, in: top).opacity(opacity))
                             }
                         } else {
-                            bar(start: minute.start, end: minute.end, axis: axis)
+                            bar(start: stretch.start, end: stretch.end, axis: axis, least: least)
                                 .fill(tint.opacity(opacity))
                         }
                     }
@@ -109,7 +114,7 @@ struct TimelineLanes: View {
                 ForEach(lanes(blocks), id: \.self) { item in
                     lane(title: ItemName(item: items[item], iconSlot: 22), axis: axis) {
                         ForEach(blocks[item] ?? []) { block in
-                            let opacity = 0.25 + 0.75 * block.intensity
+                            let opacity = Self.opacity(block.intensity)
                             Group {
                                 if let location {
                                     ForEach(PlaceStays.segments(start: block.start, end: block.end,
@@ -136,14 +141,13 @@ struct TimelineLanes: View {
         .scrollPosition($position)
         // On the scroll view, not its content, so the pinch's location is on screen (on the content it moves with
         // the scrolling). Scrolling stops while pinching: a pan under the fingers would fight the anchor.
-        .simultaneousGesture(magnify)
+        .simultaneousGesture(magnify(span: span))
         .scrollDisabled(pinch != nil)
         .onScrollGeometryChange(for: Double.self, of: { Double($0.containerSize.width) }) { _, new in viewportWidth = new }
         .onScrollGeometryChange(for: Double.self, of: { Double($0.contentOffset.x) }) { _, new in scrolled.x = new }
         // Pinching keeps the time under the fingers in place; when it ends (or is cancelled), at the scale it leaves.
         .onChange(of: pinch) { old, new in
             guard let pinch = new ?? old else { return }
-            let span = span
             position.scrollTo(x: self.axis(scale: drawnScale(span: span), span: span)
                 .anchoredOffset(anchor: pinch.anchor, screenX: pinch.screenX))
         }
@@ -157,11 +161,10 @@ struct TimelineLanes: View {
     }
 
     /// The top places, and grey for the rest when the timeline draws any of it.
-    private func legendPlaces(top: [Whereabouts]) -> [(name: String, color: Color)] {
+    private func legendPlaces(_ shown: [UsageBlock], top: [Whereabouts]) -> [(name: String, color: Color)] {
         guard let location else { return [] }
-        let stretches = timeline.inUse.map { ($0.start, $0.end) } + shown.map { ($0.start, $0.end) }
-        let others = stretches.contains { start, end in
-            PlaceStays.segments(start: start, end: end, stays: location.stays).contains { !top.contains($0.whereabouts) }
+        let others = shown.contains { block in
+            PlaceStays.segments(start: block.start, end: block.end, stays: location.stays).contains { !top.contains($0.whereabouts) }
         }
         return top.map { (placeName($0), PlaceColors.color($0, in: top)) } + (others ? [(PlaceColors.otherName, PlaceColors.other)] : [])
     }
@@ -180,26 +183,37 @@ struct TimelineLanes: View {
         .accessibilityElement(children: .combine)
     }
 
-    /// The app blocks drawn: joined across short pauses, and without short use unless that's shown.
-    private var shown: [UsageBlock] {
-        CalendarLayout.visible(timeline.blocks, minimum: hideShort ? CalendarLayout.shortUse : 0)
+    /// The day's blocks without those of apps in the Hidden category (`FamilyCategoryMoves.isHidden`), which get no lane.
+    private var listedBlocks: [UsageBlock] {
+        let hidden = model.isParent ? model.data.categoryMoves : AppGroup.categoryMoves(items: items)
+        let hiddenItems = Set(timeline.blocks.map(\.itemID)).filter { items[$0].map { hidden.isHidden($0, in: items) } ?? false }
+        return timeline.blocks.filter { !hiddenItems.contains($0.itemID) }
     }
+
+    /// The app blocks drawn: joined across short pauses, and without short use unless that's shown.
+    private func shown(_ listed: [UsageBlock]) -> [UsageBlock] {
+        CalendarLayout.visible(listed, minimum: hideShort ? CalendarLayout.shortUse : 0)
+    }
+
+    /// The Phone in use row: the blocks drawn below it, added up.
+    private func inUse(_ shown: [UsageBlock]) -> [InUseStretch] {
+        InUseStrip.stretches(shown, websites: Set(shown.map(\.itemID).filter { items[$0]?.kind == .domain }))
+    }
+
+    /// A bar's opacity, for the share of it the app (or the phone) was in use.
+    private static func opacity(_ intensity: Double) -> Double { 0.25 + 0.75 * intensity }
 
     /// Items with blocks drawn, most used first (a website seen only inside an app has none).
-    /// The apps with blocks, most used first, without those in the Hidden category (`FamilyCategoryMoves.isHidden`).
     private func lanes(_ blocks: [UUID: [UsageBlock]]) -> [UUID] {
-        let hidden = model.isParent ? model.data.categoryMoves : AppGroup.categoryMoves(items: items)
-        return timeline.items.filter { blocks[$0.key] != nil && items[$0.key].map { !hidden.isHidden($0, in: items) } ?? true }
-            .sorted { $0.value.seconds > $1.value.seconds }.map(\.key)
+        timeline.items.filter { blocks[$0.key] != nil }.sorted { $0.value.seconds > $1.value.seconds }.map(\.key)
     }
 
-    private var span: DateInterval {
+    private func span(_ shown: [UsageBlock]) -> DateInterval {
         TimelineSpan.activeHours(day: DateInterval(start: dayStart, duration: 86400),
-                                 intervals: timeline.inUse.map { DateInterval(start: $0.start, end: max($0.start, $0.end)) }
-                                    + shown.map { DateInterval(start: $0.start, end: max($0.start, $0.end)) })
+                                 intervals: shown.map { DateInterval(start: $0.start, end: max($0.start, $0.end)) })
     }
 
-    /// `span` walks every minute and block, so callers compute it once and pass it in.
+    /// `span` walks every block, so callers compute it once and pass it in.
     private func axis(scale: Double, span: DateInterval) -> TimelineSpan {
         TimelineSpan(span: span, width: viewportWidth, inset: inset, scale: scale)
     }
@@ -210,7 +224,7 @@ struct TimelineLanes: View {
         return pinch.map { axis(scale: committed * $0.magnification, span: span).scale } ?? committed
     }
 
-    private var magnify: some Gesture {
+    private func magnify(span: DateInterval) -> some Gesture {
         MagnifyGesture()
             .updating($pinch) { value, pinch, _ in
                 let screenX = pinch?.screenX ?? value.startLocation.x
@@ -222,7 +236,6 @@ struct TimelineLanes: View {
                 pinch = Pinch(magnification: value.magnification, anchor: anchor, screenX: screenX)
             }
             .onEnded { value in
-                let span = span
                 scale = axis(scale: axis(scale: scale, span: span).scale * value.magnification, span: span).scale
             }
     }
@@ -305,9 +318,12 @@ struct TimelineLanes: View {
         .allowsHitTesting(false)
     }
 
-    private func bar(start: Date, end: Date, axis: TimelineSpan) -> some Shape {
+    /// A bar's least width, so the shortest use still shows.
+    private static let leastWidth: Double = 1.5
+
+    private func bar(start: Date, end: Date, axis: TimelineSpan, least: Double = leastWidth) -> some Shape {
         let left = axis.x(start)
-        let right = max(left + 1.5, axis.x(end))
+        let right = max(left + least, axis.x(end))
         return Rectangle().path(in: CGRect(x: left, y: 0, width: right - left, height: laneHeight))
     }
 
