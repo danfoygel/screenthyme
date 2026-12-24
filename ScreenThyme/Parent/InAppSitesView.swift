@@ -26,7 +26,8 @@ struct InAppSitesView: View {
                                           selection: sites(entry.id), choices: Self.websites(items))
                     } label: {
                         VStack(alignment: .leading, spacing: 2) {
-                            ItemName(item: items[entry.app])
+                            ItemName(item: items[entry.app],
+                                     name: items[entry.app].flatMap { catalog.name(of: $0, in: items) })
                             Text(siteNames(entry)).font(.caption).foregroundStyle(.secondary)
                         }
                     }
@@ -35,8 +36,10 @@ struct InAppSitesView: View {
                     }
                 }
                 Button("Add app") { adding = true }
+            } header: {
+                Text("Apps")
             } footer: {
-                Text("Website blocks go by the website, not the app showing it, so an Always Allowed app's own pages (Libby's Kindle checkout on amazon.com) can be blocked during Downtime. Websites chosen here go through wherever their app does, and a browser that's allowed too opens them as well. Blocked, or a limit or Downtime that names a website itself, still blocks it, inside the app too.")
+                Text("Add an app, then tap it to choose the websites it opens.\n\nWebsite blocks go by the website, not the app showing it, so an Always Allowed app's own pages (Libby's Kindle checkout on amazon.com) can be blocked during Downtime. Websites chosen here go through wherever their app does, and a browser that's allowed too opens them as well. Blocked, or a limit or Downtime that names a website itself, still blocks it, inside the app too.")
             }
         }
         .navigationTitle("Websites inside apps")
