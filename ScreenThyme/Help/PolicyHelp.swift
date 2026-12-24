@@ -180,13 +180,14 @@ extension ScreenHelp {
         [
             topic(
                 "What you see",
-                "Each app with the websites chosen for it. Tap one to see its websites.",
+                "**Apps** lists each app with the websites chosen for it. Tap one to see its websites.",
                 "A website stands for its subdomains too: **amazon.com** covers **www.amazon.com** and "
                     + "**read.amazon.com**."
             ),
             topic(
                 "What you can do",
-                "**Add app** lists an app from the app scan. Then tap it, tap **Edit** and choose its websites.",
+                "Add an app first, then choose its websites: **Add app** lists an app from the app scan. Then tap it, "
+                    + "tap **Edit** and choose its websites.",
                 "Swipe an app left to delete it.",
                 "Changes are sent to your kid's phone when you tap **Save** on the Screen Time screen."
             ),
