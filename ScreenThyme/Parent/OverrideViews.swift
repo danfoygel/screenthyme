@@ -4,10 +4,13 @@ import ThymeCore
 
 /// Favorite policies on a kid's page (PLAN.md "Overrides"): a button for each of the family's favorites, which applies
 /// it to the kid for a while in place of the schedule, and the override on now, with Change and End now. Only for today.
+/// The list presents the sheet (`OverrideSheet`): on this Section, SwiftUI would give each row its own, and they'd close
+/// each other's.
 struct FavoritePoliciesSection: View {
     @Environment(AppModel.self) private var model
     let kid: Kid
-    @State private var applying: OverrideChoice?
+    /// The favorite tapped, or the override to change: the list's sheet.
+    @Binding var applying: OverrideChoice?
     @State private var confirmingEnd = false
 
     var body: some View {
@@ -26,6 +29,12 @@ struct FavoritePoliciesSection: View {
                         }
                         Spacer()
                         Button("End now", role: .destructive) { confirmingEnd = true }
+                            .confirmationDialog("End \(model.familyPolicyName(current.policy)) now?",
+                                                isPresented: $confirmingEnd, titleVisibility: .visible) {
+                                Button("End now", role: .destructive) { Task { await model.endOverride(kid: kid.id) } }
+                            } message: {
+                                Text("\(kid.displayName) goes back to their schedule.")
+                            }
                     }
                     .buttonStyle(.bordered)
                     .disabled(model.editsBlocked)
@@ -52,15 +61,6 @@ struct FavoritePoliciesSection: View {
                 Text("Favorite policies")
             } footer: {
                 Text(footer(policy: policy, current: current))
-            }
-            .sheet(item: $applying) { choice in
-                OverrideSheet(kid: kid, choice: choice)
-            }
-            .confirmationDialog("End \(current.map { model.familyPolicyName($0.policy) } ?? "it") now?",
-                                isPresented: $confirmingEnd, titleVisibility: .visible) {
-                Button("End now", role: .destructive) { Task { await model.endOverride(kid: kid.id) } }
-            } message: {
-                Text("\(kid.displayName) goes back to their schedule.")
             }
         }
     }
