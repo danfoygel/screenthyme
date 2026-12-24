@@ -11,7 +11,8 @@ ThymeKit/            local Swift package, product ThymeCore: pure logic, no Appl
                      PhoneBuild, ParentPhone), DayKey
   Ladder/            RollingLadder (the 1-minute wake alarm), EventName encoding
   Journal/           append-only JSONL with flock + fsync, upload ledger; DayRecordFile (a parent mirror's kid-day files)
-  Reconstruction/    total fires + samples → in-use strip, per-app blocks and totals, live status
+  Reconstruction/    total fires + samples → in-use minutes, per-app blocks and totals, live status;
+                     InUseStrip: the Timeline's Phone in use row, the sum of the app bars drawn
   Rules/             RuleEngine (kid-side alerts), HealthEvaluator (parent-side)
   Alerts/            AlertFeed: the parent's Alerts screen's parts and what's new in each (AlertSeen)
   Details/           AppDetails: one app's groups, lists, Downtime, limits, use and requests (its details screen)

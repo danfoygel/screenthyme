@@ -94,15 +94,15 @@ grant stops every activity, so the app re-registers after any authorization requ
 exactly), and tracking starts (minute-0 fires uploaded at each registration).
 
 - **In-use minutes:** each total fire ends one in-use minute. A registration's replay burst is counted as
-  "before tracking", not placed. Duplicates and fires faster than wall-clock time are dropped as suspect. iOS can also
-  fall many minutes behind during steady use in one app, then deliver them at once: a delivery with more minutes than
-  twice the time since the one before it puts the rest in the empty time before that one, nearest first, marked as
-  estimated (`Reconstructor.lateMinutes`).
+  "before tracking", not placed. Duplicates and fires faster than wall-clock time are dropped as suspect.
 - **Phone in use** (`DayTimeline.clockMinutes`) is in clock minutes: each run of use counts its minutes but never more
   than it lasted, plus the minutes before tracking. iOS's all-activity count can run faster than the clock: an app
   showing an ad in a web view counted 1.4–2 minutes for each one that passed, so the ladder's top minute was far above
   both the time that passed and the apps' total. The phone-wide daily alert counts the same way
   (`MonitorDayState.inUseMinutes`).
+- **The Timeline's Phone in use row** (`InUseStrip`) doesn't come from the fires: it's the sum of the app bars drawn
+  below it, so the two always agree. iOS can fall many minutes behind on the fires during steady use in one app, then
+  deliver them at once, which left the row empty above an app's unbroken bar.
 - **Totals** are Apple's: a day's samples for an item add up to its exact total.
 - **Placing use in time** (`CheckIns`): the day is split at its check-ins (wakes and fetches). An on-time wake places
   the use it reports on the minutes just before it, shared among the apps reported there. Use in a stretch with no
@@ -293,8 +293,8 @@ test rule of each kind with the `-addTestRules <kid name>` launch argument (CLAU
 - **Kids:** a card per kid with live status ("In use · probably YouTube", or "Idle · last active 8:42pm"), the
   mode now ("Schedule and modes"), today's total, top apps, a health dot, battery, and counts of new apps to match and apps
   not in the scan.
-- **A kid's day:** the timeline (the in-use strip, then one lane per app or website, with pinch to zoom and long blank
-  stretches cut) or the same day as a calendar with concurrent apps side by side, and the day's events marked at their
+- **A kid's day:** the timeline (the in-use strip, the sum of the lanes below it, then one lane per app or website, with pinch
+  to zoom and long blank stretches cut) or the same day as a calendar with concurrent apps side by side, and the day's events marked at their
   moment (`DayEvents`: limits used up, which the kid's phone notes as `LimitReached` records when its plan newly
   shields one; one more minute; requests for more time, their answers and early ends; alerts); apps and websites with their
   minutes; Where (§19); Time by category; pickups and notifications (by app and by hour); a usage heatmap; links to

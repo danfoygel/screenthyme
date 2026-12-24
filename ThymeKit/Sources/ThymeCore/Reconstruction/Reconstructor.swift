@@ -4,7 +4,7 @@ import Foundation
 public struct InUseMinute: Sendable, Hashable {
     public var start: Date
     public var end: Date
-    /// Spread out from a burst of fires, or put back where a late delivery left empty time, rather than observed directly.
+    /// Spread out from a burst of fires rather than observed directly.
     public var inferred: Bool
 }
 
@@ -68,20 +68,6 @@ public struct DayTimeline: Sendable {
     /// ad in a web view counts about twice), so `totalMinutes` can be far above the time that passed
     /// (`Reconstructor.clockMinutes`).
     public var clockMinutes: Int = 0
-
-    /// `inUse` as stretches to draw: minutes that touch, and are equally sure, are one. Drawn minute by minute, a
-    /// zoomed-out day's bars overlap (each has a least width), and faint ones would add up to solid.
-    public var inUseStretches: [InUseMinute] {
-        var stretches: [InUseMinute] = []
-        for minute in inUse {
-            if let last = stretches.last, last.inferred == minute.inferred, minute.start.timeIntervalSince(last.end) < 1 {
-                stretches[stretches.count - 1].end = max(last.end, minute.end)
-            } else {
-                stretches.append(minute)
-            }
-        }
-        return stretches
-    }
 
     /// Apple's total over apps and websites (websites also count toward Safari, so this can double count).
     public var appMinutes: Int {
@@ -245,70 +231,30 @@ public enum Reconstructor {
     /// Total fires closer together than this are one delivery (a catch-up), not separate minutes.
     static let coalesce: TimeInterval = 30
 
-    /// The minutes of a delivery of `count` that must be from before the delivery ahead of it, `span` earlier. iOS can
-    /// fall many minutes behind during steady use, then deliver them all at once. None while the count could just be
-    /// running fast (up to twice the clock, `DayTimeline.clockMinutes`): those minutes took the time they took.
-    static func lateMinutes(_ count: Int, in span: TimeInterval) -> Int {
-        guard Double(count) * 60 > 2 * span + tolerance else { return 0 }
-        return count - max(1, Int(span / 60))
-    }
-
-    /// Up to `count` whole minutes in the time before `limit` that `minutes` leave empty, latest first.
-    static func emptyMinutes(_ count: Int, before limit: Date, among minutes: [InUseMinute], dayStart: Date) -> [InUseMinute] {
-        var found: [InUseMinute] = []
-        var end = limit
-        func fill(from start: Date) {
-            while found.count < count, end.timeIntervalSince(start) >= 60 {
-                let next = end.addingTimeInterval(-60)
-                found.append(InUseMinute(start: next, end: end, inferred: true))
-                end = next
-            }
-        }
-        for minute in minutes.sorted(by: { $0.start > $1.start }) where found.count < count {
-            fill(from: minute.end)
-            end = min(end, minute.start)
-        }
-        fill(from: dayStart)
-        return found
-    }
-
-    /// Each total fire ends one in-use minute. A jump of n minutes is spread back from the fire. Minutes delivered late
-    /// (`lateMinutes`) go in the empty time before the previous delivery, nearest first; any that find none are
-    /// squeezed in after it. A registration's catch-up is different: its minutes happened before tracking and are only
-    /// counted.
+    /// Each total fire ends one in-use minute. A jump of n minutes is spread back from the fire, squeezed if needed,
+    /// unless it's a registration's catch-up: those minutes happened before tracking and are only counted.
     static func inUseMinutes(_ points: [FirePoint], dayStart: Date,
                              trackingStarts: [Date] = [])
         -> (minutes: [InUseMinute], preTracking: Int, replays: [(at: Date, minutes: Int)]) {
         var deliveries: [FirePoint] = []
         // Each delivery's replayed minutes: fires within `replayGap` of the one before (always the same delivery).
         var replayed: [Int] = []
-        // Each delivery's late minutes, from each jump and the pause before it: a delivery can also be a long chain of
-        // fires from a fast count. Fires within `replayGap` are one jump.
-        var lates: [Int] = []
-        var before = FirePoint(minute: 0, at: dayStart)
-        var last = before
-        for (index, point) in points.enumerated() {
-            if point.at.timeIntervalSince(last.at) >= replayGap { before = last }
-            last = point
-            let jumpEnds = index + 1 == points.count || points[index + 1].at.timeIntervalSince(point.at) >= replayGap
-            let late = jumpEnds ? lateMinutes(point.minute - before.minute, in: point.at.timeIntervalSince(before.at)) : 0
+        for point in points {
             if let last = deliveries.last, point.at.timeIntervalSince(last.at) < coalesce {
                 if point.at.timeIntervalSince(last.at) < replayGap { replayed[replayed.count - 1] += point.minute - last.minute }
                 deliveries[deliveries.count - 1] = point
-                lates[lates.count - 1] += late
             } else {
                 deliveries.append(point)
                 replayed.append(0)
-                lates.append(late)
             }
         }
         var minutes: [InUseMinute] = []
         var preTracking = 0
         var replays: [(at: Date, minutes: Int)] = []
         var previous = FirePoint(minute: 0, at: dayStart)
-        for (index, point) in deliveries.enumerated() {
+        for (point, replay) in zip(deliveries, replayed) {
             var count = point.minute - previous.minute
-            var replay = replayed[index]
+            var replay = replay
             // A registration's catch-up: more minutes than have passed since tracking started. Only the excess is
             // before tracking; minutes that fit in the elapsed time are real use.
             if count > 1, let start = trackingStarts.last(where: { $0 <= point.at }), inCatchUp(point.at, starts: [start]) {
@@ -326,13 +272,6 @@ public enum Reconstructor {
                 continue
             }
             let span = point.at.timeIntervalSince(previous.at)
-            // The whole delivery's too: minutes counted before tracking are gone from `count`.
-            let late = min(lates[index], lateMinutes(count, in: span))
-            if late > 0 {
-                let earlier = emptyMinutes(late, before: previous.at, among: minutes, dayStart: dayStart)
-                minutes += earlier
-                count -= earlier.count
-            }
             let width = min(60, span / Double(count))
             // Several minutes per wake is normal (one wake per `RollingLadder.step`); faster than real time isn't.
             let inferred = Double(count) * 60 > span + tolerance
