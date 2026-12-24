@@ -299,6 +299,8 @@ struct KidDayView: View {
     @Environment(AppModel.self) private var model
     let kid: Kid
     @State private var day = DayKey(Date())
+    /// The favorite policy being applied, or the override being changed (`FavoritePoliciesSection`).
+    @State private var applying: OverrideChoice?
 
     var body: some View {
         let (_, timeline) = model.timeline(kid: kid.id, day: day)
@@ -336,7 +338,7 @@ struct KidDayView: View {
                     Text("Apps in Settings › Categories › Hidden are left out of the day's total and every list.")
                 }
             }
-            if day == DayKey(Date()) { FavoritePoliciesSection(kid: kid) }
+            if day == DayKey(Date()) { FavoritePoliciesSection(kid: kid, applying: $applying) }
             DayScheduleSection(kid: kid, day: day)
             Section {
                 NavigationLink { KidTimelineView(source: .family(kid), day: day) } label: {
@@ -402,6 +404,7 @@ struct KidDayView: View {
         }
         .navigationTitle(kid.displayName)
         .bugButton(help: .kidDay)
+        .sheet(item: $applying) { OverrideSheet(kid: kid, choice: $0) }
         .refreshable { await model.refresh() }
     }
 

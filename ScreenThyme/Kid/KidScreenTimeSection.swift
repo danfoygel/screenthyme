@@ -2,14 +2,16 @@ import SwiftUI
 import ThymeCore
 
 /// What ScreenThyme enforces right now and the kid's requests for more time or to always allow an app (PLAN.md §15). While a request waits,
-/// the app uploads it and checks for the answer every few seconds.
+/// the app uploads it and checks for the answer every few seconds. The form presents the sheets for asking: on this
+/// Section, SwiftUI would give each row its own, and they'd close each other's.
 struct KidScreenTimeSection: View {
     @Environment(AppModel.self) private var model
     @State private var applied = Enforcer.loadApplied()
     @State private var requests = KidSync.openRequests()
     @State private var answers: [AppliedGrant] = Enforcer.loadState().grants
-    @State private var asking = false
-    @State private var askingAlwaysAllow = false
+    /// The form's sheets: `AskForTimeView` and `AskAlwaysAllowView`.
+    @Binding var asking: Bool
+    @Binding var askingAlwaysAllow: Bool
 
     var body: some View {
         let items = Dictionary(AppGroup.loadNamedItems().map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
@@ -121,8 +123,9 @@ struct KidScreenTimeSection: View {
                 }
             }
         }
-        .sheet(isPresented: $asking, onDismiss: reload) { AskForTimeView() }
-        .sheet(isPresented: $askingAlwaysAllow, onDismiss: reload) { AskAlwaysAllowView() }
+        // A closed sheet may have left a new request.
+        .onChange(of: asking) { if !asking { reload() } }
+        .onChange(of: askingAlwaysAllow) { if !askingAlwaysAllow { reload() } }
         .task(id: requests.map(\.id)) {
             reload()
             while !requests.isEmpty, !Task.isCancelled {

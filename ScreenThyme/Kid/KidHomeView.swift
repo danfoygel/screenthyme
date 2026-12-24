@@ -9,6 +9,9 @@ struct KidHomeView: View {
     @Environment(\.scenePhase) private var scenePhase
     /// Opened from a block page's "Ask for more time".
     @State private var ask: AskSheet?
+    /// Opened from the Screen Time section's buttons (`KidScreenTimeSection`).
+    @State private var asking = false
+    @State private var askingAlwaysAllow = false
     @State private var scan = AppScan.load()
     @State private var pickingAll = false
     @State private var pickingSelf = false
@@ -19,7 +22,7 @@ struct KidHomeView: View {
                 Section {
                     Text("This phone shares app usage with your parents.")
                 }
-                KidScreenTimeSection()
+                KidScreenTimeSection(asking: $asking, askingAlwaysAllow: $askingAlwaysAllow)
                 Section {
                     NavigationLink { KidAppsView() } label: { Label("Apps", systemImage: "square.grid.2x2") }
                     NavigationLink {
@@ -136,6 +139,8 @@ struct KidHomeView: View {
             .navigationTitle("ScreenThyme")
             .bugButton(help: .kidHome)
             .sheet(item: $ask) { AskForTimeView(ask: $0.ask) }
+            .sheet(isPresented: $asking) { AskForTimeView() }
+            .sheet(isPresented: $askingAlwaysAllow) { AskAlwaysAllowView() }
             .onChange(of: scenePhase, initial: true) {
                 if scenePhase == .active, let taken = ShieldContext.Ask.take() { ask = AskSheet(ask: taken) }
             }
