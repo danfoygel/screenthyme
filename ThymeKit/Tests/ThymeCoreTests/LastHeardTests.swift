@@ -8,8 +8,8 @@ struct LastHeardTests {
     func ago(_ minutes: Double) -> Date { now.addingTimeInterval(-minutes * 60) }
 
     @Test func theNewerOfHeartbeatAndUsageEventWins() {
-        let beat = Heartbeat(kidID: UUID(), at: ago(30), authStatus: HealthEvaluator.dataAccessStatus,
-                             activeActivities: [], expectedActivities: [], lowPowerMode: nil,
+        let beat = Heartbeat(kidID: UUID(), at: ago(30), source: .launch, authStatus: HealthEvaluator.dataAccessStatus,
+                             activeActivities: [], expectedActivities: [], appVersion: "1",
                              backlogCount: 0, lastFireAt: nil)
         #expect(HealthEvaluator.lastHeard(latest: beat, lastFireAt: ago(5)) == ago(5))
         #expect(HealthEvaluator.lastHeard(latest: beat, lastFireAt: ago(90)) == ago(30))
