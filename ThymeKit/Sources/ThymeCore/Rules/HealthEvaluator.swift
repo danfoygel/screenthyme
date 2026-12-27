@@ -89,10 +89,24 @@ public enum HealthEvaluator {
 
     /// When a kid's phone was last heard from, or nil if never: its heartbeat's time, as every upload carries one. A phone
     /// on an older build also sent its use (`lastFireAt`) and energy reports without one, so then the newest of them:
-    /// going by its heartbeat alone, a phone uploading all morning was "Offline".
+    /// going by its heartbeat alone, a phone uploading all morning was "Offline". The Kids cards, Settings and the
+    /// Offline warning all go by this.
     public static func lastHeard(latest: Heartbeat?, lastFireAt: Date?, energy: EnergyReport? = nil) -> Date? {
         if let latest, latest.isWithEveryUpload { return latest.at }
         return [latest?.at, lastFireAt, energy?.updatedAt].compactMap { $0 }.max()
+    }
+
+    /// How long ago `date` was, as short as it reads: minutes and seconds under an hour ("5:07"), then "11 h", "3 d".
+    /// A time ahead of `now` (the other phone's clock runs fast) is "0:00".
+    public static func shortAge(since date: Date, now: Date) -> String {
+        let seconds = Int(max(0, now.timeIntervalSince(date)))
+        let minutes = seconds / 60
+        if minutes < 60 {
+            let rest = seconds % 60
+            return "\(minutes):\(rest < 10 ? "0" : "")\(rest)"
+        }
+        if minutes < 24 * 60 { return "\(minutes / 60) h" }
+        return "\(minutes / (24 * 60)) d"
     }
 
     /// `energy`: the phone's newest energy report (`lastHeard`).
@@ -116,7 +130,7 @@ public enum HealthEvaluator {
         if !missing.isEmpty {
             issues.append(.activitiesMissing(missing))
         }
-        let lastHeard = lastHeard(latest: latest, lastFireAt: lastFireAt, energy: energy) ?? latest.at
+        let lastHeard = Self.lastHeard(latest: latest, lastFireAt: lastFireAt, energy: energy) ?? latest.at
         let parts = calendar.dateComponents([.hour, .minute], from: now)
         let minuteOfDay = parts.hour! * 60 + parts.minute!
         let waking = minuteOfDay >= wakingStartMinute && minuteOfDay < wakingEndMinute
