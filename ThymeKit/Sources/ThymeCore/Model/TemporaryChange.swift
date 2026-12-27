@@ -153,6 +153,7 @@ private func replayLimit(_ limit: inout AppLimit, _ old: AppLimit, _ new: AppLim
     replayValue(&limit, \.minutes, old, new, only)
     replayValue(&limit, \.weekdayMinutes, old, new, only)
     replayValue(&limit, \.enabled, old, new, only)
+    replayValue(&limit, \.goal, old, new, only)
     replaySet(&limit.items, old.items, new.items)
 }
 

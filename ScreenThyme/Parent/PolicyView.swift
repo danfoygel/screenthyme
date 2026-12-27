@@ -53,14 +53,21 @@ struct PolicyView: View {
         }
         .disabled(model.editsBlocked)
         Section {
+            let goalDays = model.data.limitGoalDays(for: kid.id)
             let today = model.data.grants.values.filter { $0.kidID == kid.id && Calendar.current.isDateInToday($0.at) }
             ForEach(policy.limits) { limit in
                 Button { editingLimit = limit } label: {
                     LabeledContent {
-                        Text(limit.enabled ? Format.minutes(limit.minutes) + " a day" : "Off")
+                        // A limit with a goal has its minutes in the summary below its name
+                        if !limit.enabled {
+                            Text("Off")
+                        } else if limit.goal == nil {
+                            Text(Format.minutes(limit.minutes) + " a day")
+                        }
                     } label: {
                         Text(limit.name)
                         if limit.enabled {
+                            LimitGoalSummary(limit: limit, days: goalDays)
                             switch EnforcementPlanner.extraMinutes(for: limit.id, grants: today) {
                             case 0?: EmptyView()
                             case let extra?:
@@ -216,7 +223,8 @@ struct PolicyView: View {
             }
         }
         .sheet(item: $editingLimit) { limit in
-            LimitEditor(limit: limit, items: items, groups: policy.groups) { saved in
+            LimitEditor(limit: limit, items: items, groups: policy.groups,
+                        goalDays: model.data.limitGoalDays(for: kid.id).history(of: limit.id)) { saved in
                 update(draft ?? policy) { policy in
                     if let index = policy.limits.firstIndex(where: { $0.id == saved.id }) {
                         policy.limits[index] = saved
@@ -513,6 +521,8 @@ struct LimitEditor: View {
     @State var limit: AppLimit
     let items: [UUID: TrackedItem]
     var groups: [ItemGroup] = []
+    /// The days judged of its goal, newest first.
+    var goalDays: [LimitGoalDay] = []
     let onSave: (AppLimit) -> Void
 
     var body: some View {
@@ -533,6 +543,8 @@ struct LimitEditor: View {
                         .swipeActions { Button("Same") { limit.weekdayMinutes[weekday] = nil } }
                     }
                 }
+                LimitGoalSection(limit: $limit, days: goalDays)
+                if !goalDays.isEmpty { LimitGoalHistorySection(days: goalDays, preview: 7) }
                 Section {
                     Toggle("All apps and websites", isOn: $limit.allApps)
                     if !limit.allApps {
@@ -560,6 +572,7 @@ struct LimitEditor: View {
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Done") {
                         if limit.name.isEmpty { limit.name = suggestedName }
+                        limit.keepGoalBelowLimit()
                         onSave(limit)
                         dismiss()
                     }

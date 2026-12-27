@@ -22,6 +22,7 @@ struct IngestBatch: Sendable {
     var grants: [TimeGrant] = []
     var extraMinutes: [ExtraMinuteUse] = []
     var limitsReached: [LimitReached] = []
+    var limitGoalDays: [LimitGoalDay] = []
     var linkKeys: [LinkKey] = []
     var placeEvents: [PlaceEvent] = []
     var familyPlaces: [FamilyPlaces] = []
@@ -76,6 +77,7 @@ struct IngestBatch: Sendable {
         case TimeGrant.recordType: TimeGrant.decode(payload: payload).map { grants.append($0) }
         case ExtraMinuteUse.recordType: ExtraMinuteUse.decode(payload: payload).map { extraMinutes.append($0) }
         case LimitReached.recordType: LimitReached.decode(payload: payload).map { limitsReached.append($0) }
+        case LimitGoalDay.recordType: LimitGoalDay.decode(payload: payload).map { limitGoalDays.append($0) }
         case LinkKey.recordType: LinkKey.decode(payload: payload).map { linkKeys.append($0) }
         case PlaceEvent.recordType: PlaceEvent.decode(payload: payload).map { placeEvents.append($0) }
         case FamilyPlaces.recordType: FamilyPlaces.decode(payload: payload).map { familyPlaces.append($0) }
@@ -119,6 +121,7 @@ struct IngestBatch: Sendable {
         grants += other.grants
         extraMinutes += other.extraMinutes
         limitsReached += other.limitsReached
+        limitGoalDays += other.limitGoalDays
         linkKeys += other.linkKeys
         placeEvents += other.placeEvents
         familyPlaces += other.familyPlaces
@@ -140,7 +143,7 @@ struct IngestBatch: Sendable {
         kids.isEmpty && items.isEmpty && epochs.isEmpty && fires.isEmpty && samples.isEmpty && heartbeats.isEmpty
             && alerts.isEmpty
             && rules.isEmpty && pings.isEmpty && energy.isEmpty && pickups.isEmpty && policies.isEmpty && policyChanges.isEmpty && requests.isEmpty && grants.isEmpty
-            && extraMinutes.isEmpty && limitsReached.isEmpty && linkKeys.isEmpty && placeEvents.isEmpty && familyPlaces.isEmpty
+            && extraMinutes.isEmpty && limitsReached.isEmpty && limitGoalDays.isEmpty && linkKeys.isEmpty && placeEvents.isEmpty && familyPlaces.isEmpty
             && appIcons.isEmpty && receipts.isEmpty
             && appNames.isEmpty && appLookChanges.isEmpty && parentPhones.isEmpty
             && phoneBuilds.isEmpty && appSummaries.isEmpty && familyPolicies.isEmpty
@@ -169,7 +172,7 @@ final class FamilyData {
         /// Bump when stored types change: a snapshot of another version (or an unreadable one) is rebuilt from the
         /// raw records (`rebuildLocally`), or when those aren't whole, from the records outside day files fetched
         /// again by name (`rebuildByName`), else fetched again from scratch, shown meanwhile.
-        static let currentVersion = 36
+        static let currentVersion = 37
         var version = currentVersion
         /// The form of the records kept in day files (fires, samples, pickups, place events). Bump it when theirs
         /// changes: a rebuild whose raw records aren't whole then fetches the zone from scratch, instead of keeping
@@ -179,7 +182,7 @@ final class FamilyData {
         /// makes this build decode records older builds dropped (a new record type, say) raises it to its own
         /// `currentVersion`: those records can be in neither the old snapshot nor raw records that aren't whole, so the
         /// zone is fetched from scratch instead.
-        static let rebuildByNameSince = 33
+        static let rebuildByNameSince = 37
         var dayFilesVersion: Int? = currentDayFilesVersion
         var kids: [UUID: Kid] = [:]
         var items: [UUID: TrackedItem] = [:]
@@ -196,6 +199,8 @@ final class FamilyData {
         var grants: [UUID: TimeGrant] = [:]
         var extraMinutes: [UUID: ExtraMinuteUse] = [:]
         var limitsReached: [UUID: LimitReached] = [:]
+        /// Each day judged of the limits' goals, by id. Optional, so an older snapshot still opens.
+        var limitGoalDays: [UUID: LimitGoalDay]?
         var familyPlaces: FamilyPlaces?
         /// Icons parents chose for apps and websites, by record id.
         var appIcons: [UUID: AppIcon] = [:]
@@ -297,6 +302,10 @@ final class FamilyData {
     var extraMinutes: [UUID: ExtraMinuteUse] { snapshot.extraMinutes }
     /// Limits used up on kids' phones.
     var limitsReached: [UUID: LimitReached] { snapshot.limitsReached }
+    /// The days judged of a kid's limits' goals, as the kid's phone judged them (PLAN.md "Adaptive goals").
+    func limitGoalDays(for kid: UUID) -> [LimitGoalDay] {
+        (snapshot.limitGoalDays ?? [:]).values.filter { $0.kidID == kid }
+    }
     /// The nearby link's secret (PLAN.md §17), in its own file: a build from a branch without the link rewrites the
     /// snapshot without the fields it doesn't know, which dropped it once. Fetched by name when missing
     /// (`LinkKeyService`).
@@ -552,6 +561,7 @@ final class FamilyData {
             + names(snapshot.pings.values) + names(snapshot.energy.values) + names(snapshot.policies.values)
             + names(snapshot.policyChanges.values) + names(snapshot.requests.values) + names(snapshot.grants.values)
             + names(snapshot.extraMinutes.values) + names(snapshot.limitsReached.values)
+            + names((snapshot.limitGoalDays ?? [:]).values)
             + names(snapshot.familyPlaces.map { [$0] } ?? []) + names(snapshot.appIcons.values)
             + names(snapshot.receipts.values) + names(snapshot.appNames.map { [$0] } ?? [])
             + names((snapshot.appLookChanges ?? [:]).values) + names((snapshot.parentPhones ?? [:]).values)
@@ -646,6 +656,10 @@ final class FamilyData {
         }
         for use in batch.extraMinutes { snapshot.extraMinutes[use.id] = use }
         for reached in batch.limitsReached { snapshot.limitsReached[reached.id] = reached }
+        if !batch.limitGoalDays.isEmpty {
+            snapshot.limitGoalDays = (snapshot.limitGoalDays ?? [:])
+                .merging(batch.limitGoalDays.map { ($0.id, $0) }) { _, new in new }
+        }
         if let key = batch.linkKeys.last, key != linkKey { saveLinkKey(key) }
         for places in batch.familyPlaces where places.updatedAt >= (snapshot.familyPlaces?.updatedAt ?? .distantPast) {
             snapshot.familyPlaces = places
@@ -813,6 +827,7 @@ final class FamilyData {
         snapshot.grants = snapshot.grants.filter { $0.value.kidID != kid }
         snapshot.extraMinutes = snapshot.extraMinutes.filter { $0.value.kidID != kid }
         snapshot.limitsReached = snapshot.limitsReached.filter { $0.value.kidID != kid }
+        snapshot.limitGoalDays = snapshot.limitGoalDays?.filter { $0.value.kidID != kid }
         snapshot.receipts[kid] = nil
         snapshot.lastFireAt[kid] = nil
         fireStore.forget(kid: kid)

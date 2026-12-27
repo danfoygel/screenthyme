@@ -204,6 +204,7 @@ Apple's Screen Time.
 | `PolicyChange` | the kid, time, parent's name, the policy before and after, `until?` (§15.7, §15.10) |
 | `TimeRequest`, `TimeGrant` | a request for more time or to always allow (item, reason, minutes, note) and its answer (`TimeGrant.<request id>`) |
 | `ExtraMinuteUse` | one more minute taken on the kid's phone (§15.5) |
+| `LimitGoalDay` | one per limit with a goal per day, once judged on the kid's phone: use, goal, limit, what the goal takes off before and after ("Adaptive goals") |
 | `Ping` | a parent's liveness check |
 | `LinkKey` | the nearby link's family secret (§17) |
 | `IssueTracker` | the bug repository and token (§18) |
@@ -534,7 +535,7 @@ the data back (§16). So ScreenThyme rebuilds the limits. Nothing usage-based st
 | Always Allowed | apps, websites, categories or groups exempt from Downtime and limits |
 | Uncounted | some of Always Allowed whose use is left out of the day's total (below); leaving Always Allowed leaves it too |
 | Websites inside apps | an app and the websites it opens in its own browser, which follow the app's rules (§15.3) |
-| App limits | name, items (apps, websites, categories, groups) or **all apps**, minutes per day, optional per-weekday minutes |
+| App limits | name, items (apps, websites, categories, groups) or **all apps**, minutes per day, optional per-weekday minutes, optional goal ("Adaptive goals") |
 | Limit warnings | percentages of a limit's day, for every limit |
 | Blocked | items never allowed |
 | Groups | the parents' own categories (§15.8) |
@@ -960,6 +961,34 @@ nor a parent's phone once the policy has arrived.
   Hidden) to
   every kid with a policy, skipping Face ID like `-addTestRules`, then deletes the file. A move's `to` is a key or a
   new name; mistakes (an unknown category, a name taken) apply nothing.
+
+### Adaptive goals
+
+A limit can have a **goal** below it (`AppLimit.goal`, a `LimitGoal`: minutes, `failDecrement`, `successIncrement`).
+A day whose use passes the goal takes the decrement off the limit from the next day, never below the goal; a day at the
+goal or under puts the increment back, never above the limit parents set. `AppLimit.minutes` stay what parents set.
+- **One reduction per goal:** what's kept is not the adapted limit but how much comes off, so the same cut applies to
+  every weekday's own minutes (`AppLimit.adapted`), each stopping at the goal. It's at most what brings the longest
+  weekday to the goal (`largestReduction`); a shorter weekday can sit at the goal while the cut is still larger, and
+  then takes more than one met day to rise. A weekday at or under the goal stays as it is.
+- **Judged on the kid's phone** (`LimitGoalState`, App Group `limit-goals.json`, written only by the Enforcer): each
+  reconcile notes the day's use so far (`EnforcementPlan.used`, so by the limit's own count; use on extra time counts),
+  the limit and the goal. The first reconcile of a later day judges it, before the new day's first plan. A limit
+  without its goal, or off, at the day's last count isn't judged that day.
+- **No data, no judgment:** a day is noted only when Apple's data for that day is in (`UsageSnapshot.day`), so a phone
+  that was off or lost data access changes nothing, rather than passing for a goal met.
+- **Enforcing:** `Policy.adapted` gives the planner the lowered minutes, so budgets, warnings, iOS's events, the block
+  page and grants all follow. Never save an adapted policy.
+- **Syncing:** each judged day is a `LimitGoalDay` (by CloudKit and nearby), with the reduction before and after.
+  Parents' phones take today's reduction from the last one before today (`reduction(for:on:)`), and an earlier day's
+  the same way. Until the kid's phone is used after midnight they still show the day before's.
+- **Starting over:** records and state go by the goal's own id. Turning a goal off, saving, and turning it on makes a
+  new one, from the full limit; editing its numbers, or a temporary change that removes it for some days, doesn't.
+  Reinstalling ScreenThyme on the kid's phone loses the state, so it starts over too.
+- **Screens:** Settings › Kids › the kid › Screen Time › a limit has **Adaptive goal** and **Goal history** (chart and
+  days); the limits list, an app's details, new-app alerts and the kid's own Screen Time say "Limit 1 h 0 min · Goal
+  30 min · Now 45 min", and there a limit opens its goal's history (`LimitGoalView`).
+- A parent's phone on a build without goals drops them when it saves the kid's policy.
 
 ### Schedule and modes
 

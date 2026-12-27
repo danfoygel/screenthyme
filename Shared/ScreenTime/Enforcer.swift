@@ -42,7 +42,19 @@ enum Enforcer {
             var state = loadState(now: now)
             change?(&state)
             let items = Dictionary(AppGroup.loadItems().map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
-            let policy = (AppGroup.loadPolicy(now: now) ?? Policy(kidID: kid.id, enabled: false)).resolved(items: items)
+            let stored = (AppGroup.loadPolicy(now: now) ?? Policy(kidID: kid.id, enabled: false)).resolved(items: items)
+            // Goals (PLAN.md "Adaptive goals"): a day that's over is judged before the new day's first plan, and
+            // everything below goes by the adapted limits.
+            var goals = AppGroup.load(LimitGoalState.self, from: AppGroup.limitGoalsURL) ?? LimitGoalState()
+            let goalsBefore = goals
+            let judged = goals.judgeDays(before: DayKey(now), kidID: kid.id)
+            if !judged.isEmpty {
+                try? AppGroup.limitGoalDays.append(contentsOf: judged)
+                for day in judged {
+                    try? AppGroup.journal.append(.note("limit goal \(day.isMet ? "met" : "missed") on \(day.day): \(day.usedMinutes) of \(day.goalMinutes) min, limit \(day.adaptedMinutes) → \(day.nextMinutes) min"))
+                }
+            }
+            let policy = stored.adapted { goals.reduction(for: $0) }
             let usage = UsageSnapshot.todayUsage(kid: kid, now: now)
             let exempt = exemptItems(items).union(webMirrored(items, now: now))
             let mode = modeNow(policy: policy, now: now)
@@ -57,6 +69,11 @@ enum Enforcer {
             clearRetiredStores(now: now)
             let plan = EnforcementPlanner.plan(policy: policy, items: items, usage: usage, state: state, now: now,
                                                endingWindows: endingWindows, exempt: exempt, inEffect: inEffect)
+            // Without Apple's data for today every count is 0, which isn't a goal met.
+            if stored.limits.contains(where: { $0.goal != nil }), UsageSnapshot.load()?.day == DayKey(now) {
+                goals.observe(stored, used: plan.used, now: now)
+            }
+            if goals != goalsBefore { AppGroup.save(goals, to: AppGroup.limitGoalsURL) }
             let warnings = LimitWarning.due(in: plan, limits: policy.limits, percents: policy.limitWarningPercents,
                                              sent: &state.limitWarnings)
             AppGroup.save(state, to: AppGroup.enforcementStateURL)

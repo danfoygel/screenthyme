@@ -147,6 +147,12 @@ enum AppGroup {
     /// Every limit used up (`LimitReached`), for the day's timeline here and on parents' phones.
     static var limitsReached: JSONLinesFile<LimitReached> { JSONLinesFile(url: container.appending(path: "Outbox/limits-reached.jsonl")) }
     static var limitsReachedLedger: JSONLinesFile<UUID> { JSONLinesFile(url: container.appending(path: "Outbox/limits-reached-uploaded.jsonl")) }
+    /// Every day judged of the limits' goals (`LimitGoalDay`), for their history here and on parents' phones; kept for
+    /// good (one short line a day for each).
+    static var limitGoalDays: JSONLinesFile<LimitGoalDay> { JSONLinesFile(url: container.appending(path: "Outbox/limit-goal-days.jsonl")) }
+    static var limitGoalDaysLedger: JSONLinesFile<UUID> { JSONLinesFile(url: container.appending(path: "Outbox/limit-goal-days-uploaded.jsonl")) }
+    /// What each goal takes off its limit now, and today's use so far (`LimitGoalState`). Only the Enforcer writes it.
+    static var limitGoalsURL: URL { container.appending(path: "limit-goals.json") }
     /// The kid's approvals of their own requests (`TimeGrant.isSelfApproved`), for the parents.
     static var selfGrants: JSONLinesFile<TimeGrant> { JSONLinesFile(url: container.appending(path: "Outbox/self-grants.jsonl")) }
     static var selfGrantsLedger: JSONLinesFile<UUID> { JSONLinesFile(url: container.appending(path: "Outbox/self-grants-uploaded.jsonl")) }
