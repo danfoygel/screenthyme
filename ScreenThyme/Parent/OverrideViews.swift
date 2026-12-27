@@ -2,7 +2,7 @@ import BugFilerUI
 import SwiftUI
 import ThymeCore
 
-/// Favorite policies on a kid's page (PLAN.md "Overrides"): a button for each of the family's favorites, which applies
+/// Favorite policies on a kid's page (PLAN.md "Overrides"; their card has its own, `KidCardPolicies`): a button for each of the family's favorites, which applies
 /// it to the kid for a while in place of the schedule, in its own color (`FamilyPolicy.color`), and the override on now,
 /// with Change and End now. Only for today.
 /// The list presents the sheet (`OverrideSheet`): on this Section, SwiftUI would give each row its own, and they'd close
@@ -181,7 +181,7 @@ struct OverrideSheet: View {
         } ?? "On until a parent ends it."
         return "\(end) Until then \(kid.displayName)'s phone enforces \(choice.name) in place of their schedule: its "
             + "utilization and prohibited categories, offline too. \(kid.displayName) can't end it; a parent can, or "
-            + "change when it ends, from \(kid.displayName)'s page."
+            + "change when it ends, from the Kids screen or \(kid.displayName)'s page."
     }
 
     /// The next half hour at or after `date`.

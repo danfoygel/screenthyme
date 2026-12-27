@@ -228,7 +228,7 @@ k.edges[1]["pts"] = [(sh["x"] + W, yy), (ask["x"], yy)]
 # ======================= PARENT MODE =======================
 p = Diagram("p")
 p.node("welcome", 0, 2, "Welcome", "RoleSelectionView", "first launch only", kind="root", tag="START")
-p.node("kids", 1, 2, "Kids", "ParentHomeView", "a card for each kid", kind="root", tag="TAB 1")
+p.node("kids", 1, 2, "Kids", "ParentHomeView", "a card for each kid, with\nfavorite policies", h=72, kind="root", tag="TAB 1")
 p.node("alerts", 1, 3.25, "Alerts", "AlertsView", "Edits · Requests · Alerts · New · Bugs;\nrequests: Approve, Change, Decline", kind="root", tag="TAB 2", h=72)
 p.node("places", 1, 4.5, "Places", "PlacesView", "map of visits; places, spots", kind="root", tag="TAB 3")
 p.node("settings", 1, 6, "Settings", "ParentSettingsView", "kids, policies, categories, app names,\nparents, family, phones", h=72, kind="root", tag="TAB 4")
@@ -292,6 +292,7 @@ p.node("appDetails", 6, 7.5, "‹app›", "AppDetailsView", "✎ name and icon; 
 
 p.edge("welcome", "kids", "Set up as parent", kind="mode")
 p.edge("kids", "kidDay", "tap a kid's card")
+p.edge("kids", "override", kind="sheet", dp=-14)  # labeled by the kid's page's, which it joins
 p.edge("settings", "sharing", "Invite parent or kid", kind="apple")
 p.edge("settings", "issues", "Bug reports")
 p.edge("settings", "familyPolicies", "Policies")

@@ -1,0 +1,631 @@
+import BugFilerUI
+import SwiftUI
+import ThymeCore
+
+/// The Kids screen (PLAN.md "The Kids screen"): a card for each kid, two to a screen, with what a parent needs from day
+/// to day. Tapping a card opens the kid's day, for the rest.
+struct ParentHomeView: View {
+    @Environment(AppModel.self) private var model
+    /// The kid whose day is open.
+    @State private var opened: Kid?
+
+    var body: some View {
+        NavigationStack {
+            ScrollView {
+                // Every minute too, so times and what's next move on when nothing new arrives.
+                TimelineView(.everyMinute) { _ in
+                    VStack(spacing: 12) {
+                        if model.config.family == nil {
+                            notice { Text("Set up your family in Settings, then send the invite to each kid's Apple Account.") }
+                        }
+                        // With no cards yet, a first sync says here how far it is, not only behind the title bar's spinner.
+                        if model.data.kids.isEmpty, model.data.isRebuilding { notice { RebuildingNotice() } }
+                        ForEach(model.data.sortedKids) { kid in
+                            KidCard(kid: kid) { opened = kid }
+                        }
+                    }
+                }
+                .padding(.horizontal, 16)
+                .padding(.vertical, 4)
+            }
+            .background(Color(.systemGroupedBackground))
+            .navigationTitle("Kids")
+            .navigationBarTitleDisplayMode(.inline)
+            .bugButton(help: .kids)
+            // After the bug button's, so it's to the left of the question mark.
+            .toolbar { ToolbarItem(placement: .topBarTrailing) { NoticesButton() } }
+            .refreshable { await model.refresh() }
+            .navigationDestination(item: $opened) { KidDayView(kid: $0) }
+            .overlay {
+                if model.data.kids.isEmpty && model.config.family != nil && !model.data.isRebuilding {
+                    ContentUnavailableView("No kids yet", systemImage: "iphone",
+                                           description: Text("Kids appear once their phone joins the family."))
+                }
+            }
+        }
+    }
+
+    private func notice(@ViewBuilder _ content: () -> some View) -> some View {
+        content()
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(16)
+            .background(Color(.secondarySystemGroupedBackground), in: .rect(cornerRadius: 26))
+    }
+}
+
+/// Beside the title bar's question mark: a warning triangle while iCloud can't be reached or a phone runs an old build,
+/// a spinner while only a long sync is under way, nothing otherwise. Tapping it says what.
+private struct NoticesButton: View {
+    @Environment(AppModel.self) private var model
+    @State private var showing = false
+
+    var body: some View {
+        let warns = model.offlineNotice != nil || model.outdatedBuilds != nil
+        let syncing = model.data.isRebuilding || model.catchUpNotice != nil
+        if warns || syncing {
+            Button { showing = true } label: {
+                if warns {
+                    Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.orange)
+                } else {
+                    ProgressView()
+                }
+            }
+            .accessibilityLabel(warns ? "Warnings" : "Syncing")
+            .popover(isPresented: $showing) {
+                VStack(alignment: .leading, spacing: 14) {
+                    OfflineNoticeView()
+                    OutdatedBuildsNotice()
+                    RebuildingNotice()
+                    CatchUpNoticeView()
+                }
+                .warningPopover()
+            }
+        }
+    }
+}
+
+extension View {
+    /// The Kids screen's small lists of what's wrong, beside the triangle they're for.
+    fileprivate func warningPopover() -> some View {
+        fixedSize(horizontal: false, vertical: true)
+            .frame(width: 280, alignment: .leading)
+            .padding(18)
+            .presentationCompactAdaptation(.popover)
+            // Solid: the cards behind make glass hard to read through.
+            .presentationBackground(Color(.secondarySystemGroupedBackground))
+    }
+}
+
+/// One kid's card: what's in use now, the last hour, what's left of today's limits, the policy in effect and what's
+/// next, and the favorite policies, which apply from here.
+private struct KidCard: View {
+    @Environment(AppModel.self) private var model
+    @Environment(\.dynamicTypeSize) private var typeSize
+    let kid: Kid
+    /// Opens the kid's day.
+    let open: () -> Void
+    @State private var showingWarnings = false
+
+    var body: some View {
+        let state = KidCardState(kid: kid, model: model, now: Date())
+        VStack(alignment: .leading, spacing: 0) {
+            VStack(alignment: .leading, spacing: 8) {
+                header(state)
+                if typeSize.isAccessibilitySize {
+                    TodayRing(state: state)
+                    use(state)
+                } else {
+                    HStack(alignment: .top, spacing: 16) {
+                        TodayRing(state: state)
+                        use(state)
+                    }
+                }
+                secondLine(state)
+            }
+            .padding(.horizontal, 16)
+            .padding(.top, 14)
+            .padding(.bottom, 8)
+            KidCardPolicies(kid: kid, state: state)
+        }
+        .background(Color(.secondarySystemGroupedBackground))
+        .clipShape(.rect(cornerRadius: 26))
+        .contentShape(.rect(cornerRadius: 26))
+        .onTapGesture(perform: open)
+    }
+
+    private func header(_ state: KidCardState) -> some View {
+        HStack(spacing: 8) {
+            Circle().fill(kid.color).frame(width: 12, height: 12)
+            Button(action: open) { Text(kid.displayName).font(.title3.bold()).lineLimit(1) }
+                .buttonStyle(.plain)
+                .layoutPriority(1)
+                .accessibilityHint("Opens the day")
+            if kid.isTest { Text("TEST").font(.caption2.bold()).foregroundStyle(.orange) }
+            Spacer(minLength: 4)
+            status(state)
+            Image(systemName: "chevron.right").font(.footnote.bold()).foregroundStyle(.tertiary).accessibilityHidden(true)
+        }
+    }
+
+    /// The phone itself: connected nearby, last heard from, battery, and a triangle when something's wrong. Not at the
+    /// largest text sizes, where it would leave no room for the name.
+    private func status(_ state: KidCardState) -> some View {
+        Group {
+            if model.nearby.isConnected(kid: kid.id) {
+                Image(systemName: "dot.radiowaves.left.and.right")
+                    .font(.footnote.bold())
+                    .foregroundStyle(CardColor.green)
+                    .accessibilityLabel("Connected now")
+            }
+            LastHeardLabel(at: model.lastHeard(kid: kid.id))
+            if let battery = state.battery {
+                CardBattery(reading: battery, lowPowerMode: state.lowPowerMode)
+            }
+            if !state.warnings.isEmpty {
+                Button { showingWarnings = true } label: {
+                    Image(systemName: "exclamationmark.triangle.fill")
+                        .foregroundStyle(.orange)
+                        .padding(10)
+                        .contentShape(.rect)
+                }
+                .buttonStyle(.plain)
+                .padding(-10)
+                .accessibilityLabel("\(kid.displayName)'s phone needs attention")
+                .popover(isPresented: $showingWarnings) {
+                    VStack(alignment: .leading, spacing: 10) {
+                        Text("\(kid.displayName)'s phone").font(.headline)
+                        ForEach(state.warnings, id: \.self) { Text($0.summary).font(.subheadline) }
+                    }
+                    .warningPopover()
+                }
+            }
+        }
+        .dynamicTypeSize(...DynamicTypeSize.xLarge)
+    }
+
+    /// What's in use now, then the last hour's apps.
+    private func use(_ state: KidCardState) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(spacing: 10) {
+                Group {
+                    if let icon = state.appNow.flatMap(ItemIcon.icon) {
+                        ItemIcon(icon: icon, size: 38)
+                            // A white icon's edge, on a white card.
+                            .overlay { RoundedRectangle(cornerRadius: 38 * 5 / 22).strokeBorder(.primary.opacity(0.1), lineWidth: 0.5) }
+                    } else {
+                        Image(systemName: "iphone").font(.title2).foregroundStyle(.secondary).frame(width: 38, height: 38)
+                    }
+                }
+                .opacity(state.live.inUse ? 1 : 0.5)
+                .accessibilityHidden(true)
+                VStack(alignment: .leading, spacing: 0) {
+                    if state.live.inUse {
+                        Group {
+                            if let app = state.appNow { ItemName(item: app, showIcon: false) } else { Text("In use") }
+                        }
+                        .font(.headline)
+                        Text(state.inUseText).font(.footnote.weight(.semibold)).foregroundStyle(CardColor.green)
+                    } else {
+                        Text("Not in use").font(.headline)
+                        HStack(spacing: 0) {
+                            if let app = state.appNow, state.lastUsed != nil {
+                                ItemName(item: app, showIcon: false)
+                                Text(", ")
+                            }
+                            Text(state.lastUsedText).layoutPriority(1)
+                        }
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                    }
+                }
+                .lineLimit(1)
+            }
+            Divider()
+            VStack(alignment: .leading, spacing: 4) {
+                row(Text("Last hour").bold(), Text(Format.minutes(state.lastHour.minutes)).bold())
+                    .font(.footnote)
+                ForEach(state.lastHour.items.prefix(3)) { used in
+                    HStack(spacing: 7) {
+                        ItemName(item: state.items[used.id], iconSlot: 22).lineLimit(1)
+                        Spacer(minLength: 4)
+                        Text(Format.minutes(used.minutes)).monospacedDigit().foregroundStyle(.secondary).fixedSize()
+                    }
+                    .font(.footnote)
+                    .frame(minHeight: 22)
+                }
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    /// The kid's own approvals today, else the other limit nearest its end.
+    @ViewBuilder private func secondLine(_ state: KidCardState) -> some View {
+        if state.selfApproved > 0 {
+            Label(state.selfApproved == 1 ? "Self-approved more time today" : "Self-approved more time \(state.selfApproved) times today",
+                  systemImage: "exclamationmark.triangle.fill")
+                .labelIconToTitleSpacing(6)
+                .font(.footnote.weight(.semibold))
+                .foregroundStyle(CardColor.orange)
+                .lineLimit(1)
+                .minimumScaleFactor(0.8)
+        } else if let limit = state.limits.other, let budget = limit.budget {
+            row(Text(limit.name).foregroundStyle(.secondary),
+                limit.isUsedUp ? Text("Used up (\(CardFormat.short(budget)))").foregroundStyle(.red)
+                    : Text("\(Format.minutes(limit.left ?? 0)) left")
+                        .foregroundStyle(limit.fraction >= 0.85 ? AnyShapeStyle(CardColor.orange) : AnyShapeStyle(.secondary)))
+                .font(.footnote)
+        }
+    }
+
+    private func row(_ title: some View, _ value: some View) -> some View {
+        HStack(spacing: 8) {
+            title.lineLimit(1)
+            Spacer(minLength: 4)
+            value.monospacedDigit().fixedSize()
+        }
+    }
+}
+
+/// Everything a card shows, worked out once each time it's drawn.
+@MainActor
+private struct KidCardState {
+    let items: [UUID: TrackedItem]
+    let live: LiveStatus
+    /// The app in use now, else the last one used today.
+    let appNow: TrackedItem?
+    let lastUsed: Date?
+    let lastHour: RecentUse
+    /// The day's total, which the ring shows when no limit is for all apps.
+    let total: Int
+    let limits: (allApps: LimitMeter?, other: LimitMeter?)
+    let selfApproved: Int
+    let warnings: [HealthIssue]
+    let battery: BatteryReading?
+    let lowPowerMode: Bool
+    let policy: Policy
+    let mode: ModeNow?
+    let next: UpNext?
+    let now: Date
+
+    init(kid: Kid, model: AppModel, now: Date) {
+        self.now = now
+        let today = DayKey(now)
+        let (input, timeline) = model.timeline(kid: kid.id, day: today)
+        let items = model.data.items(for: kid.id)
+        let moves = model.data.categoryMoves
+        let isListed = { (id: UUID) in items[id].map { !moves.isHidden($0, in: items) } ?? true }
+        let policy = model.data.policy(for: kid.id, now: now)
+        let live = LiveStatus.compute(timeline, input: input, now: now)
+        self.items = items
+        self.live = live
+        self.policy = policy
+        let latest = timeline.blocks.filter { isListed($0.itemID) }.max { $0.end < $1.end }
+        appNow = (live.inUse ? live.probableItem.flatMap { isListed($0) ? $0 : nil } : latest?.itemID).flatMap { items[$0] }
+        lastUsed = live.lastActiveAt ?? model.data.lastFireAt[kid.id]
+
+        let hour = DateInterval(start: now.addingTimeInterval(-3600), end: now)
+        var blocks = timeline.blocks
+        if hour.start < today.start() { blocks += model.timeline(kid: kid.id, day: today.adding(days: -1)).timeline.blocks }
+        lastHour = RecentUse(blocks: blocks, window: hour, counts: isListed)
+
+        total = DayTotal(timeline, items: items, policy: policy,
+                         mirrored: model.data.webMirrored(kid: kid.id, items: items, today: today)).minutes
+        let plan = AppDetailsData.parentPlan(model.data, kid: kid.id, items: items, policy: policy, now: now)
+        limits = LimitMeter.forCard(policy: policy, plan: plan)
+        selfApproved = model.data.grants.values.filter {
+            $0.kidID == kid.id && $0.isSelfApproved && DayKey($0.at) == today
+        }.count
+
+        warnings = HealthEvaluator.cardWarnings(
+            model.healthIssues(for: kid, now: now),
+            waiting: model.delivery(for: kid.id, now: now).waiting(longerThan: AppModel.deliveryBadgeAfter, now: now))
+        battery = model.battery(for: kid).flatMap { $0.isRecent(now: now) ? $0 : nil }
+        lowPowerMode = model.data.heartbeats[kid.id]?.lowPowerMode == true
+        mode = model.modeNow(kid: kid.id, now: now)
+        next = UpNext.next(policy: policy, now: mode, at: now)
+    }
+
+    var inUseText: String {
+        guard appNow != nil, let since = live.probableSince else { return "Now" }
+        return "In use for \(Format.minutes(max(1, Int((now.timeIntervalSince(since) / 60).rounded()))))"
+    }
+
+    /// "14 min ago", "3 h ago", "yesterday", or "Not used yet" for a phone never seen used.
+    var lastUsedText: String {
+        guard let lastUsed else { return "Not used yet" }
+        let minutes = max(1, Int(now.timeIntervalSince(lastUsed) / 60))
+        if minutes < 60 { return "\(minutes) min ago" }
+        return DayKey(lastUsed) == DayKey(now) ? "\(minutes / 60) h ago" : Format.relative(lastUsed)
+    }
+}
+
+/// What's left today in a ring that fills as the all-apps limit is used, with a mark at its goal: green up to it, yellow
+/// after. Without an all-apps limit, the day's total.
+private struct TodayRing: View {
+    let state: KidCardState
+    private static let size: CGFloat = 128
+    private static let width: CGFloat = 12
+
+    var body: some View {
+        let limit = state.limits.allApps
+        VStack(spacing: 7) {
+            ZStack {
+                Circle().inset(by: 4 + Self.width / 2).stroke(Color(.systemFill), lineWidth: Self.width)
+                if let limit, limit.budget != nil { arcs(limit) }
+                VStack(spacing: 0) {
+                    Text(big(limit)).font(.title3.bold()).foregroundStyle(tint(limit))
+                    Text(small(limit)).font(.footnote).foregroundStyle(.secondary)
+                }
+                .monospacedDigit()
+                .lineLimit(1)
+                .minimumScaleFactor(0.6)
+                .padding(.horizontal, 22)
+            }
+            .frame(width: Self.size, height: Self.size)
+            .dynamicTypeSize(...DynamicTypeSize.xxLarge)
+            Text(caption(limit)).font(.footnote).monospacedDigit().foregroundStyle(.secondary)
+                .lineLimit(1).minimumScaleFactor(0.8)
+        }
+        .frame(width: Self.size)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(spoken(limit))
+    }
+
+    @ViewBuilder private func arcs(_ limit: LimitMeter) -> some View {
+        let used = limit.isUsedUp ? 1 : limit.fraction
+        if let goal = limit.goalFraction {
+            if limit.isPastGoal {
+                arc(from: 0, to: used, .yellow)
+                arc(from: 0, to: goal, .green, cap: .butt)
+                arc(from: 0, to: 0.0001, .green)
+            } else {
+                arc(from: 0, to: used, .green)
+            }
+            mark(at: goal)
+        } else {
+            arc(from: 0, to: used, limit.isUsedUp ? .red : limit.fraction >= 0.85 ? .orange : .blue)
+        }
+    }
+
+    @ViewBuilder private func arc(from: Double, to: Double, _ color: Color, cap: CGLineCap = .round) -> some View {
+        if to > from {
+            Circle().inset(by: 4 + Self.width / 2).trim(from: from, to: to)
+                .stroke(color, style: StrokeStyle(lineWidth: Self.width, lineCap: cap))
+                .rotationEffect(.degrees(-90))
+        }
+    }
+
+    private func mark(at goal: Double) -> some View {
+        VStack {
+            Capsule().fill(.primary).frame(width: 3, height: 18)
+                .padding(2)
+                .background(Color(.secondarySystemGroupedBackground), in: .capsule)
+            Spacer()
+        }
+        .offset(y: -1)
+        .rotationEffect(.degrees(360 * goal))
+    }
+
+    private func big(_ limit: LimitMeter?) -> String {
+        guard let limit else { return CardFormat.short(state.total) }
+        guard let left = limit.left else { return CardFormat.short(limit.used) }
+        return left == 0 ? "Used up" : CardFormat.short(left)
+    }
+
+    private func small(_ limit: LimitMeter?) -> String {
+        limit?.left.map { $0 == 0 ? "for today" : "left today" } ?? "used today"
+    }
+
+    private func caption(_ limit: LimitMeter?) -> String {
+        guard let limit else { return "No daily limit" }
+        return limit.budget.map { "\(CardFormat.short(limit.used)) of \(CardFormat.short($0))" } ?? "No limit today"
+    }
+
+    private func tint(_ limit: LimitMeter?) -> Color {
+        guard let limit, let left = limit.left else { return .primary }
+        if left == 0 { return .red }
+        if limit.goal != nil { return limit.isPastGoal ? CardColor.yellow : CardColor.green }
+        return limit.fraction >= 0.85 ? CardColor.orange : .primary
+    }
+
+    private func spoken(_ limit: LimitMeter?) -> String {
+        guard let limit, let budget = limit.budget else {
+            return "\(Format.minutes(limit?.used ?? state.total)) used today, \(limit == nil ? "no daily limit" : "no limit today")"
+        }
+        return "\(Format.minutes(limit.used)) of \(Format.minutes(budget)) used today"
+            + (limit.goal.map { ", goal \(Format.minutes($0))" } ?? "")
+    }
+}
+
+/// The bottom of a card: the policy in effect, what's next, and a button for each favorite policy, tinted while a parent
+/// has applied one (PLAN.md "Overrides").
+private struct KidCardPolicies: View {
+    @Environment(AppModel.self) private var model
+    let kid: Kid
+    let state: KidCardState
+    @State private var applying: OverrideChoice?
+    @State private var changing: PolicyOverride?
+
+    var body: some View {
+        let current = state.mode?.override
+        VStack(alignment: .leading, spacing: 10) {
+            HStack(spacing: 8) {
+                Label {
+                    Text("\(Text(name).fontWeight(.semibold))\(until.map { " " + $0 } ?? "")")
+                } icon: {
+                    Image(systemName: state.policy.enabled ? "calendar" : "calendar.badge.exclamationmark")
+                }
+                .labelIconToTitleSpacing(6)
+                .foregroundStyle(current.map { CardColor.readable(color(of: $0.policy)) } ?? .primary)
+                .layoutPriority(1)
+                Spacer(minLength: 0)
+                if let next = state.next {
+                    Label(text(of: next), systemImage: next.kind == .policyStarts ? "calendar" : "moon")
+                        .labelIconToTitleSpacing(4)
+                        .foregroundStyle(.secondary)
+                }
+            }
+            .font(.footnote)
+            .lineLimit(1)
+            .minimumScaleFactor(0.8)
+            favorites(current: current)
+        }
+        .padding(.horizontal, 16)
+        .padding(.top, 10)
+        .padding(.bottom, 14)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background((current.map { color(of: $0.policy) } ?? .blue).opacity(0.12))
+        .sheet(item: $applying) { OverrideSheet(kid: kid, choice: $0) }
+        .confirmationDialog(changing.map { "\(model.familyPolicyName($0.policy)), \(OverrideLabel.until($0))" } ?? "",
+                            isPresented: Binding { changing != nil } set: { if !$0 { changing = nil } },
+                            titleVisibility: .visible, presenting: changing) { override in
+            Button("Change…") {
+                applying = OverrideChoice(policy: override.policy, name: model.familyPolicyName(override.policy), current: override)
+            }
+            Button("End now", role: .destructive) { Task { await model.endOverride(kid: kid.id) } }
+        } message: { _ in
+            Text("Ending it puts \(kid.displayName) back on their schedule.")
+        }
+    }
+
+    /// The family's favorites, and the policy that's on even if it isn't one any more. Two share the width; more scroll.
+    @ViewBuilder private func favorites(current: PolicyOverride?) -> some View {
+        let all = model.data.familyPolicies.favorites
+        let shown = (current.flatMap { on in all.contains { $0.id == on.policy } ? nil : model.data.familyPolicies.all[on.policy] }
+            .map { [$0] } ?? []) + all
+        if shown.count > 2 {
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 8) { ForEach(shown) { button($0, current: current) } }
+            }
+        } else if !shown.isEmpty {
+            HStack(spacing: 8) { ForEach(shown) { button($0, current: current).frame(maxWidth: .infinity) } }
+        }
+    }
+
+    private func button(_ favorite: FamilyPolicy, current: PolicyOverride?) -> some View {
+        let isOn = current?.policy == favorite.id
+        let color = CardColor.readable(favorite.color?.color ?? (isOn ? .orange : .blue), darker: isOn ? 0.35 : 0.15)
+        return Button {
+            if isOn { changing = current } else {
+                applying = OverrideChoice(policy: favorite.id, name: favorite.name, current: nil)
+            }
+        } label: {
+            Label(favorite.name, systemImage: isOn ? "star.fill" : "star")
+                .labelIconToTitleSpacing(6)
+                .font(.subheadline.weight(.semibold))
+                .lineLimit(1)
+                .minimumScaleFactor(0.7)
+                .padding(.horizontal, 14)
+                .frame(maxWidth: .infinity, minHeight: 44)
+                .foregroundStyle(isOn ? Color(.systemBackground) : color)
+                .background(isOn ? color : Color(.secondarySystemGroupedBackground), in: .capsule)
+        }
+        .buttonStyle(.plain)
+        .disabled(model.editsBlocked)
+        .opacity(model.editsBlocked ? 0.5 : 1)
+        .accessibilityAddTraits(isOn ? .isSelected : [])
+    }
+
+    private var name: String {
+        guard state.policy.enabled else { return "Screen Time rules are off" }
+        if let override = state.mode?.override { return model.familyPolicyName(override.policy) }
+        return state.mode?.name ?? Schedule.defaultModeName
+    }
+
+    private var until: String? {
+        guard state.policy.enabled, let mode = state.mode else { return nil }
+        if let override = mode.override {
+            return override.end.map { "until \(CardFormat.time($0, now: state.now))" } ?? "until you end it"
+        }
+        return mode.inEffect.map { "until \(CardFormat.time($0.end, now: state.now))" }
+    }
+
+    private func color(of policy: UUID) -> Color { model.data.familyPolicies.all[policy]?.color?.color ?? .orange }
+
+    /// "Bedtime 9 PM", or "Bedtime until 7 AM" while it's on.
+    private func text(of next: UpNext) -> String {
+        "\(next.name) \(next.kind == .downtimeEnds ? "until " : "")\(CardFormat.time(next.at, now: state.now))"
+    }
+}
+
+/// How long ago a kid's phone was last heard from, as a circular arrow and a short time ("5:07", "11 h"), or "never".
+private struct LastHeardLabel: View {
+    let at: Date?
+
+    var body: some View {
+        // The age counts up by the second even when nothing new arrives.
+        TimelineView(.periodic(from: at ?? .now, by: 1)) { context in
+            let age = at.map { HealthEvaluator.shortAge(since: $0, now: context.date) }
+            HStack(spacing: 2) {
+                Image(systemName: "arrow.clockwise")
+                Text(age ?? "never").monospacedDigit()
+            }
+            .font(.footnote)
+            .foregroundStyle(.secondary)
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(age.map { "Heard from \($0) ago" } ?? "Never heard from")
+        }
+        .fixedSize()
+    }
+}
+
+/// A kid phone's charge as iOS's status bar draws it: yellow in Low Power Mode, red when low.
+private struct CardBattery: View {
+    let reading: BatteryReading
+    let lowPowerMode: Bool
+
+    var body: some View {
+        HStack(spacing: 4) {
+            HStack(spacing: 1) {
+                RoundedRectangle(cornerRadius: 2)
+                    .fill(lowPowerMode ? Color.yellow : reading.isLow ? .red : Color(.systemGray))
+                    .frame(width: max(2.5, 18 * min(1, max(0, reading.level))), height: 8)
+                    .frame(width: 18, alignment: .leading)
+                    .padding(2)
+                    .overlay { RoundedRectangle(cornerRadius: 3.5).strokeBorder(Color(.systemGray2), lineWidth: 1) }
+                Capsule().fill(Color(.systemGray2)).frame(width: 1.5, height: 4)
+            }
+            Text(Format.battery(reading.level))
+                .monospacedDigit()
+                .fontWeight(reading.isLow ? .semibold : .regular)
+                .foregroundStyle(reading.isLow ? .red : .secondary)
+        }
+        .font(.footnote)
+        .fixedSize()
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("Battery \(Format.battery(reading.level))\(lowPowerMode ? ", Low Power Mode" : "")")
+    }
+}
+
+/// The system's colors, darkened on a light card enough to read as text.
+private enum CardColor {
+    static let green = readable(.green)
+    static let orange = readable(.orange)
+    static let yellow = readable(.yellow)
+
+    static func readable(_ color: Color, darker: Double = 0.35) -> Color {
+        let system = UIColor(color)
+        let dark = UIColor(color.mix(with: .black, by: darker))
+        return Color(UIColor { traits in
+            traits.userInterfaceStyle == .dark ? system.resolvedColor(with: traits) : dark.resolvedColor(with: traits)
+        })
+    }
+}
+
+private enum CardFormat {
+    /// "1h 52m", "3h" or "38m", for the ring.
+    static func short(_ minutes: Int) -> String {
+        let hours = minutes / 60, rest = minutes % 60
+        if hours == 0 { return "\(rest)m" }
+        return rest == 0 ? "\(hours)h" : "\(hours)h \(rest)m"
+    }
+
+    /// "9 PM", "8:30 PM", or "Tue 9 AM" when it's more than a day off.
+    static func time(_ date: Date, now: Date) -> String {
+        let usesHalves = [.oneToTwelve, .zeroToEleven].contains(Locale.current.hourCycle)
+        let onTheHour = Calendar.current.component(.minute, from: date) == 0
+        let time = usesHalves && onTheHour ? date.formatted(.dateTime.hour()) : Format.time(date)
+        guard date.timeIntervalSince(now) > 24 * 3600 else { return time }
+        return "\(date.formatted(.dateTime.weekday(.abbreviated))) \(time)"
+    }
+}

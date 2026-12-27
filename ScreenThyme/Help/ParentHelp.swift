@@ -5,47 +5,58 @@ import Foundation
 extension ScreenHelp {
     static let kids = ScreenHelp(
         "Kids",
-        summary: "A card for each kid: what their phone is doing now and how much it has been used today. "
-            + "Tap a card to open that kid's day.",
+        summary: "A card for each kid: what they're using now, the last hour, what's left of today's limits and the "
+            + "policy that's on. Tap a card to open that kid's day.",
         [
             topic(
-                "On each card",
-                "**In use** (green) means the phone is being used now, with the app it's probably in and for how "
-                    + "long. **Idle** says when it was last used.",
-                "The circular arrow at the right says how long ago anything was last heard from the phone, used or "
-                    + "not: minutes and seconds under an hour, then hours or days (**never** if nothing has been).",
-                "**Today** is the day's total so far; below it are the three most used apps.",
-                "A green check means the phone is reporting normally. An orange triangle means something needs "
-                    + "your attention: open the kid, then **Rules and health**, to see what.",
-                "**Nearby** means the kid's phone is talking to this one directly. The battery is the kid's phone's."
+                "The phone",
+                "The circular arrow says how long ago anything was last heard from the phone, used or "
+                    + "not: minutes and seconds under an hour, then hours or days (**never** if nothing has been). "
+                    + "Green radio waves beside it mean the phone is talking to this one directly.",
+                "The battery is the kid's phone's: yellow in Low Power Mode, red at 20% or less.",
+                "An **orange triangle** after it means something needs your attention. Tap it to see what: lost Screen "
+                    + "Time access, a permission turned off, an older build of ScreenThyme, or a change to Screen Time or "
+                    + "more time a parent approved that hasn't reached the phone after 5 minutes. After 15, both "
+                    + "parents get a notification. **Rules and health**, from the kid's day, and **Change history** say more."
             ),
             topic(
-                "You may also see",
-                "The kid's scheduled policy now, like **Swimming**, from their **Schedule**, until when; **Default** "
-                    + "outside them all. One scheduled now that the kid isn't where it applies says so.",
-                "A moon with **Not used**: how long the phone rested overnight.",
-                "**Self-approved more time** (orange): your kid gave themselves more time when no parent answered.",
-                "**Waiting for** the kid's **phone** (orange): a change to Screen Time, or more time a parent "
-                    + "approved, hasn't reached the phone after 5 minutes. After 15, both parents get a notification. "
-                    + "**Change history** says what's still on its way.",
-                "**On an older build of ScreenThyme** (orange, at the top): a family phone, a kid's or a parent's, "
-                    + "this one included, runs an older build than the newest one on any of them. Install the latest "
-                    + "build on the phones it names. A kid whose phone is behind gets the orange triangle too.",
-                "**New apps to match** (orange): apps used since the last match, which limits don't count yet. "
-                    + "Match them from the kid's day."
+                "Today",
+                "The ring fills as the limit for all apps is used, with the time left in the middle and what's used "
+                    + "below. A limit with a **goal** has a mark at it: green up to the goal, yellow past it. Without a "
+                    + "goal it's blue, orange near the end and red once used up. With no limit for all apps, it shows "
+                    + "the day's total, which leaves out apps you've marked **Uncounted**.",
+                "The line below is the kid's other limit with the least time left. **Self-approved more time** takes its "
+                    + "place for the rest of the day when your kid gave themselves more time after no parent answered."
+            ),
+            topic(
+                "Now and the last hour",
+                "The app the phone is probably on now, in green, and for how long; or **Not in use**, with the last "
+                    + "app and when.",
+                "**Last hour** is the time used in the last 60 minutes, and the three apps with the most of it."
+            ),
+            topic(
+                "Policies",
+                "The policy that's on, and until when: one from the kid's **Schedule**, a favorite a parent applied, or "
+                    + "**Default** outside them all. At the right is what's next: Downtime for the whole phone or a scheduled policy in the "
+                    + "next day. A scheduled policy for a place shows here even though it applies only there.",
+                "The buttons are the family's favorite policies (star one in **Settings** › **Policies**). Tap one to "
+                    + "apply it in place of the schedule: for some time, until a time, or until you end it. The one "
+                    + "that's on is filled in: tap it to change when it ends, or end it now. Each asks for Face ID."
+            ),
+            topic(
+                "Beside the question mark",
+                "An **orange triangle** means iCloud can't be reached, or a family phone, this one included, runs an "
+                    + "older build of ScreenThyme than the newest one on any of them. Tap it to see which.",
+                "A **spinner** means ScreenThyme is syncing a lot at once: **Catching up with iCloud**, usually after "
+                    + "it wasn't open for a while, when the latest use may be missing until it ends; or **Syncing with "
+                    + "iCloud**, when kids or history may be missing and changes wait until it ends. Tap it to see how "
+                    + "far it has come. It goes on only while ScreenThyme is open: in the background iOS gives it only moments."
             ),
             topic(
                 "Good to know",
                 "Kids' phones report within a minute or two of use. This screen refreshes itself every 30 seconds "
                     + "while it's open; pull down to refresh now.",
-                "The day's total leaves out apps you've marked **Uncounted**.",
-                "A kid appears once their phone joins the family. Invite them from **Settings**.",
-                "While **Syncing with iCloud** shows, kids or history may be missing, and changes wait until it ends. "
-                    + "It shows how far it has come and about how long it has left, while ScreenThyme is open: "
-                    + "in the background iOS gives it only moments.",
-                "**Catching up with iCloud** shows when ScreenThyme fetches a lot of changes at once, usually after it "
-                    + "wasn't open for a while. The cards fill in as they arrive: until it ends, the latest use may "
-                    + "be missing."
+                "A kid appears once their phone joins the family. Invite them from **Settings**."
             ),
         ]
     )
@@ -62,7 +73,9 @@ extension ScreenHelp {
                     + "faster than the clock (an app showing an ad can count about twice), so **Phone in use** never "
                     + "counts more than the time that passed while the phone was in use.",
                 "**Uncounted** is time on apps you've chosen to leave out of the day's total. Their time still "
-                    + "shows under each app."
+                    + "shows under each app.",
+                "**Not used overnight** is the phone's longest rest the night before, from its last use in the evening "
+                    + "to its first in the morning. It shows once the phone has been used again."
             ),
             topic(
                 "Timeline and charts",

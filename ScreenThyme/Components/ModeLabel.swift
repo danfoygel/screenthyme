@@ -2,7 +2,8 @@ import SwiftUI
 import ThymeCore
 
 /// The scheduled policy (a mode, in the code) a kid is in now (PLAN.md "Schedule and modes"), until when, and the
-/// ones scheduled now that aren't in effect because the phone isn't where they apply: on a kid's card, the kid's Schedule screen and the kid's own phone.
+/// ones scheduled now that aren't in effect because the phone isn't where they apply: on the kid's Schedule screen and the
+/// kid's own phone.
 /// A parent's override (PLAN.md "Overrides") shows in its place.
 struct ModeLabel: View {
     let now: ModeNow

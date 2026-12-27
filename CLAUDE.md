@@ -17,6 +17,7 @@ ThymeKit/            local Swift package, product ThymeCore: pure logic, no Appl
                      (PLAN.md "Adaptive goals"), BreakTracker, LimitWarning
   Rules/             RuleEngine (kid-side alerts), HealthEvaluator (parent-side)
   Alerts/            AlertFeed: the parent's Alerts screen's parts and what's new in each (AlertSeen)
+  KidCard/           a kid's card on the Kids screen: LimitMeter, RecentUse (the last hour), UpNext (PLAN.md "The Kids screen")
   Details/           AppDetails: one app's groups, lists, Downtime, limits, use and requests (its details screen)
   Link/              nearby link protocol: LinkKey (family secret), LinkSession (hello, AES-GCM frames), LinkBundle
   Energy/            EnergyLedger: our processes' daily energy from kernel counters (sampled by Shared/Energy)

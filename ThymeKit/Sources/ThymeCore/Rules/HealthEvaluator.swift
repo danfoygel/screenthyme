@@ -109,6 +109,13 @@ public enum HealthEvaluator {
         return "\(minutes / (24 * 60)) d"
     }
 
+    /// What a kid's card shows its orange triangle for: the issues that flag it, and each change or approval in
+    /// `waiting` (`PolicyDelivery.Status.waiting(longerThan:now:)`), which the card says sooner than an issue does.
+    public static func cardWarnings(_ issues: [HealthIssue], waiting: [PolicyDelivery.Waiting]) -> [HealthIssue] {
+        let sent = waiting.map { HealthIssue.changeNotReceived(since: $0.since, grant: $0.grant) }
+        return sent + issues.filter { $0.flagsCard && !sent.contains($0) }
+    }
+
     /// `energy`: the phone's newest energy report (`lastHeard`).
     public static func issues(latest: Heartbeat?, lastFireAt: Date?, energy: EnergyReport? = nil, now: Date, staleHours: Int = 3,
                               wakingStartMinute: Int = 7 * 60, wakingEndMinute: Int = 22 * 60,

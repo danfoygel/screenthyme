@@ -160,7 +160,7 @@ Apple's Screen Time.
   30 s while open. Saves that fail for lack of network wait in `PendingSaves` and retry at every refresh. Each fetch
   keeps every page as it arrives and saves the change token after it, so a backlog (a day of every kid's fires and
   samples, after the app wasn't open) survives a background launch cut short or an error on a later page; while one
-  brings more than a page, the Kids screen says "Catching up with iCloud" (`CatchUpNotice`).
+  brings more than a page, the Kids screen shows a spinner that says "Catching up with iCloud" when tapped (`CatchUpNotice`).
 - **Alert pushes:** the owner has a `CKQuerySubscription` on `Alert` with visible `notificationInfo` built from the
   record's title and body, so banners arrive without waking the app. A participant parent posts a local notification
   for alerts under an hour old when a silent push's fetch brings them (`Notifier`). Every launch ensures the role's
@@ -305,9 +305,7 @@ test rule of each kind with the `-addTestRules <kid name>` launch argument (CLAU
 
 ### 4.8 Parent UI (tabs: Kids, Alerts, Places, Settings)
 
-- **Kids:** a card per kid with live status ("In use · probably YouTube", or "Idle · last active 8:42pm"), the
-  mode now ("Schedule and modes"), today's total, top apps, a health dot, battery, and counts of new apps to match and apps
-  not in the scan.
+- **Kids:** a card per kid, two to a screen, with what a parent needs from day to day ("The Kids screen" below).
 - **A kid's day:** the timeline (the in-use strip, the sum of the lanes below it, then one lane per app or website, with pinch
   to zoom and long blank stretches cut) or the same day as a calendar with concurrent apps side by side, and the day's events marked at their
   moment (`DayEvents`: limits used up, which the kid's phone notes as `LimitReached` records when its plan newly
@@ -324,6 +322,29 @@ test rule of each kind with the `-addTestRules <kid name>` launch argument (CLAU
   settings (name, nearby, notifications, Permissions, push subscriptions, test mode), the other's a read-only view;
   then the family (invite, Bug reports, CloudKit records: the zone's records by kid, type and age), and Phones: each
   family phone's build (`PhoneBuild`, `BuildCheck`), marking those behind the newest.
+
+#### The Kids screen
+
+`ParentHomeView`: two cards fit an iPhone's screen exactly, and more scroll. A kid's page is for looking further and
+for settings. Each card, top to bottom:
+
+- **The phone:** radio waves while it's connected nearby, how long ago it was last heard from, its battery (yellow in Low
+  Power Mode, red when low), and an orange triangle for what `HealthEvaluator.cardWarnings` finds: the issues that
+  flag a card, and a change or approval waiting for the phone for 5 minutes. No triangle means all is well; tapping
+  it lists what isn't.
+- **Today:** a ring of the all-apps limit (`LimitMeter.forCard`, from the plan worked out as the kid's phone does), with
+  a mark at its goal: green up to it, yellow after. Without a goal it's blue, then orange, then red; without an all-apps
+  limit it's the day's total alone. Below, the other limit with the least left, or in its place "Self-approved more time
+  today".
+- **Now** (`LiveStatus`) and the **last hour** (`RecentUse`: the day's blocks by their share in it, yesterday's too just
+  after midnight), with its three most used apps.
+- **Policies:** the one in effect and until when, what's next (`UpNext`: the end of the Downtime that's on, else the next
+  whole-phone Downtime to start or scheduled policy to take effect within a day), and the favorites as buttons, which
+  apply, change and end an override from here ("Overrides").
+
+What's about the family rather than one kid sits behind one button beside the title bar's question mark: a triangle
+for no connection to iCloud or an old build, a spinner for a long sync alone. The night's rest (`Overnight`) is on the
+kid's page, for any day.
 
 ### 4.9 Kid UI
 
@@ -1034,7 +1055,7 @@ policy in place of all of it for a while ("Overrides").
   merges field by field (`replaying`: modes by id, then their order, and the default policy on its own), and has change
   history entries (mode added, removed, changed, reordered, default policy changed; places and policies named by the
   parents' mirror).
-- **Screens:** the Kids screen's card shows the mode now and until when (`ModeLabel`); a kid's page shows the day's
+- **Screens:** the Kids screen's card shows the mode now, until when and what's next (`UpNext`); a kid's page shows the day's
   slots (`Schedule.slots`, last night's carrying over), the one now marked, each with a geofence marked with whether
   it applied (`Schedule.application`: when it was in effect, by the kid's stays as `KnownLocation.latest` would have
   seen them, and if never, why), and links to the Schedule; Settings › Kids
@@ -1113,7 +1134,7 @@ Kids' phones say what they've taken in, so parents can tell a change that's on i
   receipt's `policyUpdatedAt` is as new (a receipt newer than the mirror counts; copies of one save's time can be up
   to 3 ms apart, `Date.isLaterSave`), each parent's answer once it's listed; today's answers not listed are waiting,
   older ones unknown. A phone sending no receipts (an older build) is unknown and never warns. Change history says "On ‹kid›'s phone at …" or "Not on ‹kid›'s phone yet" under the
-  latest change and each answer; the kid's card says "Waiting for ‹kid›'s phone" after 5 minutes.
+  latest change and each answer; the kid's card shows its orange triangle for it after 5 minutes.
 - **Notifying:** after 15 minutes the latest save, or an approval not ended early, is a `HealthIssue.changeNotReceived`
   (urgent), notified once per change by `notifyHealthIssues` until the receipt catches up. A parent's phone checks
   only when it refreshes, so the parent who saves or approves also schedules a local notification for 15 minutes
@@ -1197,8 +1218,8 @@ Homework for 2 hours, School until 8 PM, or Lockdown until a parent ends it.
   synced by name; a build that doesn't know the name shows none. It colors the favorite's button (the one on now is
   filled in), its star in the list and `OverrideLabel`, on parents' phones and the kid's. Without one, the button is
   the accent color and the rest orange. A parent's phone on an older build drops it when it saves that policy.
-- **Where:** on a parent's phone, the kid's page (Kids › the kid), today only: **Favorite policies**, a button for
-  each favorite (`FavoritePoliciesSection`). A tap opens `OverrideSheet`: **For** some time from now (30 min to
+- **Where:** on a parent's phone, a button for each favorite on the kid's card on the Kids screen (`KidCardPolicies`)
+  and on the kid's page (Kids › the kid), today only, under **Favorite policies** (`FavoritePoliciesSection`). A tap opens `OverrideSheet`: **For** some time from now (30 min to
   8 h), **Until** a time of day (tomorrow's when it has passed today), or **Until I end it**
   (`PolicyOverride.Length`). The kid's phone shows it and obeys; the kid can't start, change or end one.
 - **Model:** `Schedule.override`, a `PolicyOverride` (the family policy, its name then, start, end or nil, the
@@ -1210,7 +1231,7 @@ Homework for 2 hours, School until 8 PM, or Lockdown until a parent ends it.
   `Schedule.now` returns it as `ModeNow.override`, with no mode in effect and none elsewhere: `ModeNow.policy` is its
   policy and `ModeNow.name` its name, so everything that follows the mode in effect follows it: the Enforcer's
   utilization and prohibited categories, the block page ("isn't allowed during Homework, until 8:00 PM"),
-  `FamilyData.policyInEffect`, a kid's card and Screen Time (`ModeLabel` shows `OverrideLabel`). `nextChange` is its
+  `FamilyData.policyInEffect`, a kid's card and Screen Time (`ModeLabel`, on the Schedule screen, shows `OverrideLabel`). `nextChange` is its
   end, so the `mode.next` alarm ends it on time, offline too; with no end, none.
 - **Its policy gone:** an override whose family policy is deleted, or isn't on the kid's phone yet, is left out
   (`Schedule.now(…, policies:)`, `override(at:policies:)`): the kid's phone follows the schedule rather than no
