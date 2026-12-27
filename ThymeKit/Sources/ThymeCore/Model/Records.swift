@@ -209,17 +209,22 @@ public struct UsageFire: Codable, Sendable, Hashable, Identifiable {
 }
 
 public enum HeartbeatSource: String, Codable, Sendable {
+    /// `fire`: with an upload, the extension's at a wake or one the app makes for no other reason here. A new case would
+    /// make the whole heartbeat unreadable to parents' phones on builds that don't know it.
     case fire, backgroundRefresh, ping, launch, manual
     /// Sent to a parent phone nearby, over the local link (PLAN.md §17).
     case nearby
 }
 
+/// A kid phone's status, and the sign that it's alive: the one record parents' phones read either from. One per kid,
+/// overwritten. Every upload carries one, the monitor extension's too, which copies what only the app can read from the
+/// app's last (`copyAppFields`).
 public struct Heartbeat: Codable, Sendable, Hashable, Identifiable {
     public var id: UUID
     public var kidID: UUID
     public var at: Date
     public var source: HeartbeatSource
-    /// "approved", "denied", "notDetermined".
+    /// "approved", "denied", "notDetermined". Only the app can tell: `authorizationStatus` is unreliable in the extension.
     public var authStatus: String
     /// Every DeviceActivity activity registered on the phone.
     public var activeActivities: [String]
@@ -258,6 +263,12 @@ public struct Heartbeat: Codable, Sendable, Hashable, Identifiable {
     /// (`HealthIssue.noWife360Places`). Nil before the phone first asked, and from older builds, which is how a phone
     /// whose `wife360Places` is nil because its build is too old to say is told from one that has none.
     public var wife360Fetch: Wife360FetchReport?
+    /// When the app read what only it can (`copyAppFields`): `at` for its own heartbeats, its last one's for the
+    /// extension's. Nil from older builds, whose uploads carried no heartbeat (`isWithEveryUpload`).
+    public var appAt: Date?
+    /// What the phone has taken in, for `PolicyDelivery`. Nil from older builds, which send it only as a record of its
+    /// own.
+    public var receipt: PolicyReceipt?
 
     public init(id: UUID = UUID(), kidID: UUID, at: Date, source: HeartbeatSource, authStatus: String,
                 activeActivities: [String], expectedActivities: [String], appVersion: String,
@@ -266,7 +277,7 @@ public struct Heartbeat: Codable, Sendable, Hashable, Identifiable {
                 bluetooth: PermissionState? = nil, localNetwork: PermissionState? = nil, iCloud: PermissionState? = nil,
                 location: PermissionState? = nil, notifications: PermissionState? = nil, lowPowerMode: Bool? = nil,
                 lastTokenPairing: Date? = nil, lastParentUnlock: ParentUnlock? = nil, wife360Places: Int? = nil,
-                wife360Fetch: Wife360FetchReport? = nil) {
+                wife360Fetch: Wife360FetchReport? = nil, appAt: Date? = nil, receipt: PolicyReceipt? = nil) {
         self.id = id
         self.kidID = kidID
         self.at = at
@@ -290,6 +301,61 @@ public struct Heartbeat: Codable, Sendable, Hashable, Identifiable {
         self.lastParentUnlock = lastParentUnlock
         self.wife360Places = wife360Places
         self.wife360Fetch = wife360Fetch
+        self.appAt = appAt
+        self.receipt = receipt
+    }
+
+    /// The phone's build sends a heartbeat with every upload, so this one alone says when it was last heard from and its
+    /// battery. False from older builds, whose use and energy reports came without one.
+    public var isWithEveryUpload: Bool { appAt != nil }
+
+    /// For a heartbeat the extension makes: takes what only the app can read (the Screen Time access, the Settings
+    /// switches and what the app keeps for itself) from `app`, the app's own last heartbeat.
+    public mutating func copyAppFields(from app: Heartbeat) {
+        authStatus = app.authStatus
+        // In Low Power Mode iOS says it's off whatever the switch says, and that mode may have ended since: without
+        // `lowPowerMode` beside it, "off" would alert parents to a switch nobody touched.
+        backgroundRefresh = app.lowPowerMode == true && app.backgroundRefresh == .denied ? nil : app.backgroundRefresh
+        cellularData = app.cellularData
+        bluetooth = app.bluetooth
+        localNetwork = app.localNetwork
+        iCloud = app.iCloud
+        location = app.location
+        notifications = app.notifications
+        lastParentUnlock = app.lastParentUnlock
+        wife360Fetch = app.wife360Fetch
+        appAt = app.appAt ?? app.at
+    }
+}
+
+/// The kid phone's heartbeats, shared by the app and the extension (App Group `heartbeat.json`, under a lock).
+public struct HeartbeatFile: Codable, Sendable {
+    /// The app's last own one, sent or not, for the extension's to copy from (`Heartbeat.copyAppFields`).
+    public var app: Heartbeat?
+    /// When iCloud last got one, from either.
+    public var sentAt: Date?
+
+    /// How long the phone may go without sending one while something keeps waking it with nothing else to upload
+    /// (`isDue`). Each save wakes the family's other phones with a push, kids' too, so an answer to every push would have
+    /// two kids' phones waking each other without end.
+    public static let interval: TimeInterval = 15 * 60
+
+    public init(app: Heartbeat? = nil, sentAt: Date? = nil) {
+        self.app = app
+        self.sentAt = sentAt
+    }
+
+    /// How many of `samples`, about to go up right behind a heartbeat, it should say wait (`Heartbeat.backlogCount`): the
+    /// ones an earlier upload left behind. The latest minute's own always go this way, and would never read 0.
+    public func leftBehind(_ samples: [UsageSample]) -> Int {
+        guard let sentAt else { return samples.count }
+        return samples.filter { ($0.reportedAt ?? $0.end) < sentAt }.count
+    }
+
+    /// Whether an upload with nothing else to send sends a heartbeat. Also when the clock was set back since the last.
+    public func isDue(now: Date) -> Bool {
+        guard let sentAt else { return true }
+        return !(0..<Self.interval).contains(now.timeIntervalSince(sentAt))
     }
 }
 
@@ -427,12 +493,10 @@ public struct EnergyReport: Codable, Sendable, Hashable, Identifiable {
     public var deviceModel: String
     public var monitor: EnergyUsage
     public var app: EnergyUsage
-    /// The phone's charge, 0–1, at `updatedAt`: the report goes up with the extension's uploads, so parents see it
-    /// within about 15 minutes while the phone is in use. Nil if iOS didn't say, and from older builds.
+    /// The phone's charge, 0–1, at `updatedAt`, from older builds only: heartbeats carry it now (`BatteryReading`).
     public var batteryLevel: Double?
 
-    public init(kidID: UUID, day: DayKey, updatedAt: Date, deviceModel: String, monitor: EnergyUsage, app: EnergyUsage,
-                batteryLevel: Double? = nil) {
+    public init(kidID: UUID, day: DayKey, updatedAt: Date, deviceModel: String, monitor: EnergyUsage, app: EnergyUsage) {
         self.id = Replay.stableUUID("energy", kidID.uuidString, day.description)
         self.kidID = kidID
         self.day = day
@@ -440,7 +504,6 @@ public struct EnergyReport: Codable, Sendable, Hashable, Identifiable {
         self.deviceModel = deviceModel
         self.monitor = monitor
         self.app = app
-        self.batteryLevel = batteryLevel
     }
 
     public var total: EnergyUsage { monitor + app }
@@ -451,7 +514,7 @@ public struct EnergyReport: Codable, Sendable, Hashable, Identifiable {
     }
 }
 
-/// A kid phone's charge as parents last heard it, from its heartbeat or its energy report, whichever is newer.
+/// A kid phone's charge as parents last heard it, from its heartbeat.
 public struct BatteryReading: Sendable, Hashable {
     public var level: Double
     public var at: Date
@@ -461,8 +524,10 @@ public struct BatteryReading: Sendable, Hashable {
         self.at = at
     }
 
+    /// The heartbeat's. A phone on an older build also sent it in its energy reports, between heartbeats: then the newer.
     public static func latest(heartbeat: Heartbeat?, reports: [EnergyReport]) -> BatteryReading? {
         let fromHeartbeat = heartbeat.flatMap { beat in beat.batteryLevel.map { BatteryReading(level: $0, at: beat.at) } }
+        if heartbeat?.isWithEveryUpload == true { return fromHeartbeat }
         let fromReports = reports.compactMap { report in report.batteryLevel.map { BatteryReading(level: $0, at: report.updatedAt) } }
         return ([fromHeartbeat].compactMap { $0 } + fromReports).max { $0.at < $1.at }
     }

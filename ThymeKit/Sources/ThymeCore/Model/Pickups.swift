@@ -82,8 +82,19 @@ public struct PickupOutbox: Codable, Sendable, Equatable {
     public private(set) var pending: [PickupReport] = []
     /// The newest report recorded, to tell whether the next one changed anything.
     public private(set) var latest: PickupReport?
+    /// When a report last went up. Optional, so a file from an older build still opens.
+    public private(set) var uploadedAt: Date?
 
     public init() {}
+
+    /// The queued reports to send now: past days' at once (their final counts), today's at most every `interval`
+    /// (0: now), like the energy report (`EnergyLedger.daysToUpload`).
+    public func due(now: Date, interval: TimeInterval = EnergyLedger.uploadInterval,
+                    calendar: Calendar = .current) -> [PickupReport] {
+        let today = DayKey(now, calendar: calendar)
+        let todayIsDue = EnergyLedger.isDue(after: uploadedAt, now: now, interval: interval)
+        return pending.filter { $0.day < today || todayIsDue }
+    }
 
     /// Queues `report` if its counts differ from the last one recorded for its day; true if they did.
     @discardableResult
@@ -96,7 +107,8 @@ public struct PickupOutbox: Codable, Sendable, Equatable {
     }
 
     /// Drops what was uploaded; a report recorded since then stays.
-    public mutating func markUploaded(_ reports: [PickupReport]) {
+    public mutating func markUploaded(_ reports: [PickupReport], at date: Date) {
+        uploadedAt = date
         pending.removeAll { report in reports.contains { $0.id == report.id && $0.updatedAt >= report.updatedAt } }
     }
 }

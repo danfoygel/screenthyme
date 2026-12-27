@@ -49,6 +49,7 @@ final class AppModel {
     /// True once a family fetch has succeeded in this launch. Not saved: until then the mirror is the last launch's copy,
     /// and what's worked out from it (the outdated-builds notice) may be stale.
     private(set) var hasFetchedThisLaunch = false
+    /// The last heartbeat this app sent in this launch: a ping from before it is answered.
     var lastHeartbeatAt: Date?
     var authorizationStatus = AuthorizationCenter.shared.authorizationStatus
 
@@ -105,10 +106,9 @@ final class AppModel {
                 Enforcer.reconcile()
                 RetiredTokenMatcher.stop()
             }
-            await flush()
-            await sendHeartbeat(.launch)
+            await flush(.launch)
             await refresh(.launch)
-            await KidSync.refreshIfDue(config: config, force: true)
+            await syncRules(force: true)
             await askForLimitWarnings()
             PlaceWatcher.shared.reloadFamilyPlaces()
         case .parent:
@@ -146,8 +146,7 @@ final class AppModel {
         if isKid {
             await sampleNow()
             refreshInventory()
-            await flush()
-            await sendHeartbeat(.backgroundRefresh)
+            await flush(.backgroundRefresh)
             PlaceWatcher.shared.reloadFamilyPlaces()
             // A kid may not open the app for days.
             await publishBuild()
@@ -250,18 +249,12 @@ final class AppModel {
                     KidSync.saveFamilyPolicies(familyPolicies)
                     for grant in grants { Enforcer.apply(grant) }
                 }
-                // Parents see what arrived without waiting for the next upload.
-                if let receipt = KidSync.pendingReceipt(kid: kid.id) {
-                    do {
-                        try await store.save([receipt])
-                        KidSync.markReceiptUploaded(receipt)
-                    } catch {
-                        showUnlessOffline(error)
-                    }
-                }
                 if let names = batch.appNames.last { KidSync.saveAppNames(names) }
                 if batch.pings.contains(where: { $0.kidID == kid.id && $0.at > (lastHeartbeatAt ?? .distantPast) }) {
-                    await sendHeartbeat(.ping)
+                    await flush(.ping)
+                } else {
+                    // Parents see what arrived without waiting for the next upload.
+                    await sendReceiptIfNew()
                 }
             }
             if isParent {

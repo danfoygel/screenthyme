@@ -102,8 +102,8 @@ extension ScreenHelp {
             topic(
                 "Good to know",
                 "Apple files each pickup under the first app opened after it.",
-                "The note under the totals says when the counts were last updated. Websites have no pickups or "
-                    + "notifications of their own."
+                "The note under the totals says when the counts were last updated: about once an hour while the phone is "
+                    + "in use. Websites have no pickups or notifications of their own."
             ),
         ]
     )
@@ -247,7 +247,7 @@ extension ScreenHelp {
                 "**Tracking**: the part that checks in while the phone is in use, with its wake-ups and processor "
                     + "time.",
                 "**App**: ScreenThyme itself, with how many times it opened and its processor time.",
-                "**Updated**: when the phone last sent that day's numbers."
+                "**Updated**: when the phone last sent that day's numbers, at most once an hour."
             ),
             topic(
                 "Good to know",
@@ -364,8 +364,8 @@ extension ScreenHelp {
                 "**This phone**: each permission it uses, what it's for and its state: **Allowed**, **Off**, "
                     + "**Not asked** or **Unknown**. When one isn't allowed, the row says where to turn it on in "
                     + "Settings.",
-                "On a parent's phone, each kid's phone below, as its last heartbeat reported it, with when and the "
-                    + "app version.",
+                "On a parent's phone, each kid's phone below, as ScreenThyme there last reported it, with when and "
+                    + "the app version.",
                 "**Not used on this phone**: the permissions this phone doesn't need, and why."
             ),
             topic(
@@ -377,7 +377,7 @@ extension ScreenHelp {
             ),
             topic(
                 "Good to know",
-                "A kid's phone sends these with each heartbeat, and parents are notified when one is off.",
+                "A kid's phone sends these whenever ScreenThyme runs on it, and parents are notified when one is off.",
                 "Low Power Mode pauses Background App Refresh on a kid's phone."
             ),
         ]

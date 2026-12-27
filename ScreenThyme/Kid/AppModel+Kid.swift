@@ -23,7 +23,7 @@ extension AppModel {
         if isAuthorized, config.epoch != nil {
             await startMonitoring()
         }
-        await sendHeartbeat(.manual)
+        await flush(.manual)
     }
 
     var isAuthorized: Bool {
@@ -133,11 +133,20 @@ extension AppModel {
         await Notifier.requestPermission()
     }
 
-    func flush() async {
+    /// Uploads what waits, with a heartbeat. `source`: what calls for a heartbeat even when nothing waits; a parent
+    /// asking (a ping, Upload now) gets the day's numbers up to now too.
+    func flush(_ source: HeartbeatSource? = nil) async {
         guard isKid, config.family != nil else { return }
         EnergyMeter.record(.app, isCallback: false)
+        let extent: Uploader.Extent = switch source {
+        case nil: .waiting
+        case .ping, .manual: .everything
+        default: .heartbeat
+        }
         do {
-            let result = try await Uploader.flush(config: config, caller: .app)
+            let result = try await Uploader.flush(config: config, caller: .app, extent: extent,
+                                                  heartbeat: heartbeatMaker(source ?? .fire))
+            if let at = result.heartbeatAt { lastHeartbeatAt = at }
             lastUploadAt = Date()
             if result.fires > 0 || result.samples > 0 || result.alerts > 0 {
                 await refresh()
@@ -147,46 +156,47 @@ extension AppModel {
         }
     }
 
-    func sendHeartbeat(_ source: HeartbeatSource) async {
-        guard isKid, let kid = config.kid, let store else { return }
-        await DevicePermissions.refresh()
-        guard let heartbeat = makeHeartbeat(source) else { return }
-        // Today's energy goes with every heartbeat, so a ping always brings fresh numbers.
-        EnergyMeter.record(.app, isCallback: false)
-        let energy = EnergyMeter.report(kid: kid, day: DayKey(Date()))
-        do {
-            try await store.save(records: [heartbeat.record(in: store.zoneID), energy.record(in: store.zoneID)])
-            EnergyMeter.markUploaded([energy])
-            lastHeartbeatAt = heartbeat.at
-        } catch {
-            showUnlessOffline(error)
+    /// Checks for the parents' rules, policy and answers (`KidSync`), and tells parents at once what arrived.
+    func syncRules(force: Bool = false) async {
+        await KidSync.refreshIfDue(config: config, force: force)
+        await sendReceiptIfNew()
+    }
+
+    /// Uploads when this phone took in a policy or an answer parents weren't told of yet: the heartbeat says so.
+    func sendReceiptIfNew() async {
+        guard isKid, let kid = config.kid, KidSync.pendingReceipt(kid: kid.id) != nil else { return }
+        await flush()
+    }
+
+    /// Makes an upload's heartbeat here, where everything in it can be read.
+    func heartbeatMaker(_ source: HeartbeatSource) -> Uploader.HeartbeatMaker {
+        { [weak self] backlog in
+            await DevicePermissions.refresh()
+            return await self?.makeHeartbeat(source, backlog: backlog)
         }
     }
 
-    /// This phone's state now. One record per kid, overwritten: parents only need the latest.
-    func makeHeartbeat(_ source: HeartbeatSource) -> Heartbeat? {
+    /// This phone's state now (`KidHeartbeat`), kept for the extension's heartbeats to copy from. One record per kid,
+    /// overwritten: parents only need the latest.
+    func makeHeartbeat(_ source: HeartbeatSource, backlog: Int) -> Heartbeat? {
         guard isKid, let kid = config.kid else { return nil }
         authorizationStatus = AuthorizationCenter.shared.authorizationStatus
-        return Heartbeat(id: Replay.stableUUID("heartbeat", kid.id.uuidString), kidID: kid.id, at: Date(),
-                         source: source, authStatus: authorizationLabel,
-                         activeActivities: DeviceActivityCenter().activities.map(\.rawValue),
-                         expectedActivities: (config.epoch?.activityNames ?? []) + Enforcer.desiredActivities(),
-                         appVersion: Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "?",
-                         backlogCount: Uploader.backlogCount(),
-                         lastFireAt: AppGroup.journal.lastThresholdAt(),
-                         batteryLevel: EnergyMeter.batteryLevel(),
-                         backgroundRefresh: DevicePermissions.backgroundRefresh,
-                         cellularData: DevicePermissions.cellularData,
-                         bluetooth: DevicePermissions.bluetooth,
-                         localNetwork: DevicePermissions.localNetwork,
-                         iCloud: DevicePermissions.iCloud,
-                         location: DevicePermissions.location,
-                         notifications: DevicePermissions.limitWarnings,
-                         lowPowerMode: DevicePermissions.lowPowerMode,
-                         lastTokenPairing: InventoryRefresh.load().appsAt,
-                         lastParentUnlock: lastParentUnlock,
-                         wife360Places: AppGroup.load(FamilyPlaces.self, from: AppGroup.wife360PlacesURL)?.places.count,
-                         wife360Fetch: Wife360PlaceFetch.report)
+        var heartbeat = KidHeartbeat.readable(kid: kid, config: config, source: source, backlog: backlog,
+                                              activities: DeviceActivityCenter().activities)
+        // What only the app can read: `Heartbeat.copyAppFields` copies each of these.
+        heartbeat.authStatus = authorizationLabel
+        heartbeat.backgroundRefresh = DevicePermissions.backgroundRefresh
+        heartbeat.cellularData = DevicePermissions.cellularData
+        heartbeat.bluetooth = DevicePermissions.bluetooth
+        heartbeat.localNetwork = DevicePermissions.localNetwork
+        heartbeat.iCloud = DevicePermissions.iCloud
+        heartbeat.location = DevicePermissions.location
+        heartbeat.notifications = DevicePermissions.limitWarnings
+        heartbeat.lastParentUnlock = lastParentUnlock
+        heartbeat.wife360Fetch = Wife360PlaceFetch.report
+        heartbeat.appAt = heartbeat.at
+        KidHeartbeat.keep(app: heartbeat)
+        return heartbeat
     }
 
     /// A day of this phone's capture as a trace file, for the replay tool and test fixtures (PLAN.md §7.2).

@@ -138,7 +138,7 @@ struct KidScreenTimeSection: View {
             reload()
             while !requests.isEmpty, !Task.isCancelled {
                 await model.flush()
-                await KidSync.refreshIfDue(config: model.config)
+                await model.syncRules()
                 reload()
                 try? await Task.sleep(for: .seconds(5))
             }

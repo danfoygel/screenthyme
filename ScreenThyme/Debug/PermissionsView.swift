@@ -35,7 +35,7 @@ struct PermissionsView: View {
                 Text("This phone (\(onKidPhone ? "kid" : "parent"))")
             } footer: {
                 if onKidPhone {
-                    Text("Each heartbeat sends these to parents, and their phones notify them when one is off.")
+                    Text("ScreenThyme tells parents these whenever it runs, and their phones notify them when one is off.")
                 } else if !model.data.sortedKids.isEmpty {
                     Text("Kids' phones need others: below, as each last reported.")
                 }
@@ -108,7 +108,7 @@ private struct KidPermissionsSection: View {
             Text("\(kid.displayName)'s phone")
         } footer: {
             if let heartbeat {
-                Text("Reported \(Format.relative(heartbeat.at)), app version \(heartbeat.appVersion). You're notified when one is off. Unknown: an older version, or the phone couldn't tell.")
+                Text("Reported \(Format.relative(heartbeat.appAt ?? heartbeat.at)), app version \(heartbeat.appVersion). You're notified when one is off. Unknown: an older version, or the phone couldn't tell.")
             }
         }
     }

@@ -79,8 +79,7 @@ struct KidHomeView: View {
                         Task {
                             await model.sampleNow()
                             await model.publishKidIdentity()
-                            await model.flush()
-                            await model.sendHeartbeat(.manual)
+                            await model.flush(.manual)
                         }
                     }
                 } header: {

@@ -18,11 +18,13 @@ enum EnergyMeter {
         }
     }
 
-    /// Reports for days parents haven't seen yet, throttled (`EnergyLedger.daysToUpload`). Mark them uploaded after
-    /// saving; samples recorded meanwhile stay pending, because each report remembers when it was taken.
-    static func pendingReports(kid: Kid, now: Date = Date()) -> [EnergyReport] {
+    /// Reports for days parents haven't seen yet, today's at most every `interval` (`EnergyLedger.daysToUpload`). Mark
+    /// them uploaded after saving; samples recorded meanwhile stay pending, because each report remembers when it was
+    /// taken.
+    static func pendingReports(kid: Kid, interval: TimeInterval = EnergyLedger.uploadInterval,
+                               now: Date = Date()) -> [EnergyReport] {
         let ledger = load()
-        return ledger.daysToUpload(now: now).map { report(kid: kid, day: $0, ledger: ledger, now: now) }
+        return ledger.daysToUpload(now: now, interval: interval).map { report(kid: kid, day: $0, ledger: ledger, now: now) }
     }
 
     static func markUploaded(_ reports: [EnergyReport]) {
@@ -40,8 +42,7 @@ enum EnergyMeter {
 
     private static func report(kid: Kid, day: DayKey, ledger: EnergyLedger, now: Date) -> EnergyReport {
         EnergyReport(kidID: kid.id, day: day, updatedAt: now, deviceModel: deviceModel,
-                     monitor: ledger.usage(on: day, source: .monitor), app: ledger.usage(on: day, source: .app),
-                     batteryLevel: batteryLevel())
+                     monitor: ledger.usage(on: day, source: .monitor), app: ledger.usage(on: day, source: .app))
     }
 
     /// The phone's charge, 0–1, or nil if iOS didn't say. `UIDevice` belongs to the main thread; off it (the extension's

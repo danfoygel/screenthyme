@@ -544,7 +544,7 @@ extension AppModel {
                                        reason: "Confirm it's you to change \(name.map { "\($0)'s" } ?? "your kids'") alerts.")
     }
 
-    /// The kid phone's charge from its heartbeat or its energy reports, whichever came last.
+    /// The kid phone's charge, from its heartbeat (`BatteryReading.latest`).
     func battery(for kid: Kid) -> BatteryReading? {
         BatteryReading.latest(heartbeat: data.heartbeats[kid.id], reports: data.energyReports(for: kid.id))
     }
@@ -559,13 +559,14 @@ extension AppModel {
 
     /// When the kid's phone was last heard from, or nil if never (`HealthEvaluator.lastHeard`).
     func lastHeard(kid: UUID) -> Date? {
-        HealthEvaluator.lastHeard(latest: data.heartbeats[kid], lastFireAt: data.lastFireAt[kid])
+        HealthEvaluator.lastHeard(latest: data.heartbeats[kid], lastFireAt: data.lastFireAt[kid],
+                                  energy: data.latestEnergyReport(for: kid))
     }
 
     func healthIssues(for kid: Kid, now: Date = Date()) -> [HealthIssue] {
         let staleness = staleness(for: kid)
         var issues = HealthEvaluator.issues(latest: data.heartbeats[kid.id], lastFireAt: data.lastFireAt[kid.id],
-                                            now: now, staleHours: staleness.0, wakingStartMinute: staleness.1,
+                                            energy: data.latestEnergyReport(for: kid.id), now: now, staleHours: staleness.0, wakingStartMinute: staleness.1,
                                             wakingEndMinute: staleness.2, delivery: delivery(for: kid.id, now: now).waiting)
         if hasFetchedThisLaunch, buildCheck(now: now).isBehind(kid: kid.id) { issues.append(.outdatedBuild) }
         return issues
@@ -587,7 +588,7 @@ extension AppModel {
 
     /// Whether the kid's latest policy and the parents' answers have reached the kid's phone (`PolicyReceipt`).
     func delivery(for kidID: UUID, now: Date = Date()) -> PolicyDelivery.Status {
-        PolicyDelivery.status(policy: data.storedPolicy(for: kidID), receipt: data.receipts[kidID],
+        PolicyDelivery.status(policy: data.storedPolicy(for: kidID), receipt: data.receipt(kid: kidID),
                               grants: data.grants.values.filter { $0.kidID == kidID }, requests: data.requests, now: now)
     }
 
@@ -650,7 +651,7 @@ extension AppModel {
     /// phone says it arrived first (`notifyHealthIssues` calls it off). Not for test kids, or a phone that sends no
     /// receipts (an older build), which could never call it off.
     private func scheduleDeliveryCheck(_ issue: HealthIssue, kidID: UUID) {
-        guard let kid = data.kids[kidID], !kid.isTest, data.receipts[kidID] != nil else { return }
+        guard let kid = data.kids[kidID], !kid.isTest, data.receipt(kid: kidID) != nil else { return }
         let key = "\(kidID).\(issue.kind)"
         Notifier.post(id: key, title: "\(kid.displayName)'s phone", body: issue.summary,
                       after: HealthEvaluator.deliveryWarning)

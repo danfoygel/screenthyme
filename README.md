@@ -107,7 +107,7 @@ all of history.
 
 ### Health
 
-Heartbeats (from wakes, launches, background refresh and parents' pings) report authorization, registered activities,
+Heartbeats (one with every upload, and at launches, background refresh and parents' pings) report authorization, registered activities,
 the upload backlog and the Settings switches the kid can turn off. Parents' phones evaluate them (`HealthEvaluator`)
 and alert when something's wrong.
 
