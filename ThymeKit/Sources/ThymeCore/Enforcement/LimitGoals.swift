@@ -171,6 +171,12 @@ public struct LimitGoalState: Codable, Sendable, Hashable {
         return judged.sorted { ($0.day, $0.id.uuidString) < ($1.day, $1.id.uuidString) }
     }
 
+    /// Whether `observe` has anything to do: a limit has a goal, or a day is still open, which a goal turned off since
+    /// (even the policy's last) must close.
+    public func isConcerned(by policy: Policy) -> Bool {
+        policy.limits.contains { $0.goal != nil } || goals.values.contains { $0.open != nil }
+    }
+
     /// Takes in today's use so far (`EnforcementPlan.used`), only when Apple's data for today is in: without it every
     /// count is 0, which would pass for a goal met. `policy` as parents set it, not adapted. A limit turned off or
     /// without its goal by the day's last count isn't judged that day.

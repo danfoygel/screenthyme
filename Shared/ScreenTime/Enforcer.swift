@@ -70,7 +70,7 @@ enum Enforcer {
             let plan = EnforcementPlanner.plan(policy: policy, items: items, usage: usage, state: state, now: now,
                                                endingWindows: endingWindows, exempt: exempt, inEffect: inEffect)
             // Without Apple's data for today every count is 0, which isn't a goal met.
-            if stored.limits.contains(where: { $0.goal != nil }), UsageSnapshot.load()?.day == DayKey(now) {
+            if goals.isConcerned(by: stored), UsageSnapshot.load()?.day == DayKey(now) {
                 goals.observe(stored, used: plan.used, now: now)
             }
             if goals != goalsBefore { AppGroup.save(goals, to: AppGroup.limitGoalsURL) }

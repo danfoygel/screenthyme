@@ -66,7 +66,10 @@ struct LimitGoalTests {
             change(&off)
             var state = LimitGoalState()
             state.observe(policy, used: [policy.limits[0].id: 40], now: at(9, 0), calendar: utc)
+            // The Enforcer observes only then: also once the policy's last goal is gone.
+            #expect(state.isConcerned(by: off))
             state.observe(off, used: [policy.limits[0].id: 40], now: at(10, 0), calendar: utc)
+            #expect(state.isConcerned(by: off) == off.limits.contains { $0.goal != nil })
             #expect(state.judgeDays(before: testDay.adding(days: 1, calendar: utc), kidID: kid).isEmpty)
         }
     }
