@@ -299,13 +299,13 @@ struct KidCard: View {
     }
 }
 
-/// How long ago a kid's phone was last heard from, as a circular arrow and a short time ("5 min"), or "never".
+/// How long ago a kid's phone was last heard from, as a circular arrow and a short time ("5:07", "11 h"), or "never".
 private struct LastHeardLabel: View {
     let at: Date?
 
     var body: some View {
-        // The age counts up even when nothing new arrives.
-        TimelineView(.periodic(from: .now, by: 30)) { context in
+        // The age counts up by the second even when nothing new arrives.
+        TimelineView(.periodic(from: at ?? .now, by: 1)) { context in
             let age = at.map { HealthEvaluator.shortAge(since: $0, now: context.date) }
             HStack(spacing: 2) {
                 Image(systemName: "arrow.clockwise")
@@ -314,8 +314,7 @@ private struct LastHeardLabel: View {
             .font(.caption)
             .foregroundStyle(.secondary)
             .accessibilityElement(children: .ignore)
-            .accessibilityLabel(age.map { $0 == "now" ? "Heard from just now" : "Heard from \($0) ago" }
-                                ?? "Never heard from")
+            .accessibilityLabel(age.map { "Heard from \($0) ago" } ?? "Never heard from")
         }
         .fixedSize()
     }

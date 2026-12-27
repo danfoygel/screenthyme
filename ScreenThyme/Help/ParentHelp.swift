@@ -13,7 +13,7 @@ extension ScreenHelp {
                 "**In use** (green) means the phone is being used now, with the app it's probably in and for how "
                     + "long. **Idle** says when it was last used.",
                 "The circular arrow at the right says how long ago anything was last heard from the phone, used or "
-                    + "not (**never** if nothing has been).",
+                    + "not: minutes and seconds under an hour, then hours or days (**never** if nothing has been).",
                 "**Today** is the day's total so far; below it are the three most used apps.",
                 "A green check means the phone is reporting normally. An orange triangle means something needs "
                     + "your attention: open the kid, then **Rules and health**, to see what.",

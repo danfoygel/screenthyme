@@ -20,10 +20,11 @@ struct LastHeardTests {
 
     @Test func shortAgeUsesOneUnit() {
         func age(_ minutes: Double) -> String { HealthEvaluator.shortAge(since: ago(minutes), now: now) }
-        #expect(age(-10) == "now")
-        #expect(age(0.9) == "now")
-        #expect(age(1) == "1 min")
-        #expect(age(59.9) == "59 min")
+        #expect(age(-10) == "0:00")
+        #expect(age(0.15) == "0:09")
+        #expect(age(1) == "1:00")
+        #expect(age(5.5) == "5:30")
+        #expect(age(59.99) == "59:59")
         #expect(age(60) == "1 h")
         #expect(age(23 * 60 + 59) == "23 h")
         #expect(age(24 * 60) == "1 d")

@@ -93,12 +93,15 @@ public enum HealthEvaluator {
         [latest?.at, lastFireAt].compactMap { $0 }.max()
     }
 
-    /// How long ago `date` was, as short as it reads: "now", "5 min", "11 h", "3 d". A time ahead of `now` (the other
-    /// phone's clock runs fast) is "now".
+    /// How long ago `date` was, as short as it reads: minutes and seconds under an hour ("5:07"), then "11 h", "3 d".
+    /// A time ahead of `now` (the other phone's clock runs fast) is "0:00".
     public static func shortAge(since date: Date, now: Date) -> String {
-        let minutes = Int(max(0, now.timeIntervalSince(date)) / 60)
-        if minutes < 1 { return "now" }
-        if minutes < 60 { return "\(minutes) min" }
+        let seconds = Int(max(0, now.timeIntervalSince(date)))
+        let minutes = seconds / 60
+        if minutes < 60 {
+            let rest = seconds % 60
+            return "\(minutes):\(rest < 10 ? "0" : "")\(rest)"
+        }
         if minutes < 24 * 60 { return "\(minutes / 60) h" }
         return "\(minutes / (24 * 60)) d"
     }
