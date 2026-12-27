@@ -122,6 +122,8 @@ extension AppModel {
         bundle.requests = AppGroup.requests.readAll().filter { recent($0.at) }
         bundle.extraMinutes = AppGroup.extraMinuteUses.readAll().filter { recent($0.at) }
         bundle.limitsReached = AppGroup.limitsReached.readAll().filter { recent($0.at) }
+        // Yesterday is judged today.
+        bundle.limitGoalDays = AppGroup.limitGoalDays.readAll().filter { $0.day >= today.adding(days: -2, calendar: journal.calendar) }
         bundle.grants = AppGroup.selfGrants.readAll().filter { recent($0.at) }
         bundle.unlock = [unlockState]
         bundle.receipts = KidSync.currentReceipt().map { [$0] }
@@ -159,6 +161,7 @@ extension AppModel {
                                                     grants: usage.grants.filter(\.isSelfApproved),
                                                     extraMinutes: usage.extraMinutes ?? [],
                                                     limitsReached: usage.limitsReached ?? [],
+                                                    limitGoalDays: usage.limitGoalDays ?? [],
                                                     receipts: usage.receipts ?? [],
                                                     phoneBuilds: usage.phoneBuilds ?? []))
             // Offline there's no CloudKit push; "asks for more time" is one of these. Once ingested, a later fetch

@@ -166,6 +166,7 @@ k.node("categories", 2, 15.1, "Categories", "CategoryTimeView", "the day by Appl
 k.node("test", 2, 16, "Test mode", "TestModeView", "only with test mode on")
 
 k.node("appDetails", 3, 1, "‹app›", "AppDetailsView", "lists, limits, use, requests")
+k.node("limitGoal", 2, 7.75, "‹limit›", "LimitGoalView", "its goal: today, each day's result")
 k.node("choose", 3, 3, "Apple's app picker", "FamilyActivityPicker", "Choose the app", kind="apple")
 k.node("selfApprove", 3, 4, "Approve it yourself", "SelfApproveView", "a waiting request, no parent\nto answer; alerts parents", kind="sheet", h=72)
 k.node("photos", 3, 8, "Photos picker", "PhotosPicker", "screenshots", kind="apple")
@@ -201,6 +202,7 @@ k.edge("home", "categories", "Time by category")
 k.edge("apps", "appDetails", "an app", bend="dst")
 for src in ("dtItems", "allowed", "blocked"):
     k.edge(src, "appDetails", "an app" if src == "allowed" else "", dp=k.cy(src) - k.cy("appDetails"))
+k.edge("home", "limitGoal", "a limit with a goal")
 k.edge("home", "test", "Test mode")
 k.edge("ask", "choose", "Choose the app", kind="apple")
 k.edge("ask", "selfApprove", "Approve it myself…", kind="sheet")
@@ -270,7 +272,7 @@ p.node("rule", 4, 9, "‹alert name›", "RuleEditor", "Cancel / Save", kind="sh
 
 p.node("mode", 5, 0, "‹scheduled policy›", "ModeEditor", "name, times, where, policy;\nCancel / Done", h=72, kind="sheet")
 p.node("downtime", 5, 1, "Downtime", "DowntimeEditor", "Cancel / Done", kind="sheet")
-p.node("limit", 5, 2, "App Limit", "LimitEditor", "Cancel / Done", kind="sheet")
+p.node("limit", 5, 2, "App Limit", "LimitEditor", "goal, history; Cancel / Done", kind="sheet")
 p.node("group", 5, 3, "List", "GroupEditor", "Cancel / Done", kind="sheet")
 p.node("allowed", 5, 4, "Always Allowed", "SelectedItemsView", "list, Edit; other kids' differences\nin orange, swipe to match;\nUncounted chooses from it", h=72)
 p.node("blocked", 5, 5, "Blocked", "SelectedItemsView", "list, Edit; other kids'\ndifferences in orange", h=72)
@@ -283,6 +285,7 @@ p.node("modeTime", 6, 0, "Time", "ModeTimeEditor", "From, Until, days")
 p.node("select", 6, 0, "‹list name›", "ItemSelectionView",
        "Search and tick categories,\napps, websites and lists.\n\nTitled after what it edits:\nDowntime, Limit, the list's\nname, Always Allowed,\nUncounted, Blocked, an app's\nwebsites or Choose an app.",
        rows=(1, 5))
+p.node("limitGoal", 6, 10.6, "‹limit›", "LimitGoalView", "its goal: today, each day's result")
 p.node("familyPolicy", 6, 9, "‹policy›", "FamilyPolicyView", "name, Favorite, color; each category\nAllowed or Prohibited, saved at once;\nscheduled policies using it; Delete", h=88)
 p.node("domains", 6, 6, "‹website list›", "DomainListView", "Always allow, Never allow\nor Allowed websites", h=72)
 p.node("appDetails", 6, 7.5, "‹app›", "AppDetailsView", "✎ name and icon; lists, limits, use,\nrequests; hide from lists; Edit Screen Time › PolicyView", h=72)
@@ -339,6 +342,12 @@ for src, lab in (("downtime", "Included · Some apps"), ("limit", "Included · n
 p.edge("content", "domains", "a website list", dp=p.cy("content") - p.cy("domains"))
 for src, lab in (("allowed", ""), ("blocked", "an app"), ("apps", "an app or site")):
     p.edge(src, "appDetails", lab, bend="dst", dp=-14 if src == "apps" else 0)
+# A limit with a goal, in the app's details: straight down the column
+ad, lg = p.nodes["appDetails"], p.nodes["limitGoal"]
+p.edge("appDetails", "limitGoal", "a limit with a goal",
+       pts=[(ad["x"] + W, p.cy("appDetails") + 16), (ad["x"] + W + 14, p.cy("appDetails") + 16),
+            (ad["x"] + W + 14, p.cy("limitGoal")), (lg["x"] + W, p.cy("limitGoal"))],
+       lpos=(ad["x"] + W + 8, p.cy("limitGoal") - 38, "end"))
 # The day's Apps and Websites rows: up over the columns, then down the right edge into the details' side
 kd, ad = p.nodes["kidDay"], p.nodes["appDetails"]
 top, rx = MT - 30, ad["x"] + W + 24
@@ -370,6 +379,8 @@ WHY.update({
     ("p", "changeTime"): "Opens from a kid's request for more time, or time still running, which test mode doesn't make.",
     ("k", "shield"): "Apple draws the block page over a blocked app, on a kid's phone with limits in force. The Simulator can't enforce limits.",
     ("k", "dtItems"): LIMITS, ("k", "allowed"): LIMITS, ("k", "blocked"): LIMITS,
+    ("k", "limitGoal"): LIMITS,
+    ("p", "limitGoal"): "Opens from a limit with a goal, which the replayed day doesn't have.",
     ("k", "auth"): "Apple's Screen Time approval prompt. It needs a real phone and a parent's approval.",
     ("k", "auth2"): "Apple's Screen Time approval prompt. It needs a real phone and a parent's approval.",
     ("k", "scan"): "The same Apple picker as Choose the app, headed Select All Apps & Categories. Its button appears only after data access, which the Simulator can't grant.",

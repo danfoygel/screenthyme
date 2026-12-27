@@ -70,13 +70,16 @@ extension Inspection {
             public var grants: [TimeGrant]
             /// Outbox/limits-reached.jsonl
             public var reached: [LimitReached]
+            /// Outbox/limit-goal-days.jsonl
+            public var goalDays: [LimitGoalDay]
             /// web-mirror.json, and inventory.json's last apps import
             public var webMirror: WebMirror?
             public var lastAppsImport: Date?
 
             public init(policy: Policy, items: [TrackedItem], state: EnforcementDayState? = nil,
                         applied: AppliedPlan? = nil, snapshot: UsageHours? = nil, samples: [DayKey: [UsageSample]] = [:],
-                        grants: [TimeGrant] = [], reached: [LimitReached] = [], webMirror: WebMirror? = nil,
+                        grants: [TimeGrant] = [], reached: [LimitReached] = [], goalDays: [LimitGoalDay] = [],
+                        webMirror: WebMirror? = nil,
                         lastAppsImport: Date? = nil) {
                 self.policy = policy
                 self.items = items
@@ -86,6 +89,7 @@ extension Inspection {
                 self.samples = samples
                 self.grants = grants
                 self.reached = reached
+                self.goalDays = goalDays
                 self.webMirror = webMirror
                 self.lastAppsImport = lastAppsImport
             }
@@ -125,6 +129,7 @@ extension Inspection {
                     grants: JSONLinesFile<TimeGrant>(url: group.appending(path: "grants.jsonl")).readAll()
                         + JSONLinesFile<TimeGrant>(url: group.appending(path: "Outbox/self-grants.jsonl")).readAll(),
                     reached: JSONLinesFile<LimitReached>(url: group.appending(path: "Outbox/limits-reached.jsonl")).readAll(),
+                    goalDays: JSONLinesFile<LimitGoalDay>(url: group.appending(path: "Outbox/limit-goal-days.jsonl")).readAll(),
                     webMirror: try? decode(WebMirror.self, "web-mirror.json"),
                     lastAppsImport: (try? decode(Inventory.self, "inventory.json"))?.appsAt)
             }
@@ -161,7 +166,9 @@ extension Inspection {
             }
             func minutes(_ seconds: Double) -> String { "\(Int(seconds / 60)) min" }
 
-            let policy = files.policy.current(at: now, calendar: calendar).resolved(items: apple)
+            let stored = files.policy.current(at: now, calendar: calendar).resolved(items: apple)
+            // As enforced: limits with a goal, adapted by the days judged before this one.
+            let policy = stored.adapted { files.goalDays.reduction(for: $0, on: day) }
             let items = CustomCategories(policy: policy, items: apple).categorizing(apple)
             func name(_ id: UUID) -> String {
                 guard let item = items[id] else { return String(id.uuidString.prefix(8)) }
@@ -215,6 +222,14 @@ extension Inspection {
                 let today = limit.minutes(on: weekday)
                 let what = limit.allApps ? "all apps" : limit.items.map(name).sorted().joined(separator: ", ")
                 out.append("\(limit.name)\(limit.enabled ? "" : " (off)") · \(today) min today · counts \(what) · \(limit.id.uuidString.prefix(8))")
+                if let goal = limit.goal, let own = stored.limits.first(where: { $0.id == limit.id }) {
+                    var line = "  Goal: \(goal.minutes) min, −\(goal.failDecrement) when missed, +\(goal.successIncrement) when met"
+                    line += " · parents' limit \(own.minutes(on: weekday)) min"
+                    if let last = files.goalDays.history(of: limit.id).first(where: { $0.day < day }) {
+                        line += " · \(last.day) \(last.isMet ? "met" : "missed") at \(last.usedMinutes) min"
+                    }
+                    out.append(line)
+                }
                 guard limit.enabled else { continue }
 
                 // Use, by the planner's own count.

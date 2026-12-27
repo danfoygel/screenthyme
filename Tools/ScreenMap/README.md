@@ -33,7 +33,8 @@ Tools/ScreenMap/publish.sh /tmp/screen-map                 # push to gh-pages
   to the app's launch arguments (`SCREEN_TOUR_ARGS`), for sample data the replayed day lacks, for the test kid:
   `-addTestGrants Leo` (requests for more time and every kind of answer), `-addTestCategories Leo` (Apple's category
   items), `-addTestPolicyChanges Leo` (Change history), `-addTestProhibited Leo` (a Default policy prohibiting Games,
-  with `-addTestCategories Leo`), `-addTestOverride Leo` (two favorite policies, one applied for 2 hours), alone or
+  with `-addTestCategories Leo`), `-addTestOverride Leo` (two favorite policies, one applied for 2 hours),
+  `-addTestGoals Leo` (a goal on the first limit, two weeks judged), alone or
   together (`SampleData`, ThymeKit); `-addTestRebuild` (no kid name: the Syncing notice of a re-fetch under way, for
   that launch only); `-addTestPlaces` (no kid name: Home and School as the family's places, which the Simulator can't
   fetch from Wife360; the tour always adds it).

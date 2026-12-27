@@ -179,6 +179,13 @@ extension LimitReached: CloudRecordable {
     var ownerKidID: UUID { kidID }
 }
 
+/// One per limit with a goal per day, saved once the day is judged (PLAN.md "Adaptive goals").
+extension LimitGoalDay: CloudRecordable {
+    static let recordType = "LimitGoalDay"
+    var recordUUID: UUID { id }
+    var ownerKidID: UUID { kidID }
+}
+
 extension Ping: CloudRecordable {
     static let recordType = "Ping"
     var recordUUID: UUID { id }

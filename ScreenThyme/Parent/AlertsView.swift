@@ -373,6 +373,7 @@ private struct NewAppRow: View {
         var items: [UUID: TrackedItem]
         var policy: Policy
         var exempt: Set<UUID>
+        var goalDays: [LimitGoalDay]
 
         @MainActor
         init(_ family: FamilyData, kid: UUID) {
@@ -380,6 +381,7 @@ private struct NewAppRow: View {
             items = family.items(for: kid)
             policy = family.policy(for: kid)
             exempt = Enforcer.exemptItems(items)
+            goalDays = family.limitGoalDays(for: kid)
         }
     }
 
@@ -426,8 +428,11 @@ private struct NewAppRow: View {
             return details.isAlwaysAllowed ? "Always allowed: no limit counts it" : "No limit counts it"
         }
         let weekday = Calendar.current.component(.weekday, from: Date())
-        let each = details.limits.map { entry in
-            entry.limit.name + (entry.limit.enabled ? " \(Format.minutes(entry.limit.minutes(on: weekday))) a day" : " (off)")
+        let each = details.limits.map { entry -> String in
+            let limit = entry.limit
+            guard limit.enabled else { return limit.name + " (off)" }
+            if let goal = LimitGoalSummary.text(limit, days: kid.goalDays) { return "\(limit.name) (\(goal))" }
+            return limit.name + " \(Format.minutes(limit.minutes(on: weekday))) a day"
         }
         return (each.count == 1 ? "Limit: " : "Limits: ") + each.joined(separator: ", ")
     }

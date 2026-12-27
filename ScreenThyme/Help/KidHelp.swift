@@ -29,6 +29,8 @@ extension ScreenHelp {
                 "Screen Time",
                 "The top shows your scheduled policy now, if your parents set up a schedule, then the rules in effect now: Downtime, a break, the categories your scheduled policy doesn't allow now (**Not allowed now**), how much of the time you can use your phone (**Utilization**) and how much of it you've used, each limit with the time you've used, and "
                     + "the apps that are **Always Allowed**, **Uncounted** or **Blocked**. Tap a list to see its apps.",
+                "A limit with a goal shows the **Limit** your parents set, the **Goal** and the limit **Now**. Stay within "
+                    + "the goal and the limit goes up the next day; go over it and it goes down. Tap it for its history.",
                 "Your parents can have a limit warn you with a notification before it runs out, such as when 75% of "
                     + "its time is used.",
                 "**Ask for more time** shows up while something is blocked. **Ask to always allow an app** asks for "

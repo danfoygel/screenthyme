@@ -13,6 +13,8 @@ ThymeKit/            local Swift package, product ThymeCore: pure logic, no Appl
   Journal/           append-only JSONL with flock + fsync, upload ledger; DayRecordFile (a parent mirror's kid-day files)
   Reconstruction/    total fires + samples → in-use minutes, per-app blocks and totals, live status;
                      InUseStrip: the Timeline's Phone in use row, the sum of the app bars drawn
+  Enforcement/       EnforcementPlanner (what's blocked now), LimitGoals: a limit's goal, its adapted limit and history
+                     (PLAN.md "Adaptive goals"), BreakTracker, LimitWarning
   Rules/             RuleEngine (kid-side alerts), HealthEvaluator (parent-side)
   Alerts/            AlertFeed: the parent's Alerts screen's parts and what's new in each (AlertSeen)
   Details/           AppDetails: one app's groups, lists, Downtime, limits, use and requests (its details screen)
@@ -104,6 +106,7 @@ Tools/phones.sh logs <phone> [minutes]           # sudo log collect: needs a cab
 # lacks, for the test kid (SampleData): -addTestGrants (requests and every kind of answer), -addTestCategories (Apple's
 # category items), -addTestPolicyChanges (Change history, one changing only a ruleset), -addTestProhibited (a Default
 # policy prohibiting Games, with -addTestCategories), -addTestOverride (two favorite policies, one applied for 2 hours),
+# -addTestGoals (a goal on the first limit, two weeks judged),
 # together if need be; -addTestRebuild (no kid name: the Syncing notice of a re-fetch under way, this launch only);
 # -addTestPlaces (no kid name: Home and School as the family's places; the screen tour always adds it)
 Tools/ScreenMap/shot.sh "Kids/Leo/Day timeline" [out.jpg] [simulator] ["-addTestGrants Leo"]

@@ -465,7 +465,8 @@ extension AppModel {
     /// `-addTestCategories <kid name>`: Apple's category items for the kid's apps, with their custom categories;
     /// `-addTestPolicyChanges <kid name>`: change history, the newest saves, one changing only a ruleset;
     /// `-addTestProhibited <kid name>`: a family policy prohibiting Games as the kid's Default (with -addTestCategories,
-    /// so the kid has Apple's Games category). Any of them together. `-addTestRebuild` (no kid): the Syncing notice of a
+    /// so the kid has Apple's Games category); `-addTestGoals <kid name>`: a goal on the kid's first limit and two weeks of
+    /// its history. Any of them together. `-addTestRebuild` (no kid): the Syncing notice of a
     /// re-fetch under way, for this launch only.
     /// Simulator builds only, and only for a test kid: the records go into this phone's mirror and nowhere else. A
     /// real phone's mirror would keep them, and later send a test kid's phone the made-up approvals nearby, or save the
@@ -479,7 +480,8 @@ extension AppModel {
         if arguments.contains("-addTestRebuild") { data.showSampleRebuild(now: now) }
         // The Simulator has no iCloud account, so no Wife360 places (`refreshWife360Places` leaves these alone).
         if arguments.contains("-addTestPlaces") { data.wife360Places = SampleData.places }
-        for flag in ["-addTestGrants", "-addTestCategories", "-addTestPolicyChanges", "-addTestProhibited", "-addTestOverride"]
+        for flag in ["-addTestGrants", "-addTestCategories", "-addTestPolicyChanges", "-addTestProhibited", "-addTestOverride",
+                     "-addTestGoals"]
         where !sampleDataHandled.contains(flag) {
             guard let index = arguments.firstIndex(of: flag), index + 1 < arguments.count else { continue }
             let name = arguments[index + 1]
@@ -510,6 +512,10 @@ extension AppModel {
                 let sample = SampleData.override(kid: kid, policy: policy, now: now)
                 if sample.policy != policy { batch.policies.append(sample.policy) }
                 batch.familyPolicies += sample.familyPolicies
+            case "-addTestGoals":
+                let sample = SampleData.goals(kid: kid, policy: policy, now: now)
+                if sample.policy != policy { batch.policies.append(sample.policy) }
+                batch.limitGoalDays += sample.days
             default:
                 batch.policyChanges += SampleData.policyChanges(kid: kid, now: now)
             }

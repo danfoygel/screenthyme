@@ -19,7 +19,9 @@ extension ScreenHelp {
                 "**Always Allowed**, **Uncounted** and **Blocked** say in orange how many entries aren't the same as "
                     + "your other kids' lists.",
                 "A limit can show extra time a parent gave today, when your kid asked for more, and how much of it "
-                    + "your kid approved for themselves when no parent answered."
+                    + "your kid approved for themselves when no parent answered.",
+                "A limit with a goal shows the **Limit** you set, the **Goal**, and the limit **Now**, adapted by how "
+                    + "the last days went."
             ),
             topic(
                 "How the rules fit together",
@@ -155,6 +157,17 @@ extension ScreenHelp {
                     + "the time a day."
             ),
             topic(
+                "Goal",
+                "**Goal** makes the limit adapt. Set a goal below the limit, what comes off the limit after a day over "
+                    + "the goal (**When missed**), and what goes back on after a day within it (**When met**).",
+                "The limit never goes below the goal or above the time you set. A day at exactly the goal meets it, "
+                    + "and extra time you give counts as use.",
+                "With **Other days**, the same cut comes off every day's own time.",
+                "Your kid's phone judges each day after midnight. A day it had no data for changes nothing.",
+                "**Goal history** shows each day, its result and how the limit changed. Turning the goal off, saving, "
+                    + "and turning it on again starts over from the full limit."
+            ),
+            topic(
                 "What it limits",
                 "**All apps and websites** counts everything but Always Allowed apps, ScreenThyme and Phone.",
                 "Otherwise, tap **Included** to choose apps, websites, categories and lists. Their time adds up "
@@ -169,6 +182,27 @@ extension ScreenHelp {
                     + "once a day.",
                 "It warns as the Screen Time screen's **Limit warnings** say.",
                 "**Done** adds it to your edits. Tap **Save** to send it to your kid's phone."
+            ),
+        ]
+    )
+
+    /// A limit's goal, from a kid's own limits or an app's details, titled with the limit's name.
+    static let limitGoal = ScreenHelp(
+        "Goal",
+        summary: "How a limit with a goal has gone, day by day, and how the limit changed.",
+        [
+            topic(
+                "What you see",
+                "**Limit** is the time set for the day, **Goal** the time to stay within, and **Now** the limit today, "
+                    + "before any extra time.",
+                "The chart shows each of the last 30 days: the bar is the time used, the solid line the limit that "
+                    + "day and the dashed line the goal. A day without a bar wasn't judged or had no use."
+            ),
+            topic(
+                "How it changes",
+                "A day over the goal lowers the limit from the next day, never below the goal. A day within it raises "
+                    + "the limit, never above the time set.",
+                "The kid's phone decides after midnight. A day it had no data for changes nothing."
             ),
         ]
     )
