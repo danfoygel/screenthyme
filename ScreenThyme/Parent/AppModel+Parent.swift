@@ -551,6 +551,11 @@ extension AppModel {
         }.first ?? (3, 7 * 60, 22 * 60)
     }
 
+    /// When the kid's phone was last heard from, or nil if never (`HealthEvaluator.lastHeard`).
+    func lastHeard(kid: UUID) -> Date? {
+        HealthEvaluator.lastHeard(latest: data.heartbeats[kid], lastFireAt: data.lastFireAt[kid])
+    }
+
     func healthIssues(for kid: Kid, now: Date = Date()) -> [HealthIssue] {
         let staleness = staleness(for: kid)
         var issues = HealthEvaluator.issues(latest: data.heartbeats[kid.id], lastFireAt: data.lastFireAt[kid.id],
@@ -564,8 +569,7 @@ extension AppModel {
     func buildCheck(now: Date = Date()) -> BuildCheck {
         var heard: [UUID: Date] = [:]
         for kid in data.kids.values where !kid.isTest {
-            let last = max(data.heartbeats[kid.id]?.at ?? .distantPast, data.lastFireAt[kid.id] ?? .distantPast)
-            if last > .distantPast { heard[kid.id] = last }
+            heard[kid.id] = lastHeard(kid: kid.id)
         }
         return BuildCheck.check(Array(data.phoneBuilds.values), kidsHeard: heard, now: now)
     }

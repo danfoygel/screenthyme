@@ -233,7 +233,7 @@ struct KidCard: View {
             HStack(spacing: 4) {
                 if live.inUse {
                     Image(systemName: "dot.radiowaves.left.and.right").foregroundStyle(.green)
-                    Text("In use")
+                    Text("In use").fixedSize()
                     if let item = live.probableItem {
                         Text("·")
                         ItemName(item: items[item], showIcon: false)
@@ -241,6 +241,8 @@ struct KidCard: View {
                             .truncationMode(.tail)
                         if let since = live.probableSince {
                             Text("for \(Format.minutes(max(1, Int((Date().timeIntervalSince(since) / 60).rounded()))))")
+                                .lineLimit(1)
+                                .layoutPriority(1)
                         }
                     }
                 } else if let last = live.lastActiveAt ?? model.data.lastFireAt[kid.id] {
@@ -248,6 +250,8 @@ struct KidCard: View {
                 } else {
                     Text("No use today").foregroundStyle(.secondary)
                 }
+                Spacer(minLength: 8)
+                LastHeardLabel(at: model.lastHeard(kid: kid.id))
             }
             .font(.subheadline)
             if let mode = model.modeNow(kid: kid.id) {
@@ -292,6 +296,28 @@ struct KidCard: View {
             }
         }
         .padding(.vertical, 4)
+    }
+}
+
+/// How long ago a kid's phone was last heard from, as a circular arrow and a short time ("5 min"), or "never".
+private struct LastHeardLabel: View {
+    let at: Date?
+
+    var body: some View {
+        // The age counts up even when nothing new arrives.
+        TimelineView(.periodic(from: .now, by: 30)) { context in
+            let age = at.map { HealthEvaluator.shortAge(since: $0, now: context.date) }
+            HStack(spacing: 2) {
+                Image(systemName: "arrow.clockwise")
+                Text(age ?? "never").monospacedDigit()
+            }
+            .font(.caption)
+            .foregroundStyle(.secondary)
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(age.map { $0 == "now" ? "Heard from just now" : "Heard from \($0) ago" }
+                                ?? "Never heard from")
+        }
+        .fixedSize()
     }
 }
 
