@@ -87,6 +87,25 @@ public enum HealthEvaluator {
     /// for nothing; and places change rarely, while the phone keeps using the places it had.
     public static let wife360Grace: TimeInterval = 24 * 3600
 
+    /// When a kid's phone was last heard from: its newest heartbeat or usage event. The Kids cards, Settings and the
+    /// Offline warning all go by this.
+    public static func lastHeard(latest: Heartbeat?, lastFireAt: Date?) -> Date? {
+        [latest?.at, lastFireAt].compactMap { $0 }.max()
+    }
+
+    /// How long ago `date` was, as short as it reads: minutes and seconds under an hour ("5:07"), then "11 h", "3 d".
+    /// A time ahead of `now` (the other phone's clock runs fast) is "0:00".
+    public static func shortAge(since date: Date, now: Date) -> String {
+        let seconds = Int(max(0, now.timeIntervalSince(date)))
+        let minutes = seconds / 60
+        if minutes < 60 {
+            let rest = seconds % 60
+            return "\(minutes):\(rest < 10 ? "0" : "")\(rest)"
+        }
+        if minutes < 24 * 60 { return "\(minutes / 60) h" }
+        return "\(minutes / (24 * 60)) d"
+    }
+
     public static func issues(latest: Heartbeat?, lastFireAt: Date?, now: Date, staleHours: Int = 3,
                               wakingStartMinute: Int = 7 * 60, wakingEndMinute: Int = 22 * 60,
                               delivery: [PolicyDelivery.Waiting] = [],
@@ -107,7 +126,7 @@ public enum HealthEvaluator {
         if !missing.isEmpty {
             issues.append(.activitiesMissing(missing))
         }
-        let lastHeard = max(latest.at, lastFireAt ?? .distantPast)
+        let lastHeard = Self.lastHeard(latest: latest, lastFireAt: lastFireAt) ?? latest.at
         let parts = calendar.dateComponents([.hour, .minute], from: now)
         let minuteOfDay = parts.hour! * 60 + parts.minute!
         let waking = minuteOfDay >= wakingStartMinute && minuteOfDay < wakingEndMinute

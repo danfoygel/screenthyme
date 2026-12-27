@@ -33,7 +33,7 @@ struct KidSummaryRow: View {
 
     var body: some View {
         let now = Date()
-        let lastSeen = [model.data.heartbeats[kid.id]?.at, model.data.lastFireAt[kid.id]].compactMap { $0 }.max()
+        let lastSeen = model.lastHeard(kid: kid.id)
         let rules = model.data.storedPolicy(for: kid.id) == nil
             ? "No Screen Time rules yet" : model.data.policy(for: kid.id, now: now).summary
         HealthSummaryRow(title: kid.displayName, tag: kid.isTest ? "TEST" : nil, detail: rules,
