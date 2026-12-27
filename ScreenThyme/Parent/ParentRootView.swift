@@ -34,39 +34,6 @@ struct ParentRootView: View {
     }
 }
 
-/// One card per kid: live status, today's total, top apps, health (PLAN.md §4.8).
-struct ParentHomeView: View {
-    @Environment(AppModel.self) private var model
-
-    var body: some View {
-        NavigationStack {
-            List {
-                RebuildingNotice()
-                CatchUpNoticeView()
-                OfflineNoticeView()
-                OutdatedBuildsNotice()
-                if model.config.family == nil {
-                    Section {
-                        Text("Set up your family in Settings, then send the invite to each kid's Apple Account.")
-                    }
-                }
-                ForEach(model.data.sortedKids) { kid in
-                    NavigationLink { KidDayView(kid: kid) } label: { KidCard(kid: kid) }
-                }
-            }
-            .navigationTitle("Kids")
-            .bugButton(help: .kids)
-            .refreshable { await model.refresh() }
-            .overlay {
-                if model.data.kids.isEmpty && model.config.family != nil {
-                    ContentUnavailableView("No kids yet", systemImage: "iphone",
-                                           description: Text("Kids appear once their phone joins the family."))
-                }
-            }
-        }
-    }
-}
-
 /// Shown while the mirror is re-fetched from scratch (`FamilyData.isRebuilding`): until it ends, what's shown may be
 /// incomplete and parents can't change policies or rules.
 struct RebuildingNotice: View {
@@ -128,8 +95,7 @@ struct CatchUpNoticeView: View {
     @Environment(AppModel.self) private var model
 
     var body: some View {
-        if let notice = SyncStatus.catchUp(syncedAt: model.lastSyncAt, isCatchingUp: model.isCatchingUp,
-                                           isOffline: model.isOffline, isRebuilding: model.data.isRebuilding) {
+        if let notice = model.catchUpNotice {
             Section {
                 Label {
                     VStack(alignment: .leading, spacing: 4) {
@@ -152,9 +118,7 @@ struct OutdatedBuildsNotice: View {
     @Environment(AppModel.self) private var model
 
     var body: some View {
-        let check = model.buildCheck()
-        // Not from the previous launch's copy: the phones may have reported newer builds since.
-        if model.hasFetchedThisLaunch, !check.isEmpty, let latest = check.latest {
+        if let check = model.outdatedBuilds, let latest = check.latest {
             let names = check.behind.map(model.phoneName)
                 + check.unknownKids.compactMap { model.data.kids[$0] }.map { "\($0.displayName)'s phone (build unknown, from before builds were reported)" }
             let list = names.formatted(.list(type: .and))
@@ -181,10 +145,7 @@ struct OfflineNoticeView: View {
     @Environment(AppModel.self) private var model
 
     var body: some View {
-        if let notice = SyncStatus.notice(syncedAt: model.lastSyncAt, isOffline: model.isOffline,
-                                          kids: Set(model.data.kids.keys),
-                                          nearby: Set(model.nearby.peers.compactMap(\.hello.kidID)),
-                                          bluetoothOn: model.nearby.bluetoothProblem == nil) {
+        if let notice = model.offlineNotice {
             Section {
                 Label {
                     VStack(alignment: .leading, spacing: 4) {
@@ -201,122 +162,25 @@ struct OfflineNoticeView: View {
     }
 }
 
-struct KidCard: View {
-    @Environment(AppModel.self) private var model
-    let kid: Kid
-
-    var body: some View {
-        let today = DayKey(Date())
-        let (input, timeline) = model.timeline(kid: kid.id, day: today)
-        let items = model.data.items(for: kid.id)
-        let live = LiveStatus.compute(timeline, input: input, now: Date())
-        let issues = model.healthIssues(for: kid)
-        let hidden = model.data.categoryMoves
-        let top = timeline.attributed.filter { items[$0.key].map { !hidden.isHidden($0, in: items) } ?? true }
-            .sorted { $0.value.seconds > $1.value.seconds }.prefix(3)
-        VStack(alignment: .leading, spacing: 6) {
-            HStack {
-                Circle().fill(kid.color).frame(width: 10, height: 10)
-                Text(kid.displayName).font(.headline)
-                if kid.isTest { Text("TEST").font(.caption2.bold()).foregroundStyle(.orange) }
-                Spacer()
-                if let battery = model.battery(for: kid), battery.isRecent(now: Date()) {
-                    BatteryLabel(reading: battery).font(.caption)
-                }
-                if model.nearby.isConnected(kid: kid.id) {
-                    Label("Nearby", systemImage: "antenna.radiowaves.left.and.right")
-                        .font(.caption).foregroundStyle(.secondary)
-                }
-                Image(systemName: issues.contains(where: \.flagsCard) ? "exclamationmark.triangle.fill" : "checkmark.circle.fill")
-                    .foregroundStyle(issues.contains(where: \.flagsCard) ? .orange : .green)
-            }
-            HStack(spacing: 4) {
-                if live.inUse {
-                    Image(systemName: "dot.radiowaves.left.and.right").foregroundStyle(.green)
-                    Text("In use").fixedSize()
-                    if let item = live.probableItem {
-                        Text("·")
-                        ItemName(item: items[item], showIcon: false)
-                            .lineLimit(1)
-                            .truncationMode(.tail)
-                        if let since = live.probableSince {
-                            Text("for \(Format.minutes(max(1, Int((Date().timeIntervalSince(since) / 60).rounded()))))")
-                                .lineLimit(1)
-                                .layoutPriority(1)
-                        }
-                    }
-                } else if let last = live.lastActiveAt ?? model.data.lastFireAt[kid.id] {
-                    Text("Idle · last active \(Format.relative(last))").foregroundStyle(.secondary)
-                } else {
-                    Text("No use today").foregroundStyle(.secondary)
-                }
-                Spacer(minLength: 8)
-                LastHeardLabel(at: model.lastHeard(kid: kid.id))
-            }
-            .font(.subheadline)
-            if let mode = model.modeNow(kid: kid.id) {
-                ModeLabel(now: mode, policies: model.data.familyPolicies.all, placeName: model.placeName).font(.subheadline)
-            }
-            if let night = Overnight.rest(yesterday: model.timeline(kid: kid.id, day: today.adding(days: -1)).timeline.runs,
-                                          today: timeline.runs, dayStart: today.start()) {
-                Label("Not used \(Format.time(night.start)) – \(Format.time(night.end)) (\(Format.hours(night.duration)))",
-                      systemImage: "moon.zzz")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-            }
-            let mirrored = model.data.webMirrored(kid: kid.id, items: items, today: DayKey(Date()))
-            let total = DayTotal(timeline, items: items, policy: model.data.policy(for: kid.id), mirrored: mirrored)
-            Text("Today: \(Format.minutes(total.minutes))")
-                .font(.subheadline.monospacedDigit())
-            let selfApproved = model.data.grants.values.filter {
-                $0.kidID == kid.id && $0.isSelfApproved && Calendar.current.isDateInToday($0.at)
-            }.count
-            if !model.delivery(for: kid.id).waiting(longerThan: AppModel.deliveryBadgeAfter, now: Date()).isEmpty {
-                Label("Waiting for \(kid.displayName)'s phone", systemImage: "hourglass")
-                    .font(.caption.bold())
-                    .foregroundStyle(.orange)
-            }
-            if selfApproved > 0 {
-                Label(selfApproved == 1 ? "Self-approved more time today" : "Self-approved more time \(selfApproved) times today",
-                      systemImage: "exclamationmark.triangle.fill")
-                    .font(.caption.bold())
-                    .foregroundStyle(.orange)
-            }
-            // Each row as tall as its icon and a gap: Apple's icons don't shrink with the caption font.
-            VStack(alignment: .leading, spacing: 8) {
-                ForEach(Array(top), id: \.key) { id, usage in
-                    HStack {
-                        ItemName(item: items[id], iconSlot: 22)
-                        Spacer()
-                        Text(Format.minutes(usage.minutes)).monospacedDigit().foregroundStyle(.secondary)
-                    }
-                    .font(.caption)
-                    .frame(minHeight: 26)
-                }
-            }
-        }
-        .padding(.vertical, 4)
+/// What the Kids screen has to say about syncing and the family's phones.
+extension AppModel {
+    var catchUpNotice: CatchUpNotice? {
+        SyncStatus.catchUp(syncedAt: lastSyncAt, isCatchingUp: isCatchingUp, isOffline: isOffline,
+                           isRebuilding: data.isRebuilding)
     }
-}
 
-/// How long ago a kid's phone was last heard from, as a circular arrow and a short time ("5:07", "11 h"), or "never".
-private struct LastHeardLabel: View {
-    let at: Date?
+    var offlineNotice: OfflineNotice? {
+        SyncStatus.notice(syncedAt: lastSyncAt, isOffline: isOffline, kids: Set(data.kids.keys),
+                          nearby: Set(nearby.peers.compactMap(\.hello.kidID)),
+                          bluetoothOn: nearby.bluetoothProblem == nil)
+    }
 
-    var body: some View {
-        // The age counts up by the second even when nothing new arrives.
-        TimelineView(.periodic(from: at ?? .now, by: 1)) { context in
-            let age = at.map { HealthEvaluator.shortAge(since: $0, now: context.date) }
-            HStack(spacing: 2) {
-                Image(systemName: "arrow.clockwise")
-                Text(age ?? "never").monospacedDigit()
-            }
-            .font(.caption)
-            .foregroundStyle(.secondary)
-            .accessibilityElement(children: .ignore)
-            .accessibilityLabel(age.map { "Heard from \($0) ago" } ?? "Never heard from")
-        }
-        .fixedSize()
+    /// Nil when every phone runs the newest build, and until this launch's first fetch: the phones may have reported
+    /// newer builds since the previous launch's copy.
+    var outdatedBuilds: BuildCheck? {
+        guard hasFetchedThisLaunch else { return nil }
+        let check = buildCheck()
+        return check.isEmpty || check.latest == nil ? nil : check
     }
 }
 
@@ -355,6 +219,24 @@ struct KidDayView: View {
                 }
                 if total.hiddenMinutes > 0 {
                     LabeledContent("Hidden", value: Format.minutes(total.hiddenMinutes))
+                }
+                // The night before this day.
+                if let night = Overnight.rest(yesterday: model.timeline(kid: kid.id, day: day.adding(days: -1)).timeline.runs,
+                                              today: timeline.runs, dayStart: day.start()) {
+                    // Not a LabeledContent, which would put the times under the label.
+                    HStack(spacing: 8) {
+                        Label("Not used overnight", systemImage: "moon.zzz").labelIconToTitleSpacing(8)
+                        Spacer(minLength: 4)
+                        VStack(alignment: .trailing, spacing: 2) {
+                            Text("\(Format.time(night.start)) – \(Format.time(night.end))").font(.subheadline)
+                            Text(Format.hours(night.duration)).font(.footnote)
+                        }
+                        .monospacedDigit()
+                        .foregroundStyle(.secondary)
+                    }
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.8)
+                    .accessibilityElement(children: .combine)
                 }
             } footer: {
                 if model.data.policy(on: day, kid: kid.id).uncounted.isEmpty == false {

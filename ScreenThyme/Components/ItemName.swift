@@ -32,7 +32,7 @@ struct ItemName: View {
             } else {
                 let name = name ?? Self.plainName(for: item)
                 if showIcon,
-                   let icon = AppCatalog.shared.icon(for: item) ?? tokenIcon(item) ?? .placeholder(for: item.kind) {
+                   let icon = ItemIcon.icon(for: item) {
                     slotted(Label {
                         Text(name)
                     } icon: {
@@ -71,33 +71,7 @@ struct ItemName: View {
         item.nickname ?? AppCatalog.shared.entries[item.identifier]?.name ?? item.displayName
     }
 
-    @ViewBuilder
-    private func iconView(_ icon: AppCatalog.Icon) -> some View {
-        switch icon {
-        case let .remote(url):
-            AsyncImage(url: url) { $0.resizable().scaledToFit() } placeholder: { Color.secondary.opacity(0.2) }
-                .frame(width: 22, height: 22)
-                .clipShape(.rect(cornerRadius: 5))
-        case let .image(image):
-            Image(uiImage: image).resizable().scaledToFit()
-                .frame(width: 22, height: 22)
-                .clipShape(.rect(cornerRadius: 5))
-        case let .token(token):
-            Label(token).labelStyle(.iconOnly)
-        case let .symbol(name):
-            Image(systemName: name)
-                .font(.system(size: 15))
-                .foregroundStyle(Color(white: 0.35))
-                .frame(width: 22, height: 22)
-                .background(LinearGradient(colors: [Color(white: 0.9), Color(white: 0.7)], startPoint: .top, endPoint: .bottom),
-                            in: .rect(cornerRadius: 5))
-        }
-    }
-
-    /// A named app keeps the icon of its token.
-    private func tokenIcon(_ item: TrackedItem) -> AppCatalog.Icon? {
-        item.kind == .app ? TokenCoding.application(item.tokenData).map(AppCatalog.Icon.token) : nil
-    }
+    private func iconView(_ icon: AppCatalog.Icon) -> some View { ItemIcon(icon: icon) }
 
     private func tokenLabel(_ item: TrackedItem) -> AnyView? {
         switch item.kind {
@@ -119,6 +93,48 @@ struct ItemName: View {
     private func styled<V: View>(_ label: V) -> AnyView {
         guard showIcon else { return AnyView(label.labelStyle(.titleOnly)) }
         return AnyView(slotted(label))
+    }
+}
+
+/// An app's or website's icon alone, `size` points square: the size of the icons in lists unless given.
+struct ItemIcon: View {
+    let icon: AppCatalog.Icon
+    var size: CGFloat = 22
+
+    var body: some View {
+        switch icon {
+        case let .remote(url):
+            AsyncImage(url: url) { $0.resizable().scaledToFit() } placeholder: { Color.secondary.opacity(0.2) }
+                .frame(width: size, height: size)
+                .clipShape(shape)
+        case let .image(image):
+            Image(uiImage: image).resizable().scaledToFit()
+                .frame(width: size, height: size)
+                .clipShape(shape)
+        case let .token(token):
+            // Apple draws a token's icon at one size: a larger one is scaled up.
+            if size == 22 {
+                Label(token).labelStyle(.iconOnly)
+            } else {
+                Label(token).labelStyle(.iconOnly).scaleEffect(size / 22).frame(width: size, height: size)
+            }
+        case let .symbol(name):
+            Image(systemName: name)
+                .font(.system(size: size * 15 / 22))
+                .foregroundStyle(Color(white: 0.35))
+                .frame(width: size, height: size)
+                .background(LinearGradient(colors: [Color(white: 0.9), Color(white: 0.7)], startPoint: .top, endPoint: .bottom),
+                            in: shape)
+        }
+    }
+
+    private var shape: RoundedRectangle { RoundedRectangle(cornerRadius: size * 5 / 22) }
+
+    /// The icon `AppCatalog` found, else an app's token's, else a gray tile.
+    static func icon(for item: TrackedItem) -> AppCatalog.Icon? {
+        AppCatalog.shared.icon(for: item)
+            ?? (item.kind == .app ? TokenCoding.application(item.tokenData).map(AppCatalog.Icon.token) : nil)
+            ?? .placeholder(for: item.kind)
     }
 }
 
