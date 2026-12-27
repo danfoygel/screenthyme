@@ -1,8 +1,10 @@
 import Foundation
 
 /// What a kid's phone has taken in (PLAN.md §15.17): the policy it stores, by the `updatedAt` a parent saved it with,
-/// and the answers to requests for more time it applied. One per kid, under a fixed name, overwritten on each change;
-/// parents' phones compare it with what they saved (`PolicyDelivery`).
+/// and the answers to requests for more time it applied. It goes in every heartbeat (`Heartbeat.receipt`), and parents'
+/// phones compare it with what they saved (`PolicyDelivery`). On each change it still goes as a record of its own too,
+/// one per kid, overwritten: parents' phones on builds from before it was in the heartbeat read only that, and would warn
+/// that every change hasn't arrived.
 public struct PolicyReceipt: Codable, Sendable, Hashable, Identifiable {
     public struct Grant: Codable, Sendable, Hashable {
         public var requestID: UUID
@@ -51,6 +53,12 @@ public struct PolicyReceipt: Codable, Sendable, Hashable, Identifiable {
                                     policyReceivedAt: receivedAt, grants: grants)
         if let previous, previous.policyUpdatedAt == policyUpdatedAt, previous.grants == grants { return nil }
         return receipt
+    }
+
+    /// The newer of a phone's heartbeat's receipt and its own record, which older builds send alone.
+    public static func latest(heartbeat: Heartbeat?, record: PolicyReceipt?) -> PolicyReceipt? {
+        guard let carried = heartbeat?.receipt, let record else { return heartbeat?.receipt ?? record }
+        return record.at > carried.at ? record : carried
     }
 
     public func applied(_ requestID: UUID) -> Grant? {

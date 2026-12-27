@@ -33,8 +33,13 @@ enum Commands {
     static func clock(_ date: Date) -> String { date.formatted(date: .abbreviated, time: .shortened) }
 
     static func loadMirror(_ directory: String) throws -> Inspection.Mirror {
-        let data = try read(URL(filePath: directory).appending(path: "snapshot.json").path)
-        return try JSONDecoder.thyme.decode(Inspection.Mirror.self, from: data)
+        let directory = URL(filePath: directory)
+        let data = try read(directory.appending(path: "snapshot.json").path)
+        var mirror = try JSONDecoder.thyme.decode(Inspection.Mirror.self, from: data)
+        if let newer = try? Data(contentsOf: directory.appending(path: Inspection.Mirror.heartbeatsFile)) {
+            mirror.addHeartbeats(newer)
+        }
+        return mirror
     }
 
     /// Names for ids from an items.json or a FamilyData directory, if `path` is one.
@@ -69,6 +74,7 @@ enum Commands {
                 line += " · heartbeat \(clock(beat.at)) \(beat.source) \(beat.authStatus)"
                 if let fire = beat.lastFireAt { line += " · last fire \(clock(fire))" }
                 if let battery = beat.batteryLevel { line += String(format: " · battery %.0f%%", battery * 100) }
+                if let app = beat.appAt, app != beat.at { line += " · app last ran \(clock(app))" }
                 if beat.backlogCount > 0 { line += " · backlog \(beat.backlogCount)" }
             }
             print(line)

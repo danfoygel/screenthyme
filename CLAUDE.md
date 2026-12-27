@@ -298,6 +298,11 @@ xcrun devicectl device process launch --device <udid> --terminate-existing com.d
 - Files and records hold times in whole milliseconds (`JSONEncoder.thyme`). Stamp a time that's kept in memory and
   compared with its saved copies with `Date.wholeMilliseconds`, and compare policy saves' times with `isLaterSave`:
   copies saved by older builds can be 1–2 ms behind.
+- **Every upload from a kid's phone carries its `Heartbeat`** (PLAN.md §4.7), the extension's too, which copies what only
+  the app can read from the app's last (`heartbeat.json`, `KidHeartbeat`, `Heartbeat.copyAppFields`): a new field goes
+  in `KidHeartbeat.readable` if both can read it, else in `AppModel.makeHeartbeat` and `copyAppFields`. Parents read when
+  a phone was last heard from, its battery and its receipt from it alone, never from another record. Never answer a push
+  with a save every time: it wakes the other kids' phones, whose saves wake this one (`HeartbeatFile.interval`).
 - Record names are `<Type>.<uuid>`, saved with `.allKeys`, so every upload is idempotent. Except `Policy`: parents'
   saves merge onto the server's copy and use `.ifServerRecordUnchanged` (`PolicySaves`, `Policy.merging`), so two
   parents saving one kid close together keep both edits.

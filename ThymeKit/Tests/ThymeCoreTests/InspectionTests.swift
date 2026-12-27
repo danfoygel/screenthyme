@@ -28,6 +28,22 @@ struct InspectionTests {
         #expect(mirror.policies.isEmpty)
         #expect(mirror.unreadable == ["policies"])
     }
+
+    @Test func mirrorTakesTheNewerHeartbeatFromItsOwnFile() throws {
+        func beat(_ hour: Int) -> Heartbeat {
+            Heartbeat(kidID: testKid.id, at: at(hour, 0), source: .fire, authStatus: "", activeActivities: [],
+                      expectedActivities: [], appVersion: "1", backlogCount: 0, lastFireAt: nil)
+        }
+        let json = #"{"version":38,"heartbeats":\#(String(decoding: try JSONEncoder.thyme.encode([testKid.id: beat(9)]), as: UTF8.self))}"#
+        var mirror = try JSONDecoder.thyme.decode(Inspection.Mirror.self, from: Data(json.utf8))
+        mirror.addHeartbeats(try JSONEncoder.thyme.encode([testKid.id: beat(10)]))
+        #expect(mirror.heartbeats[testKid.id]?.at == at(10, 0))
+        // One left from before the snapshot was last written changes nothing.
+        mirror.addHeartbeats(try JSONEncoder.thyme.encode([testKid.id: beat(8)]))
+        #expect(mirror.heartbeats[testKid.id]?.at == at(10, 0))
+        mirror.addHeartbeats(Data("?".utf8))
+        #expect(mirror.unreadable == [Inspection.Mirror.heartbeatsFile])
+    }
 }
 
 /// `thyme-inspect limits` and `samples` on a small kid phone: a Social limit used up, with a grant letting Instagram

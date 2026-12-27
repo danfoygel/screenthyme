@@ -87,10 +87,13 @@ public enum HealthEvaluator {
     /// for nothing; and places change rarely, while the phone keeps using the places it had.
     public static let wife360Grace: TimeInterval = 24 * 3600
 
-    /// When a kid's phone was last heard from: its newest heartbeat or usage event. The Kids cards, Settings and the
+    /// When a kid's phone was last heard from, or nil if never: its heartbeat's time, as every upload carries one. A phone
+    /// on an older build also sent its use (`lastFireAt`) and energy reports without one, so then the newest of them:
+    /// going by its heartbeat alone, a phone uploading all morning was "Offline". The Kids cards, Settings and the
     /// Offline warning all go by this.
-    public static func lastHeard(latest: Heartbeat?, lastFireAt: Date?) -> Date? {
-        [latest?.at, lastFireAt].compactMap { $0 }.max()
+    public static func lastHeard(latest: Heartbeat?, lastFireAt: Date?, energy: EnergyReport? = nil) -> Date? {
+        if let latest, latest.isWithEveryUpload { return latest.at }
+        return [latest?.at, lastFireAt, energy?.updatedAt].compactMap { $0 }.max()
     }
 
     /// How long ago `date` was, as short as it reads: minutes and seconds under an hour ("5:07"), then "11 h", "3 d".
@@ -113,7 +116,8 @@ public enum HealthEvaluator {
         return sent + issues.filter { $0.flagsCard && !sent.contains($0) }
     }
 
-    public static func issues(latest: Heartbeat?, lastFireAt: Date?, now: Date, staleHours: Int = 3,
+    /// `energy`: the phone's newest energy report (`lastHeard`).
+    public static func issues(latest: Heartbeat?, lastFireAt: Date?, energy: EnergyReport? = nil, now: Date, staleHours: Int = 3,
                               wakingStartMinute: Int = 7 * 60, wakingEndMinute: Int = 22 * 60,
                               delivery: [PolicyDelivery.Waiting] = [],
                               calendar: Calendar = .current) -> [HealthIssue] {
@@ -133,7 +137,7 @@ public enum HealthEvaluator {
         if !missing.isEmpty {
             issues.append(.activitiesMissing(missing))
         }
-        let lastHeard = Self.lastHeard(latest: latest, lastFireAt: lastFireAt) ?? latest.at
+        let lastHeard = Self.lastHeard(latest: latest, lastFireAt: lastFireAt, energy: energy) ?? latest.at
         let parts = calendar.dateComponents([.hour, .minute], from: now)
         let minuteOfDay = parts.hour! * 60 + parts.minute!
         let waking = minuteOfDay >= wakingStartMinute && minuteOfDay < wakingEndMinute

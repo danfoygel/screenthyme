@@ -57,7 +57,8 @@ public struct LinkBundle: Codable, Sendable, Hashable {
     /// Parent controls (`ParentUnlock`), sent at once rather than every 15 s, and never filtered. Optional, so a bundle
     /// from a build without it still opens.
     public var unlock: [LinkUnlock]?
-    /// What the kid's phone has taken in (`PolicyReceipt`). Optional, so a bundle from a build without it still opens.
+    /// What the kid's phone has taken in (`PolicyReceipt`), for parents' phones on builds that don't read it from the
+    /// heartbeat. Optional, so a bundle from a build without it still opens.
     public var receipts: [PolicyReceipt]?
     /// The kid phone's own build (`BuildCheck`). Optional, so a bundle from a build without it still opens.
     public var phoneBuilds: [PhoneBuild]?

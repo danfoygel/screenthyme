@@ -150,10 +150,11 @@ struct IngestBatch: Sendable {
             && deletedRecordNames.isEmpty && raw.isEmpty
     }
 
-    /// Without the records `FamilyData` keeps in day files (fires, samples, pickups, place events) and the raw copies:
-    /// what's left changes the mirror's snapshot.
-    var withoutDayRecords: IngestBatch {
+    /// Without the records `FamilyData` keeps in files of their own (fires, samples, pickups and place events in day
+    /// files, heartbeats) and the raw copies: what's left changes the mirror's snapshot.
+    var forSnapshot: IngestBatch {
         var rest = self
+        rest.heartbeats = []
         rest.fires = []
         rest.samples = []
         rest.pickups = []
@@ -172,7 +173,7 @@ final class FamilyData {
         /// Bump when stored types change: a snapshot of another version (or an unreadable one) is rebuilt from the
         /// raw records (`rebuildLocally`), or when those aren't whole, from the records outside day files fetched
         /// again by name (`rebuildByName`), else fetched again from scratch, shown meanwhile.
-        static let currentVersion = 37
+        static let currentVersion = 38
         var version = currentVersion
         /// The form of the records kept in day files (fires, samples, pickups, place events). Bump it when theirs
         /// changes: a rebuild whose raw records aren't whole then fetches the zone from scratch, instead of keeping
@@ -204,7 +205,7 @@ final class FamilyData {
         var familyPlaces: FamilyPlaces?
         /// Icons parents chose for apps and websites, by record id.
         var appIcons: [UUID: AppIcon] = [:]
-        /// What each kid's phone has taken in (`PolicyReceipt`), by kid.
+        /// What each kid's phone has taken in, by kid, from the record of its own (`PolicyReceipt`): `receipt(kid:)`.
         var receipts: [UUID: PolicyReceipt] = [:]
         var appNames: AppNames?
         /// Parents' changes to apps' names and icons (`AppLookChange`), by id; optional, so an older snapshot still opens.
@@ -252,6 +253,8 @@ final class FamilyData {
     @ObservationIgnored private lazy var pickupStore = KidDayStore<PickupReport>(directory: directory.appending(path: "pickups"))
     /// Where kids' phones were (PLAN.md §19), filed by the day each happened.
     @ObservationIgnored private lazy var placeEventStore = KidDayStore<PlaceEvent>(directory: directory.appending(path: "places"))
+    /// When each kid's heartbeat (by record name) last went in `rawLog` (`rawToKeep`).
+    @ObservationIgnored private var heartbeatsKeptAt: [String: Date] = [:]
     @ObservationIgnored private lazy var rawLog = RawRecordLog(directory: directory.appending(path: "raw"))
 
     var kids: [UUID: Kid] { snapshot.kids }
@@ -265,8 +268,11 @@ final class FamilyData {
     var pings: [UUID: Ping] { snapshot.pings }
     var requests: [UUID: TimeRequest] { snapshot.requests }
     var grants: [UUID: TimeGrant] { snapshot.grants }
-    /// What each kid's phone has taken in, by kid; none from builds before receipts.
-    var receipts: [UUID: PolicyReceipt] { snapshot.receipts }
+    /// What a kid's phone has taken in, by its heartbeat or, from an older build, the record of its own; nil from builds
+    /// before receipts.
+    func receipt(kid: UUID) -> PolicyReceipt? {
+        PolicyReceipt.latest(heartbeat: snapshot.heartbeats[kid], record: snapshot.receipts[kid])
+    }
     /// Off on a kid's phone: where kids' phones were is for parents only (PLAN.md §19).
     @ObservationIgnored var keepsPlaceEvents = true
     /// The family's places (PLAN.md §19): Wife360's once fetched, else those parents named in ScreenThyme before.
@@ -375,6 +381,11 @@ final class FamilyData {
         snapshot.requests.values.filter { state(of: $0, now: now) == .open }.sorted { $0.at > $1.at }
     }
 
+    /// The kid phone's last sent energy report.
+    func latestEnergyReport(for kid: UUID) -> EnergyReport? {
+        snapshot.energy.values.filter { $0.kidID == kid }.max { $0.updatedAt < $1.updatedAt }
+    }
+
     /// Newest day first.
     func energyReports(for kid: UUID) -> [EnergyReport] {
         snapshot.energy.values.filter { $0.kidID == kid }.sorted { $0.day > $1.day }
@@ -409,7 +420,10 @@ final class FamilyData {
 
     init() {
         linkKey = (try? Data(contentsOf: linkKeyURL)).flatMap { try? JSONDecoder.thyme.decode(LinkKey.self, from: $0) }
-        defer { takeLastFires() }
+        defer {
+            takeLastFires()
+            takeHeartbeats()
+        }
         guard let data = try? Data(contentsOf: directory.appending(path: "snapshot.json")) else { return }
         let saved = try? JSONDecoder.thyme.decode(Snapshot.self, from: data)
         if let saved { snapshot = saved }
@@ -629,10 +643,10 @@ final class FamilyData {
     @discardableResult
     func ingest(_ batch: IngestBatch) -> [AlertRecord] {
         guard !batch.isEmpty else { return [] }
-        // Most pages of a catch-up hold only records kept in day files (`keepDayRecords`): the snapshot is rewritten
-        // only for the rest.
-        let snapshotRecords = batch.withoutDayRecords
-        for failure in rawLog.append(keepsPlaceEvents ? batch.raw : batch.raw.filter { $0.type != PlaceEvent.recordType }) {
+        // Most pages of a catch-up hold only records kept in day files (`keepDayRecords`), and while a kid's phone is in
+        // use each minute brings those and a heartbeat: the snapshot is rewritten only for the rest.
+        let snapshotRecords = batch.forSnapshot
+        for failure in rawLog.append(rawToKeep(batch.raw)) {
             SyncLog.shared.note("kept records: \(failure)")
         }
         for kid in batch.kids { snapshot.kids[kid.id] = kid }
@@ -691,8 +705,10 @@ final class FamilyData {
             policies.merge(batch.familyPolicies)
             snapshot.familyPolicies = policies.all
         }
+        var heartbeatsChanged = false
         for heartbeat in batch.heartbeats where heartbeat.at > (snapshot.heartbeats[heartbeat.kidID]?.at ?? .distantPast) {
             snapshot.heartbeats[heartbeat.kidID] = heartbeat
+            heartbeatsChanged = true
         }
         let newAlerts = batch.alerts.filter { snapshot.alerts[$0.id] == nil }
         for alert in batch.alerts { snapshot.alerts[alert.id] = alert }
@@ -712,14 +728,28 @@ final class FamilyData {
         if !batch.items.isEmpty || !batch.appNames.isEmpty { nameItems() }
         if !snapshotRecords.isEmpty {
             saveSnapshot()
-        } else if lastFireChanged {
-            saveLastFires()
+        } else {
+            if lastFireChanged { saveLastFires() }
+            if heartbeatsChanged { saveHeartbeats() }
         }
         revision += 1
         return newAlerts
     }
 
-    /// The records kept in day files (`IngestBatch.withoutDayRecords` leaves them out). A page of only these doesn't
+    /// The fetched records the raw log keeps: all but place events on a kid's phone, and each kid's heartbeat at most
+    /// once an hour. One comes with every minute of use and replaces the last, and the log would hold them all until it
+    /// is next rewritten. A rebuild then finds one up to an hour old, and the mirror keeps the newer one it has.
+    private func rawToKeep(_ raw: [RawRecord], now: Date = Date()) -> [RawRecord] {
+        raw.filter { record in
+            if record.type == PlaceEvent.recordType { return keepsPlaceEvents }
+            guard record.type == Heartbeat.recordType else { return true }
+            if let kept = heartbeatsKeptAt[record.name], (0..<3600).contains(now.timeIntervalSince(kept)) { return false }
+            heartbeatsKeptAt[record.name] = now
+            return true
+        }
+    }
+
+    /// The records kept in day files (`IngestBatch.forSnapshot` leaves them out). A page of only these doesn't
     /// rewrite the snapshot, so this must change nothing in it but `lastFireAt`, which `saveLastFires` keeps: anything
     /// else would be lost if the app ended before the next snapshot save, and its records won't be fetched again.
     /// Returns whether `lastFireAt` moved.
@@ -852,9 +882,11 @@ final class FamilyData {
             try JSONEncoder.thyme.encode(snapshot).write(to: directory.appending(path: "snapshot.json"), options: .atomic)
             // The snapshot holds them now.
             try? FileManager.default.removeItem(at: lastFiresURL)
+            try? FileManager.default.removeItem(at: heartbeatsURL)
         } catch {
-            // The last fires stay where they are until a snapshot is written.
+            // The last fires and heartbeats stay where they are until a snapshot is written.
             saveLastFires()
+            saveHeartbeats()
         }
     }
 
@@ -872,6 +904,20 @@ final class FamilyData {
         guard let data = try? Data(contentsOf: lastFiresURL),
               let lastFires = try? JSONDecoder.thyme.decode([UUID: Date].self, from: data) else { return }
         snapshot.lastFireAt.merge(lastFires) { max($0, $1) }
+    }
+
+    /// Each kid's heartbeat, which comes with every upload, in a small file of its own too, like the last fires.
+    private func saveHeartbeats() {
+        try? FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        try? JSONEncoder.thyme.encode(snapshot.heartbeats).write(to: heartbeatsURL, options: .atomic)
+    }
+
+    private var heartbeatsURL: URL { directory.appending(path: Inspection.Mirror.heartbeatsFile) }
+
+    private func takeHeartbeats() {
+        guard let data = try? Data(contentsOf: heartbeatsURL),
+              let heartbeats = try? JSONDecoder.thyme.decode([UUID: Heartbeat].self, from: data) else { return }
+        snapshot.heartbeats.merge(heartbeats) { $0.at > $1.at ? $0 : $1 }
     }
 }
 

@@ -73,8 +73,10 @@ struct EnergyTests {
 
         ledger.markUploaded([testDay], at: at(9, 0))
         ledger.record(counters(20), process: process, source: .monitor, at: at(9, 5), isCallback: true, calendar: utc)
-        #expect(ledger.daysToUpload(now: at(9, 5), calendar: utc) == [])
-        #expect(ledger.daysToUpload(now: at(9, 15), calendar: utc) == [testDay])
+        #expect(ledger.daysToUpload(now: at(9, 59), calendar: utc) == [])
+        #expect(ledger.daysToUpload(now: at(10, 0), calendar: utc) == [testDay])
+        #expect(ledger.daysToUpload(now: at(9, 5), interval: 0, calendar: utc) == [testDay])  // a parent asked
+        #expect(ledger.daysToUpload(now: at(8, 0), calendar: utc) == [testDay])  // the clock was set back
 
         // Yesterday's final numbers go up right after midnight, whatever the interval.
         ledger.record(counters(30), process: process, source: .monitor, at: at(23, 59), isCallback: true, calendar: utc)
@@ -122,20 +124,25 @@ struct EnergyTests {
         #expect(BatteryCapacity.wattHours.count >= 30)
     }
 
-    @Test func batteryComesFromTheNewerOfHeartbeatAndReports() {
+    @Test func batteryComesFromTheHeartbeatAndOlderBuildsReports() {
         let kid = UUID()
-        let heartbeat = Heartbeat(kidID: kid, at: at(9, 0), source: .launch, authStatus: "approved", activeActivities: [],
+        var heartbeat = Heartbeat(kidID: kid, at: at(9, 0), source: .launch, authStatus: "approved", activeActivities: [],
                                   expectedActivities: [], appVersion: "1", backlogCount: 0, lastFireAt: nil,
                                   batteryLevel: 0.9)
         let report = { (hour: Int, level: Double?) in
-            EnergyReport(kidID: kid, day: testDay, updatedAt: at(hour, 0), deviceModel: "", monitor: EnergyUsage(),
-                         app: EnergyUsage(), batteryLevel: level)
+            var report = EnergyReport(kidID: kid, day: testDay, updatedAt: at(hour, 0), deviceModel: "",
+                                      monitor: EnergyUsage(), app: EnergyUsage())
+            report.batteryLevel = level
+            return report
         }
         #expect(BatteryReading.latest(heartbeat: heartbeat, reports: [report(8, 0.95), report(11, 0.6)])
                 == BatteryReading(level: 0.6, at: at(11, 0)))
         // A report without a level (an older build, or iOS didn't say) leaves the heartbeat's.
         #expect(BatteryReading.latest(heartbeat: heartbeat, reports: [report(11, nil)]) == BatteryReading(level: 0.9, at: at(9, 0)))
         #expect(BatteryReading.latest(heartbeat: nil, reports: []) == nil)
+        // A build whose uploads all carry a heartbeat: the heartbeat alone, not a report from before the update.
+        heartbeat.appAt = at(9, 0)
+        #expect(BatteryReading.latest(heartbeat: heartbeat, reports: [report(11, 0.6)]) == BatteryReading(level: 0.9, at: at(9, 0)))
 
         let reading = BatteryReading(level: 0.2, at: at(9, 0))
         #expect(reading.isLow)
@@ -143,13 +150,14 @@ struct EnergyTests {
         #expect(!reading.isRecent(now: at(11, 0)))
     }
 
-    @Test func reportsFromOlderBuildsDecodeWithoutBattery() throws {
+    @Test func reportsNoLongerCarryTheBatteryButOlderBuildsStillDecode() throws {
         let report = EnergyReport(kidID: UUID(), day: testDay, updatedAt: at(12, 0), deviceModel: "", monitor: EnergyUsage(),
-                                  app: EnergyUsage(), batteryLevel: 0.5)
+                                  app: EnergyUsage())
         var json = try #require(JSONSerialization.jsonObject(with: JSONEncoder.thyme.encode(report)) as? [String: Any])
-        json["batteryLevel"] = nil
+        #expect(json["batteryLevel"] == nil)
+        json["batteryLevel"] = 0.5
         let old = try JSONDecoder.thyme.decode(EnergyReport.self, from: JSONSerialization.data(withJSONObject: json))
-        #expect(old.batteryLevel == nil)
+        #expect(old.batteryLevel == 0.5)
         #expect(old.monitor == report.monitor)
     }
 }

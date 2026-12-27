@@ -117,7 +117,7 @@ extension AppModel {
         bundle.fires = Uploader.fires(from: days.flatMap { journal.entries(on: $0) }, kid: kid, epochID: config.epoch?.id,
                                       calendar: journal.calendar)
         bundle.samples = AppGroup.samples.samples(on: days)
-        bundle.heartbeats = makeHeartbeat(.nearby).map { [$0] } ?? []
+        bundle.heartbeats = makeHeartbeat(.nearby, backlog: Uploader.backlogCount()).map { [$0] } ?? []
         bundle.alerts = AppGroup.outbox.readAll().filter { recent($0.at) }
         bundle.requests = AppGroup.requests.readAll().filter { recent($0.at) }
         bundle.extraMinutes = AppGroup.extraMinuteUses.readAll().filter { recent($0.at) }
@@ -126,7 +126,7 @@ extension AppModel {
         bundle.limitGoalDays = AppGroup.limitGoalDays.readAll().filter { $0.day >= today.adding(days: -2, calendar: journal.calendar) }
         bundle.grants = AppGroup.selfGrants.readAll().filter { recent($0.at) }
         bundle.unlock = [unlockState]
-        bundle.receipts = KidSync.currentReceipt().map { [$0] }
+        bundle.receipts = bundle.heartbeats.first?.receipt.map { [$0] }
         bundle.phoneBuilds = phoneBuild.map { [$0] }
         return bundle
     }

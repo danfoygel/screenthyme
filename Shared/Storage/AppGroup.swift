@@ -88,6 +88,9 @@ enum AppGroup {
         struct Imported: Decodable { var appsAt: Date? }
         return load(Imported.self, from: inventoryURL)?.appsAt
     }
+    /// The app's last heartbeat, for the extension's, and when one last went up (`HeartbeatFile`), under the
+    /// "heartbeat" lock: written by `KidHeartbeat`.
+    static var heartbeatURL: URL { container.appending(path: "heartbeat.json") }
     /// What this phone has taken in (`PolicyReceiptFile`), under the "receipt" lock: written by `KidSync`.
     static var policyReceiptURL: URL { container.appending(path: "policy-receipt.json") }
     /// How uploads are going (`UploadHealth`), under the "upload-health" lock: written by `Uploader` in the app and

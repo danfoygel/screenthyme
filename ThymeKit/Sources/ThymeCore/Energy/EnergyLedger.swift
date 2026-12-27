@@ -50,6 +50,9 @@ public struct EnergyLedger: Codable, Sendable {
     var days: [String: Day] = [:]
 
     public static let keepDays = 14
+    /// How often a day's running numbers (these, and `PickupOutbox`'s) go up while the day lasts: they're for looking
+    /// back at a day, and heartbeats say how the phone is now.
+    public static let uploadInterval: TimeInterval = 3600
 
     public init() {}
 
@@ -76,14 +79,20 @@ public struct EnergyLedger: Codable, Sendable {
         days[day.description]?.usage[source] ?? EnergyUsage()
     }
 
+    /// Whether a running day's numbers last sent at `uploadedAt` may go again. Also when the clock was set back since.
+    static func isDue(after uploadedAt: Date?, now: Date, interval: TimeInterval) -> Bool {
+        guard let uploadedAt else { return true }
+        return !(0..<interval).contains(now.timeIntervalSince(uploadedAt))
+    }
+
     /// Days with changes parents haven't seen: past days at once (their final numbers), today at most every
-    /// `interval`, because each upload is itself work on the kid's phone.
-    public func daysToUpload(now: Date, interval: TimeInterval = 15 * 60, calendar: Calendar = .current) -> [DayKey] {
+    /// `interval` (0: now), because each upload is itself work on the kid's phone.
+    public func daysToUpload(now: Date, interval: TimeInterval = uploadInterval, calendar: Calendar = .current) -> [DayKey] {
         let today = DayKey(now, calendar: calendar)
         return days.compactMap { key, day -> DayKey? in
             guard let dayKey = DayKey(string: key), day.updatedAt > (day.uploadedAt ?? .distantPast) else { return nil }
             if dayKey < today { return dayKey }
-            return now.timeIntervalSince(day.uploadedAt ?? .distantPast) >= interval ? dayKey : nil
+            return Self.isDue(after: day.uploadedAt, now: now, interval: interval) ? dayKey : nil
         }
         .sorted()
     }

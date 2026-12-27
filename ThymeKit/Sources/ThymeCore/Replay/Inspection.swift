@@ -46,6 +46,18 @@ public enum Inspection {
             phoneBuilds = part(.phoneBuilds, [UUID: PhoneBuild].self) ?? [:]
         }
 
+        /// The mirror's newest heartbeats, beside the snapshot, until it's next written.
+        public static let heartbeatsFile = "heartbeats.json"
+
+        /// Adds the newer of `heartbeatsFile`'s.
+        public mutating func addHeartbeats(_ data: Data) {
+            guard let newer = try? JSONDecoder.thyme.decode([UUID: Heartbeat].self, from: data) else {
+                unreadable.append(Self.heartbeatsFile)
+                return
+            }
+            heartbeats.merge(newer) { $0.at > $1.at ? $0 : $1 }
+        }
+
         /// Names for `annotate`: kids, and each item by its display name.
         public var names: [UUID: String] {
             var names = items.mapValues(\.displayName)
