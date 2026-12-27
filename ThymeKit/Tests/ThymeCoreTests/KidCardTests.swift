@@ -128,13 +128,42 @@ struct KidCardTests {
         #expect(next(policy(), at(6, 0)) == UpNext(kind: .downtimeEnds, name: "Bedtime", at: at(7, 0)))
     }
 
-    @Test func aPolicyBelowTheOneOnOrDuringAnOverrideIsntNext() {
-        #expect(next(policy(), at(10, 0))?.name == "Bedtime")
+    @Test func aPolicyBelowTheOneOnTakesOverWhenThatEnds() {
+        #expect(next(policy(), at(10, 0)) == UpNext(kind: .policyStarts, name: "Swimming", at: at(15, 0)))
+        #expect(next(policy(), at(14, 30)) == UpNext(kind: .policyStarts, name: "Swimming", at: at(15, 0)))
+        // Over before the one above it is: it never takes effect.
+        var covered = policy()
+        covered.schedule.modes[1].times[0].endMinute = 15 * 60
+        #expect(next(covered, at(10, 0))?.name == "Bedtime")
+        // Above the one that's on: at its own start.
+        var above = policy()
+        above.schedule.modes.swapAt(0, 1)
+        #expect(next(above, at(10, 0)) == UpNext(kind: .policyStarts, name: "Swimming", at: at(14, 0)))
+    }
+
+    @Test func aPolicyCoveredByAnOverrideIsNextWhenItEnds() {
         var overridden = policy()
         overridden.schedule.override = PolicyOverride(policy: UUID(), name: "Homework", start: at(7, 30), end: nil, by: "A parent")
         #expect(next(overridden, at(8, 0))?.name == "Bedtime")
         overridden.schedule.override?.end = at(8, 30)
-        #expect(next(overridden, at(8, 0))?.name == "Skiing")
+        #expect(next(overridden, at(8, 0)) == UpNext(kind: .policyStarts, name: "Skiing", at: at(9, 0)))
+        overridden.schedule.override?.end = at(10, 0)
+        #expect(next(overridden, at(8, 0)) == UpNext(kind: .policyStarts, name: "Skiing", at: at(10, 0)))
+    }
+
+    @Test func aPolicyForAPlaceThePhoneIsntAtDoesntTakeOver() {
+        var elsewhere = policy()
+        elsewhere.schedule.modes[0].geofence = ModeGeofence(place: UUID())
+        // Skiing is on but the phone isn't there, so Swimming starts at its own time.
+        #expect(next(elsewhere, at(10, 0)) == UpNext(kind: .policyStarts, name: "Swimming", at: at(14, 0)))
+    }
+
+    @Test func downtimeForSomeAppsIsntNext() {
+        var some = policy()
+        some.schedule = Schedule()
+        some.downtime.append(DowntimeWindow(name: "Homework", startMinute: 16 * 60, endMinute: 18 * 60, items: [UUID()]))
+        #expect(next(some, at(15, 0))?.name == "Bedtime")
+        #expect(next(some, at(17, 0))?.name == "Bedtime")
     }
 
     @Test func nothingIsNextWithRulesOffOrNothingWithinADay() {

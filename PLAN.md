@@ -339,8 +339,8 @@ for settings. Each card, top to bottom:
 - **Now** (`LiveStatus`) and the **last hour** (`RecentUse`: the day's blocks by their share in it, yesterday's too just
   after midnight), with its three most used apps.
 - **Policies:** the one in effect and until when, what's next (`UpNext`: the end of the Downtime that's on, else the next
-  Downtime or scheduled policy to start within a day), and the favorites as buttons, which apply, change and end an
-  override from here ("Overrides").
+  whole-phone Downtime to start or scheduled policy to take effect within a day), and the favorites as buttons, which
+  apply, change and end an override from here ("Overrides").
 
 What's about the family rather than one kid sits behind one button beside the title bar's question mark: a triangle
 for no connection to iCloud or an old build, a spinner for a long sync alone. The night's rest (`Overnight`) is on the
@@ -1218,8 +1218,8 @@ Homework for 2 hours, School until 8 PM, or Lockdown until a parent ends it.
   synced by name; a build that doesn't know the name shows none. It colors the favorite's button (the one on now is
   filled in), its star in the list and `OverrideLabel`, on parents' phones and the kid's. Without one, the button is
   the accent color and the rest orange. A parent's phone on an older build drops it when it saves that policy.
-- **Where:** on a parent's phone, the kid's page (Kids › the kid), today only: **Favorite policies**, a button for
-  each favorite (`FavoritePoliciesSection`). A tap opens `OverrideSheet`: **For** some time from now (30 min to
+- **Where:** on a parent's phone, a button for each favorite on the kid's card on the Kids screen (`KidCardPolicies`)
+  and on the kid's page (Kids › the kid), today only, under **Favorite policies** (`FavoritePoliciesSection`). A tap opens `OverrideSheet`: **For** some time from now (30 min to
   8 h), **Until** a time of day (tomorrow's when it has passed today), or **Until I end it**
   (`PolicyOverride.Length`). The kid's phone shows it and obeys; the kid can't start, change or end one.
 - **Model:** `Schedule.override`, a `PolicyOverride` (the family policy, its name then, start, end or nil, the

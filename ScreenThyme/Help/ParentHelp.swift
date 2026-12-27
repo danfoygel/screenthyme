@@ -37,7 +37,7 @@ extension ScreenHelp {
             topic(
                 "Policies",
                 "The policy that's on, and until when: one from the kid's **Schedule**, a favorite a parent applied, or "
-                    + "**Default** outside them all. At the right is what's next: Downtime or a scheduled policy in the "
+                    + "**Default** outside them all. At the right is what's next: Downtime for the whole phone or a scheduled policy in the "
                     + "next day. A scheduled policy for a place shows here even though it applies only there.",
                 "The buttons are the family's favorite policies (star one in **Settings** › **Policies**). Tap one to "
                     + "apply it in place of the schedule: for some time, until a time, or until you end it. The one "
