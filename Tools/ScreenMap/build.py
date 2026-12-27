@@ -292,6 +292,7 @@ p.node("appDetails", 6, 7.5, "‹app›", "AppDetailsView", "✎ name and icon; 
 
 p.edge("welcome", "kids", "Set up as parent", kind="mode")
 p.edge("kids", "kidDay", "tap a kid's card")
+p.edge("kids", "override", kind="sheet", dp=-14)  # labeled by the kid's page's, which it joins
 p.edge("settings", "sharing", "Invite parent or kid", kind="apple")
 p.edge("settings", "issues", "Bug reports")
 p.edge("settings", "familyPolicies", "Policies")
