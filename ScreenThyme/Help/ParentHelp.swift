@@ -418,11 +418,13 @@ extension ScreenHelp {
                     + "tied to a place may not switch on.",
                 "**Last heartbeat** is when the phone last checked in; **Last usage event** the last use it "
                     + "reported. **Ping now** asks it to check in at once, though the request may not get through. "
-                    + "Only the ScreenThyme app sends heartbeats, while use is reported in the background: an old "
-                    + "heartbeat with recent use means the app hasn't run on the phone lately (it was closed, say).",
-                "Below that: the phone's battery, with when it was read, then Screen Time access, the settings "
-                    + "your kid could turn off, and the app version, as of the last heartbeat. **Waiting to upload** is how much use the "
-                    + "phone still had to send then, with when that was; a fresh heartbeat brings it up to date.",
+                    + "A heartbeat comes with everything the phone sends, while it's in use every minute or so.",
+                "**ScreenThyme last ran** is when the app itself last ran on the phone, opened or in the background. "
+                    + "Screen Time access and the settings your kid could turn off are from then, since only the app "
+                    + "can read them.",
+                "Below that: the phone's battery, with when it was read, those settings, and the app version. "
+                    + "**Waiting to upload** is how much use the phone still had to send at its last heartbeat, with "
+                    + "when that was; a fresh one brings it up to date.",
                 "**Schedules** is **on** when the phone runs exactly the schedules it should: the wake alarm that "
                     + "notices each minute of use, and one for each Downtime and limit. Otherwise it says what's "
                     + "off: the wake alarm stopped, or some missing or extra.",

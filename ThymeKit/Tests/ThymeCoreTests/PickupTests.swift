@@ -57,9 +57,9 @@ struct PickupTests {
         outbox.record(report(updatedAt: at(12, 0)))
         let uploading = outbox.pending
         outbox.record(report(updatedAt: at(12, 1), notifications: 9))
-        outbox.markUploaded(uploading)
+        outbox.markUploaded(uploading, at: at(12, 1))
         #expect(outbox.pending.map(\.updatedAt) == [at(12, 1)])
-        outbox.markUploaded(outbox.pending)
+        outbox.markUploaded(outbox.pending, at: at(12, 2))
         #expect(outbox.pending.isEmpty)
     }
 
@@ -70,5 +70,28 @@ struct PickupTests {
                                     hours: [.init(start: at(24, 0), pickupsWithoutApp: 1, firstPickup: at(24, 4), apps: [])])
         outbox.record(tomorrow)
         #expect(outbox.pending.count == 2)
+    }
+
+    @Test func outboxSendsTodaysOnceAnHour() throws {
+        var outbox = PickupOutbox()
+        outbox.record(report(updatedAt: at(12, 0)))
+        #expect(outbox.due(now: at(12, 0), calendar: utc).count == 1)
+        outbox.markUploaded(outbox.pending, at: at(12, 0))
+        outbox.record(report(updatedAt: at(12, 20), notifications: 4))
+        #expect(outbox.due(now: at(12, 59), calendar: utc).isEmpty)
+        #expect(outbox.due(now: at(13, 0), calendar: utc).count == 1)
+        // A parent asked: now.
+        #expect(outbox.due(now: at(12, 20), interval: 0, calendar: utc).count == 1)
+        // The clock was set back: not held until it catches up.
+        #expect(outbox.due(now: at(11, 0), calendar: utc).count == 1)
+        // Past midnight it's the day's final report, however recently one went.
+        outbox.markUploaded([], at: at(23, 50))
+        #expect(outbox.due(now: at(24, 1), calendar: utc).map(\.day) == [testDay])
+
+        // A file from a build that didn't note when.
+        var json = try #require(JSONSerialization.jsonObject(with: JSONEncoder.thyme.encode(outbox)) as? [String: Any])
+        json["uploadedAt"] = nil
+        let old = try JSONDecoder.thyme.decode(PickupOutbox.self, from: JSONSerialization.data(withJSONObject: json))
+        #expect(old.due(now: at(12, 21), calendar: utc).count == 1)
     }
 }

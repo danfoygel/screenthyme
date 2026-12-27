@@ -156,8 +156,13 @@ final class ThymeMonitorExtension: DeviceActivityMonitor {
         Task.detached {
             async let rules: Void = KidSync.refreshIfDue(config: config)
             // Failures go in the journal (`UploadHealth`).
-            _ = try? await Uploader.flush(config: config, days: 2, caller: .extension, progress: progress)
+            let uploaded = try? await Uploader.flush(config: config, days: 2, caller: .extension, progress: progress)
             await rules
+            // Parents learn at once what arrived. After the upload, never beside it: two heartbeats at once could land
+            // in the wrong order. When the upload failed, this one would too: the next wake's says it.
+            if uploaded != nil, let kid = config.kid, KidSync.pendingReceipt(kid: kid.id) != nil {
+                _ = try? await Uploader.flush(config: config, days: 2, caller: .extension)
+            }
             done.signal()
         }
         guard done.wait(timeout: .now() + Self.uploadWait) == .timedOut else { return }

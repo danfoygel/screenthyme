@@ -87,7 +87,16 @@ public enum HealthEvaluator {
     /// for nothing; and places change rarely, while the phone keeps using the places it had.
     public static let wife360Grace: TimeInterval = 24 * 3600
 
-    public static func issues(latest: Heartbeat?, lastFireAt: Date?, now: Date, staleHours: Int = 3,
+    /// When a kid's phone was last heard from, or nil if never: its heartbeat's time, as every upload carries one. A phone
+    /// on an older build also sent its use (`lastFireAt`) and energy reports without one, so then the newest of them:
+    /// going by its heartbeat alone, a phone uploading all morning was "Offline".
+    public static func lastHeard(latest: Heartbeat?, lastFireAt: Date?, energy: EnergyReport? = nil) -> Date? {
+        if let latest, latest.isWithEveryUpload { return latest.at }
+        return [latest?.at, lastFireAt, energy?.updatedAt].compactMap { $0 }.max()
+    }
+
+    /// `energy`: the phone's newest energy report (`lastHeard`).
+    public static func issues(latest: Heartbeat?, lastFireAt: Date?, energy: EnergyReport? = nil, now: Date, staleHours: Int = 3,
                               wakingStartMinute: Int = 7 * 60, wakingEndMinute: Int = 22 * 60,
                               delivery: [PolicyDelivery.Waiting] = [],
                               calendar: Calendar = .current) -> [HealthIssue] {
@@ -107,7 +116,7 @@ public enum HealthEvaluator {
         if !missing.isEmpty {
             issues.append(.activitiesMissing(missing))
         }
-        let lastHeard = max(latest.at, lastFireAt ?? .distantPast)
+        let lastHeard = lastHeard(latest: latest, lastFireAt: lastFireAt, energy: energy) ?? latest.at
         let parts = calendar.dateComponents([.hour, .minute], from: now)
         let minuteOfDay = parts.hour! * 60 + parts.minute!
         let waking = minuteOfDay >= wakingStartMinute && minuteOfDay < wakingEndMinute

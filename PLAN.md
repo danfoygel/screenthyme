@@ -152,7 +152,8 @@ Apple's Screen Time.
 - **Parents** keep a local mirror (`FamilyData`, Application Support/FamilyData): fires, samples, pickups and place
   events in one JSON-lines file per kid per day (`DayRecordFile`), which a page of a fetch appends its records to
   without reading the file, and everything else in `snapshot.json`, rewritten only when a page brings records it holds
-  (each kid's last fire, which every page of fires moves, goes in `last-fires.json` meanwhile). Older builds kept a
+  (each kid's last fire, which every page of fires moves, goes in `last-fires.json` meanwhile, and its heartbeat, which
+  comes with every upload, in `heartbeats.json`). Older builds kept a
   day as one JSON array, converted when first read; the change bumped the snapshot version, so an older build installed
   again rebuilds its own files from the raw records. They fetch zone changes on silent pushes (`CKRecordZoneSubscription` for the owner,
   `CKDatabaseSubscription` on the shared database for participants), on launch and background refresh, and every
@@ -167,7 +168,8 @@ Apple's Screen Time.
 - The mirror carries a snapshot version: bump it when stored types change. It also keeps every fetched record as
   CloudKit sent it (`RawRecordLog`, FamilyData/raw), so a bump decodes those again on the phone instead of fetching
   the whole zone (over 100,000 records by December 2026, mostly fires and samples: hundreds of pages at ~3 s each, most
-  of an hour with the app open). The log is whole only after a full fetch it began, and only while every write since
+  of an hour with the app open). Of a kid's heartbeats it keeps one an hour at most; the mirror has the newest. The log
+  is whole only after a full fetch it began, and only while every write since
   reached the disk. When the saved change token isn't the one it noted (iOS ended the app between the two saves, say),
   the phone rebuilds from it anyway and fetches on from its token, which brings again whatever changed after it.
 - When the log isn't whole, the phone keeps its change token and fetches again by name only the records outside day
@@ -194,10 +196,10 @@ Apple's Screen Time.
 | `LadderEpoch` | `kidID`, `startedAt`, `activityNames` |
 | `UsageFire` | `kidID`, `minute`, `firedAt`, `day`, `epochID` (total fires only; minute 0 marks a tracking start) |
 | `UsageSample` | `kidID`, `itemID`, `day`, `start`, `end`, `seconds`, `reportedAt` |
-| `Heartbeat` | `kidID`, `at`, `source` (fire/backgroundRefresh/ping/launch/manual/nearby), `authStatus`, `activeActivities`, `expectedActivities`, `appVersion`, `backlogCount`, `lastFireAt`, `batteryLevel`, the Settings switches (§4.7), `lastTokenPairing` |
-| `EnergyReport` | `kidID`, `day`, `deviceModel`, `monitor` and `app` usage (energy, CPU time, wake-ups, callbacks, launches), `batteryLevel`; one per kid per day, overwritten |
-| `PickupReport` | `kidID`, `day`, `updatedAt`, per hour: pickups without an app, first pickup, and each app's pickups and notifications; one per kid per day, overwritten (§13) |
-| `PolicyReceipt` | `kidID`, the stored policy's `updatedAt` and when it arrived, the answers applied (request, when); one per kid, overwritten (§15.17) |
+| `Heartbeat` | `kidID`, `at`, `source` (fire/backgroundRefresh/ping/launch/manual/nearby), `authStatus`, `activeActivities`, `expectedActivities`, `appVersion`, `backlogCount`, `lastFireAt`, `batteryLevel`, the Settings switches (§4.7), `lastTokenPairing`, `appAt` (when the app last read what only it can), `receipt` (§15.17); one per kid, overwritten, with every upload |
+| `EnergyReport` | `kidID`, `day`, `deviceModel`, `monitor` and `app` usage (energy, CPU time, wake-ups, callbacks, launches); one per kid per day, overwritten about once an hour |
+| `PickupReport` | `kidID`, `day`, `updatedAt`, per hour: pickups without an app, first pickup, and each app's pickups and notifications; one per kid per day, overwritten about once an hour (§13) |
+| `PolicyReceipt` | carried in the heartbeat; also a record of its own on each change, for parents' phones on older builds: `kidID`, the stored policy's `updatedAt` and when it arrived, the answers applied (request, when); one per kid, overwritten (§15.17) |
 | `Alert` | `kidID`, `ruleID?`, `itemID?`, `at`, `title`, `body` |
 | `Rule`, `RuleSet` | a rule's `condition` (§4.6) and `enabled`; `RuleSet.<kid>` holds all of a kid's rules |
 | `Policy` | one per kid: Downtime, limits, limit warnings, Blocked, Always Allowed, Uncounted, restrictions, groups, temporary changes and the schedule of modes (§15.1, "Schedule and modes") |
@@ -272,9 +274,21 @@ test rule of each kind with the `-addTestRules <kid name>` launch argument (CLAU
 
 ### 4.7 Health and tamper detection
 
-- **Heartbeats** come from wakes, app launches, background refresh (`BGAppRefreshTask`), the nearby link, and
-  **pings**: a parent's `Ping` reaches the kid app by silent push, and it answers with a heartbeat ("Ping now" under
-  a kid's Health).
+- **A heartbeat goes with every upload**, in the same request, from the monitor extension or the app (`Uploader`), and is
+  the only record parents' phones go by for when a phone was last heard from, its battery, its version and what arrived
+  on it (`receipt`, §15.17). It also goes over the nearby link, and with nothing else to upload at app launches,
+  background refresh (`BGAppRefreshTask`) and **pings**: a parent's `Ping` reaches the kid app by silent push, and it
+  answers with a heartbeat ("Ping now" under a kid's Health).
+- **An upload with nothing to send** (a push woke the app, say) sends one only when the last is 15 minutes old
+  (`HeartbeatFile`): each save pushes to the family's other phones, so two kids' phones that answered every push would
+  wake each other without end.
+- **The extension can't read everything** (`KidHeartbeat.fromExtension`): Screen Time access, the Settings switches, the last
+  unlock and Wife360's last fetch are copied from the app's own last heartbeat (`heartbeat.json`), whose time goes along
+  (`appAt`, "ScreenThyme last ran" under Health). Background App Refresh read as off in Low Power Mode isn't copied:
+  that mode may have ended.
+- **Older builds** sent heartbeats only from the app, between uploads without one. Parents' phones tell by a missing
+  `appAt`, and then also count the last use and the energy report as heard from (`HealthEvaluator.lastHeard`), and the
+  energy report's battery (`BatteryReading.latest`).
 - **Each heartbeat reports** authorization status, registered and expected activities, the upload backlog, app version,
   last fire, battery, the last import of Apple's apps list, and the Settings switches the kid can turn off and no app can lock:
   Background App Refresh, cellular data, Local Network (as the nearby link last found it: no API says), Bluetooth,
@@ -336,8 +350,8 @@ Permissions and CloudKit records.
 
 Each extension callback and app wake ends by reading the process's kernel counters (`task_info` `TASK_POWER_INFO_V2`
 `task_energy`, in nanojoules, plus `getrusage` CPU time) into a per-day ledger in the App Group (`EnergyMeter`,
-`EnergyLedger`). The day's `EnergyReport`, with the battery level, rides along with fire uploads (at most every 15 min)
-and every heartbeat. Parents see the battery on the kid card while it's under two hours old, and energy under the
+`EnergyLedger`). The day's `EnergyReport` rides along with uploads, at most once an hour (a ping or Upload now brings
+the numbers up to then), and once more after the day ends. The phone's battery level is in the heartbeat. Parents see the battery on the kid card while it's under two hours old, and energy under the
 kid's Health, as mWh and, for known batteries, % of a full charge. Not counted: work iOS does for us in its own
 processes (Screen Time's usage tracking, CloudKit transfers, `locationd`), and anything a process uses after its last
 sample.
@@ -500,7 +514,7 @@ per app, `numberOfPickups` (a pickup is filed under the first app used after it)
 Websites and categories have neither. They are filled in under data access, outside Apple's report extension (checked
 on a kid's phone, Nov 2026). An hour's first pickup reads as the hour's start when the phone was already in use then;
 `longestActivity` mostly reads 0 and isn't used. The kid's phone sends them as one `PickupReport` per day, overwritten
-when its counts change and sent with the fires. It names each app by bundle ID too: an app with notifications but no
+when its counts change and sent with the fires, at most once an hour (its last counts go after midnight). It names each app by bundle ID too: an app with notifications but no
 use has no item yet (its first use makes one, with a "new app" alert).
 
 So the only thresholds are the wake alarm's (§4.1): each wake fetches today's data and uploads the difference since
@@ -1089,12 +1103,12 @@ it's kept in memory only.
 ### 15.17 Has it arrived? (`PolicyReceipt`)
 
 Kids' phones say what they've taken in, so parents can tell a change that's on its way from one that's in force.
-- **Kid phone:** one `PolicyReceipt.<kid id>`, overwritten: the stored policy's `updatedAt` (as the parent saved it)
+- **Kid phone:** one `PolicyReceipt`, in every heartbeat (`Heartbeat.receipt`): the stored policy's `updatedAt` (as the parent saved it)
   and when it arrived, and the answers it applied in the last 3 days (request id, when). `KidSync.pendingReceipt`
-  notes it from the App Group (`policy.json`, the Enforcer's state) into `policy-receipt.json`, and it goes up only
-  when it changed: from the extension right after the fetch that brought the change, else with the next upload
-  (`Uploader.flush`, in the same request as the fires). The app sends it after its own fetch, and nearby in the kid's
-  bundle (`LinkBundle.receipts`). A first receipt doesn't know when its policy came.
+  notes it from the App Group (`policy.json`, the Enforcer's state) into `policy-receipt.json`. A change is itself
+  something to upload: the extension sends a heartbeat for it right after the wake's upload and fetch, the app after its
+  own fetch, else it goes with the next upload. While parents' phones may run builds that don't read it there, a change
+  also goes as a record of its own, `PolicyReceipt.<kid id>`, and nearby in `LinkBundle.receipts`. A first receipt doesn't know when its policy came.
 - **Parent phones:** `PolicyDelivery.status` compares it with the mirror: the latest save is on the phone once the
   receipt's `policyUpdatedAt` is as new (a receipt newer than the mirror counts; copies of one save's time can be up
   to 3 ms apart, `Date.isLaterSave`), each parent's answer once it's listed; today's answers not listed are waiting,

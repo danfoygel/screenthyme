@@ -402,7 +402,9 @@ import UIKit
         let background = UIApplication.shared.beginBackgroundTask(withName: "places upload")
         Task {
             defer { UIApplication.shared.endBackgroundTask(background) }
-            do { try await Uploader.flushPlaces(config: config) } catch { log("upload failed: \(error.localizedDescription)") }
+            do {
+                try await Uploader.flushPlaces(config: config, heartbeat: AppModel.shared.heartbeatMaker(.fire))
+            } catch { log("upload failed: \(error.localizedDescription)") }
         }
     }
 }

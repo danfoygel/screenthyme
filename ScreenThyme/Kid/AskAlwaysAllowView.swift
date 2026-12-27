@@ -89,7 +89,7 @@ struct AskAlwaysAllowView: View {
         guard let sent else { return }
         while answer == nil, !Task.isCancelled {
             await model.flush()
-            await KidSync.refreshIfDue(config: model.config)
+            await model.syncRules()
             answer = Enforcer.loadState().grants.first { $0.grant.requestID == sent.id }?.grant
             if answer == nil { try? await Task.sleep(for: .seconds(5)) }
         }

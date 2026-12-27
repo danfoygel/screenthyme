@@ -203,6 +203,10 @@ struct KidSettingsView: View {
                 }
                 LabeledContent("Last heartbeat", value: heartbeat.map { Format.relative($0.at) } ?? "never")
                 LabeledContent("Last usage event", value: model.data.lastFireAt[kid.id].map(Format.relative) ?? "never")
+                // What only the app can read (Screen Time access, most of the switches) is from then.
+                if let appAt = heartbeat?.appAt {
+                    LabeledContent("ScreenThyme last ran", value: Format.relative(appAt))
+                }
                 if let battery = model.battery(for: kid) {
                     LabeledContent("Phone battery") {
                         Text("\(Format.battery(battery.level)) · \(Format.relative(battery.at))")
