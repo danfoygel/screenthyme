@@ -291,6 +291,7 @@ public enum PolicyEdit: Sendable, Hashable {
             details += limit.weekdayMinutes.sorted { $0.key < $1.key }.map {
                 "\(calendar.weekdaySymbols[$0.key - 1]): \(Self.minutes($0.value))"
             }
+            if let goal = limit.goal { details.append("Goal " + Self.describe(goal)) }
             details.append(names(limit.items))
             return ("Added limit \u{201C}\(limit.name)\u{201D}", details)
         case let .limitRemoved(limit):
@@ -304,6 +305,14 @@ public enum PolicyEdit: Sendable, Hashable {
                 let (from, to) = (old.weekdayMinutes[weekday].map(Self.minutes) ?? "same",
                                   new.weekdayMinutes[weekday].map(Self.minutes) ?? "same")
                 details.append("\(calendar.weekdaySymbols[weekday - 1]): \(from) → \(to)")
+            }
+            switch (old.goal, new.goal) {
+            case let (nil, goal?): details.append("Added goal " + Self.describe(goal))
+            case (_?, nil): details.append("Removed its goal")
+            case let (from?, to?) where from != to:
+                details.append(from.id != to.id ? "Started over with goal " + Self.describe(to)
+                               : "Goal \(Self.describe(from)) → \(Self.describe(to))")
+            default: break
             }
             details += listChange(new.items.subtracting(old.items), old.items.subtracting(new.items))
             return ("Changed limit \u{201C}\(new.name)\u{201D}", details)
@@ -428,6 +437,11 @@ public enum PolicyEdit: Sendable, Hashable {
     private static func modeDetails(_ mode: ScheduleMode, calendar: Calendar, name: (UUID) -> String) -> [String] {
         [mode.timesText(calendar: calendar)] + (mode.geofence.map { [$0.text(name: name($0.place)).capitalizedFirst] } ?? [])
             + (mode.policy.map { ["Policy: \(name($0))"] } ?? [])
+    }
+
+    /// "30 min (−10 min when missed, +5 min when met)".
+    static func describe(_ goal: LimitGoal) -> String {
+        "\(minutes(goal.minutes)) (−\(minutes(goal.failDecrement)) when missed, +\(minutes(goal.successIncrement)) when met)"
     }
 
     static func minutes(_ minutes: Int) -> String {

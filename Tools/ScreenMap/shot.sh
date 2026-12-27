@@ -12,7 +12,7 @@
 # test kid (AppModel.handleSampleDataArguments): "-addTestGrants Leo" (requests for more time and every kind of answer),
 # "-addTestCategories Leo" (Apple's category items), "-addTestPolicyChanges Leo" (Change history), "-addTestProhibited
 # Leo" (a Default policy prohibiting Games; with -addTestCategories), "-addTestOverride Leo" (two favorite policies,
-# one applied for 2 hours), or several together.
+# one applied for 2 hours), "-addTestGoals Leo" (a goal on the first limit, two weeks judged), or several together.
 set -e
 usage='usage: shot.sh "<path>" [out.jpg] [simulator] ["<launch args>"]'
 PATH_TAPS=${1:?$usage}

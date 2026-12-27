@@ -69,7 +69,7 @@ block or parent control; and personal data in this public repo.
 - In the "Fix ready" comment, **To try it** says which phone (kid or parent), what to do and what to see.
 - Screenshots: `Tools/ScreenMap/shot.sh "<taps>" <out.jpg> "<bugflow's simulator>" ["<launch args>"]` from the
   worktree. The launch args add sample data the replayed day lacks, as CLAUDE.md's Commands list them:
-  `-addTestGrants`, `-addTestCategories`, `-addTestPolicyChanges`, `-addTestProhibited`, `-addTestOverride` (each with
+  `-addTestGrants`, `-addTestCategories`, `-addTestPolicyChanges`, `-addTestProhibited`, `-addTestOverride`, `-addTestGoals` (each with
   the test kid's name, "Leo") and `-addTestRebuild` (no name: the Syncing notice, which also turns `editsBlocked` on).
   If none of them reaches the state (a second test kid, a second scheduled policy, an error), write a `BUGFLOW-SHOT`
   override on the detached HEAD, such as forcing a computed property or adding a record. That's expected, and not a

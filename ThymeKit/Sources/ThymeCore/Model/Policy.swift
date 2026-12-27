@@ -427,9 +427,11 @@ public struct AppLimit: Codable, Sendable, Hashable, Identifiable {
     /// Per-weekday budgets (Calendar numbering) that replace `minutes` on those days.
     public var weekdayMinutes: [Int: Int]
     public var enabled: Bool
+    /// Adapts the limit from day to day (PLAN.md "Adaptive goals"); `minutes` stay what parents set.
+    public var goal: LimitGoal?
 
     public init(id: UUID = UUID(), name: String, items: Set<UUID>, allApps: Bool = false, minutes: Int,
-                weekdayMinutes: [Int: Int] = [:], enabled: Bool = true) {
+                weekdayMinutes: [Int: Int] = [:], enabled: Bool = true, goal: LimitGoal? = nil) {
         self.id = id
         self.name = name
         self.items = items
@@ -437,6 +439,7 @@ public struct AppLimit: Codable, Sendable, Hashable, Identifiable {
         self.minutes = minutes
         self.weekdayMinutes = weekdayMinutes
         self.enabled = enabled
+        self.goal = goal
     }
 
     /// Policies saved before a field existed still load.
@@ -449,6 +452,7 @@ public struct AppLimit: Codable, Sendable, Hashable, Identifiable {
         minutes = try container.decode(Int.self, forKey: .minutes)
         weekdayMinutes = try container.decodeIfPresent([Int: Int].self, forKey: .weekdayMinutes) ?? [:]
         enabled = try container.decodeIfPresent(Bool.self, forKey: .enabled) ?? true
+        goal = try container.decodeIfPresent(LimitGoal.self, forKey: .goal)
     }
 
     public func minutes(on weekday: Int) -> Int {

@@ -162,6 +162,7 @@ struct PolicyMergeTests {
         after.limits[0].minutes += 15
         after.limits[0].weekdayMinutes = [1: 90]
         after.limits[0].enabled.toggle()
+        after.limits[0].goal = LimitGoal(minutes: 30)
         after.blocked = [ids[3]]
         after.groups[0].name = "Play"
         after.groups[0].items = [ids[1]]

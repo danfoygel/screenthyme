@@ -239,36 +239,42 @@ struct AppDetailsView: View {
         Section {
             ForEach(details.limits, id: \.limit.id) { entry in
                 let limit = entry.limit
-                LabeledContent {
-                    if !limit.enabled {
-                        Text("Off")
-                    } else if let used = data.plan?.used[limit.id] {
-                        let budget = data.plan?.budgets[limit.id]
-                        let extra = budget.map { $0 - limit.minutes(on: weekday) }
-                        VStack(alignment: .trailing) {
-                            Text(budget.map { "\(Format.minutes(used)) of \(Format.minutes($0))" } ?? "\(Format.minutes(used)), no limit today")
-                                .foregroundStyle(budget.map { used >= $0 } == true ? Color.orange : Color.secondary)
-                            if budget == nil || extra.map({ $0 > 0 }) == true {
-                                // Time given once the limit had run out counts from the use then, past the limit.
-                                let given = EnforcementPlanner.extraMinutes(
-                                    for: limit.id, grants: data.grants.filter { Calendar.current.isDateInToday($0.at) })
-                                Text(extra.map { extra in
-                                    given.map { $0 > 0 && $0 < extra } == true
-                                        ? "\(Format.minutes(given ?? 0)) extra, from when it was given"
-                                        : "\(Format.minutes(limit.minutes(on: weekday))) + \(Format.minutes(extra)) extra"
-                                } ?? "A parent gave the rest of today")
-                                    .font(.footnote).foregroundStyle(.secondary)
+                // What the limit gives today, before extra time: lowered by its goal, if it has one.
+                let today = limit.adapted(limit.minutes(on: weekday),
+                                          reduction: data.goalDays.reduction(for: limit, on: DayKey(Date())))
+                LimitGoalLink(limit: limit, days: data.goalDays) {
+                    LabeledContent {
+                        if !limit.enabled {
+                            Text("Off")
+                        } else if let used = data.plan?.used[limit.id] {
+                            let budget = data.plan?.budgets[limit.id]
+                            let extra = budget.map { $0 - today }
+                            VStack(alignment: .trailing) {
+                                Text(budget.map { "\(Format.minutes(used)) of \(Format.minutes($0))" } ?? "\(Format.minutes(used)), no limit today")
+                                    .foregroundStyle(budget.map { used >= $0 } == true ? Color.orange : Color.secondary)
+                                if budget == nil || extra.map({ $0 > 0 }) == true {
+                                    // Time given once the limit had run out counts from the use then, past the limit.
+                                    let given = EnforcementPlanner.extraMinutes(
+                                        for: limit.id, grants: data.grants.filter { Calendar.current.isDateInToday($0.at) })
+                                    Text(extra.map { extra in
+                                        given.map { $0 > 0 && $0 < extra } == true
+                                            ? "\(Format.minutes(given ?? 0)) extra, from when it was given"
+                                            : "\(Format.minutes(today)) + \(Format.minutes(extra)) extra"
+                                    } ?? "A parent gave the rest of today")
+                                        .font(.footnote).foregroundStyle(.secondary)
+                                }
+                                if let given = Self.givenToApp(limit, details: details, grants: data.grants) {
+                                    Text(given).font(.footnote).foregroundStyle(.secondary)
+                                }
                             }
-                            if let given = Self.givenToApp(limit, details: details, grants: data.grants) {
-                                Text(given).font(.footnote).foregroundStyle(.secondary)
-                            }
+                        } else {
+                            Text("\(Format.minutes(today)) a day")
                         }
-                    } else {
-                        Text("\(Format.minutes(limit.minutes(on: weekday))) a day")
+                    } label: {
+                        Text(limit.name)
+                        Text(entry.via == [.everything] ? "All apps and websites" : Self.describe(entry.via, details: details, data: data) ?? "This app")
+                        LimitGoalSummary(limit: limit, days: data.goalDays)
                     }
-                } label: {
-                    Text(limit.name)
-                    Text(entry.via == [.everything] ? "All apps and websites" : Self.describe(entry.via, details: details, data: data) ?? "This app")
                 }
             }
             if details.limits.isEmpty {
@@ -790,6 +796,8 @@ struct AppDetailsData {
     var requests: [TimeRequest] = []
     var grants: [TimeGrant] = []
     var extraMinutes: [ExtraMinuteUse] = []
+    /// The days judged of the limits' goals. `policy` has the limits parents set; `plan`, the adapted ones.
+    var goalDays: [LimitGoalDay] = []
     var rules: [Rule] = []
     var alerts: [AlertRecord] = []
 
@@ -807,6 +815,7 @@ struct AppDetailsData {
                               firstSampleDay: { family.firstSampleDay(kid: kid) },
                               requests: family.requests.values.filter { $0.kidID == kid },
                               grants: family.grants.values.filter { $0.kidID == kid }, extraMinutes: Array(uses),
+                              goalDays: family.limitGoalDays(for: kid),
                               rules: family.rules(for: kid), alerts: family.alerts.values.filter { $0.kidID == kid })
     }
 
@@ -815,6 +824,8 @@ struct AppDetailsData {
     static func parentPlan(_ family: FamilyData, kid: UUID, items: [UUID: TrackedItem], policy: Policy,
                            now: Date = Date()) -> EnforcementPlan {
         let today = DayKey(now)
+        let goalDays = family.limitGoalDays(for: kid)
+        let policy = policy.adapted { goalDays.reduction(for: $0, on: today) }
         // Today's answers and one more minutes, as the kid's phone applied them (about when they were given).
         var state = EnforcementDayState(day: today)
         let samples = family.samples(kid: kid, day: today)
@@ -856,6 +867,7 @@ struct AppDetailsData {
                               samples: { samples[$0] ?? [] }, firstSampleDay: { samples.keys.min() },
                               requests: AppGroup.requests.readAll(),
                               grants: Array(grants.values), extraMinutes: AppGroup.extraMinuteUses.readAll(),
+                              goalDays: AppGroup.limitGoalDays.readAll(),
                               rules: config.currentRules, alerts: AppGroup.outbox.readAll())
     }
 }

@@ -138,7 +138,7 @@ extension ScreenHelp {
                         + "**Uncounted** and **Blocked**. "
                         + "\"Through…\" means it's in because of a list or its category.",
                     "**Downtime** and **Limits** list what covers it. Each limit shows the time used today across "
-                        + "everything it counts, out of the limit plus any extra time given today.",
+                        + "everything it counts, out of the limit plus any extra time given today. Tap one with a goal for its history.",
                     "**More time** lists requests for more time and **one more minute** from the last 30 days, with "
                         + "their answers. Orange means it was self-approved, with no parent's answer. A request no "
                         + "one answered by midnight shows as expired."

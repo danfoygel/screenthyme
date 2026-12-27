@@ -9,6 +9,7 @@ struct KidScreenTimeSection: View {
     @State private var applied = Enforcer.loadApplied()
     @State private var requests = KidSync.openRequests()
     @State private var answers: [AppliedGrant] = Enforcer.loadState().grants
+    @State private var goalDays = AppGroup.limitGoalDays.readAll()
     /// The form's sheets: `AskForTimeView` and `AskAlwaysAllowView`.
     @Binding var asking: Bool
     @Binding var askingAlwaysAllow: Bool
@@ -36,8 +37,15 @@ struct KidScreenTimeSection: View {
                 }
                 ForEach(policy.limits.filter(\.enabled)) { limit in
                     let used = plan.used[limit.id] ?? 0
-                    LabeledContent(limit.name, value: plan.budgets[limit.id].map { "\(Format.minutes(used)) of \(Format.minutes($0))" }
-                        ?? "no limit today")
+                    LimitGoalLink(limit: limit, days: goalDays) {
+                        LabeledContent {
+                            Text(plan.budgets[limit.id].map { "\(Format.minutes(used)) of \(Format.minutes($0))" }
+                                ?? "no limit today")
+                        } label: {
+                            Text(limit.name)
+                            LimitGoalSummary(limit: limit, days: goalDays)
+                        }
+                    }
                 }
                 let inEffect = Enforcer.modeNow(policy: policy)?.inEffect
                 if let prohibited = plan.prohibited, let inEffect {
@@ -154,6 +162,7 @@ struct KidScreenTimeSection: View {
         applied = Enforcer.loadApplied()
         requests = KidSync.openRequests()
         answers = Enforcer.loadState().grants
+        goalDays = AppGroup.limitGoalDays.readAll()
     }
 }
 

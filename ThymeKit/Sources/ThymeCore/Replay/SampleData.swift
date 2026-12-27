@@ -92,6 +92,36 @@ public enum SampleData {
                         grants: [running, selfApproved, changed, ended, declined, passed])
     }
 
+    // MARK: Adaptive goals
+
+    /// A 30-minute goal on the policy's first limit (a "Games" limit of 1 hour when it has none), and the two weeks
+    /// before today judged, some met and some missed, one day without data (`-addTestGoals`).
+    public static func goals(kid: Kid, policy: Policy, now: Date, calendar: Calendar = .current)
+        -> (policy: Policy, days: [LimitGoalDay]) {
+        var policy = policy
+        policy.kidID = kid.id
+        if policy.limits.isEmpty {
+            policy.limits.append(AppLimit(id: id("limit", "games", kid: kid.id), name: "Games",
+                                          items: [roblox(kid.id), minecraft(kid.id)], minutes: 60))
+        }
+        let goalID = id("goal", "first", kid: kid.id)
+        if policy.limits[0].goal?.id != goalID {
+            policy.limits[0].goal = LimitGoal(id: goalID, minutes: 30)
+            policy.updatedAt = now
+        }
+        var state = LimitGoalState()
+        var days: [LimitGoalDay] = []
+        let used: [Int?] = [22, 48, 55, 41, 28, 30, nil, 45, 38, 25, 19, 27, 40, 24]
+        for (index, minutes) in used.enumerated() {
+            let day = DayKey(now, calendar: calendar).adding(days: index - used.count, calendar: calendar)
+            days += state.judgeDays(before: day, kidID: kid.id)
+            guard let minutes else { continue }
+            state.observe(policy, used: [policy.limits[0].id: minutes], now: day.start(in: calendar), calendar: calendar)
+        }
+        days += state.judgeDays(before: DayKey(now, calendar: calendar), kidID: kid.id)
+        return (policy, days)
+    }
+
     // MARK: Apple's categories
 
     /// Apple's category items for the categories of the kid's apps and websites (the synthetic day's when it has none),

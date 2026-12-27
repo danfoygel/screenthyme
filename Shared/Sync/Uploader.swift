@@ -113,6 +113,9 @@ enum Uploader {
                                   to: store, step: "extra minutes", progress: progress)
         _ = try await Outbox.send(AppGroup.limitsReached, ledger: AppGroup.limitsReachedLedger, date: { $0.at },
                                   to: store, step: "limits reached", progress: progress)
+        // Never old enough to drop: this phone shows the whole history too.
+        _ = try await Outbox.send(AppGroup.limitGoalDays, ledger: AppGroup.limitGoalDaysLedger,
+                                  date: { _ in .distantFuture }, to: store, step: "limit goals", progress: progress)
         _ = try await Outbox.send(AppGroup.selfGrants, ledger: AppGroup.selfGrantsLedger, date: { $0.at },
                                   to: store, step: "self-approvals", progress: progress)
         let alerts = try await Outbox.send(AppGroup.outbox, ledger: AppGroup.outboxLedger, date: { $0.at },
