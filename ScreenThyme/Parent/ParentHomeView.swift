@@ -112,7 +112,8 @@ extension View {
     }
 }
 
-/// One kid's card: what's in use now, the last hour, what's left of today's limits, the policy in effect and what's
+/// One kid's card: what's in use now, the last hour (or today), what's left of today's limits, the
+/// policy in effect and what's
 /// next, and the favorite policies, which apply from here.
 private struct KidCard: View {
     @Environment(AppModel.self) private var model
@@ -162,7 +163,7 @@ private struct KidCard: View {
         }
     }
 
-    /// What's in use now, then the last hour's apps.
+    /// What's in use now, then the last hour's apps, or today's when the hour had none.
     private func use(_ state: KidCardState) -> some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 10) {
@@ -199,9 +200,11 @@ private struct KidCard: View {
             }
             Divider()
             VStack(alignment: .leading, spacing: 4) {
-                row(Text("Last hour").bold(), Text(Format.minutes(state.lastHour.minutes)).bold())
+                // Today's figure is the day's total, as the ring counts it.
+                row(Text(state.recent.isToday ? "Today" : "Last hour").bold(),
+                    Text(Format.minutes(state.recent.isToday ? state.total : state.recent.minutes)).bold())
                     .font(.footnote)
-                ForEach(state.lastHour.items.prefix(3)) { used in
+                ForEach(state.recent.items.prefix(3)) { used in
                     HStack(spacing: 7) {
                         ItemName(item: state.items[used.id], iconSlot: 22).lineLimit(1)
                         Spacer(minLength: 4)
@@ -306,7 +309,8 @@ struct KidCardState {
     /// The app in use now, else the last one used today.
     let appNow: TrackedItem?
     let lastUsed: Date?
-    let lastHour: RecentUse
+    /// The last hour's use, or today's when it had none.
+    let recent: RecentUse
     /// The day's total, which the ring shows when no limit is for all apps.
     let total: Int
     /// What the kid's phone enforces now, as worked out from what has synced.
@@ -340,7 +344,7 @@ struct KidCardState {
         let hour = DateInterval(start: now.addingTimeInterval(-3600), end: now)
         var blocks = timeline.blocks
         if hour.start < today.start() { blocks += model.timeline(kid: kid.id, day: today.adding(days: -1)).timeline.blocks }
-        lastHour = RecentUse(blocks: blocks, window: hour, counts: isListed)
+        recent = RecentUse.forCard(blocks: blocks, dayStart: today.start(), now: now, counts: isListed)
 
         total = DayTotal(timeline, items: items, policy: policy,
                          mirrored: model.data.webMirrored(kid: kid.id, items: items, today: today)).minutes

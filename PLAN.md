@@ -341,7 +341,8 @@ for settings. Each card, top to bottom:
   limit it's the day's total alone. Below, up to three of the other limits, the least left first, with "Self-approved
   more time today" above them.
 - **Now** (`LiveStatus`) and the **last hour** (`RecentUse`: the day's blocks by their share in it, yesterday's too just
-  after midnight), with its three most used apps.
+  after midnight), with its three most used apps. When the hour has none, **Today** shows instead: the day's total
+  (the ring's, `DayTotal`) and the three apps used most today.
 - **Policies:** the one in effect and until when, what's next (`UpNext`: the end of the Downtime that's on, else the next
   whole-phone Downtime to start or scheduled policy to take effect within a day), and the favorites as buttons, which
   apply, change and end an override from here ("Overrides"). They're 34 pt tall, to leave room for the limits, and
