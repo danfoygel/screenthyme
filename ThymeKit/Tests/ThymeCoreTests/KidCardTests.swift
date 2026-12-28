@@ -10,6 +10,28 @@ struct KidCardTests {
         UsageBlock(itemID: item, start: start, end: end, seconds: seconds ?? end.timeIntervalSince(start))
     }
 
+    // MARK: Rows
+
+    @Test func aCardWithFewAppsAndLimitsShowsThemAllWhateverTheRoom() {
+        #expect(CardRows.choices(apps: 3, limits: 1) == [CardRows(apps: 3, limits: 1)])
+        #expect(CardRows.choices(apps: 0, limits: 0) == [CardRows(apps: 0, limits: 0)])
+    }
+
+    @Test func aCardAddsARowAtATimeWithTheRoomItHas() {
+        #expect(CardRows.choices(apps: 5, limits: 4) == [
+            CardRows(apps: 5, limits: 4),
+            CardRows(apps: 4, limits: 4, moreApps: 1),
+            CardRows(apps: 4, limits: 3, moreApps: 1, moreLimits: 1),
+            CardRows(apps: 3, limits: 3, moreApps: 2, moreLimits: 1),
+            CardRows(apps: 3, limits: 3),
+        ])
+    }
+
+    @Test func aCardShowsAtMostSixAppsAndCountsTheRest() {
+        #expect(CardRows.choices(apps: 9, limits: 1).first == CardRows(apps: 6, limits: 1, moreApps: 3))
+        #expect(CardRows.choices(apps: 1, limits: 9).first == CardRows(apps: 1, limits: 9))
+    }
+
     // MARK: Last hour
 
     @Test func theLastHourCountsTheShareOfEachBlockInIt() {

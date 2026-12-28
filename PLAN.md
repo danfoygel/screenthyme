@@ -328,8 +328,10 @@ beside the gear only while Alerts has something new. Wife360's map and menu work
 
 #### The Kids screen
 
-`ParentHomeView`: two cards fit an iPhone's screen exactly, and more scroll. A kid's page is for looking further and
-for settings. Each card, top to bottom:
+`ParentHomeView`: two cards fill an iPhone's screen, and more scroll. Each is at least half its height, shows the most
+rows that fit there (`CardRows`: up to six apps and any number of limits, with "+N more" for the rest), and grows only
+when three of each, or larger text, need more. A kid's page is for looking further and for settings. Each card, top to
+bottom:
 
 - **The phone:** radio waves while it's connected nearby, how long ago it was last heard from, its battery (yellow in Low
   Power Mode, red when low), and an orange triangle for what `HealthEvaluator.cardWarnings` finds: the issues that
@@ -337,11 +339,11 @@ for settings. Each card, top to bottom:
   it lists what isn't.
 - **Today:** a ring of the all-apps limit (`LimitMeter.forCard`, from the plan worked out as the kid's phone does), with
   a mark at its goal: green up to it, yellow after. Without a goal it's blue, then orange, then red; without an all-apps
-  limit it's the day's total alone. Below, up to three of the other limits, the least left first, with "Self-approved
-  more time today" above them.
+  limit it's the day's total alone. Below, the other limits, the least left first: three, or more with room, with
+  "Self-approved more time today" above them.
 - **Now** (`LiveStatus`) and the **last hour** (`RecentUse`: the day's blocks by their share in it, yesterday's too just
-  after midnight), with its three most used apps. When the hour has none, **Today** shows instead: the day's total
-  (the ring's, `DayTotal`) and the three apps used most today.
+  after midnight), with its most used apps: three, or up to six with room. When the hour has none, **Today** shows
+  instead: the day's total (the ring's, `DayTotal`) and the apps used most today.
 - **Policies:** the one in effect and until when, what's next (`UpNext`: the end of the Downtime that's on, else the next
   whole-phone Downtime to start or scheduled policy to take effect within a day), and the favorites as buttons, which
   apply, change and end an override from here ("Overrides"). They're 34 pt tall, to leave room for the limits, and

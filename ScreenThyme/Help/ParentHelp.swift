@@ -25,7 +25,8 @@ extension ScreenHelp {
                     + "below. A limit with a **goal** has a mark at it: green up to the goal, yellow past it. Without a "
                     + "goal it's blue, orange near the end and red once used up. With no limit for all apps, it shows "
                     + "the day's total, which leaves out apps you've marked **Uncounted**.",
-                "Below are the kid's other limits, up to three, the least time left first. **Self-approved more time** "
+                "Below are the kid's other limits, the least time left first: three, or more when the card has room. "
+                    + "**+2 more** counts the rest, if it fits. **Self-approved more time** "
                     + "shows above them for the rest of the day when your kid gave themselves more time after no parent "
                     + "answered."
             ),
@@ -33,9 +34,9 @@ extension ScreenHelp {
                 "Now and the last hour",
                 "The app the phone is probably on now, in green, and for how long; or **Not in use**, with the last "
                     + "app and when.",
-                "**Last hour** is the time used in the last 60 minutes, and the three apps with the most of it. When "
-                    + "there was none, **Today** shows instead: the day's total, as the ring counts it, and the three "
-                    + "apps used most today."
+                "**Last hour** is the time used in the last 60 minutes, and the apps with the most of it: three, or "
+                    + "up to six when the card has room. When there was none, **Today** shows instead: the day's total, "
+                    + "as the ring counts it, and the apps used most today."
             ),
             topic(
                 "Policies",
