@@ -921,8 +921,8 @@ nor a parent's phone once the policy has arrived.
   so a break ends by the schedule's next change at the latest (`Schedule.nextChange`: the end of the mode in effect, or
   the start of one above it; outside every mode, of any), and its `brk.end` alarm comes then. A wake that finds another
   rule in effect ends the break at once and decides afresh; one that finds the same rule starts it again to its own
-  end. Reaching or leaving a place during a break reconciles from the app (`PlaceWatcher`), so a geofenced mode's
-  break ends with the crossing.
+  end. Reaching or leaving a place reconciles from the app (`PlaceWatcher`), so a geofenced mode's break ends
+  with the crossing, or, on leaving, once the place stops counting (**On time**).
 - **During a break:** use (what a grant or one more minute lets through) doesn't count against the window, nor does
   the part of a wake's use that falls in it.
 - **Which one:** `Enforcer.utilizationNow` takes the kid's schedule from the stored policy (temporary changes
@@ -1214,7 +1214,9 @@ spacing ignored (`FamilyPolicies.isTaken`).
   - **On time:** nothing wakes the extension when a mode starts or ends, so while a policy the schedule uses
     enforces anything the Enforcer keeps a `mode.next` alarm at the schedule's next change, as `brk.end` does
     (`Enforcer.modeChanged`: a call within 30 s of a whole minute counts as at it, as DeviceActivity can call early).
-    Crossing a geofenced mode's place reconciles from the app (`PlaceWatcher`).
+    Crossing a geofenced mode's place reconciles from the app (`PlaceWatcher`). A place just left still counts for 10
+    minutes (`KnownLocation.recent`), so `mode.next` is then set for when it stops, if that's before the schedule's
+    next change.
   - **Screens:** the kid's Screen Time shows **Not allowed now** with the categories; an app's details say "Not
     allowed during Swimming until …" (worked out on parents' phones from the synced schedule, places and policies,
     `FamilyData.policyInEffect`); a request reads "for an app ‹policy› doesn't allow".
