@@ -1,6 +1,7 @@
 import Foundation
 
-/// What a kid used lately, for the last hour on their card (PLAN.md "The Kids screen").
+/// What a kid used lately, for the last hour on their card, or today when the hour had none (PLAN.md "The Kids
+/// screen").
 public struct RecentUse: Sendable, Hashable {
     public struct Item: Sendable, Hashable, Identifiable {
         public var id: UUID
@@ -11,6 +12,22 @@ public struct RecentUse: Sendable, Hashable {
     public var items: [Item]
     /// All of it together, never more than the window lasts.
     public var minutes: Int
+    /// The whole day so far, not the last hour (`forCard`).
+    public private(set) var isToday = false
+
+    /// The card's: the last hour's use, or the day's so far when the hour has none.
+    /// - Parameters:
+    ///   - blocks: today's, and yesterday's too when the last hour reaches past midnight.
+    ///   - dayStart: today's midnight.
+    public static func forCard(blocks: [UsageBlock], dayStart: Date, now: Date,
+                               counts: (UUID) -> Bool = { _ in true }) -> RecentUse {
+        let hour = RecentUse(blocks: blocks, window: DateInterval(start: now.addingTimeInterval(-3600), end: now),
+                             counts: counts)
+        if hour.minutes > 0 { return hour }
+        var today = RecentUse(blocks: blocks, window: DateInterval(start: dayStart, end: now), counts: counts)
+        today.isToday = true
+        return today
+    }
 
     /// - Parameters:
     ///   - blocks: the days' blocks (`DayTimeline.blocks`): yesterday's too when the window reaches past midnight.

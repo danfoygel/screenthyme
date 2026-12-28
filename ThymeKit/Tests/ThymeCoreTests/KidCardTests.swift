@@ -45,6 +45,21 @@ struct KidCardTests {
         #expect(both.minutes == 60)
     }
 
+    @Test func theCardShowsTheLastHourWhenItHasUse() {
+        let use = RecentUse.forCard(blocks: [block(game, at(9, 0), at(10, 0)), block(video, at(15, 30), at(15, 40))],
+                                    dayStart: at(0, 0), now: at(16, 0))
+        #expect(!use.isToday)
+        #expect(use.items == [.init(id: video, minutes: 10)])
+    }
+
+    @Test func theCardShowsTodayWhenTheLastHourHasNone() {
+        let blocks = [block(video, at(-1, 0), at(-1, 30)), block(game, at(9, 0), at(10, 0)),
+                      block(video, at(12, 0), at(12, 20)), block(browser, at(15, 30), at(15, 30), seconds: 20)]
+        let use = RecentUse.forCard(blocks: blocks, dayStart: at(0, 0), now: at(16, 0))
+        #expect(use.isToday)
+        #expect(use.items == [.init(id: game, minutes: 60), .init(id: video, minutes: 20)])
+    }
+
     // MARK: Limits
 
     func meters(_ limits: [AppLimit], used: [Int], budgets: [Int?]) -> (allApps: LimitMeter?, others: [LimitMeter]) {
