@@ -155,7 +155,9 @@ final class AppCatalog {
             components.queryItems = [URLQueryItem(name: "bundleId", value: bundle)]
             // A lookup that fails (the network is down) keeps the entry already cached and is tried again at the next
             // one; only an app the store says it lacks waits for another launch.
-            guard let (data, response) = try? await URLSession.shared.data(from: components.url!) else { continue }
+            // Short, since a lookup that keeps failing is tried at every parent poll, which waits for it.
+            let request = URLRequest(url: components.url!, timeoutInterval: 10)
+            guard let (data, response) = try? await URLSession.shared.data(for: request) else { continue }
             switch AppStoreLookup.answer(data, status: (response as? HTTPURLResponse)?.statusCode) {
             case let .found(found):
                 // The store says "Apple Music"; the phone says "Music".
