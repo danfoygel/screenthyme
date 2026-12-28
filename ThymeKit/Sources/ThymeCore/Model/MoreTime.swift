@@ -36,6 +36,24 @@ public enum MoreTime {
         }
     }
 
+    /// The same, short: "15 min", "1 h", "1 h 30 min".
+    public static func short(minutes: Int) -> String {
+        let (hours, rest) = minutes.quotientAndRemainder(dividingBy: 60)
+        if hours == 0 { return "\(rest) min" }
+        return rest == 0 ? "\(hours) h" : "\(hours) h \(rest) min"
+    }
+
+    /// A request in one line, for the kid's page: "Leo wants 15 min of Twitch", "Leo wants Twitch until Downtime ends".
+    /// - Parameter item: the name of what's asked for; nil for a whole limit or the whole phone.
+    public static func title(of request: TimeRequest, kid: String, item: String?) -> String {
+        if request.reason == .alwaysAllow { return "\(kid) wants \(item ?? "an app") Always Allowed" }
+        if let minutes = request.minutes {
+            return "\(kid) wants " + (item.map { "\(short(minutes: minutes)) of \($0)" } ?? describe(minutes: minutes))
+        }
+        let rest = restPhrase(for: request.reason)
+        return "\(kid) wants \(item ?? "more time") " + (rest.hasPrefix("until") ? rest : "for \(rest)")
+    }
+
     /// A parent's change of a running approval's length (PLAN.md §15.12): "Dad changed it to 45 minutes", "Dad changed
     /// it to last until Downtime ends". Nil when it wasn't changed.
     public static func changeTitle(of grant: TimeGrant) -> String? {

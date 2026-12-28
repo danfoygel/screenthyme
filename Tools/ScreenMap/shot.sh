@@ -5,7 +5,7 @@
 #   Tools/ScreenMap/shot.sh "<path>" [out.jpg] [simulator] ["<launch args>"]
 #
 # <path> is the taps, separated by "/": tab names and button labels, e.g. "Kids/Leo/Day timeline" or
-# "Settings/You/Test mode" (a first step of Alerts, Places or Settings opens the menu). It starts where the app
+# "Settings/You/Test mode"; "scroll" pages down (a first step of Alerts, Places or Settings opens the menu). It starts where the app
 # opens: the parent's Kids screen, unless an earlier full tour left the app in the kid role. The first run on a Simulator also runs the tour's setup (about a minute more); later runs reuse it.
 # The simulator defaults to "iPhone 18 Pro", newest runtime.
 # <launch args> are words added to the app's launch arguments, for sample data the replayed day doesn't have, for the
