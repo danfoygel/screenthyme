@@ -1,7 +1,7 @@
 import BugFilerUI
 import Foundation
 
-/// Help for the parent's screens: the four tabs, a kid's day and settings, places, matching and history.
+/// Help for the parent's screens: the Kids screen, the menu's tabs, a kid's day and settings, places, matching and history.
 extension ScreenHelp {
     static let kids = ScreenHelp(
         "Kids",
@@ -42,6 +42,12 @@ extension ScreenHelp {
                 "The buttons are the family's favorite policies (star one in **Settings** › **Policies**). Tap one to "
                     + "apply it in place of the schedule: for some time, until a time, or until you end it. The one "
                     + "that's on is filled in: tap it to change when it ends, or end it now. Each asks for Face ID."
+            ),
+            topic(
+                "The gear and the bell",
+                "The **gear** opens **Alerts**, **Places** and **Settings**, as tabs along the bottom, where you left "
+                    + "off. The **Kids** tab there comes back to this screen.",
+                "A **bell** beside it, with a count, means something new is in **Alerts**. Tap it to go there."
             ),
             topic(
                 "Beside the question mark",
@@ -186,7 +192,7 @@ extension ScreenHelp {
                 "What's new",
                 "A part's number counts what came in since you last opened that part on this phone. What you did "
                     + "yourself (your edits, your answers, this phone's reports) never counts.",
-                "The Alerts tab's badge adds up all five. New rows have a blue dot until you leave the part.",
+                "The Alerts tab's badge, and the bell's on the Kids screen, add up all five. New rows have a blue dot until you leave the part.",
                 "Each parent's phone keeps its own count."
             ),
             topic(

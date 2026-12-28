@@ -164,11 +164,16 @@ final class ScreenTour: XCTestCase {
     func choose(_ item: String, from menu: String) -> Bool {
         guard let button = scrollTo(menu, { reachable(menu) }) else { return false }
         button.tap()
-        let el = app.buttons[item]
-        for _ in 0..<3 where !appear(el, 1.5) {
+        // One that a tap reaches: the Kids screen's cards, under the menu, can have the same name.
+        var el: XCUIElement?
+        let find = {
+            el = self.app.buttons.matching(NSPredicate(format: "label == %@", item)).allElementsBoundByIndex.first { $0.isHittable }
+            return el != nil
+        }
+        for _ in 0..<3 where !wait(1.5, until: find) {
             button.coordinate(withNormalizedOffset: CGVector(dx: 0.15, dy: 0.5)).press(forDuration: 0.1)
         }
-        guard el.exists else { print("TOUR missing \(item) in \(menu)"); return false }
+        guard find(), let el else { print("TOUR missing \(item) in \(menu)"); return false }
         el.tap()
         return true
     }
@@ -181,7 +186,20 @@ final class ScreenTour: XCTestCase {
         if appear(b, 3) { b.tap() } else { print("TOUR no back button") }
     }
 
+    /// The parent's screens by name: Kids, where the app opens, and the tabs of the menu its gear opens. The menu's Kids
+    /// tab closes it.
+    static let tabs = ["Kids", "Alerts", "Places", "Settings"]
+
     func tab(_ name: String) {
+        if !app.tabBars.firstMatch.exists {
+            let kids = app.navigationBars["Kids"]
+            appear(kids, name == "Kids" ? 5 : 2)
+            // From a kid's screens, back up to the cards.
+            for _ in 0..<5 where !kids.exists { back() }
+            if name == "Kids" { return }
+            let menu = kids.buttons["Menu"]
+            if appear(menu) { menu.tap() } else { print("TOUR no menu button") }
+        }
         let t = app.tabBars.buttons[name]
         if appear(t) { t.tap() } else { print("TOUR no tab \(name)") }
     }
@@ -222,7 +240,7 @@ final class ScreenTour: XCTestCase {
         back(); back()
     }
 
-    /// Leo's Rules and health, from the Kids tab.
+    /// Leo's Rules and health, from the Kids screen.
     func openLeo(_ row: String? = nil) {
         tab("Kids")
         tap("Leo")
@@ -331,8 +349,8 @@ final class ScreenTour: XCTestCase {
     /// ("Kids/Leo/Day timeline"). Saved as open.png.
     func testOpen() {
         guard let path = env["SCREEN_TOUR_PATH"] else { return print("TOUR no SCREEN_TOUR_PATH") }
-        for step in path.split(separator: "/").map(String.init) {
-            if app.tabBars.buttons[step].exists { tab(step) } else { tap(step) }
+        for (i, step) in path.split(separator: "/").map(String.init).enumerated() {
+            if i == 0 && Self.tabs.contains(step) || app.tabBars.buttons[step].exists { tab(step) } else { tap(step) }
         }
         snap("open")
     }
@@ -520,8 +538,8 @@ final class ScreenTour: XCTestCase {
     /// it, as when a block page opens ScreenThyme.
     func relaunchAsKid(leaving json: String, at path: String, appending: Bool = false) {
         // Still a parent's phone when test6Kid didn't run.
-        wait(5) { app.tabBars.firstMatch.exists || app.navigationBars.firstMatch.exists }
-        if app.tabBars.firstMatch.exists { becomeKid() }
+        wait(5) { app.navigationBars.firstMatch.exists }
+        if app.navigationBars["Kids"].exists || app.tabBars.firstMatch.exists { becomeKid() }
         guard let group = env["SCREEN_TOUR_GROUP"] else { return XCTFail("SCREEN_TOUR_GROUP: the App Group's path") }
         let url = URL(fileURLWithPath: "\(group)/Library/ScreenThyme/\(path)")
         try? FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)

@@ -6,6 +6,8 @@ import ThymeCore
 /// to day. Tapping a card opens the kid's day, for the rest.
 struct ParentHomeView: View {
     @Environment(AppModel.self) private var model
+    /// Opens the menu, on a tab or where it was last.
+    let openMenu: (ParentMenuTab?) -> Void
     /// The kid whose day is open.
     @State private var opened: Kid?
 
@@ -16,7 +18,7 @@ struct ParentHomeView: View {
                 TimelineView(.everyMinute) { _ in
                     VStack(spacing: 12) {
                         if model.config.family == nil {
-                            notice { Text("Set up your family in Settings, then send the invite to each kid's Apple Account.") }
+                            notice { Text("Set up your family in Settings (the gear above), then send the invite to each kid's Apple Account.") }
                         }
                         // With no cards yet, a first sync says here how far it is, not only behind the title bar's spinner.
                         if model.data.kids.isEmpty, model.data.isRebuilding { notice { RebuildingNotice() } }
@@ -34,6 +36,20 @@ struct ParentHomeView: View {
             .bugButton(help: .kids)
             // After the bug button's, so it's to the left of the question mark.
             .toolbar { ToolbarItem(placement: .topBarTrailing) { NoticesButton() } }
+            .toolbar {
+                ToolbarItem(placement: .topBarLeading) {
+                    Button("Menu", systemImage: "gear") { openMenu(nil) }
+                }
+                // Only while there's something new in Alerts, which has no tab here to carry the count.
+                let unseen = model.unseenAlerts
+                if unseen > 0 {
+                    ToolbarItem(placement: .topBarLeading) {
+                        Button("Alerts", systemImage: "bell") { openMenu(.alerts) }
+                            .badge(unseen)
+                            .accessibilityValue("\(unseen) new")
+                    }
+                }
+            }
             .refreshable { await model.refresh() }
             .navigationDestination(item: $opened) { KidDayView(kid: $0) }
             .overlay {

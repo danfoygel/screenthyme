@@ -228,14 +228,14 @@ k.edges[1]["pts"] = [(sh["x"] + W, yy), (ask["x"], yy)]
 # ======================= PARENT MODE =======================
 p = Diagram("p")
 p.node("welcome", 0, 2, "Welcome", "RoleSelectionView", "first launch only", kind="root", tag="START")
-p.node("kids", 1, 2, "Kids", "ParentHomeView", "a card for each kid, with\nfavorite policies", h=72, kind="root", tag="TAB 1")
-p.node("alerts", 1, 3.25, "Alerts", "AlertsView", "Edits · Requests · Alerts · New · Bugs;\nrequests: Approve, Change, Decline", kind="root", tag="TAB 2", h=72)
-p.node("places", 1, 4.5, "Places", "PlacesView", "map of visits; places, spots", kind="root", tag="TAB 3")
+p.node("kids", 1, 2, "Kids", "ParentHomeView", "a card for each kid, with\nfavorite policies", h=72, kind="root", tag="HOME")
+p.node("alerts", 1, 3.75, "Alerts", "AlertsView", "Edits · Requests · Alerts · New · Bugs;\nrequests: Approve, Change, Decline", kind="root", tag="TAB 2", h=72)
+p.node("places", 1, 4.9, "Places", "PlacesView", "map of visits; places, spots", kind="root", tag="TAB 3")
 p.node("settings", 1, 6, "Settings", "ParentSettingsView", "kids, policies, categories, app names,\nparents, family, phones", h=72, kind="root", tag="TAB 4")
-p.frame(["kids", "alerts", "places", "settings"], "Tab bar")
-p.node("changeTime", 2, 3.25, "Change the time", "ChangeTimeSheet", "Cancel / Approve, or Change", kind="sheet")
-p.node("placeDetail", 2, 4.5, "Place", "PlaceDetail", "fence or spot, address, visits", kind="sheet")
-p.node("issue", 2, 5.75, "#‹number›", "IssueView (BugFiler)", "a filed report as GitHub has it,\nwith replies", h=72)
+p.frame(["alerts", "places", "settings"], "Menu (tab 1, Kids, closes it)")
+p.node("changeTime", 2, 3.75, "Change the time", "ChangeTimeSheet", "Cancel / Approve, or Change", kind="sheet")
+p.node("placeDetail", 2, 4.9, "Place", "PlaceDetail", "fence or spot, address, visits", kind="sheet")
+p.node("issue", 2, 5.9, "#‹number›", "IssueView (BugFiler)", "a filed report as GitHub has it,\nwith replies", h=72)
 
 p.node("kidDay", 2, 2, "‹kid›", "KidDayView", "one day: totals, apps, sites;\ntoday, favorite policies", h=72)
 p.node("sharing", 2, 7, "Share the family", "UICloudSharingController", "family owner only", kind="apple")
@@ -292,6 +292,11 @@ p.node("appDetails", 6, 7.5, "‹app›", "AppDetailsView", "✎ name and icon; 
 
 p.edge("welcome", "kids", "Set up as parent", kind="mode")
 p.edge("kids", "kidDay", "tap a kid's card")
+# Down from the Kids screen to the menu's frame
+kn, an = p.nodes["kids"], p.nodes["alerts"]
+mx = kn["x"] + 30
+p.edge("kids", "alerts", "the gear, or the bell", pts=[(mx, kn["y"] + kn["h"]), (mx, an["y"] - 34)],
+       lpos=(mx + 10, (kn["y"] + kn["h"] + an["y"] - 34) / 2 + 4, "start"))
 p.edge("kids", "override", kind="sheet", dp=-14)  # labeled by the kid's page's, which it joins
 p.edge("settings", "sharing", "Invite parent or kid", kind="apple")
 p.edge("settings", "issues", "Bug reports")
@@ -399,7 +404,7 @@ WHY.update({
 
 kid_svg = k.render("Kid mode screen flow: Welcome leads to the ScreenThyme home screen, which links to the kid's Screen Time lists, "
                    "Ask for more time, Apple's pickers, Report a problem, Debug, the kid's apps and their details, the day timeline, time by category, and Test mode; the block page outside the app also opens Ask for more time.")
-parent_svg = p.render("Parent mode screen flow: Welcome leads to a tab bar with Kids, Alerts, Places and Settings; Places names spots on its map; "
+parent_svg = p.render("Parent mode screen flow: Welcome leads to the Kids screen, whose gear opens a menu with Alerts, Places and Settings as tabs; Places names spots on its map; "
                       "a kid's day leads to the timeline, time by category, pickups and notifications, change history, a place's use, an app's details and rules and health, "
                       "which leads to the Screen Time editor and its sheets and item picker, and raw location.")
 

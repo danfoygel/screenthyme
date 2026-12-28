@@ -114,7 +114,7 @@ Nothing here is built yet. Section numbers like §15.4 refer to `PLAN.md`.
 
 ## 5. Parent phone
 
-- Compose screens for the same four tabs, with help text from the existing `ScreenHelp`.
+- Compose screens for Kids and the menu's Alerts, Places and Settings, with help text from the existing `ScreenHelp`.
 - A local mirror as JSON files with the same snapshot versioning. Timelines and the calendar are drawn from ThymeKit's
   reconstruction.
 - Alerts arrive as FCM notifications, and requests are answered in place. Zone changes are polled every 30 s while the
