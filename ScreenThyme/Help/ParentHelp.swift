@@ -33,7 +33,9 @@ extension ScreenHelp {
                 "Now and the last hour",
                 "The app the phone is probably on now, in green, and for how long; or **Not in use**, with the last "
                     + "app and when.",
-                "**Last hour** is the time used in the last 60 minutes, and the three apps with the most of it."
+                "**Last hour** is the time used in the last 60 minutes, and the three apps with the most of it. When "
+                    + "there was none, **Today** shows instead: the day's total, as the ring counts it, and the three "
+                    + "apps used most today."
             ),
             topic(
                 "Policies",
