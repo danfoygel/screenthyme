@@ -338,13 +338,14 @@ for settings. Each card, top to bottom:
   it lists what isn't.
 - **Today:** a ring of the all-apps limit (`LimitMeter.forCard`, from the plan worked out as the kid's phone does), with
   a mark at its goal: green up to it, yellow after. Without a goal it's blue, then orange, then red; without an all-apps
-  limit it's the day's total alone. Below, the other limit with the least left, or in its place "Self-approved more time
-  today".
+  limit it's the day's total alone. Below, up to three of the other limits, the least left first, with "Self-approved
+  more time today" above them.
 - **Now** (`LiveStatus`) and the **last hour** (`RecentUse`: the day's blocks by their share in it, yesterday's too just
   after midnight), with its three most used apps.
 - **Policies:** the one in effect and until when, what's next (`UpNext`: the end of the Downtime that's on, else the next
   whole-phone Downtime to start or scheduled policy to take effect within a day), and the favorites as buttons, which
-  apply, change and end an override from here ("Overrides").
+  apply, change and end an override from here ("Overrides"). They're 34 pt tall, to leave room for the limits, and
+  take taps over 44.
 
 What's about the family rather than one kid sits behind one button beside the title bar's question mark: a triangle
 for no connection to iCloud or an old build, a spinner for a long sync alone. The night's rest (`Overnight`) is on the

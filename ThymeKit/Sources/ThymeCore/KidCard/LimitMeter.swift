@@ -34,13 +34,14 @@ public struct LimitMeter: Sendable, Hashable {
         return budget > 0 ? min(1, max(0, Double(minutes) / Double(budget))) : 1
     }
 
-    /// A card's two limits: the one for all apps, and of the others the one with the least left. When there are several
-    /// all-apps limits, the one with the least left; a lifted one comes last, and the other limit is never one. `plan` is worked out
-    /// from the kid's policy (`EnforcementPlanner.plan`), so its budgets are the adapted ones.
-    public static func forCard(policy: Policy, plan: EnforcementPlan) -> (allApps: LimitMeter?, other: LimitMeter?) {
-        guard policy.enabled else { return (nil, nil) }
-        func least(_ limits: [AppLimit]) -> LimitMeter? {
-            limits.compactMap { limit -> LimitMeter? in
+    /// A card's limits: the one for all apps, and the others, the least left first (as in the policy when they tie).
+    /// When there are several all-apps limits, the one with the least left; a lifted one comes last, and is never one of
+    /// the others. `plan` is worked out from the kid's policy (`EnforcementPlanner.plan`), so its budgets are the
+    /// adapted ones.
+    public static func forCard(policy: Policy, plan: EnforcementPlan) -> (allApps: LimitMeter?, others: [LimitMeter]) {
+        guard policy.enabled else { return (nil, []) }
+        func leastFirst(_ limits: [AppLimit]) -> [LimitMeter] {
+            let meters = limits.compactMap { limit -> LimitMeter? in
                 guard limit.enabled, let used = plan.used[limit.id] else { return nil }
                 let budget = plan.budgets[limit.id]
                 let goal = limit.goal?.minutes
@@ -48,9 +49,12 @@ public struct LimitMeter: Sendable, Hashable {
                                   goal: goal.flatMap { goal in budget.map { goal < $0 } == true ? goal : nil },
                                   isUsedUp: plan.exhaustedLimits.contains(limit.id))
             }
-            .min { ($0.left ?? .max) < ($1.left ?? .max) }
+            // Swift's sort doesn't promise to keep ties in order, and rows mustn't swap between redraws.
+            return meters.enumerated()
+                .sorted { ($0.element.left ?? .max, $0.offset) < ($1.element.left ?? .max, $1.offset) }
+                .map(\.element)
         }
-        let other = least(policy.limits.filter { !$0.allApps })
-        return (least(policy.limits.filter(\.allApps)), other?.budget == nil ? nil : other)
+        return (leastFirst(policy.limits.filter(\.allApps)).first,
+                leastFirst(policy.limits.filter { !$0.allApps }).filter { $0.budget != nil })
     }
 }
