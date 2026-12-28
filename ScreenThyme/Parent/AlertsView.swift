@@ -6,8 +6,8 @@ import ThymeCore
 /// The parent's Alerts tab in five parts (PLAN.md §15.18): Edits (every kid's change history), Requests (open ones to
 /// answer, time running now, answered ones), Alerts (what kids' phones flagged), New (apps and websites a kid used for
 /// the first time, each opening its details) and Bugs (the family's reports). Each
-/// part's chip counts what's new since this phone last showed it, leaving out this parent's own; the tab's badge is
-/// their sum. New rows get a dot while the part is open.
+/// part's chip counts what's new since this phone last showed it, leaving out this parent's own; the tab's badge
+/// (and the Kids screen's bell) is their sum. New rows get a dot while the part is open.
 struct AlertsView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.scenePhase) private var scenePhase
@@ -353,7 +353,7 @@ extension AppModel {
         return AlertFeedItem(at: max(request.at, grant.at), by: grant.by)
     }
 
-    /// The Alerts tab's badge.
+    /// The badge on the Alerts tab and on the Kids screen's bell.
     var unseenAlerts: Int {
         AlertFeedKind.allCases.reduce(0) { $0 + unseen($1) }
     }

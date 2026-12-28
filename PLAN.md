@@ -303,7 +303,11 @@ test rule of each kind with the `-addTestRules <kid name>` launch argument (CLAU
 - `.child` authorization keeps the app installed; turning off Background App Refresh or connectivity only delays
   delivery, because data is queued locally.
 
-### 4.8 Parent UI (tabs: Kids, Alerts, Places, Settings)
+### 4.8 Parent UI (Kids, and a menu: Alerts, Places, Settings)
+
+The app opens on Kids, which has no tab bar. Its gear opens the menu (`ParentMenuView`), where Alerts, Places and
+Settings are tabs along the bottom, opening where it was last; the first tab, Kids, closes it. A bell with a count shows
+beside the gear only while Alerts has something new. Wife360's map and menu work the same way.
 
 - **Kids:** a card per kid, two to a screen, with what a parent needs from day to day ("The Kids screen" below).
 - **A kid's day:** the timeline (the in-use strip, the sum of the lanes below it, then one lane per app or website, with pinch
@@ -1161,7 +1165,7 @@ A parent's Alerts tab is in five parts, chosen with chips at the top (`AlertsVie
   UserDefaults: each parent's own, nothing syncs; a first start counts everything before it as seen), leaving out
   this parent's own (by `senderName`, or a report filed on this phone) and what's still to come. Opening a part,
   leaving it or data arriving while it's on screen marks it seen; its new rows keep a dot until then. The tab's
-  badge is the sum. Issues are listed at most every 5 minutes while the app is open (`AlertFeedState`).
+  badge, and the Kids screen's bell, is the sum. Issues are listed at most every 5 minutes while the app is open (`AlertFeedState`).
 
 ### Family policies
 

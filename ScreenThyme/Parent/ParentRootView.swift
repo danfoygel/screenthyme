@@ -2,17 +2,30 @@ import BugFilerUI
 import SwiftUI
 import ThymeCore
 
+/// The parent's app: the Kids screen, and over it, from its gear, the menu (`ParentMenuView`).
 struct ParentRootView: View {
     @Environment(AppModel.self) private var model
+    @State private var menuOpen = false
+    /// Stays when the menu closes, so the gear reopens it where it was.
+    @State private var menuTab = ParentMenuTab.settings
 
     var body: some View {
-        TabView {
-            Tab("Kids", systemImage: "person.2") { ParentHomeView() }
-            Tab("Alerts", systemImage: "bell") { AlertsView() }
-                .badge(model.unseenAlerts)
-            Tab("Places", systemImage: "map") { PlacesView() }
-            Tab("Settings", systemImage: "gear") { ParentSettingsView() }
+        // The Kids screen stays underneath, so it's as it was when the menu closes. Not a cover: switching this phone
+        // to the kid's role takes the menu away with the rest.
+        ZStack {
+            ParentHomeView { tab in
+                if let tab { menuTab = tab }
+                menuOpen = true
+            }
+            .accessibilityHidden(menuOpen)
+            if menuOpen {
+                ParentMenuView(tab: $menuTab) { menuOpen = false }
+                    .transition(.move(edge: .leading))
+                    .zIndex(1)
+            }
         }
+        // Off in the screen tour, as UIKit's are (`AppDelegate`): it would tap a tab still sliding in.
+        .animation(UIView.areAnimationsEnabled ? .snappy : nil, value: menuOpen)
         // While open, poll every 30 s on top of push-triggered fetches (PLAN.md §4.3).
         .task {
             while !Task.isCancelled {
@@ -30,6 +43,27 @@ struct ParentRootView: View {
                 await model.summarizeNewApps()
                 try? await Task.sleep(for: .seconds(45))
             }
+        }
+    }
+}
+
+enum ParentMenuTab { case kids, alerts, places, settings }
+
+/// The menu: Alerts, Places and Settings as tabs along the bottom, after Kids, which isn't a screen here: it closes the
+/// menu, back to the Kids screen.
+struct ParentMenuView: View {
+    @Environment(AppModel.self) private var model
+    @Binding var tab: ParentMenuTab
+    let close: () -> Void
+
+    var body: some View {
+        TabView(selection: Binding(get: { tab }, set: { if $0 == .kids { close() } else { tab = $0 } })) {
+            // Never shown: choosing it closes the menu, and the selection stays where it was.
+            Tab("Kids", systemImage: "person.2", value: ParentMenuTab.kids) { Color.clear }
+            Tab("Alerts", systemImage: "bell", value: ParentMenuTab.alerts) { AlertsView() }
+                .badge(model.unseenAlerts)
+            Tab("Places", systemImage: "map", value: ParentMenuTab.places) { PlacesView() }
+            Tab("Settings", systemImage: "gear", value: ParentMenuTab.settings) { ParentSettingsView() }
         }
     }
 }
