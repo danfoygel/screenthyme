@@ -547,6 +547,8 @@ private struct KidCardPolicies: View {
                 .lineLimit(1)
                 .minimumScaleFactor(0.7)
                 .padding(.horizontal, 14)
+                // Only the largest text sizes need it.
+                .padding(.vertical, 5)
                 .frame(maxWidth: .infinity, minHeight: 34)
                 .foregroundStyle(isOn ? Color(.systemBackground) : color)
                 .background(isOn ? color : Color(.secondarySystemGroupedBackground), in: .capsule)
