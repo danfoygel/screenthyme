@@ -127,8 +127,9 @@ exactly), and tracking starts (minute-0 fires uploaded at each registration).
   Phone's own time is dialing, recents and voicemail; the call screen's is a call with the screen on (phone, FaceTime
   and other apps' calls, which Apple doesn't tell apart). Their seconds never matched, so lists and timelines show the
   call screen's use as Phone's, and like Phone it's never blocked and all-apps limits don't count it.
-- **Live status** (`LiveStatus`): "in use" when the latest wake is under 2 minutes old; "probably X" is the app with
-  the most use in the latest fetch.
+- **Live status** (`LiveStatus`): "in use" when the latest wake is under 2 minutes old; "probably X" is the listed app
+  with the most use in the latest fetch. When that fetch is over 2 minutes old (data access can stall), the card
+  says "Probably X", with no "for N min".
 - **Categories** (`CategoryUsage`) and **heatmaps** (`UsageHeatmap`, hour by weekday) come from the same samples.
 
 Raw fires and samples are the source of truth; timelines are derived on the parent's phone (and the kid's own, §4.9),
