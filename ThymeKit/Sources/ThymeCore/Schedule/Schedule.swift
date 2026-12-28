@@ -42,6 +42,13 @@ public struct Schedule: Codable, Sendable, Hashable {
         Set(modes.compactMap(\.policy) + [defaultPolicy, override?.policy].compactMap { $0 })
     }
 
+    /// Whether reaching or leaving a place can change what's enforced: a mode has a geofence, and a family policy the
+    /// schedule uses enforces something.
+    public func switchesByPlace(policies: [UUID: FamilyPolicy]) -> Bool {
+        modes.contains { $0.geofence != nil }
+            && familyPolicyIDs.contains { policies[$0].map { !$0.isDeleted && $0.enforcesAnything } == true }
+    }
+
     /// The override, while it's in effect at `date`.
     public func override(at date: Date) -> PolicyOverride? {
         override.flatMap { $0.isInEffect(at: date) ? $0 : nil }
@@ -401,6 +408,12 @@ public struct KnownLocation: Sendable, Hashable {
     /// A stay that ended this recently still says where the phone is: iOS reports leaving a visit 1–5 minutes late,
     /// and the next stay only once the phone stops again.
     public static let recent: TimeInterval = 10 * 60
+
+    /// When a place the phone has left stops counting, which can change the mode with no crossing to say so: just past
+    /// `recent`. Nil while the phone is still there.
+    public func lapses(now: Date) -> Date? {
+        at < now ? at.addingTimeInterval(Self.recent + 1) : nil
+    }
 
     /// Where the phone is at `now`, from its geofence crossings and visits (`PlaceStays`): the latest stay, if it's still
     /// going or ended within `recent`. Nil when the phone is on the move or said nothing.

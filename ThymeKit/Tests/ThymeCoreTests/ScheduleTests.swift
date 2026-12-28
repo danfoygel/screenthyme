@@ -130,6 +130,30 @@ struct ScheduleTests {
         #expect(elsewhere?.latitude == 39.2)
     }
 
+    @Test func aPlaceJustLeftStopsCountingLater() {
+        let events = [PlaceEvent(kind: .enter, at: on(3, 15, 20), place: rec.id)]
+        #expect(KnownLocation.latest(events: events, places: places, now: on(3, 16))?.lapses(now: on(3, 16)) == nil)
+        let left = events + [PlaceEvent(kind: .exit, at: on(3, 16, 50), place: rec.id)]
+        let now = on(3, 16, 51)
+        let lapses = KnownLocation.latest(events: left, places: places, now: now)?.lapses(now: now)
+        #expect(lapses == on(3, 17).addingTimeInterval(1))
+        #expect(KnownLocation.latest(events: left, places: places, now: on(3, 17).addingTimeInterval(1)) == nil)
+    }
+
+    @Test func onlyAGeofencedScheduleThatEnforcesSwitchesByPlace() {
+        let strict = FamilyPolicy(name: "Strict", utilization: Utilization(percent: 50))
+        let lax = FamilyPolicy(name: "Lax")
+        let policies = [strict.id: strict, lax.id: lax]
+        let fence = ModeGeofence(place: rec.id)
+        func switches(_ mode: ScheduleMode) -> Bool { Schedule(modes: [mode]).switchesByPlace(policies: policies) }
+        #expect(switches(ScheduleMode(name: "At", geofence: fence, policy: strict.id)))
+        #expect(!switches(ScheduleMode(name: "Anywhere", policy: strict.id)))
+        #expect(!switches(ScheduleMode(name: "At", geofence: fence, policy: lax.id)))
+        // Default's policy takes over on leaving.
+        #expect(Schedule(modes: [ScheduleMode(name: "At", geofence: fence)], defaultPolicy: strict.id)
+            .switchesByPlace(policies: policies))
+    }
+
     @Test func historyNamesModeEdits() {
         let old = Policy(kidID: testKid.id)
         var new = old
