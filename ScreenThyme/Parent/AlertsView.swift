@@ -504,7 +504,7 @@ private struct NewCaption: View {
 
 /// A request someone answered, or that expired unanswered: what was asked, the kid's words, and the answer, orange
 /// when the kid approved it themselves or got a different amount.
-private struct AnsweredRequestRow: View {
+struct AnsweredRequestRow: View {
     @Environment(AppModel.self) private var model
     let request: TimeRequest
     let now: Date

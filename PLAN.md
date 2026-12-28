@@ -310,12 +310,11 @@ Settings are tabs along the bottom, opening where it was last; the first tab, Ki
 beside the gear only while Alerts has something new. Wife360's map and menu work the same way.
 
 - **Kids:** a card per kid, two to a screen, with what a parent needs from day to day ("The Kids screen" below).
-- **A kid's day:** the timeline (the in-use strip, the sum of the lanes below it, then one lane per app or website, with pinch
-  to zoom and long blank stretches cut) or the same day as a calendar with concurrent apps side by side, and the day's events marked at their
-  moment (`DayEvents`: limits used up, which the kid's phone notes as `LimitReached` records when its plan newly
-  shields one; one more minute; requests for more time, their answers and early ends; alerts); apps and websites with their
-  minutes; Where (§19); Time by category; pickups and notifications (by app and by hour); a usage heatmap; links to
-  the change history.
+- **A kid's page:** one day on one screen ("A kid's page" below), and below it the totals, the night's rest, the
+  schedule, a usage heatmap, Where (§19), and links: the day as a calendar with concurrent apps side by side and the
+  day's events marked at their moment (`DayEvents`: limits used up, which the kid's phone notes as `LimitReached`
+  records when its plan newly shields one; one more minute; requests for more time, their answers and early ends;
+  alerts); Time by category; pickups and notifications (by app and by hour); the change history.
 - **An app's details** (§15.9).
 - **Alerts:** every alert, with requests for more time answered in place.
 - **Places:** §19.
@@ -350,6 +349,22 @@ for settings. Each card, top to bottom:
 What's about the family rather than one kid sits behind one button beside the title bar's question mark: a triangle
 for no connection to iCloud or an old build, a spinner for a long sync alone. The night's rest (`Overnight`) is on the
 kid's page, for any day.
+
+#### A kid's page
+
+`KidDayView`. What a parent needs of the day fits one iPhone screen without scrolling, with one request waiting and two
+approvals; more of those push the rest down. The title bar has the gear (the same menu as the Kids screen's), the day
+(tap it to pick one) and arrows to the days beside it. Then, top to bottom:
+
+- **Requests:** each one waiting, tinted, with Decline, Change and Approve; under them a row for each approval of the day,
+  a parent's or the kid's own ("Self-approved"), with how much, by whom and when. A tap opens the request in full, with
+  Change and End now while it runs. No card without either.
+- **Policies** (`KidCardPolicies`, as on the Kids screen), today only; its first line opens the Schedule.
+- **Now and limits:** the app in use, the phone's connection, battery and warnings, the all-apps limit as a ring, and three
+  other limits as bars with a mark at the goal. An earlier day shows what was used by its end, by the policy then.
+- **Timeline:** one axis (`DayAxis`, 6 AM to midnight, earlier when the phone was used earlier) for the policy
+  (`Schedule.band`: what applied until now, then what's scheduled), the place, use by hour (`InUseStrip`), and a row for
+  each app or website with its minutes: five, and the rest behind Show more. Use is one blue; the Place band says where.
 
 ### 4.9 Kid UI
 
@@ -1224,7 +1239,7 @@ Homework for 2 hours, School until 8 PM, or Lockdown until a parent ends it.
   filled in), its star in the list and `OverrideLabel`, on parents' phones and the kid's. Without one, the button is
   the accent color and the rest orange. A parent's phone on an older build drops it when it saves that policy.
 - **Where:** on a parent's phone, a button for each favorite on the kid's card on the Kids screen (`KidCardPolicies`)
-  and on the kid's page (Kids › the kid), today only, under **Favorite policies** (`FavoritePoliciesSection`). A tap opens `OverrideSheet`: **For** some time from now (30 min to
+  and on the kid's page (Kids › the kid), today only. A tap opens `OverrideSheet`: **For** some time from now (30 min to
   8 h), **Until** a time of day (tomorrow's when it has passed today), or **Until I end it**
   (`PolicyOverride.Length`). The kid's phone shows it and obeys; the kid can't start, change or end one.
 - **Model:** `Schedule.override`, a `PolicyOverride` (the family policy, its name then, start, end or nil, the

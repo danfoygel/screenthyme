@@ -69,10 +69,56 @@ extension ScreenHelp {
     )
 
     static let kidDay = ScreenHelp(
-        "A kid's day",
-        summary: "Everything about one kid's day: how long the phone was used, when, where, and on which apps. "
-            + "Use the arrows at the top to see earlier days.",
+        "A kid's page",
+        summary: "One kid's day: what they ask for, what's on and what's left, and when the phone was used on which "
+            + "apps. The arrows beside the name go to earlier days; tap the name to pick one.",
         [
+            topic(
+                "Requests",
+                "What your kid is asking for now: **Approve** gives the time they asked for, **Change** another amount, "
+                    + "and **Decline** none. Tap the request itself to read all of it.",
+                "Below it, a row for each approval of the day: the app, how much more time, who gave it and when. "
+                    + "**Self-approved** means your kid gave themselves the time after no parent answered. One that was "
+                    + "ended early is crossed out. Tap a row to change or end it while it runs."
+            ),
+            topic(
+                "Policies",
+                "Today, the policy that's on and until when, with what's next at the right: tap that line for the "
+                    + "**Schedule**.",
+                "A button for each of the family's favorite policies (star one in **Settings** › **Policies**). "
+                    + "Tap one to apply it to this kid in place of their schedule: **For** some time from now, "
+                    + "**Until** a time (tomorrow's, if it's passed today), or **Until I end it**. It asks for Face ID, "
+                    + "as any change to your kid's rules does. Each button has the color chosen on its policy's "
+                    + "screen; the one that's on is filled in, with a solid star.",
+                "While it's on, it says which and until when, and your kid's phone enforces that "
+                    + "policy's utilization and prohibited categories, offline too, whatever the schedule says. It "
+                    + "reaches the phone with its next check, about a minute while it's used. Your kid can't end it.",
+                "Tap the one that's on to see who applied it: **Change** chooses a new end, counted from now; **End now** goes back to the schedule. Tapping "
+                    + "another favorite applies that one instead. Each is in the **Change history**."
+            ),
+            topic(
+                "Now and limits",
+                "The app the phone is probably on now, or the last one used. At the right: whether the phone is connected "
+                    + "nearby, how long ago it was last heard from, its battery, and an orange triangle when something "
+                    + "needs attention.",
+                "The ring is the limit for all apps, with the time left in the middle; with no such limit, the day's "
+                    + "total. Beside it are up to three other limits, the least time left first. A mark is a limit's "
+                    + "**goal**: green up to it, yellow past it. Tap them for your kid's Screen Time. On an earlier day "
+                    + "they show what was used by its end."
+            ),
+            topic(
+                "Timeline",
+                "Everything on one line of hours, from 6 AM (earlier if the phone was used earlier) to midnight; the red "
+                    + "line is now. **Policy** is what applied when, and what's scheduled for the rest of the day; the "
+                    + "dark stretch is Downtime for the whole phone. **Place** is where the phone was, when it shares "
+                    + "its location. The bars are how much of each hour the phone was in use. Tap this part for the "
+                    + "**Day timeline**, with each use's times.",
+                "Then a row for each app and website, most used first, with when it was used and for how long. A "
+                    + "browser's time on a website counts as the website's. **Show more** lists the rest. Tap one for "
+                    + "its details.",
+                "An hourglass marks an app blocked now: indigo for Downtime, orange for a limit used up (orange wins "
+                    + "when an app hit both). On earlier days, orange marks the apps that went over a limit."
+            ),
             topic(
                 "The totals",
                 "**Apps (Apple's count)** adds up each app's time as Apple's Screen Time counts it. **Phone in use** "
@@ -85,40 +131,6 @@ extension ScreenHelp {
                     + "to its first in the morning. It shows once the phone has been used again."
             ),
             topic(
-                "Timeline and charts",
-                "The **Timeline** has a row for each app. Its first row, **Phone in use**, adds up the rows below it. "
-                    + "A fainter block means the app (or the phone) was in use for only part of that time. An app's "
-                    + "use under 2 minutes is left out, as in the **Day timeline**; its **Hide short use** option shows it here too. Tap a block for its times.",
-                "The timeline spans the hours with use. Dotted lines run down from each time along the top. Pinch "
-                    + "it to zoom in, swipe sideways to move along the day, and tap **Zoom out** to see it all again.",
-                "When your kid's phone shares its location, the timeline is coloured by where the phone was: the "
-                    + "five places with the most use that day (other locations and while moving count too) get "
-                    + "colours, named under the timeline, and the rest are grey. A block changes colour where the "
-                    + "phone moved, and tapping it says where it was used.",
-                "**When** shows the average use in each hour of the week over the last **Week**, **Month** (4 weeks), "
-                    + "**Year**, or **All time**: pick one above it, and every screen's heat map uses it. Tap the "
-                    + "legend to see what each shade means. When your kid's phone shares its location, "
-                    + "each square takes the colour of where most of that hour's use was: the five places with the "
-                    + "most use (other locations and while moving count too) get colours, named below it. The rest are "
-                    + "grey, and so is an hour whose use is mostly from before the phone shared its location or from "
-                    + "a day it didn't. Tap a square for its numbers.",
-                "**Where** splits the day's use by place, when your kid's phone shares its location. Places come "
-                    + "from **Wife360** › **Places**."
-            ),
-            topic(
-                "Favorite policies",
-                "Today, a button for each of the family's favorite policies (star one in **Settings** › **Policies**). "
-                    + "Tap one to apply it to this kid in place of their schedule: **For** some time from now, "
-                    + "**Until** a time (tomorrow's, if it's passed today), or **Until I end it**. It asks for Face ID, "
-                    + "as any change to your kid's rules does. Each button has the color chosen on its policy's "
-                    + "screen; the one that's on is filled in, with a solid star.",
-                "While it's on, it says which, until when and who applied it, and your kid's phone enforces that "
-                    + "policy's utilization and prohibited categories, offline too, whatever the schedule says. It "
-                    + "reaches the phone with its next check, about a minute while it's used. Your kid can't end it.",
-                "**Change** chooses a new end, counted from now; **End now** goes back to the schedule. Tapping "
-                    + "another favorite applies that one instead. Each is in the **Change history**."
-            ),
-            topic(
                 "Schedule",
                 "The day's scheduled policies from your kid's schedule, in order, with their times and where each applies. Today, "
                     + "the one your kid is in now is marked **Now**. Tap **Schedule** to change it.",
@@ -128,11 +140,16 @@ extension ScreenHelp {
                     + "phone was isn't known), dimmed. Today's say so far."
             ),
             topic(
-                "Apps and websites",
-                "Every app and website used that day, most used first. A browser's time on a website counts as the "
-                    + "website's. Tap one for its details.",
-                "An hourglass marks an app blocked now: indigo for Downtime, orange for a limit used up (orange wins when an app hit both). On earlier "
-                    + "days, orange marks the apps that went over a limit."
+                "When and where",
+                "**When** shows the average use in each hour of the week over the last **Week**, **Month** (4 weeks), "
+                    + "**Year**, or **All time**: pick one above it, and every screen's heat map uses it. Tap the "
+                    + "legend to see what each shade means. When your kid's phone shares its location, "
+                    + "each square takes the colour of where most of that hour's use was: the five places with the "
+                    + "most use (other locations and while moving count too) get colours, named below it. The rest are "
+                    + "grey, and so is an hour whose use is mostly from before the phone shared its location or from "
+                    + "a day it didn't. Tap a square for its numbers.",
+                "**Where** splits the day's use by place, when your kid's phone shares its location. Places come "
+                    + "from **Wife360** › **Places**."
             ),
             topic(
                 "More",

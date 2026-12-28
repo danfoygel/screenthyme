@@ -237,7 +237,7 @@ p.node("changeTime", 2, 3.75, "Change the time", "ChangeTimeSheet", "Cancel / Ap
 p.node("placeDetail", 2, 4.9, "Place", "PlaceDetail", "fence or spot, address, visits", kind="sheet")
 p.node("issue", 2, 5.9, "#‹number›", "IssueView (BugFiler)", "a filed report as GitHub has it,\nwith replies", h=72)
 
-p.node("kidDay", 2, 2, "‹kid›", "KidDayView", "one day: totals, apps, sites;\ntoday, favorite policies", h=72)
+p.node("kidDay", 2, 2, "‹kid›", "KidDayView", "one day: requests, policy (› Schedule),\nlimits (› Screen Time), timeline, apps;\nthe gear, as on Kids", h=88)
 p.node("sharing", 2, 7, "Share the family", "UICloudSharingController", "family owner only", kind="apple")
 p.node("issues", 2, 8, "Bug reports", "IssueTrackerView", "GitHub repository and token")
 p.node("myPhone", 2, 9, "Your phone", "MyPhoneSettingsView", "name, nearby, notifications")
@@ -310,13 +310,13 @@ p.edge("myPhone", "notif", "Allow notifications", kind="apple")
 p.edge("myPhone", "test", "Test mode")
 p.edge("myPhone", "perms", "Permissions")
 p.edge("settings", "kidSettings", "Kids › ‹kid›", sp=12, dp=12, lpos=None)
-p.edge("kidDay", "timeline", "Day timeline")
+p.edge("kidDay", "timeline", "Day timeline, or the hours")
 p.edge("kidDay", "categories", "Time by category")
 p.edge("kidDay", "history", "Change history")
 p.edge("kidDay", "pickups", "Pickups and notifications")
 p.edge("kidDay", "kidSettings", "Rules and health", dp=-12)
 p.edge("kidDay", "locationDay", "Where › a place")
-p.edge("kidDay", "override", "a favorite, or Change…", kind="sheet")
+p.edge("kidDay", "override", "a favorite", kind="sheet")
 p.edge("alerts", "changeTime", "Change", kind="sheet")
 p.edge("alerts", "issue", "Bugs › a report")
 p.edge("places", "placeDetail", "a spot or place", kind="sheet")
@@ -357,7 +357,7 @@ p.edge("appDetails", "limitGoal", "a limit with a goal",
 # The day's Apps and Websites rows: up over the columns, then down the right edge into the details' side
 kd, ad = p.nodes["kidDay"], p.nodes["appDetails"]
 top, rx = MT - 30, ad["x"] + W + 24
-p.edge("kidDay", "appDetails", "an app or site in the day's lists",
+p.edge("kidDay", "appDetails", "an app or site in the day's timeline",
        pts=[(kd["x"] + 40, kd["y"]), (kd["x"] + 40, top), (rx, top), (rx, p.cy("appDetails")), (ad["x"] + W, p.cy("appDetails"))],
        lpos=(kd["x"] + 52, top - 6, "start"))
 # Rules and health's Raw location: straight down the column

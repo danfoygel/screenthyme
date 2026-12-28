@@ -346,10 +346,11 @@ final class ScreenTour: XCTestCase {
 
     /// One screen, to look at a change without the whole tour (Tools/ScreenMap/shot.sh): `SCREEN_TOUR_PATH` holds the
     /// taps from a fresh launch, separated by "/", each a tab's name or a button's label as `tap` finds it
-    /// ("Kids/Leo/Day timeline"). Saved as open.png.
+    /// ("Kids/Leo/Day timeline"); a step "scroll" pages down instead. Saved as open.png.
     func testOpen() {
         guard let path = env["SCREEN_TOUR_PATH"] else { return print("TOUR no SCREEN_TOUR_PATH") }
         for (i, step) in path.split(separator: "/").map(String.init).enumerated() {
+            if step == "scroll" { page(); continue }
             if i == 0 && Self.tabs.contains(step) || app.tabBars.buttons[step].exists { tab(step) } else { tap(step) }
         }
         snap("open")
