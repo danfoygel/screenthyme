@@ -136,7 +136,7 @@ private struct KidCard: View {
                         use(state)
                     }
                 }
-                secondLine(state)
+                otherLimits(state)
             }
             .padding(.horizontal, 16)
             .padding(.top, 14)
@@ -254,17 +254,29 @@ private struct KidCard: View {
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 
-    /// The kid's own approvals today, else the other limit nearest its end.
-    @ViewBuilder private func secondLine(_ state: KidCardState) -> some View {
-        if state.selfApproved > 0 {
-            Label(state.selfApproved == 1 ? "Self-approved more time today" : "Self-approved more time \(state.selfApproved) times today",
-                  systemImage: "exclamationmark.triangle.fill")
-                .labelIconToTitleSpacing(6)
-                .font(.footnote.weight(.semibold))
-                .foregroundStyle(CardColor.orange)
-                .lineLimit(1)
-                .minimumScaleFactor(0.8)
-        } else if let limit = state.limits.other, let budget = limit.budget {
+    /// The kid's own approvals today, then the other limits nearest their end.
+    @ViewBuilder private func otherLimits(_ state: KidCardState) -> some View {
+        let limits = state.limits.others.prefix(Self.otherLimitsShown)
+        if state.selfApproved > 0 || !limits.isEmpty {
+            VStack(alignment: .leading, spacing: 3) {
+                if state.selfApproved > 0 {
+                    Label(state.selfApproved == 1 ? "Self-approved more time today" : "Self-approved more time \(state.selfApproved) times today",
+                          systemImage: "exclamationmark.triangle.fill")
+                        .labelIconToTitleSpacing(6)
+                        .font(.footnote.weight(.semibold))
+                        .foregroundStyle(CardColor.orange)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.8)
+                }
+                ForEach(limits, id: \.limitID) { limitRow($0) }
+            }
+        }
+    }
+
+    private static let otherLimitsShown = 3
+
+    @ViewBuilder private func limitRow(_ limit: LimitMeter) -> some View {
+        if let budget = limit.budget {
             row(Text(limit.name).foregroundStyle(.secondary),
                 limit.isUsedUp ? Text("Used up (\(CardFormat.short(budget)))").foregroundStyle(.red)
                     : Text("\(Format.minutes(limit.left ?? 0)) left")
@@ -293,7 +305,7 @@ private struct KidCardState {
     let lastHour: RecentUse
     /// The day's total, which the ring shows when no limit is for all apps.
     let total: Int
-    let limits: (allApps: LimitMeter?, other: LimitMeter?)
+    let limits: (allApps: LimitMeter?, others: [LimitMeter])
     let selfApproved: Int
     let warnings: [HealthIssue]
     let battery: BatteryReading?
@@ -461,10 +473,12 @@ private struct KidCardPolicies: View {
     let state: KidCardState
     @State private var applying: OverrideChoice?
     @State private var changing: PolicyOverride?
+    /// How far above and below a favorite's button a tap still counts: 34 pt tall, it takes taps over 44.
+    private static let buttonReach: CGFloat = 5
 
     var body: some View {
         let current = state.mode?.override
-        VStack(alignment: .leading, spacing: 10) {
+        VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 8) {
                 Label {
                     Text("\(Text(name).fontWeight(.semibold))\(until.map { " " + $0 } ?? "")")
@@ -484,11 +498,12 @@ private struct KidCardPolicies: View {
             .font(.footnote)
             .lineLimit(1)
             .minimumScaleFactor(0.8)
-            favorites(current: current)
+            // The buttons' room for a finger is over the card's own padding.
+            favorites(current: current).padding(.vertical, -Self.buttonReach)
         }
         .padding(.horizontal, 16)
-        .padding(.top, 10)
-        .padding(.bottom, 14)
+        .padding(.top, 8)
+        .padding(.bottom, 10)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background((current.map { color(of: $0.policy) } ?? .blue).opacity(0.12))
         .sheet(item: $applying) { OverrideSheet(kid: kid, choice: $0) }
@@ -532,9 +547,13 @@ private struct KidCardPolicies: View {
                 .lineLimit(1)
                 .minimumScaleFactor(0.7)
                 .padding(.horizontal, 14)
-                .frame(maxWidth: .infinity, minHeight: 44)
+                // Only the largest text sizes need it.
+                .padding(.vertical, 5)
+                .frame(maxWidth: .infinity, minHeight: 34)
                 .foregroundStyle(isOn ? Color(.systemBackground) : color)
                 .background(isOn ? color : Color(.secondarySystemGroupedBackground), in: .capsule)
+                .padding(.vertical, Self.buttonReach)
+                .contentShape(.rect)
         }
         .buttonStyle(.plain)
         .disabled(model.editsBlocked)

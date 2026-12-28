@@ -47,7 +47,7 @@ struct KidCardTests {
 
     // MARK: Limits
 
-    func meters(_ limits: [AppLimit], used: [Int], budgets: [Int?]) -> (allApps: LimitMeter?, other: LimitMeter?) {
+    func meters(_ limits: [AppLimit], used: [Int], budgets: [Int?]) -> (allApps: LimitMeter?, others: [LimitMeter]) {
         var policy = Policy(kidID: UUID())
         policy.limits = limits
         var plan = EnforcementPlan()
@@ -59,17 +59,31 @@ struct KidCardTests {
         return LimitMeter.forCard(policy: policy, plan: plan)
     }
 
-    @Test func aCardShowsTheAllAppsLimitAndTheOtherWithTheLeastLeft() {
+    @Test func aCardShowsTheAllAppsLimitAndTheOthersLeastLeftFirst() {
         let all = AppLimit(name: "All apps", items: [], allApps: true, minutes: 180, goal: LimitGoal(minutes: 150))
         let games = AppLimit(name: "Games", items: [game], minutes: 60)
         let shows = AppLimit(name: "Shows", items: [video], minutes: 90)
-        let (main, other) = meters([games, all, shows], used: [10, 112, 70], budgets: [60, 180, 90])
+        let music = AppLimit(name: "Music", items: [browser], minutes: 30)
+        let (main, others) = meters([games, all, shows, music], used: [10, 112, 70, 0], budgets: [60, 180, 90, 30])
         #expect(main?.name == "All apps")
         #expect(main?.left == 68)
         #expect(main?.goal == 150)
         #expect(main?.isPastGoal == false)
-        #expect(other?.name == "Shows")
-        #expect(other?.left == 20)
+        #expect(others.map(\.name) == ["Shows", "Music", "Games"])
+        #expect(others.map(\.left) == [20, 30, 50])
+    }
+
+    @Test func limitsWithTheSameTimeLeftKeepThePolicysOrder() {
+        let limits = (1...6).map { AppLimit(name: "\($0)", items: [game], minutes: 60) }
+        let others = meters(limits, used: [60, 10, 70, 10, 60, 10], budgets: Array(repeating: 60, count: 6)).others
+        #expect(others.map(\.name) == ["1", "3", "5", "2", "4", "6"])
+    }
+
+    @Test func aCardLeavesOutLimitsThatAreOffOrLiftedToday() {
+        let games = AppLimit(name: "Games", items: [game], minutes: 60, enabled: false)
+        let shows = AppLimit(name: "Shows", items: [video], minutes: 60)
+        let music = AppLimit(name: "Music", items: [browser], minutes: 60)
+        #expect(meters([games, shows, music], used: [50, 50, 10], budgets: [60, nil, 60]).others.map(\.name) == ["Music"])
     }
 
     @Test func aGoalShowsOnlyBelowTodaysMinutes() {
@@ -82,24 +96,24 @@ struct KidCardTests {
     @Test func aLimitLiftedForTodayHasNothingLeftToCount() {
         let all = AppLimit(name: "All apps", items: [], allApps: true, minutes: 120)
         let games = AppLimit(name: "Games", items: [game], minutes: 60)
-        let (main, other) = meters([all, games], used: [130, 70], budgets: [nil, nil])
+        let (main, others) = meters([all, games], used: [130, 70], budgets: [nil, nil])
         #expect(main?.budget == nil)
         #expect(main?.left == nil)
         #expect(main?.isUsedUp == false)
-        #expect(other == nil)
+        #expect(others.isEmpty)
     }
 
     @Test func aUsedUpLimitComesFirstAndRulesOffShowNone() {
         let games = AppLimit(name: "Games", items: [game], minutes: 60)
         let shows = AppLimit(name: "Shows", items: [video], minutes: 60)
-        let (main, other) = meters([games, shows], used: [59, 60], budgets: [60, 60])
+        let (main, others) = meters([games, shows], used: [59, 60], budgets: [60, 60])
         #expect(main == nil)
-        #expect(other?.name == "Shows")
-        #expect(other?.isUsedUp == true)
+        #expect(others.map(\.name) == ["Shows", "Games"])
+        #expect(others.map(\.isUsedUp) == [true, false])
         var off = Policy(kidID: UUID())
         off.enabled = false
         off.limits = [games]
-        #expect(LimitMeter.forCard(policy: off, plan: EnforcementPlan()).other == nil)
+        #expect(LimitMeter.forCard(policy: off, plan: EnforcementPlan()).others.isEmpty)
     }
 
     // MARK: Up next

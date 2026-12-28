@@ -25,8 +25,9 @@ extension ScreenHelp {
                     + "below. A limit with a **goal** has a mark at it: green up to the goal, yellow past it. Without a "
                     + "goal it's blue, orange near the end and red once used up. With no limit for all apps, it shows "
                     + "the day's total, which leaves out apps you've marked **Uncounted**.",
-                "The line below is the kid's other limit with the least time left. **Self-approved more time** takes its "
-                    + "place for the rest of the day when your kid gave themselves more time after no parent answered."
+                "Below are the kid's other limits, up to three, the least time left first. **Self-approved more time** "
+                    + "shows above them for the rest of the day when your kid gave themselves more time after no parent "
+                    + "answered."
             ),
             topic(
                 "Now and the last hour",
