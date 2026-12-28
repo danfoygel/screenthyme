@@ -223,7 +223,8 @@ Apple's Screen Time.
   lookup (`itunes.apple.com/lookup?bundleId=`, cached in `app-catalog.json`) or `BuiltInApps`, with icons; websites
   get their site icons. Nicknames override. The cache also keeps each app's listing (`AppStoreListing`: age rating and
   its advisories, price, developer, store link) for its details screen's About section; an entry cached without one,
-  or without advisories, is looked up again. The lookup has no field for ads or in-app purchases.
+  or without advisories, is looked up again, as is one whose lookup failed (no network, a status other than 200);
+  only an app the store says it lacks waits for another launch. The lookup has no field for ads or in-app purchases.
 - **Parents' names** (`AppNames`, one record per family, set on an app's details screen) override Apple's everywhere:
   parents' and kids' screens, alert text and the block page. They're keyed by kind and identifier, so one name covers
   that app for every kid; a scanned item goes by its match's. Phones apply them to items as nicknames when they read

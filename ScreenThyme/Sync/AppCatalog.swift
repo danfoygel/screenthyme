@@ -54,7 +54,7 @@ final class AppCatalog {
     private var customIcons: [String: UIImage] = [:]
     /// Scanned item ID → the key of its match, whose icon it shows.
     private var scannedKeys: [UUID: String] = [:]
-    /// Looked up this launch and not found.
+    /// Looked up this launch and not found: apps the store says it lacks, sites with no icon that loaded.
     private var unknown: Set<String> = []
     private let url = URL.applicationSupportDirectory.appending(path: "app-catalog.json")
     private let sitesURL = URL.applicationSupportDirectory.appending(path: "site-icons.json")
@@ -153,14 +153,18 @@ final class AppCatalog {
             }
             var components = URLComponents(string: "https://itunes.apple.com/lookup")!
             components.queryItems = [URLQueryItem(name: "bundleId", value: bundle)]
-            // A failed lookup keeps the entry already cached.
-            guard let (data, _) = try? await URLSession.shared.data(from: components.url!),
-                  let found = AppStoreLookup.firstApp(in: data) else {
+            // A lookup that fails (the network is down) keeps the entry already cached and is tried again at the next
+            // one; only an app the store says it lacks waits for another launch.
+            guard let (data, response) = try? await URLSession.shared.data(from: components.url!) else { continue }
+            switch AppStoreLookup.answer(data, status: (response as? HTTPURLResponse)?.statusCode) {
+            case let .found(found):
+                // The store says "Apple Music"; the phone says "Music".
+                entries[bundle] = Entry(name: BuiltInApps.names[bundle] ?? found.trackName, icon: found.icon, store: found.listing)
+            case .notInStore:
                 unknown.insert(bundle)
+            case .failed:
                 continue
             }
-            // The store says "Apple Music"; the phone says "Music".
-            entries[bundle] = Entry(name: BuiltInApps.names[bundle] ?? found.trackName, icon: found.icon, store: found.listing)
         }
         try? JSONEncoder().encode(entries.filter { Self.ownApps[$0.key] == nil }).write(to: url, options: .atomic)
     }
