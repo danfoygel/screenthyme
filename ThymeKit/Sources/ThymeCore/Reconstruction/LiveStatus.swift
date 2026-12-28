@@ -43,9 +43,14 @@ public struct LiveStatus: Sendable, Equatable {
         }
         let runStart = timeline.runs.last?.start
         // Fetches can stall while the phone stays in use: name the app anyway, without saying for how long. But not
-        // from a fetch before this run of use, which says nothing about what was opened since. now.timeIntervalSince(latest.key) <= freshness else {
+        // from a fetch before this run of use, which says nothing about what was opened since.
+        guard now.timeIntervalSince(latest.key) <= freshness else {
+            if let runStart, latest.key <= runStart {
+                return LiveStatus(inUse: true, probableItem: nil, lastActiveAt: last)
+            }
             return LiveStatus(inUse: true, probableItem: probable, isStale: true, lastActiveAt: last)
         }
+        // A fetch's start can reach back to the previous one, before an idle stretch: no earlier than this run.
         var since = latest.value.map(\.start).min()!
         for (end, samples) in fetches {
             if let runStart, end <= runStart { break }

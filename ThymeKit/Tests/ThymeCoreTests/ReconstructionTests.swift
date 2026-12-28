@@ -181,6 +181,16 @@ struct ReconstructionTests {
             LiveStatus(inUse: true, probableItem: youtube, isStale: true, lastActiveAt: at(16, 30)))
     }
 
+    @Test func liveStatusIgnoresAStaleFetchFromAnEarlierRun() {
+        var (input, result) = timeline([
+            SyntheticSession(item: youtube, start: at(9, 0), minutes: 10),
+            SyntheticSession(item: roblox, start: at(16, 0), minutes: 10),
+        ])
+        input.samples.removeAll { $0.end > at(12, 0) }
+        #expect(LiveStatus.compute(result, input: input, now: at(16, 11)) ==
+            LiveStatus(inUse: true, probableItem: nil, lastActiveAt: at(16, 10)))
+    }
+
     @Test func liveStatusSkipsAHiddenApp() {
         var (input, result) = timeline([SyntheticSession(item: youtube, start: at(16, 0), minutes: 30)])
         let latest = input.samples.map(\.end).max()!
