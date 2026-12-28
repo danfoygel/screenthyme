@@ -707,6 +707,9 @@ private struct LimitBar: View {
                         }
                     }
                     .clipShape(.capsule)
+                }
+                // An overlay: the mark is taller than the bar.
+                .overlay(alignment: .leading) {
                     if let goal = limit.goalFraction {
                         Capsule().fill(.primary).frame(width: 3, height: 12)
                             .padding(.horizontal, 1.5)
@@ -714,7 +717,6 @@ private struct LimitBar: View {
                             .offset(x: min(width - 6, max(0, width * goal - 3)))
                     }
                 }
-                .frame(height: geometry.size.height)
             }
             .frame(height: 6)
         }

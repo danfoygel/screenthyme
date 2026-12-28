@@ -501,6 +501,7 @@ struct KidCardPolicies: View {
 
     var body: some View {
         let current = state.mode?.override
+        let tint = (current.map { color(of: $0.policy) } ?? .blue).opacity(0.12)
         VStack(alignment: .leading, spacing: 8) {
             if let openSchedule {
                 Button(action: openSchedule) { line(current: current).contentShape(.rect) }
@@ -516,7 +517,9 @@ struct KidCardPolicies: View {
         .padding(.top, 8)
         .padding(.bottom, 10)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background((current.map { color(of: $0.policy) } ?? .blue).opacity(0.12))
+        .background { if openSchedule == nil { tint } }
+        // On the kid's page it's a list's row, which can be taller than this without favorites.
+        .listRowBackground(Color(.secondarySystemGroupedBackground).overlay { tint })
         .sheet(item: $applying) { OverrideSheet(kid: kid, choice: $0) }
         .confirmationDialog(changing.map { "\(model.familyPolicyName($0.policy)), \(OverrideLabel.until($0))" } ?? "",
                             isPresented: Binding { changing != nil } set: { if !$0 { changing = nil } },

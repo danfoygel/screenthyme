@@ -237,7 +237,7 @@ p.node("changeTime", 2, 3.75, "Change the time", "ChangeTimeSheet", "Cancel / Ap
 p.node("placeDetail", 2, 4.9, "Place", "PlaceDetail", "fence or spot, address, visits", kind="sheet")
 p.node("issue", 2, 5.9, "#‹number›", "IssueView (BugFiler)", "a filed report as GitHub has it,\nwith replies", h=72)
 
-p.node("kidDay", 2, 2, "‹kid›", "KidDayView", "one day: requests, policies,\nlimits, timeline, apps; the gear", h=72)
+p.node("kidDay", 2, 2, "‹kid›", "KidDayView", "one day: requests, policy (› Schedule),\nlimits (› Screen Time), timeline, apps;\nthe gear, as on Kids", h=88)
 p.node("sharing", 2, 7, "Share the family", "UICloudSharingController", "family owner only", kind="apple")
 p.node("issues", 2, 8, "Bug reports", "IssueTrackerView", "GitHub repository and token")
 p.node("myPhone", 2, 9, "Your phone", "MyPhoneSettingsView", "name, nearby, notifications")
