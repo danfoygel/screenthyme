@@ -127,8 +127,9 @@ exactly), and tracking starts (minute-0 fires uploaded at each registration).
   Phone's own time is dialing, recents and voicemail; the call screen's is a call with the screen on (phone, FaceTime
   and other apps' calls, which Apple doesn't tell apart). Their seconds never matched, so lists and timelines show the
   call screen's use as Phone's, and like Phone it's never blocked and all-apps limits don't count it.
-- **Live status** (`LiveStatus`): "in use" when the latest wake is under 2 minutes old; "probably X" is the app with
-  the most use in the latest fetch.
+- **Live status** (`LiveStatus`): "in use" when the latest wake is under 2 minutes old; "probably X" is the listed app
+  with the most use in the latest fetch. When that fetch is over 2 minutes old (data access can stall) but from
+  this run of use, the card says "Probably X", with no "for N min"; from before this run, plain "In use".
 - **Categories** (`CategoryUsage`) and **heatmaps** (`UsageHeatmap`, hour by weekday) come from the same samples.
 
 Raw fires and samples are the source of truth; timelines are derived on the parent's phone (and the kid's own, §4.9),
@@ -223,7 +224,8 @@ Apple's Screen Time.
   lookup (`itunes.apple.com/lookup?bundleId=`, cached in `app-catalog.json`) or `BuiltInApps`, with icons; websites
   get their site icons. Nicknames override. The cache also keeps each app's listing (`AppStoreListing`: age rating and
   its advisories, price, developer, store link) for its details screen's About section; an entry cached without one,
-  or without advisories, is looked up again. The lookup has no field for ads or in-app purchases.
+  or without advisories, is looked up again, as is one whose lookup failed (no network, a status other than 200);
+  only an app the store says it lacks waits for another launch. The lookup has no field for ads or in-app purchases.
 - **Parents' names** (`AppNames`, one record per family, set on an app's details screen) override Apple's everywhere:
   parents' and kids' screens, alert text and the block page. They're keyed by kind and identifier, so one name covers
   that app for every kid; a scanned item goes by its match's. Phones apply them to items as nicknames when they read
@@ -923,8 +925,8 @@ nor a parent's phone once the policy has arrived.
   so a break ends by the schedule's next change at the latest (`Schedule.nextChange`: the end of the mode in effect, or
   the start of one above it; outside every mode, of any), and its `brk.end` alarm comes then. A wake that finds another
   rule in effect ends the break at once and decides afresh; one that finds the same rule starts it again to its own
-  end. Reaching or leaving a place during a break reconciles from the app (`PlaceWatcher`), so a geofenced mode's
-  break ends with the crossing.
+  end. Reaching or leaving a place reconciles from the app (`PlaceWatcher`), so a geofenced mode's break ends
+  with the crossing, or, on leaving, once the place stops counting (**On time**).
 - **During a break:** use (what a grant or one more minute lets through) doesn't count against the window, nor does
   the part of a wake's use that falls in it.
 - **Which one:** `Enforcer.utilizationNow` takes the kid's schedule from the stored policy (temporary changes
@@ -1216,7 +1218,9 @@ spacing ignored (`FamilyPolicies.isTaken`).
   - **On time:** nothing wakes the extension when a mode starts or ends, so while a policy the schedule uses
     enforces anything the Enforcer keeps a `mode.next` alarm at the schedule's next change, as `brk.end` does
     (`Enforcer.modeChanged`: a call within 30 s of a whole minute counts as at it, as DeviceActivity can call early).
-    Crossing a geofenced mode's place reconciles from the app (`PlaceWatcher`).
+    Crossing a geofenced mode's place reconciles from the app (`PlaceWatcher`). A place just left still counts for 10
+    minutes (`KnownLocation.recent`), so `mode.next` is then set for when it stops, if that's before the schedule's
+    next change.
   - **Screens:** the kid's Screen Time shows **Not allowed now** with the categories; an app's details say "Not
     allowed during Swimming until …" (worked out on parents' phones from the synced schedule, places and policies,
     `FamilyData.policyInEffect`); a request reads "for an app ‹policy› doesn't allow".

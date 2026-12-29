@@ -3,6 +3,10 @@ import Testing
 @testable import ThymeCore
 
 struct AppStoreListingTests {
+    private static func app(_ json: String) -> AppStoreLookup.App? {
+        if case let .found(app) = AppStoreLookup.answer(Data(json.utf8), status: 200) { app } else { nil }
+    }
+
     @Test func aLookupGivesTheNameIconAndListing() throws {
         let json = """
         {"resultCount": 1, "results": [{"trackName": "Example Puzzles", "bundleId": "com.example.puzzles",
@@ -12,7 +16,7 @@ struct AppStoreListingTests {
           "advisories": ["Infrequent/Mild Contests", "Infrequent/Mild Cartoon or Fantasy Violence"],
           "primaryGenreName": "Games"}]}
         """
-        let app = try #require(AppStoreLookup.firstApp(in: Data(json.utf8)))
+        let app = try #require(Self.app(json))
         #expect(app.trackName == "Example Puzzles")
         #expect(app.icon?.absoluteString == "https://is1-ssl.mzstatic.com/image/thumb/a/60x60bb.jpg")
         #expect(app.listing == AppStoreListing(url: URL(string: "https://apps.apple.com/us/app/example-puzzles/id123456789"),
@@ -31,7 +35,7 @@ struct AppStoreListingTests {
         let json = """
         {"results": [{"trackName": "Bare", "contentAdvisoryRating": " ", "price": 0, "trackViewUrl": "not a url"}]}
         """
-        let listing = try #require(AppStoreLookup.firstApp(in: Data(json.utf8))).listing
+        let listing = try #require(Self.app(json)).listing
         #expect(listing.url == nil)
         #expect(listing.advisories == [])
         #expect(listing.rows == [.init(label: "Price", value: "Free")])
@@ -41,7 +45,7 @@ struct AppStoreListingTests {
         let json = """
         {"results": [{"trackName": "Unrated", "advisories": [" ", "Frequent/Intense Horror/Fear Themes"]}]}
         """
-        let listing = try #require(AppStoreLookup.firstApp(in: Data(json.utf8))).listing
+        let listing = try #require(Self.app(json)).listing
         #expect(listing.rows == [.init(label: "Content", value: "", details: ["Frequent/Intense Horror/Fear Themes"])])
     }
 
@@ -52,9 +56,15 @@ struct AppStoreListingTests {
         #expect(listing.rows == [.init(label: "Age rating", value: "12+"), .init(label: "Price", value: "Free")])
     }
 
-    @Test func anUnknownBundleOrABadResponseHasNoApp() {
-        #expect(AppStoreLookup.firstApp(in: Data(#"{"resultCount": 0, "results": []}"#.utf8)) == nil)
-        #expect(AppStoreLookup.firstApp(in: Data("<html>busy</html>".utf8)) == nil)
+    @Test func onlyTheStoresOwnAnswerSaysAnAppIsNotInIt() {
+        let empty = Data(#"{"resultCount": 0, "results": []}"#.utf8)
+        guard case .notInStore = AppStoreLookup.answer(empty, status: 200) else { Issue.record("empty results"); return }
+        let found = Data(#"{"results": [{"trackName": "Example"}]}"#.utf8)
+        guard case let .found(app) = AppStoreLookup.answer(found, status: 200) else { Issue.record("a result"); return }
+        #expect(app.trackName == "Example")
+        for (data, status) in [(empty, 503), (empty, nil), (found, 403), (Data("<html>sign in</html>".utf8), 200), (Data(), 200)] {
+            guard case .failed = AppStoreLookup.answer(data, status: status) else { Issue.record("status \(String(describing: status))"); return }
+        }
     }
 
     @Test func aCachedListingRoundTrips() throws {

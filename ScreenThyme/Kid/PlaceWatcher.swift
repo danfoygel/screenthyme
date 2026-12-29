@@ -376,9 +376,10 @@ import UIKit
         EnergyMeter.record(.app, isCallback: true)
         upload(config)
         refreshPlaces()
-        // Reaching or leaving a mode's place can change the utilization in effect (PLAN.md "Utilization"): a break the
-        // old one started ends now, not at its alarm, since there's no use to wake the extension meanwhile.
-        if config.role == .kid, Enforcer.loadState().breaks.isOnBreak(at: Date()) {
+        // Reaching or leaving a mode's place can change the family policy in effect (PLAN.md "Schedule and modes"): its
+        // prohibited categories, and a break the old one's utilization started. Nothing else may wake the extension
+        // then: a shielded app adds no use, and there's none during a break.
+        if config.role == .kid, Enforcer.switchesByPlace() || Enforcer.loadState().breaks.isOnBreak(at: Date()) {
             let background = UIApplication.shared.beginBackgroundTask(withName: "places enforce")
             Task {
                 await Enforcer.offMain { Enforcer.reconcile() }

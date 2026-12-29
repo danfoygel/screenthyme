@@ -93,7 +93,7 @@ enum Enforcer {
             if !reached.isEmpty { try? AppGroup.limitsReached.append(contentsOf: reached) }
             AppGroup.save(AppliedPlan(plan: plan, at: now, limitNames: limitNames, unshielded: unshielded),
                           to: AppGroup.enforcementURL)
-            registerActivities(policy: policy, plan: plan, items: items, modeChange: mode?.until, now: now)
+            registerActivities(policy: policy, plan: plan, items: items, modeChange: mode?.recheck, now: now)
             return plan
         }
     }
@@ -110,9 +110,11 @@ enum Enforcer {
 
     /// The family policy that applies now by the kid's schedule, where the phone is, as this phone knows them
     /// (PLAN.md "Schedule and modes"): its utilization gives breaks, its prohibited categories shields. `inEffect` is
-    /// nil for a mode (or Default) without one; `until` is when the schedule may next change it. Nil when no policy the
-    /// schedule uses enforces anything, or the kid's policy is off.
-    static func modeNow(policy: Policy, now: Date = Date()) -> (mode: ModeNow, inEffect: PolicyInEffect?, until: Date?)? {
+    /// nil for a mode (or Default) without one; `until` is when the schedule may next change it. `recheck` is when to
+    /// look again: `until`, or sooner when a place the phone has left stops counting (`KnownLocation.lapses`). Nil when
+    /// no policy the schedule uses enforces anything, or the kid's policy is off.
+    static func modeNow(policy: Policy, now: Date = Date())
+        -> (mode: ModeNow, inEffect: PolicyInEffect?, until: Date?, recheck: Date?)? {
         guard policy.enabled else { return nil }
         let schedule = policy.schedule
         let policies = AppGroup.familyPolicies()
@@ -132,7 +134,14 @@ enum Enforcer {
         let mode = schedule.now(at: now, location: location, places: places, policies: policies)
         let until = schedule.nextChange(after: now, now: mode)
         let inEffect = mode.familyPolicy(policies: policies).map { PolicyInEffect(policy: $0, mode: mode.name, until: until) }
-        return (mode, inEffect, until)
+        let recheck = [until, location?.lapses(now: now)].compactMap { $0 }.min()
+        return (mode, inEffect, until, recheck)
+    }
+
+    /// Whether a crossing or visit can change what the stored policy enforces (`Schedule.switchesByPlace`).
+    static func switchesByPlace() -> Bool {
+        guard let policy = AppGroup.loadPolicy(), policy.enabled else { return false }
+        return policy.schedule.switchesByPlace(policies: AppGroup.familyPolicies())
     }
 
     static func loadState(now: Date = Date()) -> EnforcementDayState {
