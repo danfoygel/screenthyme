@@ -10,26 +10,33 @@ struct ParentHomeView: View {
     let openMenu: (ParentMenuTab?) -> Void
     /// The kid whose day is open.
     @State private var opened: Kid?
+    /// The screen between the title bar and the bottom's safe area.
+    @State private var visibleHeight: CGFloat = 0
+    private static let cardSpacing: CGFloat = 12
+    private static let edgePadding: CGFloat = 4
+    /// What makes two cards fill the screen.
+    private var cardHeight: CGFloat { max(0, (visibleHeight - Self.cardSpacing) / 2 - Self.edgePadding) }
 
     var body: some View {
         NavigationStack {
             ScrollView {
                 // Every minute too, so times and what's next move on when nothing new arrives.
                 TimelineView(.everyMinute) { _ in
-                    VStack(spacing: 12) {
+                    VStack(spacing: Self.cardSpacing) {
                         if model.config.family == nil {
                             notice { Text("Set up your family in Settings (the gear above), then send the invite to each kid's Apple Account.") }
                         }
                         // With no cards yet, a first sync says here how far it is, not only behind the title bar's spinner.
                         if model.data.kids.isEmpty, model.data.isRebuilding { notice { RebuildingNotice() } }
                         ForEach(model.data.sortedKids) { kid in
-                            KidCard(kid: kid) { opened = kid }
+                            KidCard(kid: kid, minHeight: cardHeight) { opened = kid }
                         }
                     }
                 }
                 .padding(.horizontal, 16)
-                .padding(.vertical, 4)
+                .padding(.vertical, Self.edgePadding)
             }
+            .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { visibleHeight = $0 }
             .background(Color(.systemGroupedBackground))
             .navigationTitle("Kids")
             .navigationBarTitleDisplayMode(.inline)
@@ -114,39 +121,63 @@ extension View {
 
 /// One kid's card: what's in use now, the last hour (or today), what's left of today's limits, the
 /// policy in effect and what's
-/// next, and the favorite policies, which apply from here.
+/// next, and the favorite policies, which apply from here. Room to spare goes to more apps and limits (`CardRows`).
 private struct KidCard: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dynamicTypeSize) private var typeSize
     let kid: Kid
+    /// The card's height, unless what it must show needs more.
+    let minHeight: CGFloat
     /// Opens the kid's day.
     let open: () -> Void
 
     var body: some View {
         let state = KidCardState(kid: kid, model: model, now: Date())
-        VStack(alignment: .leading, spacing: 0) {
-            VStack(alignment: .leading, spacing: 8) {
-                header(state)
-                if typeSize.isAccessibilitySize {
-                    TodayRing(limit: state.limits.allApps, total: state.total)
-                    use(state)
-                } else {
-                    HStack(alignment: .top, spacing: 16) {
-                        TodayRing(limit: state.limits.allApps, total: state.total)
-                        use(state)
+        FillsHeight(height: minHeight) {
+            VStack(alignment: .leading, spacing: 0) {
+                VStack(alignment: .leading, spacing: 8) {
+                    header(state)
+                    ViewThatFits(in: .vertical) {
+                        ForEach(CardRows.choices(apps: state.recent.items.count, limits: state.limits.others.count), id: \.self) {
+                            today(state, rows: $0)
+                        }
                     }
                 }
-                otherLimits(state)
+                .padding(.horizontal, 16)
+                .padding(.top, 14)
+                .padding(.bottom, 8)
+                .frame(maxHeight: .infinity, alignment: .top)
+                KidCardPolicies(kid: kid, state: state).fixedSize(horizontal: false, vertical: true)
             }
-            .padding(.horizontal, 16)
-            .padding(.top, 14)
-            .padding(.bottom, 8)
-            KidCardPolicies(kid: kid, state: state)
         }
         .background(Color(.secondarySystemGroupedBackground))
         .clipShape(.rect(cornerRadius: 26))
         .contentShape(.rect(cornerRadius: 26))
         .onTapGesture(perform: open)
+    }
+
+    private func today(_ state: KidCardState, rows: CardRows) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Group {
+                if typeSize.isAccessibilitySize {
+                    VStack(alignment: .leading, spacing: 8) {
+                        TodayRing(limit: state.limits.allApps, total: state.total)
+                        use(state, rows: rows)
+                    }
+                } else {
+                    HStack(alignment: .top, spacing: 16) {
+                        TodayRing(limit: state.limits.allApps, total: state.total)
+                        use(state, rows: rows)
+                    }
+                }
+            }
+            // At its own height: offered less, a text that may shrink does.
+            .fixedSize(horizontal: false, vertical: true)
+            // Room for less than a row goes above and below the limits.
+            Spacer(minLength: 8)
+            otherLimits(state, rows: rows).fixedSize(horizontal: false, vertical: true)
+            Spacer(minLength: 0)
+        }
     }
 
     private func header(_ state: KidCardState) -> some View {
@@ -164,7 +195,7 @@ private struct KidCard: View {
     }
 
     /// What's in use now, then the last hour's apps, or today's when the hour had none.
-    private func use(_ state: KidCardState) -> some View {
+    private func use(_ state: KidCardState, rows: CardRows) -> some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 10) {
                 Group {
@@ -204,7 +235,7 @@ private struct KidCard: View {
                 row(Text(state.recent.isToday ? "Today" : "Last hour").bold(),
                     Text(Format.minutes(state.recent.isToday ? state.total : state.recent.minutes)).bold())
                     .font(.footnote)
-                ForEach(state.recent.items.prefix(3)) { used in
+                ForEach(state.recent.items.prefix(rows.apps)) { used in
                     HStack(spacing: 7) {
                         ItemName(item: state.items[used.id], iconSlot: 22).lineLimit(1)
                         Spacer(minLength: 4)
@@ -213,14 +244,16 @@ private struct KidCard: View {
                     .font(.footnote)
                     .frame(minHeight: 22)
                 }
+                // Under the names, past the icons.
+                if rows.moreApps > 0 { more(rows.moreApps).padding(.leading, 29) }
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     /// The kid's own approvals today, then the other limits nearest their end.
-    @ViewBuilder private func otherLimits(_ state: KidCardState) -> some View {
-        let limits = state.limits.others.prefix(Self.otherLimitsShown)
+    @ViewBuilder private func otherLimits(_ state: KidCardState, rows: CardRows) -> some View {
+        let limits = state.limits.others.prefix(rows.limits)
         if state.selfApproved > 0 || !limits.isEmpty {
             VStack(alignment: .leading, spacing: 3) {
                 if state.selfApproved > 0 {
@@ -233,11 +266,14 @@ private struct KidCard: View {
                         .minimumScaleFactor(0.8)
                 }
                 ForEach(limits, id: \.limitID) { limitRow($0) }
+                if rows.moreLimits > 0 { more(rows.moreLimits) }
             }
         }
     }
 
-    private static let otherLimitsShown = 3
+    private func more(_ count: Int) -> some View {
+        Text("+\(count) more").font(.footnote).foregroundStyle(.secondary)
+    }
 
     @ViewBuilder private func limitRow(_ limit: LimitMeter) -> some View {
         if let budget = limit.budget {
@@ -255,6 +291,21 @@ private struct KidCard: View {
             Spacer(minLength: 4)
             value.monospacedDigit().fixedSize()
         }
+    }
+}
+
+/// Offers its one view `height`, for a `ViewThatFits` in it to fill, and grows when that isn't enough. (A minimum height
+/// in a scroll view would offer it no height at all, and everything fits in that.)
+private struct FillsHeight: Layout {
+    let height: CGFloat
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let size = subviews.first?.sizeThatFits(ProposedViewSize(width: proposal.width, height: height)) ?? .zero
+        return CGSize(width: size.width, height: max(height, size.height))
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        subviews.first?.place(at: bounds.origin, proposal: ProposedViewSize(bounds.size))
     }
 }
 
