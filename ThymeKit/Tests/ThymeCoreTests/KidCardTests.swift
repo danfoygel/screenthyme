@@ -69,17 +69,41 @@ struct KidCardTests {
 
     @Test func theCardShowsTheLastHourWhenItHasUse() {
         let use = RecentUse.forCard(blocks: [block(game, at(9, 0), at(10, 0)), block(video, at(15, 30), at(15, 40))],
-                                    dayStart: at(0, 0), now: at(16, 0))
+                                    lastUsed: at(15, 40), dayStart: at(0, 0), now: at(16, 0))
         #expect(!use.isToday)
         #expect(use.items == [.init(id: video, minutes: 10)])
     }
 
-    @Test func theCardShowsTodayWhenTheLastHourHasNone() {
+    @Test func theCardShowsTodayWhenThePhoneWasntUsedInTheLastHour() {
         let blocks = [block(video, at(-1, 0), at(-1, 30)), block(game, at(9, 0), at(10, 0)),
-                      block(video, at(12, 0), at(12, 20)), block(browser, at(15, 30), at(15, 30), seconds: 20)]
-        let use = RecentUse.forCard(blocks: blocks, dayStart: at(0, 0), now: at(16, 0))
-        #expect(use.isToday)
-        #expect(use.items == [.init(id: game, minutes: 60), .init(id: video, minutes: 20)])
+                      block(video, at(12, 0), at(12, 20)), block(browser, at(13, 30), at(13, 30), seconds: 20)]
+        for lastUsed in [at(13, 30), nil] {
+            let use = RecentUse.forCard(blocks: blocks, lastUsed: lastUsed, dayStart: at(0, 0), now: at(16, 0))
+            #expect(use.isToday)
+            #expect(use.items == [.init(id: game, minutes: 60), .init(id: video, minutes: 20)])
+        }
+    }
+
+    @Test func aFewSecondsOfUseStaysOnTheLastHour() {
+        let blocks = [block(game, at(9, 0), at(10, 0)), block(video, at(15, 29), at(15, 30), seconds: 8)]
+        let use = RecentUse.forCard(blocks: blocks, lastUsed: at(15, 30), dayStart: at(0, 0), now: at(16, 0))
+        #expect(!use.isToday)
+        #expect(use.items == [.init(id: video, minutes: 0)])
+        #expect(use.minutes == 0)
+    }
+
+    @Test func useThatNoAppClaimedStaysOnTheLastHour() {
+        let use = RecentUse.forCard(blocks: [block(game, at(9, 0), at(10, 0))], lastUsed: at(15, 30),
+                                    dayStart: at(0, 0), now: at(16, 0))
+        #expect(!use.isToday)
+        #expect(use.items.isEmpty)
+        #expect(use.minutes == 0)
+    }
+
+    @Test func brieflyUsedAppsAreLeftOutBesideLongerOnes() {
+        let blocks = [block(game, at(15, 0), at(15, 10)), block(video, at(15, 29), at(15, 30), seconds: 8)]
+        let use = RecentUse.forCard(blocks: blocks, lastUsed: at(15, 30), dayStart: at(0, 0), now: at(16, 0))
+        #expect(use.items == [.init(id: game, minutes: 10)])
     }
 
     // MARK: Limits

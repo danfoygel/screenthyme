@@ -194,7 +194,7 @@ private struct KidCard: View {
         }
     }
 
-    /// What's in use now, then the last hour's apps, or today's when the hour had none.
+    /// What's in use now, then the last hour's apps, or today's when it wasn't used in the hour.
     private func use(_ state: KidCardState, rows: CardRows) -> some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 10) {
@@ -233,13 +233,13 @@ private struct KidCard: View {
             VStack(alignment: .leading, spacing: 4) {
                 // Today's figure is the day's total, as the ring counts it.
                 row(Text(state.recent.isToday ? "Today" : "Last hour").bold(),
-                    Text(Format.minutes(state.recent.isToday ? state.total : state.recent.minutes)).bold())
+                    Text(state.recent.isToday ? Format.minutes(state.total) : recentTime(state.recent.minutes)).bold())
                     .font(.footnote)
                 ForEach(state.recent.items.prefix(rows.apps)) { used in
                     HStack(spacing: 7) {
                         ItemName(item: state.items[used.id], iconSlot: 22).lineLimit(1)
                         Spacer(minLength: 4)
-                        Text(Format.minutes(used.minutes)).monospacedDigit().foregroundStyle(.secondary).fixedSize()
+                        Text(recentTime(used.minutes)).monospacedDigit().foregroundStyle(.secondary).fixedSize()
                     }
                     .font(.footnote)
                     .frame(minHeight: 22)
@@ -249,6 +249,11 @@ private struct KidCard: View {
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    /// A stretch of the last hour's use that rounds to no minutes was still use.
+    private func recentTime(_ minutes: Int) -> String {
+        minutes > 0 ? Format.minutes(minutes) : "Under 1 min"
     }
 
     /// The kid's own approvals today, then the other limits nearest their end.
@@ -360,7 +365,7 @@ struct KidCardState {
     /// The app in use now, else the last one used today.
     let appNow: TrackedItem?
     let lastUsed: Date?
-    /// The last hour's use, or today's when it had none.
+    /// The last hour's use, or today's when the phone wasn't used in it.
     let recent: RecentUse
     /// The day's total, which the ring shows when no limit is for all apps.
     let total: Int
@@ -395,7 +400,8 @@ struct KidCardState {
         let hour = DateInterval(start: now.addingTimeInterval(-3600), end: now)
         var blocks = timeline.blocks
         if hour.start < today.start() { blocks += model.timeline(kid: kid.id, day: today.adding(days: -1)).timeline.blocks }
-        recent = RecentUse.forCard(blocks: blocks, dayStart: today.start(), now: now, counts: isListed)
+        recent = RecentUse.forCard(blocks: blocks, lastUsed: lastUsed, dayStart: today.start(), now: now,
+                                   counts: isListed)
 
         total = DayTotal(timeline, items: items, policy: policy,
                          mirrored: model.data.webMirrored(kid: kid.id, items: items, today: today)).minutes

@@ -36,8 +36,9 @@ extension ScreenHelp {
                     + "app and when. **Probably** before the name and **Now** below mean the phone is in use but its "
                     + "latest app report is a few minutes old.",
                 "**Last hour** is the time used in the last 60 minutes, and the apps with the most of it: three, or "
-                    + "up to six when the card has room. When there was none, **Today** shows instead: the day's total, "
-                    + "as the ring counts it, and the apps used most today."
+                    + "up to six when the card has room. A few seconds of use shows as **Under 1 min**. When the phone "
+                    + "wasn't used in that time, **Today** shows instead: the day's total, as the ring counts it, and the "
+                    + "apps used most today."
             ),
             topic(
                 "Policies",
