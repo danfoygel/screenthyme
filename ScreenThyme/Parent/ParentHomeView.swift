@@ -180,9 +180,7 @@ private struct KidCard: View {
                 .accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 0) {
                     if state.live.inUse {
-                        Group {
-                            if let app = state.appNow { ItemName(item: app, showIcon: false) } else { Text("In use") }
-                        }
+                        InUseTitle(state: state)
                         .font(.headline)
                         Text(state.inUseText).font(.footnote.weight(.semibold)).foregroundStyle(CardColor.green)
                     } else {
@@ -335,12 +333,12 @@ struct KidCardState {
         let moves = model.data.categoryMoves
         let isListed = { (id: UUID) in items[id].map { !moves.isHidden($0, in: items) } ?? true }
         let policy = model.data.policy(for: kid.id, now: now)
-        let live = LiveStatus.compute(timeline, input: input, now: now)
+        let live = LiveStatus.compute(timeline, input: input, now: now, isListed: isListed)
         self.items = items
         self.live = live
         self.policy = policy
         let latest = timeline.blocks.filter { isListed($0.itemID) }.max { $0.end < $1.end }
-        appNow = (live.inUse ? live.probableItem.flatMap { isListed($0) ? $0 : nil } : latest?.itemID).flatMap { items[$0] }
+        appNow = (live.inUse ? live.probableItem : latest?.itemID).flatMap { items[$0] }
         lastUsed = live.lastActiveAt ?? model.data.lastFireAt[kid.id]
 
         let hour = DateInterval(start: now.addingTimeInterval(-3600), end: now)
@@ -376,6 +374,23 @@ struct KidCardState {
         let minutes = max(1, Int(now.timeIntervalSince(lastUsed) / 60))
         if minutes < 60 { return "\(minutes) min ago" }
         return DayKey(lastUsed) == DayKey(now) ? "\(minutes / 60) h ago" : Format.relative(lastUsed)
+    }
+}
+
+/// A card's title while the phone is in use: the app, "Probably <app>" from an old fetch, or "In use" with no app.
+struct InUseTitle: View {
+    let state: KidCardState
+
+    var body: some View {
+        if let app = state.appNow {
+            HStack(spacing: 4) {
+                if state.live.isStale { Text("Probably").layoutPriority(1) }
+                ItemName(item: app, showIcon: false)
+            }
+            .accessibilityElement(children: .combine)
+        } else {
+            Text("In use")
+        }
     }
 }
 

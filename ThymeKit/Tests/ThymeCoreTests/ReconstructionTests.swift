@@ -174,6 +174,36 @@ struct ReconstructionTests {
         #expect(!LiveStatus.compute(result, input: input, now: at(12, 0)).inUse)
     }
 
+    @Test func liveStatusNamesTheAppFromAStaleFetch() {
+        var (input, result) = timeline([SyntheticSession(item: youtube, start: at(16, 0), minutes: 30)])
+        input.samples.removeAll { $0.end > at(16, 20) }
+        #expect(LiveStatus.compute(result, input: input, now: at(16, 31)) ==
+            LiveStatus(inUse: true, probableItem: youtube, isStale: true, lastActiveAt: at(16, 30)))
+    }
+
+    @Test func liveStatusIgnoresAStaleFetchFromAnEarlierRun() {
+        var (input, result) = timeline([
+            SyntheticSession(item: youtube, start: at(9, 0), minutes: 10),
+            SyntheticSession(item: roblox, start: at(16, 0), minutes: 10),
+        ])
+        input.samples.removeAll { $0.end > at(12, 0) }
+        #expect(LiveStatus.compute(result, input: input, now: at(16, 11)) ==
+            LiveStatus(inUse: true, probableItem: nil, lastActiveAt: at(16, 10)))
+    }
+
+    @Test func liveStatusSkipsAHiddenApp() {
+        var (input, result) = timeline([SyntheticSession(item: youtube, start: at(16, 0), minutes: 30)])
+        let latest = input.samples.map(\.end).max()!
+        var hidden = input.samples.first { $0.end == latest }!
+        hidden.itemID = roblox
+        hidden.seconds = 3600
+        input.samples.append(hidden)
+        #expect(LiveStatus.compute(result, input: input, now: at(16, 31)).probableItem == roblox)
+        let live = LiveStatus.compute(result, input: input, now: at(16, 31)) { $0 != roblox }
+        #expect(live.probableItem == youtube)
+        #expect(live.probableSince == at(16, 0))
+    }
+
     @Test func liveStatusSinceTheAppTookOver() {
         let (input, result) = timeline([
             SyntheticSession(item: youtube, start: at(16, 0), minutes: 20),

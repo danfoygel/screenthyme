@@ -633,9 +633,7 @@ private struct LimitsCard: View {
                     .accessibilityHidden(true)
                     VStack(alignment: .leading, spacing: 0) {
                         if state.live.inUse {
-                            Group {
-                                if let app = state.appNow { ItemName(item: app, showIcon: false) } else { Text("In use") }
-                            }
+                            InUseTitle(state: state)
                             .font(.headline)
                             Text(state.inUseText).font(.footnote.weight(.semibold)).foregroundStyle(CardColor.green)
                         } else {
