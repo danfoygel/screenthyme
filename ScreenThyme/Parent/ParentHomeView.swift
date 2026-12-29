@@ -233,7 +233,8 @@ private struct KidCard: View {
             VStack(alignment: .leading, spacing: 4) {
                 // Today's figure is the day's total, as the ring counts it.
                 row(Text(state.recent.isToday ? "Today" : "Last hour").bold(),
-                    Text(state.recent.isToday ? Format.minutes(state.total) : recentTime(state.recent.minutes)).bold())
+                    Text(state.recent.isToday ? Format.minutes(state.total)
+                        : state.recent.isUnknown ? "—" : recentTime(state.recent.minutes)).bold())
                     .font(.footnote)
                 ForEach(state.recent.items.prefix(rows.apps)) { used in
                     HStack(spacing: 7) {

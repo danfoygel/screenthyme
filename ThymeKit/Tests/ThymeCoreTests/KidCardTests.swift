@@ -90,6 +90,7 @@ struct KidCardTests {
         #expect(!use.isToday)
         #expect(use.items == [.init(id: video, minutes: 0)])
         #expect(use.minutes == 0)
+        #expect(!use.isUnknown)
     }
 
     @Test func useThatNoAppClaimedStaysOnTheLastHour() {
@@ -97,7 +98,7 @@ struct KidCardTests {
                                     dayStart: at(0, 0), now: at(16, 0))
         #expect(!use.isToday)
         #expect(use.items.isEmpty)
-        #expect(use.minutes == 0)
+        #expect(use.isUnknown)
     }
 
     @Test func brieflyUsedAppsAreLeftOutBesideLongerOnes() {

@@ -345,7 +345,7 @@ bottom:
   "Self-approved more time today" above them.
 - **Now** (`LiveStatus`) and the **last hour** (`RecentUse`: the day's blocks by their share in it, yesterday's too just
   after midnight), with its most used apps: three, or up to six with room. Use too brief to round to a minute says
-  "Under 1 min". When the phone wasn't used in the hour, **Today** shows instead: the day's total (the ring's, `DayTotal`) and the apps used most today.
+  "Under 1 min"; with the phone used but no listed app's use for the hour, it shows "—". When the phone wasn't used in the hour, **Today** shows instead: the day's total (the ring's, `DayTotal`) and the apps used most today.
 - **Policies:** the one in effect and until when, what's next (`UpNext`: the end of the Downtime that's on, else the next
   whole-phone Downtime to start or scheduled policy to take effect within a day), and the favorites as buttons, which
   apply, change and end an override from here ("Overrides"). They're 34 pt tall, to leave room for the limits, and

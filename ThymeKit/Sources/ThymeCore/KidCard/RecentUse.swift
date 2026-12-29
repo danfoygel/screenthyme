@@ -15,9 +15,12 @@ public struct RecentUse: Sendable, Hashable {
     public var minutes: Int
     /// The whole day so far, not the last hour (`forCard`).
     public private(set) var isToday = false
+    /// The card's last hour when the phone was used in it but no listed app's use says for how long (app reports
+    /// behind the wake fires, or only hidden apps): there's no figure to show, not even a small one.
+    public var isUnknown: Bool { !isToday && items.isEmpty && minutes == 0 }
 
     /// The card's: the last hour's use, or the day's so far when the phone wasn't used in the hour. However brief the
-    /// use, it stays the last hour, as the card says it was used then.
+    /// use, it stays the last hour, as the card says it was used then (`isUnknown` when nothing says how long).
     /// - Parameters:
     ///   - blocks: today's, and yesterday's too when the last hour reaches past midnight.
     ///   - lastUsed: when the phone was last seen in use, as the card says it.
