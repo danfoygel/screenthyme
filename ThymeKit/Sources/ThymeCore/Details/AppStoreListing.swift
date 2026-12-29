@@ -82,8 +82,17 @@ public struct AppStoreLookup: Decodable, Sendable {
 
     public var results: [App]
 
-    /// The first app in a lookup's response; nil when the store doesn't know the bundle ID or the response isn't one.
-    public static func firstApp(in data: Data) -> App? {
-        (try? JSONDecoder().decode(AppStoreLookup.self, from: data))?.results.first
+    public enum Answer: Sendable {
+        case found(App)
+        /// The store answered, with no app for the bundle ID.
+        case notInStore
+        /// No answer to go on (a status other than 200, or a body that isn't a lookup's): ask again.
+        case failed
+    }
+
+    /// What a lookup's response says, with its HTTP status.
+    public static func answer(_ data: Data, status: Int?) -> Answer {
+        guard status == 200, let lookup = try? JSONDecoder().decode(AppStoreLookup.self, from: data) else { return .failed }
+        return lookup.results.first.map(Answer.found) ?? .notInStore
     }
 }
