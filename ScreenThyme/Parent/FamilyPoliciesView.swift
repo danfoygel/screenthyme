@@ -35,6 +35,7 @@ struct FamilyPoliciesView: View {
                                 .font(.caption)
                                 .foregroundStyle(.secondary)
                         }
+                        .walkthroughArea(policy.id == policies.first?.id ? "policies.first" : nil)
                     }
                 }
                 .onDelete { offsets in
@@ -49,13 +50,16 @@ struct FamilyPoliciesView: View {
             }
         }
         .navigationTitle("Policies")
-        .bugButton(help: .familyPolicies)
+        .walkthrough(Walkthroughs.familyPolicies, help: .familyPolicies)
+        .bugButton()
         .toolbar {
             ToolbarItem(placement: .primaryAction) {
-                Button("Add policy", systemImage: "plus") {
+                Button {
                     Task {
                         if let policy = await model.addFamilyPolicy() { opened = FamilyPolicyID(id: policy.id) }
                     }
+                } label: {
+                    Label("Add policy", systemImage: "plus")
                 }
                 .disabled(model.editsBlocked)
             }
@@ -97,7 +101,8 @@ struct FamilyPolicyView: View {
         }
         .navigationTitle(policies.all[id]?.name ?? "Policy")
         .navigationBarTitleDisplayMode(.inline)
-        .bugButton(help: .familyPolicy)
+        .walkthrough(Walkthroughs.familyPolicy, help: .familyPolicy)
+        .bugButton()
         .onAppear { nameText = policies.all[id]?.name ?? "" }
         .onDisappear { saveName() }
         .confirmationDialog("Delete this policy?", isPresented: $confirmingDelete, titleVisibility: .visible) {
@@ -127,6 +132,7 @@ struct FamilyPolicyView: View {
             TextField("Name", text: $nameText)
                 .onSubmit(saveName)
                 .submitLabel(.done)
+                .walkthroughTarget("familyPolicy.name")
         } header: {
             Text("Name")
         } footer: {
@@ -140,7 +146,7 @@ struct FamilyPolicyView: View {
         UtilizationSection(id: id, policy: policy)
         PolicyCategoriesSection(id: id, policy: policy)
         let users = model.uses(of: id)
-        Section {
+        Section { WalkthroughRows("familyPolicy.users") {
             if users.isEmpty {
                 Text("No kid's schedule uses this policy.").foregroundStyle(.secondary)
             }
@@ -149,8 +155,8 @@ struct FamilyPolicyView: View {
                     LabeledContent(use.name, value: use.kid.displayName)
                 }
             }
-        } header: {
-            Text("Used by")
+        } } header: {
+            Text("Used by").walkthroughScrollAnchor("familyPolicy.users")
         } footer: {
             Text("\(Schedule.defaultModeName) and each scheduled policy choose their family policy in Settings › Kids › the kid › Schedule.")
         }
@@ -179,20 +185,21 @@ private struct FavoriteSection: View {
     let policy: FamilyPolicy
 
     var body: some View {
-        Section {
+        Section { WalkthroughRows("familyPolicy.favorite") {
             Toggle(isOn: Binding(get: { policy.isFavorite }, set: { favorite in
                 Task { await model.save(familyPolicy: policy.setting(favorite: favorite)) }
             })) {
                 Label("Favorite", systemImage: "star")
             }
             .disabled(model.editsBlocked)
+            .walkthroughScrollAnchor("familyPolicy.favorite")
             if policy.isFavorite {
                 PolicyColorPicker(selection: policy.color) { color in
                     Task { await model.save(familyPolicy: policy.setting(color: color)) }
                 }
                 .disabled(model.editsBlocked)
             }
-        } footer: {
+        } } footer: {
             Text("A favorite is a button on each kid's page (Kids › the kid), to apply this policy for a while, until a time or until you end it, in place of the kid's schedule."
                  + (policy.isFavorite ? " Its color is the button's, and the policy's wherever it shows as applied." : ""))
         }
@@ -208,7 +215,7 @@ private struct UtilizationSection: View {
 
     var body: some View {
         let utilization = policy.utilization
-        Section {
+        Section { WalkthroughRows("familyPolicy.utilization") {
             Picker("Use", selection: binding(\.percent)) {
                 ForEach(Utilization.percents.reversed(), id: \.self) { percent in
                     Text(percent == 100 ? "No limit" : "\(percent)% of the time").tag(percent)
@@ -221,8 +228,8 @@ private struct UtilizationSection: View {
                 }
                 .disabled(model.editsBlocked)
             }
-        } header: {
-            Text("Utilization")
+        } } header: {
+            Text("Utilization").walkthroughScrollAnchor("familyPolicy.utilization")
         } footer: {
             if utilization.isLimited {
                 Text("At most \(Utilization.duration(utilization.budgetSeconds)) of use in any "
@@ -283,9 +290,10 @@ private struct PolicyCategoriesSection: View {
                         CategoryExamplesList(examples: examples)
                     }
                 }
+                .walkthroughArea("familyPolicy.categories")
             }
         } header: {
-            Text("Categories")
+            Text("Categories").walkthroughScrollAnchor("familyPolicy.categories")
         } footer: {
             Text("Under each category, the apps and websites your kids used most in it in the last 7 days, or 30 when "
                  + "a category has few. Rename "

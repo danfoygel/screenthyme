@@ -51,12 +51,15 @@ struct EnergyHistoryView: View {
     var body: some View {
         List(reports) { report in
             Section(report.day.description) {
-                EnergyRows(report: report)
-                LabeledContent("Updated", value: Format.relative(report.updatedAt))
+                WalkthroughRows(report.day == reports.first?.day ? "battery.first" : nil) {
+                    EnergyRows(report: report)
+                    LabeledContent("Updated", value: Format.relative(report.updatedAt))
+                }
             }
         }
         .navigationTitle("Battery use")
-        .bugButton(help: .batteryUse)
+        .walkthrough(Walkthroughs.batteryUse, help: .batteryUse)
+        .bugButton()
     }
 }
 

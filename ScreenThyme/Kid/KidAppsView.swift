@@ -29,6 +29,7 @@ struct KidAppsView: View {
                         return UsageHeatmap.build(today: today, now: Date(), days: range.days(today: today, first: byDay.keys.min()),
                                                   samples: { byDay[$0] ?? [] }, counts: countsInHeatmap)
                     }
+                    .walkthroughTarget("kidApps.when")
                 } header: {
                     Text("When")
                 } footer: {
@@ -38,7 +39,7 @@ struct KidAppsView: View {
             ForEach([ItemKind.app, .domain], id: \.self) { kind in
                 let group = (rows ?? []).filter { $0.item.kind == kind }
                 if !group.isEmpty {
-                    Section(kind.pluralTitle) {
+                    Section {
                         ForEach(group) { row in
                             NavigationLink { AppDetailsView(item: row.item) } label: {
                                 LabeledContent {
@@ -48,7 +49,10 @@ struct KidAppsView: View {
                                     Text("\(AppDetailsView.time(row.month)) in 30 days")
                                 }
                             }
+                            .walkthroughArea(kind == .app && row.id == group.first?.id ? "kidApps.first" : nil)
                         }
+                    } header: {
+                        Text(kind.pluralTitle).walkthroughScrollAnchor(kind == .app ? "kidApps.first" : nil)
                     }
                 }
             }
@@ -60,7 +64,8 @@ struct KidAppsView: View {
             }
         }
         .navigationTitle("Apps")
-        .bugButton(help: .kidApps)
+        .walkthrough(Walkthroughs.kidApps(hasApps: rows?.contains { $0.item.kind == .app } == true, hasUse: byDay?.isEmpty == false), help: .kidApps)
+        .bugButton()
         .task {
             load()
             // Apps and websites new since launch; the rows redraw as their names and icons arrive.

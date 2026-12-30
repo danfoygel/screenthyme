@@ -30,12 +30,13 @@ struct InAppSitesView: View {
                                      name: items[entry.app].map { catalog.name(of: $0, in: items) ?? $0.displayName })
                             Text(siteNames(entry)).font(.caption).foregroundStyle(.secondary)
                         }
+                        .walkthroughArea(entry.id == sorted.first?.id ? "inAppSites.first" : nil)
                     }
                     .swipeActions {
                         Button("Delete", role: .destructive) { entries.removeAll { $0.id == entry.id } }
                     }
                 }
-                Button("Add app") { adding = true }
+                Button("Add app") { adding = true }.walkthroughTarget("inAppSites.add")
             } header: {
                 Text("Apps")
             } footer: {
@@ -43,7 +44,8 @@ struct InAppSitesView: View {
             }
         }
         .navigationTitle("Websites inside apps")
-        .bugButton(help: .inAppSites)
+        .walkthrough(Walkthroughs.inAppSites, help: .inAppSites)
+        .bugButton()
         .navigationDestination(isPresented: $adding) {
             ItemSelectionView(title: "Choose an app", items: items, choices: apps,
                               emptyMessage: "Every app in the app scan is already listed.", selection: newApp)

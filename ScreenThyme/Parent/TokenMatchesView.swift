@@ -19,7 +19,7 @@ struct TokenMatchesView: View {
         List {
             Section {
                 if matched.isEmpty {
-                    Text("None yet").foregroundStyle(.secondary)
+                    Text("None yet").foregroundStyle(.secondary).walkthroughArea("matches.matched")
                 }
                 ForEach(matched, id: \.0.id) { scannedItem, match in
                     VStack(alignment: .leading, spacing: 4) {
@@ -29,24 +29,26 @@ struct TokenMatchesView: View {
                             .font(.caption)
                             .foregroundStyle(.secondary)
                     }
+                    .walkthroughArea("matches.matched")
                 }
             } header: {
-                Text("Matched · \(matched.count)")
+                Text("Matched · \(matched.count)").walkthroughScrollAnchor("matches.matched")
             } footer: {
                 Text("Above: what \(kid.displayName)'s phone calls the \(noun). Below: the \(noun) in Apple's usage data it was matched to.")
             }
             Section {
                 ForEach(unmatched) { item in
-                    ItemName(item: item)
+                    ItemName(item: item).walkthroughArea("matches.unmatched")
                 }
             } header: {
-                Text("Not matched yet · \(unmatched.count)")
+                Text("Not matched yet · \(unmatched.count)").walkthroughScrollAnchor("matches.unmatched")
             } footer: {
                 Text("\(kid.displayName)'s phone matches them from Apple's list of what's installed, when ScreenThyme opens there and in the background. One still unmatched isn't on that list.")
             }
         }
         .navigationTitle(Self.title(kind))
-        .bugButton(help: .matches)
+        .walkthrough(Walkthroughs.matches(hasUnmatched: !unmatched.isEmpty), help: .matches)
+        .bugButton()
     }
 
     static func title(_ kind: ItemKind) -> String {

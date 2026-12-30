@@ -32,7 +32,7 @@ struct ReplayView: View {
 
     var body: some View {
         Form {
-            Section("Source") {
+            WalkthroughSection("Source", "replay.source") {
                 Picker("Synthetic day", selection: $scenario) {
                     Text("None").tag(SyntheticScenario?.none)
                     ForEach(SyntheticScenario.allCases) { Text($0.title).tag(SyntheticScenario?.some($0)) }
@@ -44,7 +44,7 @@ struct ReplayView: View {
                     importing = true
                 }
             }
-            Section {
+            Section { WalkthroughRows("replay.target") {
                 DatePicker("Day", selection: $date, displayedComponents: .date)
                 Picker("Kid", selection: $kidID) {
                     Text("New test kid").tag(UUID?.none)
@@ -60,27 +60,28 @@ struct ReplayView: View {
                     Text("This phone only").tag(ReplayRunner.Destination.local)
                     Text("iCloud (family)").tag(ReplayRunner.Destination.cloud)
                 }
-            } header: {
-                Text("Target")
+            } } header: {
+                Text("Target").walkthroughScrollAnchor("replay.target")
             } footer: {
                 Text("\"This phone only\" works in the Simulator without iCloud. Real time sends each fire when the clock reaches it; 60× keeps the timestamps but delivers fast, to watch alerts arrive.")
             }
-            Section {
+            Section { WalkthroughRows("replay.run") {
                 if runner.isRunning {
                     ProgressView(value: Double(runner.sent), total: Double(max(runner.total, 1)))
                     Text("\(runner.sent) / \(runner.total) fires")
                     Button("Stop", role: .destructive) { runner.cancel() }
                 } else {
-                    Button("Replay") { start() }
+                    Button("Replay") { start() }.walkthroughScrollAnchor("replay.run")
                         .disabled(destination == .cloud && model.config.family == nil)
                 }
                 if let status = runner.status {
                     Text(status).foregroundStyle(.secondary)
                 }
-            }
+            } }
         }
         .navigationTitle("Replay")
-        .bugButton(help: .replay)
+        .walkthrough(Walkthroughs.replay, help: .replay)
+        .bugButton()
         .fileImporter(isPresented: $importing, allowedContentTypes: [.json]) { result in
             do {
                 let url = try result.get()

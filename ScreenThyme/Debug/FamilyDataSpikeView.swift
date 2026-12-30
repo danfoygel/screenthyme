@@ -28,13 +28,13 @@ struct FamilyDataSpikeView: View {
 
     var body: some View {
         Form {
-            Section {
+            Section { WalkthroughRows("familyData.fetch") {
                 Button("Visited websites") { fetch(.domain) }
                 Button("Categories") { fetch(.category) }
                 Button("Installed apps (may hang)") { fetch(.app) }
                 if !pending.isEmpty { ProgressView("Waiting for \(pending.map(\.title).sorted().joined(separator: ", "))") }
-            } header: {
-                Text("Fetch")
+            } } header: {
+                Text("Fetch").walkthroughScrollAnchor("familyData.fetch")
             } footer: {
                 Text("Each list runs on its own and logs how long it took, however long that is.")
             }
@@ -45,7 +45,7 @@ struct FamilyDataSpikeView: View {
             }
             Section {
                 LabeledContent("Shielded now", value: shielded ?? "nothing")
-                Button("Clear test shield", role: .destructive) { clearShield() }
+                Button("Clear test shield", role: .destructive) { clearShield() }.walkthroughTarget("familyData.shield")
                 TextField("Filter", text: $search)
                 ForEach(shieldable) { entry in
                     Button { shield(entry) } label: {
@@ -64,7 +64,8 @@ struct FamilyDataSpikeView: View {
             }
         }
         .navigationTitle("Family data spike")
-        .bugButton(help: .familyDataSpike)
+        .walkthrough(Walkthroughs.familyDataSpike, help: .familyDataSpike)
+        .bugButton()
     }
 
     private var shieldable: [Entry] {

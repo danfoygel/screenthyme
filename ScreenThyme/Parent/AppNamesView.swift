@@ -26,14 +26,14 @@ struct AppNamesView: View {
             }
             if !changed.isEmpty {
                 Section {
-                    ForEach(changed) { row($0) }
+                    ForEach(changed) { row($0, isFirst: $0.id == changed.first?.id) }
                 } header: {
                     Text("Your names and icons")
                 }
             }
             if !rest.isEmpty {
                 Section {
-                    ForEach(rest) { row($0) }
+                    ForEach(rest) { row($0, isFirst: changed.isEmpty && $0.id == rest.first?.id) }
                 } header: {
                     Text(changed.isEmpty ? "Apps and websites" : "Apple's names")
                 } footer: {
@@ -43,14 +43,15 @@ struct AppNamesView: View {
         }
         .searchable(text: $query, prompt: "Apps and websites")
         .navigationTitle("App names and icons")
-        .bugButton(help: .appNames)
+        .walkthrough(Walkthroughs.appNames, help: .appNames)
+        .bugButton()
         .sheet(item: $editing) { row in
             AppLookSheet(item: row.item, items: model.data.items(for: row.item.kidID))
         }
         .refreshable { await model.refresh() }
     }
 
-    private func row(_ row: AppNameList.Row) -> some View {
+    private func row(_ row: AppNameList.Row, isFirst: Bool) -> some View {
         Button { editing = row } label: {
             HStack {
                 VStack(alignment: .leading, spacing: 2) {
@@ -66,6 +67,7 @@ struct AppNamesView: View {
                 Spacer()
                 Image(systemName: "pencil").foregroundStyle(.tint).accessibilityHidden(true)
             }
+            .walkthroughArea(isFirst ? "appNames.first" : nil)
         }
         .tint(.primary)
         .accessibilityHint("Edit name and icon")

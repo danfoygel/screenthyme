@@ -38,13 +38,13 @@ struct OverrideSheet: View {
     var body: some View {
         NavigationStack {
             Form {
-                Section {
+                Section { WalkthroughRows("override.length") {
                     Picker("How long", selection: $kind) {
                         Text("For").tag(Kind.minutes)
                         Text("Until").tag(Kind.until)
                         Text("Until I end it").tag(Kind.indefinitely)
                     }
-                    .pickerStyle(.segmented)
+                    .pickerStyle(.segmented).walkthroughScrollAnchor("override.length")
                     switch kind {
                     case .minutes:
                         Picker("For", selection: $minutes) {
@@ -57,13 +57,14 @@ struct OverrideSheet: View {
                     case .indefinitely:
                         EmptyView()
                     }
-                } footer: {
+                } } footer: {
                     Text(footer)
                 }
             }
             .navigationTitle(choice.current == nil ? "Apply \(choice.name)" : "Change \(choice.name)")
             .navigationBarTitleDisplayMode(.inline)
-            .bugButton(help: .policyOverride)
+            .walkthrough(Walkthroughs.policyOverride, help: .policyOverride)
+            .bugButton()
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {

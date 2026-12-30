@@ -23,6 +23,7 @@ struct PlacesTestView: View {
             Section {
                 Toggle("Watch places", isOn: $enabled)
                     .onChange(of: enabled) { _, on in watcher.setEnabled(on) }
+                    .walkthroughTarget("placesTest.watch")
                 LabeledContent("Location access", value: watcher.authorization.label)
                 if let problem = watcher.problem {
                     Text(problem).foregroundStyle(.orange)
@@ -36,7 +37,7 @@ struct PlacesTestView: View {
                 Text("iOS watches the fences and visits itself and wakes ScreenThyme only when something changes. "
                      + "Parents see where the phone was, and where apps got used.")
             }
-            Section {
+            Section { WalkthroughRows("placesTest.places") {
                 let fenced = Set(watcher.fenced.map(\.id))
                 ForEach(watcher.places) { place in
                     LabeledContent(place.name) {
@@ -54,23 +55,25 @@ struct PlacesTestView: View {
                 if let attempt = Wife360PlaceFetch.lastAttempt {
                     LabeledContent("From Wife360", value: "\(attempt.summary), \(when(attempt.at))")
                 }
-            } header: {
-                Text("Places · \(watcher.places.count)")
+            } } header: {
+                Text("Places · \(watcher.places.count)").walkthroughScrollAnchor("placesTest.places")
             } footer: {
                 Text("The family's places come from Wife360, where parents add and change them. iOS watches "
                      + "\(FencePlan.regionLimit) regions per app: with more places, the phone fences the nearest and those its "
                      + "schedule uses, and plans again once it's moved away. “Region:” is what iOS last said about the place.")
             }
-            Section("Today by place") {
+            Section {
                 ForEach(byPlace.sorted { total($0.value) > total($1.value) }, id: \.key) { whereabouts, apps in
                     DisclosureGroup {
                         ForEach(apps.sorted { $0.value > $1.value }.prefix(8), id: \.key) { id, seconds in
                             LabeledContent { Text(minutes(seconds)).monospacedDigit() } label: { ItemName(item: items[id]) }
                         }
                     } label: {
-                        LabeledContent(label(whereabouts), value: minutes(total(apps)))
+                        LabeledContent(label(whereabouts), value: minutes(total(apps))).walkthroughArea("placesTest.today")
                     }
                 }
+            } header: {
+                Text("Today by place").walkthroughScrollAnchor("placesTest.today")
             }
             Section("Stays · \(stays.count)") {
                 ForEach(stays.reversed(), id: \.self) { stay in
@@ -88,9 +91,10 @@ struct PlacesTestView: View {
                         Text("+\(late(event))").foregroundStyle(.secondary).monospacedDigit()
                     }
                     .font(.caption)
+                    .walkthroughArea("placesTest.events")
                 }
             } header: {
-                Text("Events today · \(events.count)")
+                Text("Events today · \(events.count)").walkthroughScrollAnchor("placesTest.events")
             } footer: {
                 Text("+ is how long after it happened iOS told ScreenThyme.")
             }
@@ -104,7 +108,8 @@ struct PlacesTestView: View {
             }
         }
         .navigationTitle("Places")
-        .bugButton(help: .placesTest)
+        .walkthrough(Walkthroughs.placesTest, help: .placesTest)
+        .bugButton()
     }
 
     private func label(_ whereabouts: Whereabouts) -> String {

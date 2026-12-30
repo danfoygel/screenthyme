@@ -16,24 +16,25 @@ struct ParentSettingsView: View {
         NavigationStack {
             Form {
                 RebuildingNotice()
-                Section {
+                Section { WalkthroughRows("settings.kids") {
                     ForEach(model.data.sortedKids) { kid in
                         NavigationLink { KidSettingsView(kid: kid) } label: { KidSummaryRow(kid: kid) }
                     }
                     if model.data.kids.isEmpty {
                         Text("Kids appear once their phone joins the family.").foregroundStyle(.secondary)
                     }
-                } header: {
-                    Text("Kids")
+                } } header: {
+                    Text("Kids").walkthroughScrollAnchor("settings.kids")
                 }
                 Section {
                     NavigationLink { FamilyPoliciesView() } label: {
                         LabeledContent("Policies", value: "\(model.data.familyPolicies.listed.count)")
                     }
+                    .walkthroughTarget("settings.policies")
                 } footer: {
                     Text("Named settings for each category, like Games prohibited, for the whole family. Not applied to any kid yet.")
                 }
-                Section {
+                Section { WalkthroughRows("settings.categories") {
                     let categories = Set(model.data.kids.keys.flatMap { model.data.policy(for: $0).groups.compactMap(\.category) })
                     NavigationLink { CustomCategoriesView() } label: {
                         // An empty value would leave the row with no accessibility label.
@@ -43,11 +44,12 @@ struct ParentSettingsView: View {
                             LabeledContent("Categories", value: "\(categories.count)")
                         }
                     }
+                    .walkthroughScrollAnchor("settings.categories")
                     NavigationLink("App names and icons") { AppNamesView() }
-                } footer: {
+                } } footer: {
                     Text("Apple's categories and your own, the same for the whole family. Move an app or website to another category, and every kid's Downtime, limits, Always Allowed and Blocked treat it as that category's. App names and icons gives one a shorter name or a picture of your own, on every phone.")
                 }
-                Section {
+                Section { WalkthroughRows("settings.parents") {
                     let now = Date()
                     let mine = model.thisParentPhone(notifications: notifications, now: now)
                     NavigationLink { MyPhoneSettingsView() } label: {
@@ -62,12 +64,12 @@ struct ParentSettingsView: View {
                                              badge: HealthBadge.parent(phone, now: now, relative: Format.relative))
                         }
                     }
-                } header: {
-                    Text("Parents")
+                } } header: {
+                    Text("Parents").walkthroughScrollAnchor("settings.parents")
                 } footer: {
                     Text("Tap yours for this phone's settings. The other parent's phone shows up once it runs this version and has synced.")
                 }
-                Section {
+                Section { WalkthroughRows("settings.family") {
                     if let family = model.config.family {
                         LabeledContent("Family", value: family.isOwner ? "You own it" : "Joined")
                         if family.isOwner {
@@ -88,15 +90,16 @@ struct ParentSettingsView: View {
                     }
                     NavigationLink("Bug reports") { IssueTrackerView() }
                     NavigationLink("CloudKit records") { CloudRecordsView() }
-                } header: {
-                    Text("Family")
+                } } header: {
+                    Text("Family").walkthroughScrollAnchor("settings.family")
                 } footer: {
                     Text("Invite the other parent and each kid's Apple Account with read/write permission. Kids open the link on their own phone. The bug at the top right of every screen reports a problem; Bug reports sets where it goes.")
                 }
                 PhoneBuildsSection()
             }
             .navigationTitle("Settings")
-            .bugButton(help: .parentSettings)
+            .walkthrough(Walkthroughs.parentSettings(hasPhones: !model.data.phoneBuilds.isEmpty), help: .parentSettings)
+            .bugButton()
             .task { notifications = await DevicePermissions.notifications }
             .sheet(item: Binding(get: { share.map(IdentifiedShare.init) }, set: { share = $0?.share })) { item in
                 CloudSharingView(share: item.share)
@@ -118,7 +121,7 @@ private struct PhoneBuildsSection: View {
         let phones = model.data.phoneBuilds.values.sorted {
             ($0.build.mainDate ?? $0.build.builtAt, $0.name) > ($1.build.mainDate ?? $1.build.builtAt, $1.name)
         }
-        Section {
+        Section { WalkthroughRows("settings.phones") {
             ForEach(phones) { phone in
                 let behind = check.behind.contains(phone)
                 let name = model.phoneName(phone)
@@ -151,8 +154,8 @@ private struct PhoneBuildsSection: View {
                     Text("Build unknown").font(.caption.bold()).foregroundStyle(.orange)
                 }
             }
-        } header: {
-            Text("Phones")
+        } } header: {
+            Text("Phones").walkthroughScrollAnchor("settings.phones")
         } footer: {
             Text("Which build of ScreenThyme each family phone runs, by the newest change to main it has. A phone not seen in two weeks is left out of the comparison.")
         }
@@ -187,13 +190,14 @@ struct KidSettingsView: View {
         let heartbeat = model.data.heartbeats[kid.id]
         Form {
             RebuildingNotice()
-            Section {
+            Section { WalkthroughRows("kidSettings.rules") {
                 NavigationLink("Screen Time: Downtime, limits, content") { PolicyView(kid: kid) }
+                    .walkthroughScrollAnchor("kidSettings.rules")
                 NavigationLink { ScheduleView(kid: kid) } label: {
                     LabeledContent("Schedule", value: model.modeNow(kid: kid.id).map { "Now: \($0.name)" } ?? "No scheduled policies")
                 }
-            }
-            Section("Health") {
+            } }
+            Section { WalkthroughRows("kidSettings.health") {
                 let issues = model.healthIssues(for: kid)
                 if issues.isEmpty {
                     Label("All good", systemImage: "checkmark.circle").foregroundStyle(.green)
@@ -213,6 +217,7 @@ struct KidSettingsView: View {
                             .foregroundStyle(battery.isLow ? .red : .secondary)
                     }
                 }
+                }
                 if let heartbeat {
                     LabeledContent("Screen Time access", value: heartbeat.authStatus)
                     LabeledContent("Schedules", value: ScheduleStatus(active: heartbeat.activeActivities,
@@ -229,7 +234,9 @@ struct KidSettingsView: View {
                         LabeledContent("Low Power Mode", value: lowPower ? "on" : "off")
                     }
                 }
+                WalkthroughRows("kidSettings.data") {
                 Button("Ping now") { Task { await model.ping(kid) } }
+                    .walkthroughScrollAnchor("kidSettings.data")
                 NavigationLink("Seen (\(TrackedItem.seenSummary(model.data.items(for: kid.id).values)))") { TrackedItemsView(kid: kid) }
                 NavigationLink("Raw usage") {
                     RawUsageView(items: model.data.items(for: kid.id), samples: { model.data.samples(kid: kid.id, day: $0) },
@@ -246,8 +253,11 @@ struct KidSettingsView: View {
                         }
                     }
                 }
+                }
+            } header: {
+                Text("Health").walkthroughScrollAnchor("kidSettings.health")
             }
-            Section {
+            Section { WalkthroughRows("kidSettings.controls") {
                 if !model.nearby.isConnected(kid: kid.id) {
                     Text("Open ScreenThyme on \(kid.displayName)'s phone, near this one, to unlock them.")
                         .foregroundStyle(.secondary)
@@ -262,13 +272,13 @@ struct KidSettingsView: View {
                 if let unlock = heartbeat?.lastParentUnlock {
                     LabeledContent("Last unlocked", value: "\(unlock.by), \(Format.relative(unlock.at))")
                 }
-            } header: {
-                Text("Parent controls on \(kid.displayName)'s phone")
+            } } header: {
+                Text("Parent controls on \(kid.displayName)'s phone").walkthroughScrollAnchor("kidSettings.controls")
             } footer: {
                 Text("Scanning apps, choosing ScreenThyme, starting monitoring and Debug. They lock again when ScreenThyme leaves the screen there.")
             }
             let energy = model.data.energyReports(for: kid.id)
-            Section {
+            Section { WalkthroughRows("kidSettings.energy") {
                 if let today = energy.first(where: { $0.day == DayKey(Date()) }) {
                     EnergyRows(report: today)
                     LabeledContent("Updated", value: Format.relative(today.updatedAt))
@@ -278,8 +288,8 @@ struct KidSettingsView: View {
                 if !energy.isEmpty {
                     NavigationLink("Earlier days") { EnergyHistoryView(reports: energy) }
                 }
-            } header: {
-                Text("ScreenThyme's battery use today")
+            } } header: {
+                Text("ScreenThyme's battery use today").walkthroughScrollAnchor("kidSettings.energy")
             } footer: {
                 Text("Measured by iOS for ScreenThyme's own code on \(kid.displayName)'s phone. Work iOS does for us in its own processes (Screen Time tracking, iCloud transfers) isn't included.")
             }
@@ -293,6 +303,7 @@ struct KidSettingsView: View {
                             Spacer()
                             if !rule.enabled { Text("Off").foregroundStyle(.secondary) }
                         }
+                        .walkthroughArea("kidSettings.alerts")
                     }
                     .swipeActions { Button("Delete", role: .destructive) { Task { await model.delete(rule) } } }
                 }
@@ -320,14 +331,16 @@ struct KidSettingsView: View {
                                                                             wakingEndMinute: 22 * 60))
                     }
                 }
+                .walkthroughArea("kidSettings.alerts")
             } header: {
-                Text("Alerts")
+                Text("Alerts").walkthroughScrollAnchor("kidSettings.alerts")
             } footer: {
                 Text(RuleEditor.alertsOnly)
             }
         }
         .navigationTitle(kid.displayName)
-        .bugButton(help: .kidSettings)
+        .walkthrough(Walkthroughs.kidSettings, help: .kidSettings)
+        .bugButton()
         .sheet(item: $editing) { rule in
             RuleEditor(rule: rule, items: model.data.items(for: kid.id)) { await model.save($0) }
         }
@@ -347,12 +360,13 @@ struct RuleEditor: View {
     var body: some View {
         NavigationStack {
             Form {
-                Toggle("Enabled", isOn: $rule.enabled)
+                Toggle("Enabled", isOn: $rule.enabled).walkthroughTarget("rule.enabled")
                 switch rule.condition {
                 case let .quietHours(name, start, end, weekdays, repeatEvery):
                     TextField("Name", text: Binding(get: { name }, set: {
                         rule.condition = .quietHours(name: $0, startMinute: start, endMinute: end, weekdays: weekdays, repeatEvery: repeatEvery)
                     }))
+                    .walkthroughTarget("rule.when")
                     minutePicker("Starts", start) {
                         rule.condition = .quietHours(name: name, startMinute: $0, endMinute: end, weekdays: weekdays, repeatEvery: repeatEvery)
                     }
@@ -362,7 +376,8 @@ struct RuleEditor: View {
                     Stepper("Alert again every \(repeatEvery) min", value: Binding(get: { repeatEvery }, set: {
                         rule.condition = .quietHours(name: name, startMinute: start, endMinute: end, weekdays: weekdays, repeatEvery: $0)
                     }), in: 5...120, step: 5)
-                    Section("Days (empty = every day)") {
+                    .walkthroughArea("rule.when")
+                    WalkthroughSection("Days (empty = every day)", "rule.days") {
                         ForEach(1...7, id: \.self) { weekday in
                             Toggle(Calendar.current.weekdaySymbols[weekday - 1], isOn: Binding(
                                 get: { weekdays.contains(weekday) },
@@ -384,19 +399,24 @@ struct RuleEditor: View {
                         }
                     }
                     .pickerStyle(.navigationLink)
+                    .walkthroughTarget("rule.when")
                     MinutesStepper("After \(Format.minutes(minutes))", minutes: Binding(get: { minutes }, set: {
                         rule.condition = .dailyThreshold(itemID: itemID, minutes: $0)
                     }))
+                    .walkthroughArea("rule.when")
                 case let .longSession(minutes):
                     Stepper("Longer than \(Format.minutes(minutes))", value: Binding(get: { minutes }, set: {
                         rule.condition = .longSession(minutes: $0)
                     }), in: 15...300, step: 15)
+                    .walkthroughTarget("rule.when")
                 case .newApp:
                     Text("Alerts the first time an app or website is used on this phone.")
+                        .walkthroughTarget("rule.when")
                 case let .staleness(hours, start, end):
                     Stepper("No report for \(hours) h", value: Binding(get: { hours }, set: {
                         rule.condition = .staleness(hours: $0, wakingStartMinute: start, wakingEndMinute: end)
                     }), in: 1...24)
+                    .walkthroughTarget("rule.when")
                     minutePicker("Waking from", start) {
                         rule.condition = .staleness(hours: hours, wakingStartMinute: $0, wakingEndMinute: end)
                     }
@@ -407,7 +427,8 @@ struct RuleEditor: View {
                 Section {} footer: { Text(Self.alertsOnly) }
             }
             .navigationTitle(rule.condition.summary)
-            .bugButton(help: .ruleEditor)
+            .walkthrough(Walkthroughs.ruleEditor(hasDays: { if case .quietHours = rule.condition { true } else { false } }()), help: .ruleEditor)
+            .bugButton()
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {
@@ -427,6 +448,7 @@ struct RuleEditor: View {
                 let parts = Calendar.current.dateComponents([.hour, .minute], from: $0)
                 set(parts.hour! * 60 + parts.minute!)
             }), displayedComponents: .hourAndMinute)
+            .walkthroughArea("rule.when")
     }
 }
 
@@ -446,7 +468,9 @@ struct TrackedItemsView: View {
                     .sorted { $0.displayName.lowercased() < $1.displayName.lowercased() }
                 if !group.isEmpty {
                     Section("\(kind.pluralTitle) · \(group.count)") {
-                        ForEach(group) { row($0) }
+                        ForEach(group) { item in
+                            row(item).walkthroughArea(kind == .app && item.id == group.first?.id ? "appsSeen.first" : nil)
+                        }
                     }
                 }
             }
@@ -461,7 +485,8 @@ struct TrackedItemsView: View {
             }
         }
         .navigationTitle("\(kid.displayName)'s apps")
-        .bugButton(help: .appsSeen)
+        .walkthrough(Walkthroughs.appsSeen, help: .appsSeen)
+        .bugButton()
     }
 
     private func row(_ item: TrackedItem) -> some View {

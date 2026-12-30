@@ -16,7 +16,7 @@ struct PermissionsView: View {
         let onKidPhone = model.isKid
         let used = DevicePermission.allCases.filter { $0.purpose(onKidPhone: onKidPhone) != nil }
         Form {
-            Section {
+            Section { WalkthroughRows("permissions.phone") {
                 ForEach(used, id: \.self) { permission in
                     PermissionRow(permission: permission, purpose: permission.purpose(onKidPhone: onKidPhone)!,
                                   state: states[permission],
@@ -31,8 +31,8 @@ struct PermissionsView: View {
                 Button("Open ScreenThyme in Settings") {
                     UIApplication.shared.open(URL(string: UIApplication.openSettingsURLString)!)
                 }
-            } header: {
-                Text("This phone (\(onKidPhone ? "kid" : "parent"))")
+            } } header: {
+                Text("This phone (\(onKidPhone ? "kid" : "parent"))").walkthroughScrollAnchor("permissions.phone")
             } footer: {
                 if onKidPhone {
                     Text("ScreenThyme tells parents these whenever it runs, and their phones notify them when one is off.")
@@ -42,10 +42,11 @@ struct PermissionsView: View {
             }
             if model.isParent {
                 ForEach(model.data.sortedKids) { kid in
-                    KidPermissionsSection(kid: kid, heartbeat: model.data.heartbeats[kid.id])
+                    KidPermissionsSection(kid: kid, heartbeat: model.data.heartbeats[kid.id],
+                                          tourName: kid.id == model.data.sortedKids.first?.id ? "permissions.kid" : nil)
                 }
             }
-            Section("Not used on this phone") {
+            WalkthroughSection("Not used on this phone", "permissions.unused") {
                 ForEach(DevicePermission.allCases.filter { $0.purpose(onKidPhone: onKidPhone) == nil }, id: \.self) { permission in
                     VStack(alignment: .leading, spacing: 2) {
                         Text(permission.title)
@@ -57,7 +58,8 @@ struct PermissionsView: View {
             }
         }
         .navigationTitle("Permissions")
-        .bugButton(help: .permissions)
+        .walkthrough(Walkthroughs.permissions(hasKids: model.isParent && !model.data.sortedKids.isEmpty), help: .permissions)
+        .bugButton()
         .refreshable { await load() }
         // Again on returning from Settings.
         .task(id: scenePhase) { if scenePhase == .active { await load() } }
@@ -88,9 +90,11 @@ struct PermissionsView: View {
 private struct KidPermissionsSection: View {
     let kid: Kid
     let heartbeat: Heartbeat?
+    /// What the screen's tour calls it: the first kid's only.
+    let tourName: String?
 
     var body: some View {
-        Section {
+        Section { WalkthroughRows(tourName) {
             if let heartbeat {
                 ForEach(DevicePermission.allCases, id: \.self) { permission in
                     if let purpose = permission.purpose(onKidPhone: true) {
@@ -104,8 +108,8 @@ private struct KidPermissionsSection: View {
             } else {
                 Text("No heartbeat yet").foregroundStyle(.secondary)
             }
-        } header: {
-            Text("\(kid.displayName)'s phone")
+        } } header: {
+            Text("\(kid.displayName)'s phone").walkthroughScrollAnchor(tourName)
         } footer: {
             if let heartbeat {
                 Text("Reported \(Format.relative(heartbeat.appAt ?? heartbeat.at)), app version \(heartbeat.appVersion). You're notified when one is off. Unknown: an older version, or the phone couldn't tell.")

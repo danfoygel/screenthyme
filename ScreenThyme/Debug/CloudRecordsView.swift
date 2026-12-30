@@ -28,6 +28,7 @@ struct CloudRecordsView: View {
                     Task { await scan() }
                 }
                 .disabled(scanning || model.config.family == nil)
+                .walkthroughTarget("cloudRecords.scan")
                 if let error {
                     Text(error).foregroundStyle(.red)
                 }
@@ -39,7 +40,7 @@ struct CloudRecordsView: View {
                 Section("All") {
                     row("Records", stats.total)
                 }
-                Section("By kid") {
+                WalkthroughSection("By kid", "cloudRecords.kids") {
                     ForEach(kidKeys(stats), id: \.self) { kid in
                         row(kidName(kid), stats.byKid[kid] ?? RecordTally())
                     }
@@ -53,7 +54,7 @@ struct CloudRecordsView: View {
                     }
                 }
                 let filtered = filtered(records)
-                Section("By record type") {
+                WalkthroughSection("By record type", "cloudRecords.types") {
                     ForEach(filtered.typesBySize, id: \.type) { type, tally in
                         row(type, tally)
                     }
@@ -66,7 +67,8 @@ struct CloudRecordsView: View {
             }
         }
         .navigationTitle("CloudKit records")
-        .bugButton(help: .cloudRecords)
+        .walkthrough(Walkthroughs.cloudRecords(isScanned: records != nil), help: .cloudRecords)
+        .bugButton()
     }
 
     private func row(_ title: String, _ tally: RecordTally) -> some View {

@@ -16,7 +16,7 @@ struct KidScreenTimeSection: View {
 
     var body: some View {
         let items = Dictionary(AppGroup.loadNamedItems().map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
-        Section("Screen Time") {
+        Section { WalkthroughRows("kidHome.screenTime") {
             if let schedule = AppGroup.loadPolicy()?.schedule {
                 KidModeRow(schedule: schedule).font(.headline)
             }
@@ -85,10 +85,11 @@ struct KidScreenTimeSection: View {
             }
             if let plan = applied?.plan, plan.hasDowntime || !plan.exhaustedLimits.isEmpty || !plan.blockedItems.isEmpty
                 || plan.breakTime != nil {
-                Button("Ask for more time") { asking = true }
+                Button("Ask for more time") { asking = true }.walkthroughArea("kidHome.ask")
             }
             if applied?.plan != nil, AppGroup.loadPolicy()?.enabled == true {
                 Button("Ask to always allow an app") { askingAlwaysAllow = true }
+                    .walkthroughTarget("kidHome.ask")
             }
             ForEach(requests) { request in
                 let name = request.itemID.flatMap { items[$0] }.map { AppCatalog.shared.name(of: $0, in: items) ?? $0.displayName } ?? "an app"
@@ -130,6 +131,8 @@ struct KidScreenTimeSection: View {
                         .font(.subheadline).foregroundStyle(.secondary)
                 }
             }
+        } } header: {
+            Text("Screen Time").walkthroughScrollAnchor("kidHome.screenTime")
         }
         // A closed sheet may have left a new request.
         .onChange(of: asking) { if !asking { reload() } }

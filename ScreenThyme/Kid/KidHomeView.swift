@@ -23,8 +23,9 @@ struct KidHomeView: View {
                     Text("This phone shares app usage with your parents.")
                 }
                 KidScreenTimeSection(asking: $asking, askingAlwaysAllow: $askingAlwaysAllow)
-                Section {
+                Section { WalkthroughRows("kidHome.apps") {
                     NavigationLink { KidAppsView() } label: { Label("Apps", systemImage: "square.grid.2x2") }
+                        .walkthroughScrollAnchor("kidHome.apps")
                     NavigationLink {
                         KidTimelineView(source: .thisPhone, day: DayKey(Date()))
                     } label: {
@@ -35,15 +36,15 @@ struct KidHomeView: View {
                     } label: {
                         Label("Time by category", systemImage: "chart.bar.horizontal.page")
                     }
-                } footer: {
+                } } footer: {
                     Text("How long you've used each app, and the Downtime and limits for it. The timeline shows when, as your parents see it, and Time by category adds up games, social apps and the rest.")
                 }
                 Section {
-                    NavigationLink("Report a problem") { ReportForm() }
+                    NavigationLink("Report a problem") { ReportForm() }.walkthroughTarget("kidHome.report")
                 } footer: {
                     Text("Something not working right? Tell us, and add screenshots if they help.")
                 }
-                Section("Status") {
+                WalkthroughSection("Status", "kidHome.status") {
                     LabeledContent("Kid", value: model.config.kid?.displayName ?? "—")
                     LabeledContent("Screen Time access", value: model.authorizationLabel)
                     LabeledContent("Family", value: familyStatus)
@@ -60,12 +61,13 @@ struct KidHomeView: View {
                     Stepper(value: extraMinutes, in: ExtraMinute.allowedMinutes) {
                         LabeledContent("One more minute", value: "\(model.config.extraMinuteLength) min")
                     }
+                    .walkthroughTarget("kidHome.minute")
                 } header: {
                     Text("Block page")
                 } footer: {
                     Text("How long \"One more minute\" on a block page lets an app through, without asking. Once a day for each app.")
                 }
-                Section {
+                Section { WalkthroughRows("kidHome.parent") {
                     if !model.hasDataAccess {
                         Button(model.isAuthorized ? "Allow usage data access" : "Allow Screen Time access") {
                             Task { await model.requestAuthorization() }
@@ -82,8 +84,8 @@ struct KidHomeView: View {
                             await model.flush(.manual)
                         }
                     }
-                } header: {
-                    Text("For a parent")
+                } } header: {
+                    Text("For a parent").walkthroughScrollAnchor("kidHome.parent")
                 } footer: {
                     Text("Access needs a parent's approval on this phone, and asking again if it says \"approved\" without data access. After approving, restart the phone once.")
                 }
@@ -120,7 +122,7 @@ struct KidHomeView: View {
                     }
                 }
                 if model.config.family == nil {
-                    Section("Join the family") {
+                    WalkthroughSection("Join the family", "kidHome.join") {
                         Text("Open the invite link a parent sent to this phone's Apple Account (Messages or Mail).")
                         if model.config.testMode {
                             Button("Create a family on this phone (test mode)") {
@@ -136,7 +138,9 @@ struct KidHomeView: View {
                 }
             }
             .navigationTitle("ScreenThyme")
-            .bugButton(help: .kidHome)
+            .walkthrough(Walkthroughs.kidHome(
+                canAsk: AppGroup.loadPolicy()?.enabled == true && Enforcer.loadApplied()?.plan != nil, inFamily: model.config.family != nil), help: .kidHome)
+            .bugButton()
             .sheet(item: $ask) { AskForTimeView(ask: $0.ask) }
             .sheet(isPresented: $asking) { AskForTimeView() }
             .sheet(isPresented: $askingAlwaysAllow) { AskAlwaysAllowView() }
@@ -176,7 +180,7 @@ private struct ParentControlsSection: View {
     @Environment(AppModel.self) private var model
 
     var body: some View {
-        Section {
+        Section { WalkthroughRows("kidHome.controls") {
             if let unlock = model.parentUnlock {
                 LabeledContent("Unlocked by \(unlock.by)", value: "until \(unlock.until.formatted(date: .omitted, time: .shortened))")
                 Button("Lock now") { model.lockParentControls() }
@@ -186,8 +190,8 @@ private struct ParentControlsSection: View {
             if model.parentControlsOpen {
                 NavigationLink("Debug") { KidDebugView() }
             }
-        } header: {
-            Text("Parent controls")
+        } } header: {
+            Text("Parent controls").walkthroughScrollAnchor("kidHome.controls")
         } footer: {
             if !model.parentControlsOpen {
                 Text("Scanning apps, choosing ScreenThyme, starting monitoring and Debug. A parent unlocks them from their phone, near this one: Settings › Kids › \(model.config.kid?.displayName ?? "this kid") › Unlock.")

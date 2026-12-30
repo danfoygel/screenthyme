@@ -23,15 +23,15 @@ struct ScheduleView: View {
         Form {
             RebuildingNotice()
             if let now = model.modeNow(kid: kid.id) {
-                Section {
+                Section { WalkthroughRows("schedule.now") {
                     ModeLabel(now: now, policies: model.data.familyPolicies.all, placeName: model.placeName)
                     if let id = now.policy, model.data.familyPolicies.all[id]?.isDeleted == false {
                         NavigationLink { FamilyPolicyView(id: id) } label: {
                             LabeledContent("Policy", value: model.familyPolicyName(id))
                         }
                     }
-                } header: {
-                    Text("Now")
+                } } header: {
+                    Text("Now").walkthroughScrollAnchor("schedule.now")
                 } footer: {
                     Text(model.tracksLocation(kid.id) ? "By the saved schedule and where \(kid.displayName)'s phone was last seen."
                          : "\(kid.displayName)'s phone doesn't share where it is, so scheduled policies with a place aren't in effect.")
@@ -42,6 +42,7 @@ struct ScheduleView: View {
                     get: { policy.schedule.defaultPolicy },
                     set: { chosen in update(draft ?? stored) { $0.schedule.defaultPolicy = chosen } }
                 ), policies: model.data.familyPolicies.listed, policyName: model.familyPolicyName)
+                    .walkthroughTarget("schedule.default")
             } header: {
                 Text(Schedule.defaultModeName)
             } footer: {
@@ -53,6 +54,7 @@ struct ScheduleView: View {
                 ForEach(modes) { mode in
                     Button { editingMode = mode } label: {
                         ModeRow(mode: mode, placeName: model.placeName, policyName: model.familyPolicyName)
+                            .walkthroughArea("schedule.modes")
                     }
                     .foregroundStyle(.primary)
                 }
@@ -60,8 +62,9 @@ struct ScheduleView: View {
                 .onMove { from, to in update(policy) { $0.schedule.modes.move(fromOffsets: from, toOffset: to) } }
                 .deleteDisabled(editMode.isEditing)
                 Button("Add scheduled policy") { editingMode = ScheduleMode(name: "") }
+                    .walkthroughArea("schedule.modes")
             } header: {
-                Text("Scheduled policies")
+                Text("Scheduled policies").walkthroughScrollAnchor("schedule.modes")
             } footer: {
                 Text("A scheduled policy is in effect at its times, and only at its place if it has one. Where times overlap, the higher one wins. Outside them all, \(kid.displayName) is in \(Schedule.defaultModeName), with its policy above. \(kid.displayName)'s phone enforces the policy of the one in effect: its utilization, and its prohibited categories, which only Always Allowed apps get past.")
             }
@@ -70,18 +73,22 @@ struct ScheduleView: View {
                 NavigationLink { PolicyHistoryView(kid: kid) } label: {
                     Label("Change history", systemImage: "clock.arrow.circlepath")
                 }
+                .walkthroughTarget("schedule.history")
             }
         }
         // Editing is blocked section by section (`.disabled(model.editsBlocked)` above), not on the whole Form: a disabled
         // Form can't scroll, and a draft started from a mirror being re-fetched would replace the kid's policy when saved.
         .navigationTitle("Schedule")
-        .bugButton(help: .schedule)
+        .walkthrough(Walkthroughs.schedule(hasNow: model.modeNow(kid: kid.id) != nil), help: .schedule)
+        .bugButton()
         .toolbar {
             // Unsaved changes show Save (below); without them, Reorder, which only moves modes. It stays (as Done) through the moves made in it.
             if modes.count > 1 && (!hasUnsavedChanges || editMode.isEditing) {
                 ToolbarItem(placement: .primaryAction) {
-                    Button(editMode.isEditing ? "Done" : "Reorder") {
+                    Button {
                         withAnimation { editMode = editMode.isEditing ? .inactive : .active }
+                    } label: {
+                        Text(editMode.isEditing ? "Done" : "Reorder")
                     }
                     // Done stays usable: a sync that starts mid-reorder mustn't strand the list in edit mode.
                     .disabled(model.editsBlocked && !editMode.isEditing)
@@ -177,11 +184,11 @@ struct ModeEditor: View {
     var body: some View {
         NavigationStack {
             Form {
-                TextField("Name", text: $mode.name)
+                TextField("Name", text: $mode.name).walkthroughTarget("mode.name")
                 Section {
                     ForEach($mode.times) { $time in
                         NavigationLink { ModeTimeEditor(time: $time) } label: {
-                            Text(Format.modeTime(time))
+                            Text(Format.modeTime(time)).walkthroughArea("mode.times")
                         }
                     }
                     .onDelete { mode.times.remove(atOffsets: $0) }
@@ -190,12 +197,13 @@ struct ModeEditor: View {
                         mode.times.append(time)
                         newTime = time.id
                     }
+                    .walkthroughArea("mode.times")
                 } header: {
-                    Text("Times")
+                    Text("Times").walkthroughScrollAnchor("mode.times")
                 } footer: {
                     Text("Each time has its days. Skiing might be Friday afternoon and Saturday and Sunday all day: two times. A time past midnight belongs to the day it starts.")
                 }
-                Section {
+                Section { WalkthroughRows("mode.where") {
                     Picker("Applies", selection: $area) {
                         Text("Anywhere").tag(Area.anywhere)
                         Text("At a place").tag(Area.at)
@@ -215,13 +223,14 @@ struct ModeEditor: View {
                             ForEach(ModeGeofence.mileChoices, id: \.self) { Text(ModeGeofence.miles($0)).tag($0) }
                         }
                     }
-                } header: {
-                    Text("Where")
+                } } header: {
+                    Text("Where").walkthroughScrollAnchor("mode.where")
                 } footer: {
                     Text(whereFooter)
                 }
                 Section {
                     FamilyPolicyPicker(selection: $mode.policy, policies: policies, policyName: policyName)
+                        .walkthroughTarget("mode.policy")
                 } header: {
                     Text("Policy")
                 } footer: {
@@ -232,7 +241,8 @@ struct ModeEditor: View {
             .navigationTitle(isNew ? "New scheduled policy" : mode.name)
             // Large: an inline title fits only a few letters beside the sheet's buttons.
             .navigationBarTitleDisplayMode(.large)
-            .bugButton(help: .modeEditor(isNew: isNew))
+            .walkthrough(Walkthroughs.modeEditor, help: .modeEditor(isNew: isNew))
+            .bugButton()
             .navigationDestination(item: $newTime) { id in
                 if let index = mode.times.firstIndex(where: { $0.id == id }) {
                     ModeTimeEditor(time: $mode.times[index])
@@ -294,12 +304,14 @@ struct ModeTimeEditor: View {
 
     var body: some View {
         Form {
-            MinutePicker(title: "From", minute: $time.startMinute)
-            MinutePicker(title: "Until", minute: $time.endMinute)
-            Section {
+            WalkthroughRows("modeTime.times") {
+                MinutePicker(title: "From", minute: $time.startMinute).walkthroughScrollAnchor("modeTime.times")
+                MinutePicker(title: "Until", minute: $time.endMinute)
+            }
+            Section { WalkthroughRows("modeTime.days") {
                 WeekdayToggles(weekdays: $time.weekdays)
-            } header: {
-                Text("Days")
+            } } header: {
+                Text("Days").walkthroughScrollAnchor("modeTime.days")
             } footer: {
                 Text(time.isEmpty ? "From and Until are the same: this time never comes, and is dropped."
                      : "None selected means every day. A time past midnight belongs to the day it starts.")
@@ -307,7 +319,8 @@ struct ModeTimeEditor: View {
         }
         .navigationTitle("Time")
         .navigationBarTitleDisplayMode(.inline)
-        .bugButton(help: .modeTime)
+        .walkthrough(Walkthroughs.modeTime, help: .modeTime)
+        .bugButton()
     }
 }
 
@@ -327,7 +340,7 @@ struct DayScheduleSection: View {
         // higher one did), which the row's place line doesn't suggest otherwise.
         let applications = model.applications(of: slots.filter { $0.mode.geofence != nil }, schedule: schedule,
                                               kid: kid.id)
-        Section {
+        Section { WalkthroughRows("kidDay.schedule") {
             if schedule.modes.isEmpty {
                 NavigationLink("Set up scheduled policies") { ScheduleView(kid: kid) }
             } else {
@@ -363,8 +376,8 @@ struct DayScheduleSection: View {
                     LabeledContent("Schedule", value: now.map { "Now: \($0.name)" } ?? "")
                 }
             }
-        } header: {
-            Text("Schedule")
+        } } header: {
+            Text("Schedule").walkthroughScrollAnchor("kidDay.schedule")
         } footer: {
             if let now, !now.elsewhere.isEmpty {
                 Text(now.elsewhere.map { ModeLabel.elsewhere($0, placeName: model.placeName) }.joined(separator: ". ") + ".")

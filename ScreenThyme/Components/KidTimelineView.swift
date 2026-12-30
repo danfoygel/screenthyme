@@ -31,26 +31,36 @@ struct KidTimelineView: View {
             }
             .padding(.horizontal)
             .padding(.top, 8)
+            .walkthroughTarget("timeline.day")
             legend
                 .padding(.horizontal)
                 .padding(.vertical, 6)
+                .walkthroughTarget("timeline.legend")
             Divider()
             UsageCalendar(timeline: timeline, items: items, dayStart: day.start(), events: showEvents ? events : [],
                           policy: policy, showWebsites: showWebsites, hideShort: hideShort, scale: $scale)
+                .walkthroughTarget("timeline.calendar")
         }
         .navigationTitle("Timeline")
-        .bugButton(help: .timeline)
+        .walkthrough(Walkthroughs.timeline, help: .timeline)
+        .bugButton()
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItemGroup {
-                Button("Zoom out", systemImage: "minus.magnifyingglass") { zoom(by: 0.5) }
+                Button { zoom(by: 0.5) } label: {
+                    Label("Zoom out", systemImage: "minus.magnifyingglass")
+                }
                     .disabled(scale <= UsageCalendar.scales.lowerBound)
-                Button("Zoom in", systemImage: "plus.magnifyingglass") { zoom(by: 2) }
+                Button { zoom(by: 2) } label: {
+                    Label("Zoom in", systemImage: "plus.magnifyingglass")
+                }
                     .disabled(scale >= UsageCalendar.scales.upperBound)
-                Menu("Options", systemImage: "ellipsis") {
+                Menu {
                     Toggle("Show websites", isOn: $showWebsites)
                     Toggle("Hide short use (under 2 min)", isOn: $hideShort)
                     Toggle("Show events", isOn: $showEvents)
+                } label: {
+                    Label("Options", systemImage: "ellipsis")
                 }
             }
         }

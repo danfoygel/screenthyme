@@ -13,7 +13,7 @@ struct PickupsView: View {
         let items = model.data.items(for: kid.id)
         let report = model.data.pickups(kid: kid.id, day: day)
         List {
-            Section {
+            Section { WalkthroughRows("pickups.day") {
                 HStack {
                     Button { day = day.adding(days: -1) } label: { Image(systemName: "chevron.left") }
                     Spacer()
@@ -22,17 +22,17 @@ struct PickupsView: View {
                     Button { day = day.adding(days: 1) } label: { Image(systemName: "chevron.right") }
                         .disabled(day >= DayKey(Date()))
                 }
-                .buttonStyle(.borderless)
+                .buttonStyle(.borderless).walkthroughScrollAnchor("pickups.day")
                 if let report {
                     PickupRows(report: report)
                 }
-            } footer: {
+            } } footer: {
                 if let report {
                     Text("Apple's counts as of \(report.updatedAt.formatted(date: .omitted, time: .shortened)). Apple counts a pickup under the first app opened after it.")
                 }
             }
             if let report {
-                Section {
+                Section { WalkthroughRows("pickups.apps") {
                     ForEach(report.apps, id: \.itemID) { app in
                         ItemDetailsLink(item: items[app.itemID]) {
                             LabeledContent {
@@ -44,18 +44,20 @@ struct PickupsView: View {
                             }
                         }
                     }
-                } header: {
+                } } header: {
                     HStack {
                         Text("Apps")
                         Spacer()
                         Text("Pickups · Notifications")
                     }
+                    .walkthroughScrollAnchor("pickups.apps")
                 }
             } else {
                 Section { Text("No pickups or notifications recorded.").foregroundStyle(.secondary) }
             }
             Section {
                 heatmap(\.pickups, amount: UsageHeatmapView.countAmount("pickup", "pickups"), none: "No pickups")
+                    .walkthroughTarget("pickups.pickupHours")
             } header: {
                 Text("Pickups by hour")
             } footer: {
@@ -64,6 +66,7 @@ struct PickupsView: View {
             Section {
                 heatmap(\.notifications, amount: UsageHeatmapView.countAmount("notification", "notifications"),
                         none: "No notifications")
+                    .walkthroughTarget("pickups.notificationHours")
             } header: {
                 Text("Notifications by hour")
             } footer: {
@@ -71,7 +74,8 @@ struct PickupsView: View {
             }
         }
         .navigationTitle("Pickups")
-        .bugButton(help: .pickups)
+        .walkthrough(Walkthroughs.pickups(hasReport: report != nil), help: .pickups)
+        .bugButton()
     }
 
     /// One of the kid's `PickupHeatmap` grids, over the span its picker chooses.

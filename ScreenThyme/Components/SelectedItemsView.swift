@@ -85,9 +85,11 @@ struct SelectedItemsView: View {
             }
         }
         .navigationTitle(title)
-        .bugButton(help: .selectedItems(title, canEdit: selection != nil, family: family != nil))
+        .walkthrough(Walkthroughs.selectedItems(
+            canEdit: selection != nil, sharesList: family.map { !$0.others.isEmpty } ?? false, hasOthers: !comparison.onlyIn.isEmpty), help: .selectedItems(title, canEdit: selection != nil, family: family != nil))
+        .bugButton()
         .toolbar {
-            if selection != nil { Button("Edit") { editing = true } }
+            if selection != nil { Button { editing = true } label: { Text("Edit") } }
         }
         .navigationDestination(isPresented: $editing) {
             if let selection {
@@ -110,6 +112,7 @@ struct SelectedItemsView: View {
                     .foregroundStyle(.orange)
             }
         }
+        .walkthroughArea("selected.items")
         .listRowBackground(leftOut.isEmpty ? nil : Color.orange.opacity(0.12))
         .swipeActions(edge: .trailing) {
             if let family, selection != nil {
@@ -147,6 +150,7 @@ struct SelectedItemsView: View {
                         .font(.caption)
                         .foregroundStyle(.orange)
                 }
+                .walkthroughArea("selected.others")
                 .listRowBackground(Color.orange.opacity(0.12))
                 .swipeActions(edge: .leading) {
                     Button("Add") { family.apply(row.id, true, [], true) }
@@ -159,7 +163,7 @@ struct SelectedItemsView: View {
                 }
             }
         } header: {
-            Text("Not for \(family.kidName)")
+            Text("Not for \(family.kidName)").walkthroughScrollAnchor("selected.others")
         } footer: {
             Text("On other kids' lists and on \(family.kidName)'s phone. Swipe right to add it for \(family.kidName), left to take it off theirs.")
         }

@@ -351,7 +351,7 @@ bottom:
   apply, change and end an override from here ("Overrides"). They're 34 pt tall, to leave room for the limits, and
   take taps over 44.
 
-What's about the family rather than one kid sits behind one button beside the title bar's question mark: a triangle
+What's about the family rather than one kid sits behind one button beside the title bar's bug: a triangle
 for no connection to iCloud or an old build, a spinner for a long sync alone. The night's rest (`Overnight`) is on the
 kid's page, for any day.
 
@@ -1404,13 +1404,15 @@ later uploads an alert.
 
 ## 18. Bug reports from family phones
 
-Every screen has a bug at the top right (`.bugButton(help:)` beside each `navigationTitle`), and the kid's home screen
+Every screen has a bug at the top right (`.bugButton()` beside each `navigationTitle`), and the kid's home screen
 links to it. It opens **Report a problem** with a picture of the screen already attached (removable) and that
 screen's source file and line. The reporter must choose Bug, Feature or Question, writes what happened (or the idea,
 or the question) and adds up to five pictures from Photos (`PhotosPicker`, no photo-library permission). Tapping a
 picture opens it to draw on with a pen in one of six colors (red first) and to crop it (Undo, Reset, Cancel, Done); the marks and the crop are applied to the picture that's sent. The phone files a GitHub issue itself; nobody needs a GitHub account.
-Beside the bug, a question mark opens that screen's help: what it shows and what can be done there (`ScreenHelp`
-statics in `ScreenThyme/Help/`).
+Beside the bug, an "i" starts that screen's tour, as in Wife360: the screen dims, a spotlight goes round one part at a
+time, and a card says what it is (`Walkthrough`, `Walkthroughs`). The card's **More help** opens the screen's written
+help, which says more (`ScreenHelp` statics in `ScreenThyme/Help/`). The "i" took the place of the help's question mark:
+a third button left no room for the title.
 This repository is public, so issues go to a **private** repository: a kid's words and screenshots must not be
 published.
 

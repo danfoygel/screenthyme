@@ -27,11 +27,12 @@ struct PolicyView: View {
             RebuildingNotice()
             Section {
                 Toggle("Enforce on \(kid.displayName)'s phone", isOn: binding(policy, \.enabled))
+                    .walkthroughTarget("policy.enforce")
             } footer: {
                 Text("ScreenThyme blocks apps itself because it holds \(kid.displayName)'s usage data, which Apple's Screen Time then can't use. Don't set up Screen Time for \(kid.displayName) in Settings: it would take the data back.")
             }
             .disabled(model.editsBlocked)
-        Section("Downtime") {
+        Section {
             ForEach(policy.downtime) { window in
                 Button { editingWindow = window } label: {
                     LabeledContent {
@@ -40,6 +41,7 @@ struct PolicyView: View {
                         Text(window.name)
                         if !window.isWholePhone { Text(PolicyView.names(window.items, items: items, groups: policy.groups)) }
                     }
+                    .walkthroughArea("policy.downtime")
                 }
                 .swipeActions {
                     Button("Delete", role: .destructive) {
@@ -50,6 +52,9 @@ struct PolicyView: View {
             Button("Add Downtime") {
                 editingWindow = DowntimeWindow(name: "Bedtime", startMinute: 21 * 60 + 30, endMinute: 7 * 60)
             }
+            .walkthroughArea("policy.downtime")
+        } header: {
+            Text("Downtime").walkthroughScrollAnchor("policy.downtime")
         }
         .disabled(model.editsBlocked)
         Section {
@@ -86,6 +91,7 @@ struct PolicyView: View {
                             }
                         }
                     }
+                    .walkthroughArea("policy.limits")
                 }
                 .swipeActions {
                     Button("Delete", role: .destructive) {
@@ -94,8 +100,9 @@ struct PolicyView: View {
                 }
             }
             Button("Add limit") { editingLimit = AppLimit(name: "", items: [], minutes: 60) }
+                .walkthroughArea("policy.limits")
         } header: {
-            Text("App Limits")
+            Text("App Limits").walkthroughScrollAnchor("policy.limits")
         } footer: {
             Text("Always Allowed apps, ScreenThyme and Phone don't count toward limits. Extra time is what a parent gave today when \(kid.displayName) asked for more, plus any \(kid.displayName) approved for themselves when no parent answered; time asked from one app is for that app only.")
         }
@@ -110,6 +117,7 @@ struct PolicyView: View {
                 } onDecrement: {
                     stepWarning(policy, index, up: false)
                 }
+                .walkthroughArea("policy.warnings")
                 .swipeActions {
                     Button("Delete", role: .destructive) {
                         update(policy) {
@@ -120,14 +128,15 @@ struct PolicyView: View {
             }
             if let next = policy.nextLimitWarning {
                 Button("Add a warning") { update(policy) { $0.limitWarningPercents.append(next) } }
+                    .walkthroughArea("policy.warnings")
             }
         } header: {
-            Text("Limit warnings")
+            Text("Limit warnings").walkthroughScrollAnchor("policy.warnings")
         } footer: {
             Text("A notification on \(kid.displayName)'s phone once that much of a limit's time is used today, for each limit. Each comes once a day; more time starts them over.")
         }
         .disabled(model.editsBlocked)
-        Section {
+        Section { WalkthroughRows("policy.selfApproval") {
             let rule = policy.selfApproval
             let selfApproval = Binding(get: { rule }, set: { rule in update(draft ?? policy) { $0.selfApproval = rule } })
             Toggle("Can approve their own time", isOn: selfApproval.enabled)
@@ -136,8 +145,8 @@ struct PolicyView: View {
                     Text(rule.waitMinutes == 0 ? "No wait" : "After waiting \(Format.minutes(rule.waitMinutes))")
                 }
             }
-        } header: {
-            Text("Self-approval")
+        } } header: {
+            Text("Self-approval").walkthroughScrollAnchor("policy.selfApproval")
         } footer: {
             if !policy.selfApproval.enabled {
                 Text("\(kid.displayName) can only ask: a request no parent answers stays waiting.")
@@ -150,7 +159,7 @@ struct PolicyView: View {
         .disabled(model.editsBlocked)
             let reverts = stored.reverts(through: .distantFuture).filter { !$0.edits.isEmpty }
             if !reverts.isEmpty {
-                Section {
+                Section { WalkthroughRows("policy.temporary") {
                     ForEach(reverts, id: \.change.id) { step in
                         let name = PolicyHistoryRow.namer(groups: step.before.groups + step.after.groups, items: items, places: model.data.places,
                                                   familyPolicies: model.data.familyPolicies)
@@ -161,13 +170,14 @@ struct PolicyView: View {
                             }
                         }
                     }
-                } header: {
-                    Text("Temporary changes")
+                } } header: {
+                    Text("Temporary changes").walkthroughScrollAnchor("policy.temporary")
                 } footer: {
                     Text("Each changes back by itself at midnight, on \(kid.displayName)'s phone too. What's changed again before then stays.")
                 }
             }
             Section {
+                WalkthroughRows("policy.lists") {
                 let others = model.familyMembers(besides: kid, edits: familyEdits)
                 listLink(.alwaysAllowed, policy: policy, items: items, others: others,
                          footer: "These work during Downtime and don't count toward limits. ScreenThyme and Phone are always allowed too.")
@@ -182,34 +192,39 @@ struct PolicyView: View {
                 } label: {
                     LabeledContent("Websites inside apps", value: "\(policy.inAppSites.count)")
                 }
+                }
                 // The family's own lists (`ItemGroup`, PLAN.md §15.8): stored as groups, shown as lists.
                 ForEach(policy.groups.filter { !$0.isCategory }) { group in
                     Button { editingGroup = group } label: {
                         LabeledContent { Text("\(group.items.count)") } label: { GroupName(group: group) }
+                            .walkthroughArea("policy.lists")
                     }
                     .swipeActions { Button("Delete", role: .destructive) { update(policy) { $0.removeGroup(group.id) } } }
                 }
-                Button("Add list") { editingGroup = ItemGroup(name: "") }
+                Button("Add list") { editingGroup = ItemGroup(name: "") }.walkthroughArea("policy.lists")
             } header: {
-                Text("Lists")
+                Text("Lists").walkthroughScrollAnchor("policy.lists")
             } footer: {
                 Text("Always Allowed apps work during Downtime and don't count toward limits. Uncounted ones, chosen from those, don't count toward the day's total either. Blocked apps never open. Websites inside apps follow their app's rules there. ScreenThyme and Phone are always allowed. Lists you add do nothing by themselves: choose one in Downtime, a limit, Always Allowed, Uncounted or Blocked to use all of it at once, and a change to it changes everything that uses it.")
             }
             .disabled(model.editsBlocked)
             Section {
                 NavigationLink("Content & Privacy") { RestrictionsView(restrictions: binding(policy, \.restrictions)) }
+                    .walkthroughTarget("policy.content")
             }
             .disabled(model.editsBlocked)
             Section {
                 NavigationLink { PolicyHistoryView(kid: kid) } label: {
                     Label("Change history", systemImage: "clock.arrow.circlepath")
                 }
+                .walkthroughTarget("policy.history")
             }
         }
         // Editing is blocked section by section (`.disabled(model.editsBlocked)` above), not on the whole Form: a disabled
         // Form can't scroll, and a draft started from a mirror being re-fetched would replace the kid's policy when saved.
         .navigationTitle("Screen Time")
-        .bugButton(help: .policy)
+        .walkthrough(Walkthroughs.policy(hasTemporary: stored.reverts(through: .distantFuture).contains { !$0.edits.isEmpty }), help: .policy)
+        .bugButton()
         .modifier(PolicyDraftToolbar(kid: kid, stored: stored, draft: $draft, draftBase: draftBase, familyEdits: $familyEdits))
         .sheet(item: $editingWindow) { window in
             DowntimeEditor(window: window, items: items, groups: policy.groups) { saved in
@@ -400,21 +415,21 @@ struct SavePolicySheet: View {
     var body: some View {
         NavigationStack {
             Form {
-                Section {
+                Section { WalkthroughRows("savePolicy.keep") {
                     Picker("Keep", selection: $temporary) {
                         Text("Permanent").tag(false)
                         Text("Temporary").tag(true)
                     }
-                    .pickerStyle(.segmented)
+                    .pickerStyle(.segmented).walkthroughScrollAnchor("savePolicy.keep")
                     if temporary {
                         Stepper(days == 1 ? "Today only" : "For \(days) days, from today", value: $days, in: 1...30)
                     }
-                } footer: {
+                } } footer: {
                     Text(temporary ? "Changes back by itself \(PolicyHistoryRow.end(until)), on \(kidName)'s phone too. What's changed again before then stays."
                          : "Stays until someone changes it.")
                 }
                 if !changes.isEmpty {
-                    Section(others.isEmpty ? "Changes" : "For \(kidName)") { lines(changes) }
+                    WalkthroughSection(others.isEmpty ? "Changes" : "For \(kidName)", "savePolicy.changes") { lines(changes) }
                 }
                 ForEach(Array(others.enumerated()), id: \.offset) { _, other in
                     Section("Also for \(other.name)") { lines(other.changes) }
@@ -422,7 +437,8 @@ struct SavePolicySheet: View {
             }
             .navigationTitle("Save changes")
             .navigationBarTitleDisplayMode(.inline)
-            .bugButton(help: .savePolicy)
+            .walkthrough(Walkthroughs.savePolicy, help: .savePolicy)
+            .bugButton()
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {
@@ -468,39 +484,44 @@ struct DowntimeEditor: View {
     var body: some View {
         NavigationStack {
             Form {
-                TextField("Name", text: $window.name)
-                MinutePicker(title: "From", minute: $window.startMinute)
-                MinutePicker(title: "Until", minute: $window.endMinute)
+                WalkthroughRows("downtime.times") {
+                    TextField("Name", text: $window.name).walkthroughScrollAnchor("downtime.times")
+                    MinutePicker(title: "From", minute: $window.startMinute)
+                    MinutePicker(title: "Until", minute: $window.endMinute)
+                }
                 Section {
                     Picker("Blocks", selection: $onlySome) {
                         Text("Whole phone").tag(false)
                         Text("Some apps").tag(true)
                     }
                     .pickerStyle(.segmented)
+                    .walkthroughArea("downtime.blocks")
                     if onlySome {
                         NavigationLink {
                             ItemSelectionView(title: "Downtime", items: items, groups: groups, selection: $window.items)
                         } label: {
                             LabeledContent("Included", value: "\(window.items.count)")
                         }
+                        .walkthroughArea("downtime.blocks")
                         SelectionRows(ids: $window.items, items: items, groups: groups)
                     }
                 } header: {
-                    Text("Blocks")
+                    Text("Blocks").walkthroughScrollAnchor("downtime.blocks")
                 } footer: {
                     Text(onlySome ? "Only these, so other apps keep working. Always Allowed apps work too."
                          : "Everything but Always Allowed, ScreenThyme and Phone.")
                 }
-                Section {
+                Section { WalkthroughRows("downtime.days") {
                     WeekdayToggles(weekdays: $window.weekdays)
-                } header: {
-                    Text("Days")
+                } } header: {
+                    Text("Days").walkthroughScrollAnchor("downtime.days")
                 } footer: {
                     Text("None selected means every day. A window past midnight belongs to the day it starts.")
                 }
             }
             .navigationTitle("Downtime")
-            .bugButton(help: .downtimeEditor)
+            .walkthrough(Walkthroughs.downtimeEditor, help: .downtimeEditor)
+            .bugButton()
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {
@@ -528,10 +549,12 @@ struct LimitEditor: View {
     var body: some View {
         NavigationStack {
             Form {
-                TextField("Name", text: $limit.name, prompt: Text(suggestedName))
-                Toggle("On", isOn: $limit.enabled)
-                MinutesStepper("\(Format.minutes(limit.minutes)) a day", minutes: $limit.minutes, range: 0...720)
-                Section("Other days") {
+                WalkthroughRows("limit.time") {
+                    TextField("Name", text: $limit.name, prompt: Text(suggestedName)).walkthroughScrollAnchor("limit.time")
+                    Toggle("On", isOn: $limit.enabled)
+                    MinutesStepper("\(Format.minutes(limit.minutes)) a day", minutes: $limit.minutes, range: 0...720)
+                }
+                Section {
                     ForEach(1...7, id: \.self) { weekday in
                         let custom = limit.weekdayMinutes[weekday]
                         MinutesStepper(minutes: Binding(get: { custom ?? limit.minutes },
@@ -540,23 +563,28 @@ struct LimitEditor: View {
                             LabeledContent(Calendar.current.weekdaySymbols[weekday - 1],
                                            value: custom.map(Format.minutes) ?? "same")
                         }
+                        .walkthroughArea("limit.days")
                         .swipeActions { Button("Same") { limit.weekdayMinutes[weekday] = nil } }
                     }
+                } header: {
+                    Text("Other days").walkthroughScrollAnchor("limit.days")
                 }
                 LimitGoalSection(limit: $limit, days: goalDays)
                 if !goalDays.isEmpty { LimitGoalHistorySection(days: goalDays, preview: 7) }
                 Section {
                     Toggle("All apps and websites", isOn: $limit.allApps)
+                        .walkthroughArea("limit.apps")
                     if !limit.allApps {
                         NavigationLink {
                             ItemSelectionView(title: "Limit", items: items, groups: groups, selection: $limit.items)
                         } label: {
                             LabeledContent("Included", value: "\(limit.items.count)")
                         }
+                        .walkthroughArea("limit.apps")
                         SelectionRows(ids: $limit.items, items: items, groups: groups)
                     }
                 } header: {
-                    Text("Apps, websites, categories and lists")
+                    Text("Apps, websites, categories and lists").walkthroughScrollAnchor("limit.apps")
                 } footer: {
                     if limit.allApps {
                         Text("Everything but Always Allowed, ScreenThyme and Phone. Checked every minute of use.")
@@ -566,7 +594,8 @@ struct LimitEditor: View {
                 }
             }
             .navigationTitle("App Limit")
-            .bugButton(help: .limitEditor)
+            .walkthrough(Walkthroughs.limitEditor(hasHistory: !goalDays.isEmpty), help: .limitEditor)
+            .bugButton()
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {
@@ -633,13 +662,14 @@ struct GroupEditor: View {
     var body: some View {
         NavigationStack {
             Form {
-                TextField("Name", text: $group.name, prompt: Text("Games"))
+                TextField("Name", text: $group.name, prompt: Text("Games")).walkthroughTarget("group.name")
                 Section {
                     NavigationLink {
                         ItemSelectionView(title: group.name.isEmpty ? "List" : group.name, items: items, selection: $group.items)
                     } label: {
                         LabeledContent("Included", value: "\(group.items.count)")
                     }
+                    .walkthroughTarget("group.items")
                     SelectionRows(ids: $group.items, items: items, groups: [])
                 } header: {
                     Text("Apps, websites and categories")
@@ -649,7 +679,8 @@ struct GroupEditor: View {
                 }
             }
             .navigationTitle("List")
-            .bugButton(help: .groupEditor)
+            .walkthrough(Walkthroughs.groupEditor, help: .groupEditor)
+            .bugButton()
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {
@@ -693,6 +724,7 @@ struct ItemSelectionView: View {
             if let family, !family.others.isEmpty {
                 Section {
                     Toggle("Also for \(family.names(family.everyone))", isOn: $forEveryone)
+                        .walkthroughTarget("select.everyone")
                 } footer: {
                     Text(family.list == .uncounted
                          ? "Each tick and untick changes their lists too, where it's Always Allowed for them. Saved with \(family.kidName)'s changes."
@@ -719,6 +751,7 @@ struct ItemSelectionView: View {
                                     if !group.isCategory { Text("\(group.items.count)").foregroundStyle(.secondary) }
                                     if selection.contains(group.id) { Image(systemName: "checkmark").foregroundStyle(.tint) }
                                 }
+                                .walkthroughArea("select.items")
                             }
                             .tint(.primary)
                         }
@@ -750,7 +783,8 @@ struct ItemSelectionView: View {
         }
         .searchable(text: $search)
         .navigationTitle(title)
-        .bugButton(help: .itemSelection(title))
+        .walkthrough(Walkthroughs.itemSelection(sharesList: family.map { !$0.others.isEmpty } ?? false), help: .itemSelection(title))
+        .bugButton()
     }
 
     private func row(_ item: TrackedItem) -> some View {
@@ -760,6 +794,7 @@ struct ItemSelectionView: View {
                 Spacer()
                 if selection.contains(item.id) { Image(systemName: "checkmark").foregroundStyle(.tint) }
             }
+            .walkthroughArea("select.items")
         }
         .tint(.primary)
     }
@@ -778,7 +813,7 @@ struct RestrictionsView: View {
 
     var body: some View {
         Form {
-            Section("App Store") {
+            WalkthroughSection("App Store", "content.appStore") {
                 Toggle("Block installing apps", isOn: $restrictions.denyAppInstallation)
                 Toggle("Block deleting apps", isOn: $restrictions.denyAppRemoval)
                 Toggle("Block in-app purchases", isOn: $restrictions.denyInAppPurchases)
@@ -788,7 +823,7 @@ struct RestrictionsView: View {
                     ForEach(Restrictions.appRatings, id: \.0) { Text($0.1).tag(Int?.some($0.0)) }
                 }
             }
-            Section("Media") {
+            WalkthroughSection("Media", "content.media") {
                 Toggle("Block explicit music, podcasts and books", isOn: $restrictions.denyExplicitContent)
                 Picker("Movies up to", selection: $restrictions.maximumMovieRating) {
                     Text("All").tag(Int?.none)
@@ -801,7 +836,7 @@ struct RestrictionsView: View {
                 Toggle("Block sexual content in books", isOn: $restrictions.denyBookstoreErotica)
                 Toggle("Block Apple Music", isOn: $restrictions.denyMusicService)
             }
-            Section("Web") {
+            WalkthroughSection("Web", "content.web") {
                 Picker("Websites", selection: Binding(get: { WebMode(restrictions.webFilter) }, set: { mode in
                     restrictions.webFilter = mode.filter(keeping: restrictions.webFilter)
                 })) {
@@ -824,26 +859,27 @@ struct RestrictionsView: View {
                 }
                 Toggle("Block Safari AutoFill", isOn: $restrictions.denySafariAutoFill)
             }
-            Section("Other") {
+            WalkthroughSection("Other", "content.other") {
                 Toggle("Block Siri", isOn: $restrictions.denySiri)
                 Toggle("Block multiplayer games", isOn: $restrictions.denyMultiplayerGaming)
                 Toggle("Block adding Game Center friends", isOn: $restrictions.denyAddingFriends)
             }
-            Section {
+            Section { WalkthroughRows("content.changes") {
                 Toggle("Lock accounts", isOn: $restrictions.lockAccounts)
                 Toggle("Lock passcode", isOn: $restrictions.lockPasscode)
                 Toggle("Lock cellular data per app", isOn: $restrictions.lockAppCellularData)
                 Toggle("Lock cellular plan", isOn: $restrictions.lockCellularPlan)
                 Toggle("Lock eSIM", isOn: $restrictions.lockESIM)
                 Toggle("Require automatic date and time", isOn: $restrictions.requireAutomaticDateAndTime)
-            } header: {
-                Text("Changes")
+            } } header: {
+                Text("Changes").walkthroughScrollAnchor("content.changes")
             } footer: {
                 Text("Automatic date and time keeps Downtime and limits from being dodged by changing the clock.")
             }
         }
         .navigationTitle("Content & Privacy")
-        .bugButton(help: .contentPrivacy)
+        .walkthrough(Walkthroughs.contentPrivacy, help: .contentPrivacy)
+        .bugButton()
     }
 
     enum WebMode: CaseIterable {
@@ -904,9 +940,11 @@ struct DomainListView: View {
                 }
                 .disabled(newDomain.isEmpty)
             }
+            .walkthroughTarget("domains.add")
         }
         .navigationTitle(title)
-        .bugButton(help: .websiteList(title))
+        .walkthrough(Walkthroughs.websiteList, help: .websiteList(title))
+        .bugButton()
     }
 }
 

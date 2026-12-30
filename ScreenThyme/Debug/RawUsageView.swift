@@ -25,6 +25,7 @@ struct RawUsageView: View {
                         .disabled(day >= DayKey(Date()))
                 }
                 .buttonStyle(.borderless)
+                .walkthroughTarget("rawUsage.day")
             } footer: {
                 if let only {
                     Text("\(reports.count) reports · \(Self.duration(reports.reduce(0) { $0 + $1.seconds })) in all. Each report is one fetch of Apple's numbers that found use of \(only); a row is what it gained since the fetch before.")
@@ -47,6 +48,7 @@ struct RawUsageView: View {
                             Spacer()
                             Text("+" + Self.duration(sample.seconds)).monospacedDigit()
                         }
+                        .walkthroughArea(report.id == reports.first?.id ? "rawUsage.first" : nil)
                     }
                 } header: {
                     HStack {
@@ -59,7 +61,8 @@ struct RawUsageView: View {
             }
         }
         .navigationTitle("Raw usage")
-        .bugButton(help: .rawUsage)
+        .walkthrough(Walkthroughs.rawUsage, help: .rawUsage)
+        .bugButton()
     }
 
     /// "45 s", "2 min 10 s", "1 h 5 min".

@@ -24,6 +24,7 @@ struct PolicyHistoryView: View {
                         ForEach(days[day] ?? []) { entry in
                             PolicyHistoryRow(entry: entry, kid: kid,
                                              delivery: Self.delivery(of: entry, latestChange: latestChange, in: delivery))
+                                .walkthroughArea(entry.id == entries.last?.id ? "history.last" : nil)
                         }
                     }
                 }
@@ -31,7 +32,8 @@ struct PolicyHistoryView: View {
             .onAppear { if let last = entries.last { proxy.scrollTo(last.id, anchor: .bottom) } }
         }
         .navigationTitle("Change history")
-        .bugButton(help: .changeHistory)
+        .walkthrough(Walkthroughs.changeHistory, help: .changeHistory)
+        .bugButton()
         .refreshable { await model.refresh() }
         .overlay {
             if entries.isEmpty {
