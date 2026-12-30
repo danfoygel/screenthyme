@@ -32,19 +32,19 @@ struct RoleSelectionView: View {
                 Section {
                     Text("ScreenThyme shows parents which apps their kids use, when, and for how long, a minute or two after it happens.")
                 }
-                Section("This is a parent's phone") {
+                WalkthroughSection("This is a parent's phone", "welcome.parent") {
                     Button("Set up as parent") {
                         Task { await model.chooseRole(.parent) }
                     }
                 }
-                Section {
+                Section { WalkthroughRows("welcome.kid") {
                     TextField("Kid's name", text: $kidName)
                     Button("Set up as kid's phone") {
                         Task { await model.chooseRole(.kid, kidName: kidName) }
                     }
                     .disabled(kidName.trimmingCharacters(in: .whitespaces).isEmpty)
-                } header: {
-                    Text("This is a kid's phone")
+                } } header: {
+                    Text("This is a kid's phone").walkthroughScrollAnchor("welcome.kid")
                 } footer: {
                     Text("A parent needs to approve Screen Time access on this phone next.")
                 }
@@ -57,12 +57,14 @@ struct RoleSelectionView: View {
                                 config.authMode = value ? .individual : .child
                             }
                         }))
+                    .walkthroughTarget("welcome.test")
                 } footer: {
                     Text("For development: lets one phone switch between kid and parent, use individual (adult) authorization, and upload as fake kids.")
                 }
             }
             .navigationTitle("Welcome")
-            .bugButton(help: .welcome)
+            .walkthrough(Walkthroughs.welcome, help: .welcome)
+            .bugButton()
         }
     }
 }

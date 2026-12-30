@@ -31,7 +31,7 @@ struct AskForTimeView: View {
         let reason = target.flatMap { context.reason(for: $0) }
         NavigationStack {
             Form {
-                Section("App") {
+                WalkthroughSection("App", "ask.app") {
                     if let item {
                         ItemName(item: item)
                     } else if let category {
@@ -50,15 +50,16 @@ struct AskForTimeView: View {
                         if let why = context.noExtraMinuteReason(for: target) {
                             Section { Label(why, systemImage: "info.circle").foregroundStyle(.secondary) }
                         }
-                        Section("How much more time") {
+                        WalkthroughSection("How much more time", "ask.time") {
                             MoreTimePicker(minutes: $minutes, restLabel: MoreTime.restLabel(for: reason))
                         }
-                        Section("Note for your parents") {
+                        WalkthroughSection("Note for your parents", "ask.note") {
                             TextField("Optional", text: $note, axis: .vertical)
                         }
                         Section {
                             Button("Send") { send(target, context) }
                                 .disabled(context.requestScope(for: target) == nil)
+                                .walkthroughTarget("ask.send")
                         } footer: {
                             if context.requestScope(for: target)?.itemID == nil, case .downtime = reason {
                                 Text("Choose the app, or this asks for Downtime off on the whole phone.")
@@ -71,7 +72,7 @@ struct AskForTimeView: View {
                     Section { Text("This app isn't blocked right now.") }
                 }
                 if let sent {
-                    Section("Your request") {
+                    WalkthroughSection("Your request", "ask.request") {
                         if let answer {
                             if answer.isSelfApproved {
                                 Label("You approved \(ShieldContext.describe(minutes: answer.minutes)) yourself. Your parents have been told.",
@@ -102,7 +103,8 @@ struct AskForTimeView: View {
                 }
             }
             .navigationTitle("Ask for more time")
-            .bugButton(help: .askForTime)
+            .walkthrough(Walkthroughs.askForTime(isBlocked: reason != nil, isSent: sent != nil), help: .askForTime)
+            .bugButton()
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } }

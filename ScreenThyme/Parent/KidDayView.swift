@@ -21,7 +21,8 @@ struct KidDayView: View {
                 Group {
                     RequestsCard(kid: kid, day: day)
                     if let today = page.today {
-                        KidCardPolicies(kid: kid, state: today) { opened = .schedule }.pageCard()
+                        KidCardPolicies(kid: kid, state: today) { opened = .schedule }
+                            .walkthroughTarget("kidDay.policies").pageCard()
                     }
                     LimitsCard(kid: kid, page: page) { opened = $0 }
                     KidLanesCard(kid: kid, page: page) { opened = $0 }
@@ -33,12 +34,14 @@ struct KidDayView: View {
         }
         .navigationTitle(kid.displayName)
         .navigationBarTitleDisplayMode(.inline)
-        .bugButton(help: .kidDay)
+        .walkthrough(Walkthroughs.kidDay(isToday: day == DayKey(Date()),
+            hasPlaces: model.tracksLocation(kid.id) || model.locationDay(kid: kid.id, day: day) != nil), help: .kidDay)
+        .bugButton()
         .toolbar {
             ToolbarItem(placement: .topBarLeading) {
-                Button("Menu", systemImage: "gear") { openMenu(nil) }
+                Button { openMenu(nil) } label: { Label("Menu", systemImage: "gear") }
             }
-            ToolbarItem(placement: .principal) { DayHeader(kid: kid, day: $day) }
+            ToolbarItem(placement: .principal) { DayHeader(kid: kid, day: $day).walkthroughTarget("kidDay.day") }
         }
         .navigationDestination(item: $opened) { route in
             switch route {
@@ -55,10 +58,11 @@ struct KidDayView: View {
     @ViewBuilder private func rest(_ page: KidPageState) -> some View {
         totals(page)
         DayScheduleSection(kid: kid, day: day)
-        Section {
+        Section { WalkthroughRows("kidDay.more") {
             NavigationLink { KidTimelineView(source: .family(kid), day: day) } label: {
                 Label("Day timeline", systemImage: "calendar.day.timeline.left")
             }
+            .walkthroughScrollAnchor("kidDay.more")
             NavigationLink { CategoryTimeView(source: .family(kid), day: day) } label: {
                 Label("Time by category", systemImage: "chart.bar.horizontal.page")
             }
@@ -74,7 +78,7 @@ struct KidDayView: View {
             NavigationLink { PolicyHistoryView(kid: kid) } label: {
                 Label("Change history", systemImage: "clock.arrow.circlepath")
             }
-        }
+        } }
         Section {
             UsageHeatmapView(tint: kid.color, placeName: model.name(of:), refresh: model.data.revision) { range in
                 let today = DayKey(Date())
@@ -84,6 +88,7 @@ struct KidDayView: View {
                                           samples: { model.data.samples(kid: kid.id, day: $0) },
                                           counts: { page.items[$0.itemID].map { $0.kind != .domain && !$0.isOverlay } ?? true })
             }
+            .walkthroughTarget("kidDay.when")
         } header: {
             Text("When")
         } footer: {
@@ -91,13 +96,13 @@ struct KidDayView: View {
         }
         DayLocationsSection(kid: kid, day: day, location: page.location)
         Section {
-            NavigationLink("Rules and health") { KidSettingsView(kid: kid) }
+            NavigationLink("Rules and health") { KidSettingsView(kid: kid) }.walkthroughTarget("kidDay.health")
         }
     }
 
     private func totals(_ page: KidPageState) -> some View {
         let total = page.total
-        return Section {
+        return Section { WalkthroughRows("kidDay.totals") {
             LabeledContent("Apps (Apple's count)", value: Format.minutes(total.appMinutes))
             LabeledContent("Phone in use", value: Format.minutes(total.inUseMinutes))
             if total.uncountedMinutes > 0 {
@@ -124,8 +129,8 @@ struct KidDayView: View {
                 .minimumScaleFactor(0.8)
                 .accessibilityElement(children: .combine)
             }
-        } header: {
-            Text("Totals")
+        } } header: {
+            Text("Totals").walkthroughScrollAnchor("kidDay.totals")
         } footer: {
             if !page.policy.uncounted.isEmpty {
                 Text("Uncounted apps are left out of the day's total. Their time still shows under each one.")
@@ -359,6 +364,7 @@ private struct RequestsCard: View {
                 }
             }
             .sheet(item: $details) { RequestDetailsSheet(kid: kid, id: $0.id) }
+            .walkthroughTarget("kidDay.requests")
             .pageCard()
         }
     }
@@ -599,7 +605,7 @@ private struct LimitsCard: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            if let today = page.today { now(today) }
+            if let today = page.today { now(today).walkthroughTarget("kidDay.now") }
             Button { open(.limits) } label: {
                 let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 12))
                     : AnyLayout(HStackLayout(spacing: 16))
@@ -611,6 +617,7 @@ private struct LimitsCard: View {
             }
             .buttonStyle(.plain)
             .accessibilityHint("Opens Screen Time")
+            .walkthroughTarget("kidDay.limits")
         }
         .padding(.horizontal, 14)
         .padding(.vertical, 10)
@@ -767,7 +774,8 @@ private struct KidLanesCard: View {
                 .accessibilityAddTraits(.isButton)
                 .accessibilityLabel("Phone in use \(Format.minutes(page.total.minutes))")
                 .accessibilityHint("Opens the day timeline")
-            ForEach(showsAll ? page.used[...] : page.used.prefix(Self.shown), id: \.id) { row($0.id, minutes: $0.minutes) }
+                .walkthroughTarget("kidDay.timeline")
+            ForEach(showsAll ? page.used[...] : page.used.prefix(Self.shown), id: \.id) { row($0.id, minutes: $0.minutes).walkthroughArea("kidDay.apps") }
             if page.used.isEmpty {
                 Text("No app use recorded.").font(.footnote).foregroundStyle(.secondary).padding(.vertical, 8)
             }

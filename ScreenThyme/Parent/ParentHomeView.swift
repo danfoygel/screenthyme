@@ -29,7 +29,7 @@ struct ParentHomeView: View {
                         // With no cards yet, a first sync says here how far it is, not only behind the title bar's spinner.
                         if model.data.kids.isEmpty, model.data.isRebuilding { notice { RebuildingNotice() } }
                         ForEach(model.data.sortedKids) { kid in
-                            KidCard(kid: kid, minHeight: cardHeight) { opened = kid }
+                            KidCard(kid: kid, minHeight: cardHeight, isToured: kid.id == model.data.sortedKids.first?.id) { opened = kid }
                         }
                     }
                 }
@@ -40,18 +40,19 @@ struct ParentHomeView: View {
             .background(Color(.systemGroupedBackground))
             .navigationTitle("Kids")
             .navigationBarTitleDisplayMode(.inline)
-            .bugButton(help: .kids)
-            // After the bug button's, so it's to the left of the question mark.
+            .walkthrough(Walkthroughs.kids(hasKids: !model.data.kids.isEmpty), help: .kids)
+            .bugButton()
+            // After the bug button's, so it's to the left of the bug.
             .toolbar { ToolbarItem(placement: .topBarTrailing) { NoticesButton() } }
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {
-                    Button("Menu", systemImage: "gear") { openMenu(nil) }
+                    Button { openMenu(nil) } label: { Label("Menu", systemImage: "gear") }
                 }
                 // Only while there's something new in Alerts, which has no tab here to carry the count.
                 let unseen = model.unseenAlerts
                 if unseen > 0 {
                     ToolbarItem(placement: .topBarLeading) {
-                        Button("Alerts", systemImage: "bell") { openMenu(.alerts) }
+                        Button { openMenu(.alerts) } label: { Label("Alerts", systemImage: "bell") }
                             .badge(unseen)
                             .accessibilityValue("\(unseen) new")
                     }
@@ -76,7 +77,7 @@ struct ParentHomeView: View {
     }
 }
 
-/// Beside the title bar's question mark: a warning triangle while iCloud can't be reached or a phone runs an old build,
+/// Beside the title bar's bug: a warning triangle while iCloud can't be reached or a phone runs an old build,
 /// a spinner while only a long sync is under way, nothing otherwise. Tapping it says what.
 private struct NoticesButton: View {
     @Environment(AppModel.self) private var model
@@ -87,11 +88,14 @@ private struct NoticesButton: View {
         let syncing = model.data.isRebuilding || model.catchUpNotice != nil
         if warns || syncing {
             Button { showing = true } label: {
-                if warns {
-                    Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.orange)
-                } else {
-                    ProgressView()
+                Group {
+                    if warns {
+                        Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.orange)
+                    } else {
+                        ProgressView()
+                    }
                 }
+                .walkthroughTarget("kids.notices")
             }
             .accessibilityLabel(warns ? "Warnings" : "Syncing")
             .popover(isPresented: $showing) {
@@ -128,6 +132,8 @@ private struct KidCard: View {
     let kid: Kid
     /// The card's height, unless what it must show needs more.
     let minHeight: CGFloat
+    /// Whether the screen's tour points at this card: the first.
+    let isToured: Bool
     /// Opens the kid's day.
     let open: () -> Void
 
@@ -148,6 +154,7 @@ private struct KidCard: View {
                 .padding(.bottom, 8)
                 .frame(maxHeight: .infinity, alignment: .top)
                 KidCardPolicies(kid: kid, state: state).fixedSize(horizontal: false, vertical: true)
+                    .walkthroughTarget(tour("kids.policies"))
             }
         }
         .background(Color(.secondarySystemGroupedBackground))
@@ -156,18 +163,21 @@ private struct KidCard: View {
         .onTapGesture(perform: open)
     }
 
+    /// The name of a part for the tour, on the card it points at.
+    private func tour(_ name: String) -> String? { isToured ? name : nil }
+
     private func today(_ state: KidCardState, rows: CardRows) -> some View {
         VStack(alignment: .leading, spacing: 0) {
             Group {
                 if typeSize.isAccessibilitySize {
                     VStack(alignment: .leading, spacing: 8) {
-                        TodayRing(limit: state.limits.allApps, total: state.total)
-                        use(state, rows: rows)
+                        TodayRing(limit: state.limits.allApps, total: state.total).walkthroughTarget(tour("kids.ring"))
+                        use(state, rows: rows).walkthroughTarget(tour("kids.use"))
                     }
                 } else {
                     HStack(alignment: .top, spacing: 16) {
-                        TodayRing(limit: state.limits.allApps, total: state.total)
-                        use(state, rows: rows)
+                        TodayRing(limit: state.limits.allApps, total: state.total).walkthroughTarget(tour("kids.ring"))
+                        use(state, rows: rows).walkthroughTarget(tour("kids.use"))
                     }
                 }
             }
@@ -176,6 +186,7 @@ private struct KidCard: View {
             // Room for less than a row goes above and below the limits.
             Spacer(minLength: 8)
             otherLimits(state, rows: rows).fixedSize(horizontal: false, vertical: true)
+                .walkthroughTarget(tour("kids.limits"))
             Spacer(minLength: 0)
         }
     }
@@ -189,7 +200,7 @@ private struct KidCard: View {
                 .accessibilityHint("Opens the day")
             if kid.isTest { Text("TEST").font(.caption2.bold()).foregroundStyle(.orange) }
             Spacer(minLength: 4)
-            KidPhoneStatus(kid: kid, state: state)
+            HStack(spacing: 8) { KidPhoneStatus(kid: kid, state: state) }.walkthroughTarget(tour("kids.status"))
             Image(systemName: "chevron.right").font(.footnote.bold()).foregroundStyle(.tertiary).accessibilityHidden(true)
         }
     }

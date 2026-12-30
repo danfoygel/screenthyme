@@ -34,8 +34,9 @@ family phones. Most PRs are written by Claude Code sessions and merged by Dan, t
   `Snapshot.currentDayFilesVersion`; a newly decoded record type without `Snapshot.rebuildByNameSince`), a shield
   list over 50 tokens.
 - Conventions: logic belongs in ThymeKit with Swift Testing tests (say when new logic has none); files added or
-  removed need `project.yml`/`xcodegen generate`, never the generated project; a new screen gets `.bugButton(help:)`
-  and a `ScreenHelp`; a change to a screen's controls updates its help; a navigation change updates
+  removed need `project.yml`/`xcodegen generate`, never the generated project; a new screen gets
+  `.walkthrough(Walkthroughs.…, help:)` and `.bugButton()`, with a tour (`Walkthroughs`) and a `ScreenHelp`; a change to a
+  screen's controls updates both; a navigation change updates
   `Tools/ScreenMap/build.py`; new kid-side setup or debug controls sit behind `parentControlsOpen`.
 
 ## Risk

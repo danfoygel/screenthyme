@@ -21,21 +21,23 @@ struct SelfApproveView: View {
         let reason = reason.trimmingCharacters(in: .whitespacesAndNewlines)
         NavigationStack {
             Form {
-                Section {
+                Section { WalkthroughRows("selfApprove.when") {
                     Label("Emergencies only", systemImage: "exclamationmark.octagon.fill")
                         .font(.headline)
                         .foregroundStyle(.red)
+                        .walkthroughScrollAnchor("selfApprove.when")
                     Text("Use this only if you really need this right now and no parent can answer: they don't pick up or text back, or there's no signal to reach them.")
                     Text("Being bored, wanting to keep playing, or thinking they'd say no is **not** an emergency. Neither is not wanting to wait.")
                     Text("Your parents get an alert right away. Their phones mark it as self-approved, with your reason, in their alerts, change history and this app's details, and they can see everything you use with this time. Expect to explain it.")
-                }
+                } }
                 .listRowBackground(Color.red.opacity(0.08))
-                Section("You'd be approving") {
+                WalkthroughSection("You'd be approving", "selfApprove.request") {
                     Text(context.describe(request, name: name))
                 }
                 Section {
                     TextField("Why can't this wait for a parent?", text: $reason, axis: .vertical)
                         .lineLimit(2...5)
+                        .walkthroughTarget("selfApprove.reason")
                 } header: {
                     Text("Your reason")
                 } footer: {
@@ -44,10 +46,12 @@ struct SelfApproveView: View {
                 Section {
                     Button("Approve it myself", role: .destructive) { confirming = true }
                         .disabled(reason.count < TimeGrant.minimumSelfApprovalReason)
+                        .walkthroughTarget("selfApprove.approve")
                 }
             }
             .navigationTitle("Approve it yourself")
-            .bugButton(help: .selfApprove)
+            .walkthrough(Walkthroughs.selfApprove, help: .selfApprove)
+            .bugButton()
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }

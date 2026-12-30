@@ -14,18 +14,18 @@ struct DataAccessView: View {
 
     var body: some View {
         Form {
-            Section {
-                LabeledContent("Authorization", value: String(describing: AuthorizationCenter.shared.authorizationStatus))
+            Section { WalkthroughRows("dataAccess.authorization") {
+                LabeledContent("Authorization", value: String(describing: AuthorizationCenter.shared.authorizationStatus)).walkthroughScrollAnchor("dataAccess.authorization")
                 Button("Request authorization again") {
                     Task {
                         await model.requestAuthorization()
                         log("after request: \(AuthorizationCenter.shared.authorizationStatus)")
                     }
                 }
-            } footer: {
+            } } footer: {
                 Text("With the app-and-website-usage entitlement, approval can come back as approvedWithDataAccess.")
             }
-            Section("Fetch") {
+            WalkthroughSection("Fetch", "dataAccess.fetch") {
                 Button("Today's activity (cached)") { run { try await fetchActivity(policy: .cached) } }
                 Button("Today's activity (live)") { run { try await fetchActivity(policy: .live) } }
                 Button("Installed apps and visited sites") { run { try await fetchInventory() } }
@@ -38,7 +38,8 @@ struct DataAccessView: View {
             }
         }
         .navigationTitle("Data access (S4)")
-        .bugButton(help: .dataAccess)
+        .walkthrough(Walkthroughs.dataAccess, help: .dataAccess)
+        .bugButton()
     }
 
     private func run(_ work: @escaping () async throws -> Void) {

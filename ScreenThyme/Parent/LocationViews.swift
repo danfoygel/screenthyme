@@ -13,7 +13,7 @@ struct DayLocationsSection: View {
 
     var body: some View {
         if location != nil || model.tracksLocation(kid.id) {
-            Section {
+            Section { WalkthroughRows("kidDay.where") {
                 if let location {
                     ForEach(location.locations(), id: \.whereabouts) { whereabouts, seconds in
                         NavigationLink {
@@ -35,8 +35,8 @@ struct DayLocationsSection: View {
                 NavigationLink { RawLocationView(kid: kid, day: day) } label: {
                     Label("Raw location", systemImage: "list.bullet.rectangle")
                 }
-            } header: {
-                Text("Where")
+            } } header: {
+                Text("Where").walkthroughScrollAnchor("kidDay.where")
             } footer: {
                 Text("Apps' use by where the phone was: at one of the family's places, during a visit somewhere else (other locations), or outside any visit (while moving). Add places in Wife360 › Places.")
             }
@@ -57,13 +57,13 @@ struct LocationDayView: View {
         let apps = (location?.usage[whereabouts] ?? [:]).filter { $0.value >= 1 }.sorted { $0.value > $1.value }
         let stays = location?.stays.filter { $0.whereabouts == whereabouts } ?? []
         List {
-            Section {
-                LabeledContent("Day", value: day.start().formatted(date: .complete, time: .omitted))
+            Section { WalkthroughRows("locationDay.total") {
+                LabeledContent("Day", value: day.start().formatted(date: .complete, time: .omitted)).walkthroughScrollAnchor("locationDay.total")
                 LabeledContent("Use (Apple's count)",
                                value: Format.minutes(Int((apps.reduce(0) { $0 + $1.value } / 60).rounded())))
-            }
+            } }
             // A browser's time on a website is the site's (`UsageBlock.ownSeconds`).
-            Section("Apps and websites") {
+            WalkthroughSection("Apps and websites", "locationDay.apps") {
                 ForEach(apps, id: \.key) { id, seconds in
                     ItemDetailsLink(item: items[id]) {
                         LabeledContent { Text(RawUsageView.duration(seconds)).monospacedDigit() } label: { ItemName(item: items[id]) }
@@ -71,19 +71,20 @@ struct LocationDayView: View {
                 }
             }
             if whereabouts != .unknown {
-                Section {
+                Section { WalkthroughRows("locationDay.times") {
                     ForEach(stays, id: \.self) { stay in
                         Text("\(Format.time(stay.start))–\(stay.isOpen ? "now" : Format.time(stay.end))").monospacedDigit()
                     }
-                } header: {
-                    Text("Times there")
+                } } header: {
+                    Text("Times there").walkthroughScrollAnchor("locationDay.times")
                 } footer: {
                     Text("Use that straddles arriving or leaving is shared out by the minutes on each side.")
                 }
             }
         }
         .navigationTitle(model.name(of: whereabouts))
-        .bugButton(help: .locationDay)
+        .walkthrough(Walkthroughs.locationDay(hasTimes: whereabouts != .unknown), help: .locationDay)
+        .bugButton()
         .refreshable { await model.refresh() }
     }
 }
@@ -100,7 +101,7 @@ struct AppLocationsSection: View {
         let days = (0..<(week ? 7 : 1)).compactMap { model.locationDay(kid: kid, day: today.adding(days: -$0)) }
         if !days.isEmpty || model.tracksLocation(kid) {
             let rows = LocationDay.locations(days, items: ids)
-            Section {
+            Section { WalkthroughRows("app.where") {
                 Picker("Period", selection: $week) {
                     Text("Today").tag(false)
                     Text("Last 7 days").tag(true)
@@ -116,8 +117,8 @@ struct AppLocationsSection: View {
                 if rows.isEmpty {
                     Text(days.isEmpty ? "No location reported" : "Not used").foregroundStyle(.secondary)
                 }
-            } header: {
-                Text("Where")
+            } } header: {
+                Text("Where").walkthroughScrollAnchor("app.where")
             } footer: {
                 Text("Other locations: visits no place covers. While moving: outside any visit.")
             }
@@ -150,6 +151,7 @@ struct RawLocationView: View {
                         .disabled(day >= DayKey(Date()))
                 }
                 .buttonStyle(.borderless)
+                .walkthroughTarget("rawLocation.day")
             } footer: {
                 Text("\(visits.count) visits, \(events.filter { $0.kind != .visit }.count) fence events. iOS reports each visit when the phone arrives and again when it leaves.")
             }
@@ -174,13 +176,14 @@ struct RawLocationView: View {
                         }
                     }
                     .frame(height: 240)
+                    .walkthroughTarget("rawLocation.map")
                     .listRowInsets(EdgeInsets())
                 } footer: {
                     Text("Numbered visits, each circle as wide as its accuracy; blue are the family's places.")
                 }
             }
             if let location, !location.stays.isEmpty {
-                Section("Stays") {
+                WalkthroughSection("Stays", "rawLocation.stays") {
                     ForEach(location.stays, id: \.self) { stay in
                         LabeledContent(model.name(of: stay.whereabouts),
                                        value: "\(Format.time(stay.start))–\(stay.isOpen ? "now" : Format.time(stay.end))")
@@ -192,18 +195,20 @@ struct RawLocationView: View {
                 ForEach(events.reversed()) { event in
                     RawLocationRow(event: event, number: visits.firstIndex { $0.id == event.id }.map { $0 + 1 },
                                    places: places)
+                        .walkthroughArea("rawLocation.events")
                 }
                 if events.isEmpty {
-                    Text("Nothing reported this day").foregroundStyle(.secondary)
+                    Text("Nothing reported this day").foregroundStyle(.secondary).walkthroughArea("rawLocation.events")
                 }
             } header: {
-                Text("Events · \(events.count)")
+                Text("Events · \(events.count)").walkthroughScrollAnchor("rawLocation.events")
             } footer: {
                 Text("Newest first, at the time it happened. + is how long after that iOS told ScreenThyme. Region is how the phone watches a fence; monitor marks iOS's other way, in older events only.")
             }
         }
         .navigationTitle("Raw location")
-        .bugButton(help: .rawLocation)
+        .walkthrough(Walkthroughs.rawLocation(hasVisits: !visits.isEmpty, hasStays: location.map { !$0.stays.isEmpty } ?? false), help: .rawLocation)
+        .bugButton()
         .refreshable { await model.refresh() }
     }
 }

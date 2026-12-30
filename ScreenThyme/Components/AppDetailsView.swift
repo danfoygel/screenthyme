@@ -23,7 +23,7 @@ struct AppDetailsView: View {
         let usage = details.usage(today: today, samples: data.samples)
         let shown = details.tokenItem ?? item
         List {
-            Section {
+            Section { WalkthroughRows("app.summary") {
                 HStack {
                     // A kid's token label can draw nothing on a parent's phone: there, the name as text.
                     ItemName(item: shown, name: model.isParent ? AppCatalog.shared.name(of: shown, in: data.items) ?? item.displayName : nil)
@@ -37,9 +37,9 @@ struct AppDetailsView: View {
                     }
                 }
                 StatusRow(status: data.hasPolicy ? data.plan.map { details.status(in: $0, policy: data.policy) } : nil,
-                          hasPolicy: data.hasPolicy)
+                          hasPolicy: data.hasPolicy).walkthroughScrollAnchor("app.summary")
                 AppCategoryRow(item: item, details: details, data: data)
-            } footer: {
+            } } footer: {
                 if details.usageItem == nil {
                     Text("Not matched to Apple's data yet, so its use isn't known.")
                 } else if details.tokenItem == nil {
@@ -56,6 +56,7 @@ struct AppDetailsView: View {
                         UsageHeatmap.build(today: today, now: Date(), days: range.days(today: today, first: data.firstSampleDay()),
                                            samples: data.samples, counts: { details.ids.contains($0.itemID) })
                     }
+                    .walkthroughTarget("app.when")
                 } header: {
                     Text("When")
                 } footer: {
@@ -76,6 +77,7 @@ struct AppDetailsView: View {
                     } label: {
                         Label(hidden ? "Show in lists" : "Hide from lists", systemImage: hidden ? "eye" : "eye.slash")
                     }
+                    .walkthroughTarget("app.hide")
                 } footer: {
                     Text(hidden ? "In the Hidden category for every kid: left out of lists on every phone, and its time counts nowhere, not in day totals, categories or limits. Rules on its Apple category no longer cover it. Shown again, it goes back to Apple's category."
                          : "For ads, trackers and sign-in pages: hiding moves it to the Hidden category for every kid. It leaves the lists on every phone, its time stops counting anywhere, and like any move, Downtime, limits and lists that name its Apple category no longer cover it.")
@@ -84,12 +86,16 @@ struct AppDetailsView: View {
             if model.isParent, let kid = model.data.kids[item.kidID] {
                 Section {
                     NavigationLink { PolicyView(kid: kid) } label: { Label("Edit Screen Time", systemImage: "hourglass") }
+                        .walkthroughTarget("app.edit")
                 }
             }
         }
         .navigationTitle(AppCatalog.shared.name(of: shown, in: data.items) ?? item.displayName)
         .navigationBarTitleDisplayMode(.inline)
-        .bugButton(help: .appDetails(forParent: model.isParent))
+        .walkthrough(Walkthroughs.appDetails(
+            forParent: model.isParent, isUsed: usage.last30Days > 0, hasPlaces: model.isParent && (model.tracksLocation(item.kidID) || model.locationDay(kid: item.kidID, day: DayKey(Date())) != nil),
+            canHide: model.isParent && shown.kind != .category), help: .appDetails(forParent: model.isParent))
+        .bugButton()
         .sheet(isPresented: $editingName) {
             AppLookSheet(item: shown, items: data.items)
         }
@@ -109,7 +115,7 @@ struct AppDetailsView: View {
 
     @ViewBuilder
     private func usageSection(_ usage: AppDetails.Usage, details: AppDetails, data: AppDetailsData, name: String?) -> some View {
-        Section {
+        Section { WalkthroughRows("app.use") {
             LabeledContent("Today", value: Self.time(usage.today))
             LabeledContent("Yesterday", value: Self.time(usage.yesterday))
             LabeledContent("Last 7 days", value: Self.time(usage.last7Days))
@@ -146,8 +152,8 @@ struct AppDetailsView: View {
             } label: {
                 Label("Raw usage", systemImage: "list.bullet.rectangle")
             }
-        } header: {
-            Text("Use")
+        } } header: {
+            Text("Use").walkthroughScrollAnchor("app.use")
         } footer: {
             Text(usage.reportedDays == 0 ? "Apple's count. No earlier days reported yet."
                  : "Apple's count. The average is over the \(usage.reportedDays) days before today the phone reported use, out of the last 30.")
@@ -158,7 +164,7 @@ struct AppDetailsView: View {
 
     @ViewBuilder
     private func groupsSection(_ details: AppDetails, data: AppDetailsData) -> some View {
-        Section {
+        Section { WalkthroughRows("app.lists") {
             ForEach(details.groups) { group in
                 LabeledContent {
                     Text(Self.describe(details.via(group), details: details, data: data) ?? "")
@@ -180,8 +186,8 @@ struct AppDetailsView: View {
             if details.groups.isEmpty && details.alwaysAllowed.isEmpty && details.blocked.isEmpty && !details.isExempt {
                 Text("Not in any list.").foregroundStyle(.secondary)
             }
-        } header: {
-            Text("Lists")
+        } } header: {
+            Text("Lists").walkthroughScrollAnchor("app.lists")
         } footer: {
             let notes = (details.uncounted.isEmpty ? [] : ["Uncounted: its time shows here but is left out of the day's total."])
                 + (details.blocked.isEmpty ? [] : ["Blocked apps never open."])
@@ -200,7 +206,7 @@ struct AppDetailsView: View {
 
     @ViewBuilder
     private func downtimeSection(_ details: AppDetails, data: AppDetailsData) -> some View {
-        Section {
+        Section { WalkthroughRows("app.downtime") {
             ForEach(details.downtime, id: \.window.id) { entry in
                 LabeledContent {
                     Text(entry.window.schedule())
@@ -213,8 +219,8 @@ struct AppDetailsView: View {
                 Text(details.isAlwaysAllowed ? "Always allowed, so Downtime doesn't block it." : "No Downtime covers it.")
                     .foregroundStyle(.secondary)
             }
-        } header: {
-            Text("Downtime")
+        } } header: {
+            Text("Downtime").walkthroughScrollAnchor("app.downtime")
         } footer: {
             if details.isAlwaysAllowed && !details.downtime.isEmpty {
                 Text("Always allowed, so these don't block it.")
@@ -236,7 +242,7 @@ struct AppDetailsView: View {
     @ViewBuilder
     private func limitsSection(_ details: AppDetails, data: AppDetailsData) -> some View {
         let weekday = Calendar.current.component(.weekday, from: Date())
-        Section {
+        Section { WalkthroughRows("app.limits") {
             ForEach(details.limits, id: \.limit.id) { entry in
                 let limit = entry.limit
                 // What the limit gives today, before extra time: lowered by its goal, if it has one.
@@ -281,8 +287,8 @@ struct AppDetailsView: View {
                 Text(details.isAlwaysAllowed ? "Always allowed, so limits don't count it." : "No limit counts it.")
                     .foregroundStyle(.secondary)
             }
-        } header: {
-            Text("Limits")
+        } } header: {
+            Text("Limits").walkthroughScrollAnchor("app.limits")
         } footer: {
             if !details.limits.isEmpty {
                 Text(details.isAlwaysAllowed ? "Always allowed, so these don't count it or block it."
@@ -297,13 +303,13 @@ struct AppDetailsView: View {
     private func requestsSection(_ details: AppDetails, data: AppDetailsData) -> some View {
         let since = Calendar.current.date(byAdding: .day, value: -AppDetails.usageDays, to: Date())!
         let requests = details.requests(data.requests, grants: data.grants, extraMinutes: data.extraMinutes, since: since)
-        Section {
+        Section { WalkthroughRows("app.requests") {
             ForEach(requests.prefix(20)) { RequestHistoryRow(request: $0, details: details, data: data) }
             if requests.isEmpty {
                 Text("No requests in the last 30 days.").foregroundStyle(.secondary)
             }
-        } header: {
-            Text("More time")
+        } } header: {
+            Text("More time").walkthroughScrollAnchor("app.requests")
         } footer: {
             Text("Asking a parent (or self-approving, when no parent answers), and One more minute on the block page, for this app or its category, for more time on a limit that counts it, or for the whole phone.")
         }
@@ -340,7 +346,7 @@ struct AppDetailsView: View {
             .flatMap { model.data.appSummaries[$0] }
         // Apps the App Store lists; not websites, Apple's apps it lacks, or the family's own.
         let listing = details.usageItem.flatMap { $0.kind == .app ? AppCatalog.shared.listing(forBundle: $0.identifier) : nil }
-        Section {
+        Section { WalkthroughRows("app.about") {
             if let text = summary?.text {
                 Text(text)
             }
@@ -376,8 +382,8 @@ struct AppDetailsView: View {
                     Label("Open in Safari", systemImage: "safari")
                 }
             }
-        } header: {
-            Text("About")
+        } } header: {
+            Text("About").walkthroughScrollAnchor("app.about")
         } footer: {
             let summarized = summary?.text != nil
             if summarized || listing != nil {

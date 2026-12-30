@@ -38,6 +38,13 @@ Tools/ScreenMap/publish.sh /tmp/screen-map                 # push to gh-pages
   together (`SampleData`, ThymeKit); `-addTestRebuild` (no kid name: the Syncing notice of a re-fetch under way, for
   that launch only); `-addTestPlaces` (no kid name: Home and School as the family's places, which the Simulator can't
   fetch from Wife360; the tour always adds it).
+- `testWalkthrough` saves every step of a screen's own tour (its "i") as `1-step-01.jpg` and on; more screens can follow,
+  apart by `|`:
+
+  ```bash
+  TEST_RUNNER_SCREEN_TOUR_PATH="Kids/Leo|Settings/Policies" Tools/ScreenMap/capture.sh "iPhone 18 Pro" /tmp/tours --reuse testWalkthrough
+  ```
+
 - It prints `TOUR saved <name>` for each screenshot, each test's time, and `TOUR missing <label>` for a button it
   couldn't find, which costs a scroll to the list's end and back. The helpers wait for what they need, never a fixed
   time, except a short settle before each screenshot: keep it that way when adding screens. The app runs with

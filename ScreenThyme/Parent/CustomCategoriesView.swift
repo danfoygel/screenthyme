@@ -116,6 +116,7 @@ struct CustomCategoriesView: View {
                                         ProgressView(value: min(row.seconds / max(most, 1), 1))
                                     }
                                 }
+                                .walkthroughArea(row.id == rows.first?.id ? "categories.first" : nil)
                             }
                         }
                     } header: {
@@ -128,12 +129,15 @@ struct CustomCategoriesView: View {
         }
         .disabled(model.editsBlocked)
         .navigationTitle("Categories")
-        .bugButton(help: .categories)
+        .walkthrough(Walkthroughs.categories, help: .categories)
+        .bugButton()
         .toolbar {
             ToolbarItem(placement: .primaryAction) {
-                Button("Add category", systemImage: "plus") {
+                Button {
                     nameText = ""
                     naming = ""
+                } label: {
+                    Label("Add category", systemImage: "plus")
                 }
                 .disabled(model.editsBlocked)
             }
@@ -178,19 +182,19 @@ struct CustomCategoriesView: View {
 
     /// The range and kid to show.
     private var filters: some View {
-        Section {
+        Section { WalkthroughRows("categories.filters") {
             Picker("Range", selection: $range) {
                 ForEach(CategoryRange.allCases) { Text($0.title).tag($0) }
             }
             .pickerStyle(.segmented)
-            .labelsHidden()
+            .labelsHidden().walkthroughScrollAnchor("categories.filters")
             if model.data.sortedKids.count > 1 {
                 Picker("Kid", selection: $kidFilter) {
                     Text("All kids").tag(UUID?.none)
                     ForEach(model.data.sortedKids) { Text($0.displayName).tag(UUID?.some($0.id)) }
                 }
             }
-        }
+        } }
     }
 
     /// "Last 30 days, every kid", or from the first day this phone has use for when that's later than the range's.

@@ -282,8 +282,14 @@ xcrun devicectl device process launch --device <udid> --terminate-existing com.d
 - **Bug reports go to a private GitHub repo, never this public one** (PLAN.md §18). Each phone files its own with the
   token in the family zone's `IssueTracker` record (Settings › Bug reports on a parent's phone), through the BugFiler
   package (`AppModel+BugReports`); screenshots are attached with GitHub's user-attachments upload. A new screen gets
-  `.bugButton(help:)` beside its `navigationTitle` (`import BugFilerUI`), with its help (a `ScreenHelp` static in
-  `ScreenThyme/Help/`) for the question mark beside the bug; a change to a screen's controls changes its help too.
+  `.walkthrough(Walkthroughs.…, help:)` then `.bugButton()` beside its `navigationTitle` (`import BugFilerUI`).
+- **Every screen has a tour** (the "i" beside the bug, as in Wife360; `ScreenThyme/Help/Walkthrough.swift`): its steps
+  are in `Walkthroughs.swift`, each pointing at a view the screen marks (`.walkthroughTarget`, `WalkthroughRows`,
+  `WalkthroughSection`) or a title bar button by its label (`Step.bar("Menu")`). Its More help opens the screen's
+  written help (a `ScreenHelp` static in `ScreenThyme/Help/`). A change to a screen's controls changes both. Never mark
+  a `Section`, `ForEach` or `Group` (the list draws it as one cell), nor wrap rows with `.swipeActions`, `.onDelete` or
+  `.onMove` in `WalkthroughRows`: mark those rows' labels with `.walkthroughArea`. To see a tour's spotlights:
+  ScreenTour's `testWalkthrough` (Tools/ScreenMap/README.md).
 - **BugFiler** is a private package (github.com/danfoygel/bugfiler, its own repository at `~/Dev/bugfiler`), at one
   range (up to the next major from `1.0.0`: `majorVersion: 1.0.0` in `project.yml`,
   `.upToNextMajor(from: "1.0.0")` in `ThymeBugs/Package.swift`): change both together. SwiftPM fetches it with this

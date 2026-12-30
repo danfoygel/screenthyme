@@ -30,8 +30,9 @@ struct KidDebugView: View {
                         .disabled(day >= DayKey(Date()))
                 }
                 .buttonStyle(.borderless)
+                .walkthroughTarget("debug.day")
             }
-            Section("Wake alarm") {
+            WalkthroughSection("Wake alarm", "debug.alarm") {
                 let active = DeviceActivityCenter().activities.map(\.rawValue)
                 LabeledContent("Registered", value: active.isEmpty ? "none" : active.joined(separator: ", "))
                 if let activity = Roller.load() {
@@ -43,7 +44,7 @@ struct KidDebugView: View {
                 Button("Re-register") { Task { await model.startMonitoring() } }
                 Button("Stop monitoring", role: .destructive) { model.stopMonitoring() }
             }
-            Section("Today as parents see it") {
+            WalkthroughSection("Today as parents see it", "debug.today") {
                 LabeledContent("Phone in use (total thresholds)", value: Format.minutes(timeline.totalMinutes))
                 LabeledContent("Apps and sites (Apple)", value: Format.minutes(timeline.appMinutes))
                 LabeledContent("Samples", value: "\(input.samples.count)")
@@ -51,25 +52,26 @@ struct KidDebugView: View {
                 NavigationLink("Day timeline") {
                     UsageCalendar(timeline: timeline, items: items, dayStart: day.start(), scale: $timelineScale)
                         .navigationTitle(day.description)
-                        .bugButton(help: .debugDayTimeline)
+                        .walkthrough(Walkthroughs.debugDayTimeline, help: .debugDayTimeline)
+                        .bugButton()
                 }
                 ForEach(timeline.items.sorted { $0.value.seconds > $1.value.seconds }, id: \.key) { id, usage in
                     LabeledContent { Text(Format.minutes(usage.minutes)).monospacedDigit() } label: { ItemName(item: items[id]) }
                 }
             }
-            Section {
+            Section { WalkthroughRows("debug.inventory") {
                 let inventory = InventoryRefresh.load()
                 LabeledContent("Apps and categories", value: inventory.appsAt.map(Format.relative) ?? "never")
                 LabeledContent("Websites", value: inventory.websitesAt.map(Format.relative) ?? "never")
                 LabeledContent("Websites last tried", value: inventory.websitesTriedAt.map(Format.relative) ?? "never")
                 Button("List them now") { model.refreshInventory(websites: true) }
-            } header: {
-                Text("Apple's lists of apps and websites")
+            } } header: {
+                Text("Apple's lists of apps and websites").walkthroughScrollAnchor("debug.inventory")
             } footer: {
                 Text("Tokens and matches for every app, website and category, at launch and in the background. "
                     + "Websites at most hourly: Apple's list can take a minute, or not answer. The journal notes each one.")
             }
-            Section("Apple") {
+            WalkthroughSection("Apple", "debug.apple") {
                 NavigationLink("Data access test") { DataAccessView() }
                 NavigationLink("Family data spike") { FamilyDataSpikeView() }
                 NavigationLink("Apple's report for \(day.description)") { AppleReportView(day: day) }
@@ -80,7 +82,7 @@ struct KidDebugView: View {
             Section("Location") {
                 NavigationLink("Places (location test)") { PlacesTestView() }
             }
-            Section("Upload") {
+            WalkthroughSection("Upload", "debug.upload") {
                 LabeledContent("Waiting", value: "\(Uploader.backlogCount())")
                 Button("Sample and upload now") {
                     Task {
@@ -98,6 +100,7 @@ struct KidDebugView: View {
                 Button("Export day as trace") {
                     do { exportURL = try model.exportTrace(day: day) } catch { model.show(error) }
                 }
+                .walkthroughTarget("debug.journal")
                 if let exportURL {
                     ShareLink("Share \(exportURL.lastPathComponent)", item: exportURL)
                 }
@@ -112,7 +115,8 @@ struct KidDebugView: View {
             }
         }
         .navigationTitle("Debug")
-        .bugButton(help: .kidDebug)
+        .walkthrough(Walkthroughs.kidDebug, help: .kidDebug)
+        .bugButton()
     }
 
     private func label(_ entry: JournalEntry) -> String {
@@ -133,7 +137,8 @@ struct AppleReportView: View {
                              filter: DeviceActivityFilter(segment: .daily(during: DateInterval(start: day.start(),
                                                                                                 end: min(day.end(), Date())))))
             .navigationTitle("Apple's numbers")
-            .bugButton(help: .appleNumbers)
+            .walkthrough(Walkthroughs.appleNumbers, help: .appleNumbers)
+            .bugButton()
             .navigationBarTitleDisplayMode(.inline)
     }
 }

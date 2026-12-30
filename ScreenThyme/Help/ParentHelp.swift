@@ -57,7 +57,7 @@ extension ScreenHelp {
                 "A **bell** beside it, with a count, means something new is in **Alerts**. Tap it to go there."
             ),
             topic(
-                "Beside the question mark",
+                "Beside the bug",
                 "An **orange triangle** means iCloud can't be reached, or a family phone, this one included, runs an "
                     + "older build of ScreenThyme than the newest one on any of them. Tap it to see which.",
                 "A **spinner** means ScreenThyme is syncing a lot at once: **Catching up with iCloud**, usually after "

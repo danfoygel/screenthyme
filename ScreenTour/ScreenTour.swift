@@ -346,14 +346,50 @@ final class ScreenTour: XCTestCase {
 
     /// One screen, to look at a change without the whole tour (Tools/ScreenMap/shot.sh): `SCREEN_TOUR_PATH` holds the
     /// taps from a fresh launch, separated by "/", each a tab's name or a button's label as `tap` finds it
-    /// ("Kids/Leo/Day timeline"); a step "scroll" pages down instead. Saved as open.png.
+    /// ("Kids/Leo/Day timeline"); a step "scroll" pages down instead, and "Add alert>New app used" picks from a menu. Saved as open.png.
     func testOpen() {
         guard let path = env["SCREEN_TOUR_PATH"] else { return print("TOUR no SCREEN_TOUR_PATH") }
+        open(path)
+        snap("open")
+    }
+
+    /// Every step of a screen's own tour (its "i", `Walkthrough`), to look at the spotlights: opens `SCREEN_TOUR_PATH` as
+    /// testOpen does, starts the tour and saves each step as 1-step-01.png and on. More screens can follow, apart by "|":
+    /// each opens from a fresh launch.
+    func testWalkthrough() {
+        guard let paths = env["SCREEN_TOUR_PATH"] else { return print("TOUR no SCREEN_TOUR_PATH") }
+        for (i, path) in paths.split(separator: "|").map(String.init).enumerated() {
+            if i > 0 { app.terminate(); app.launch() }
+            open(path)
+            walkThrough(path, saveAs: "\(i + 1)-step")
+        }
+    }
+
+    func walkThrough(_ path: String, saveAs name: String) {
+        guard tap("Tour this screen") else { return XCTFail("No tour button: \(path)") }
+        for step in 1...30 {
+            let next = app.buttons["Next"]
+            guard appear(app.buttons["Exit tour"]) else { return XCTFail("The tour closed at step \(step): \(path)") }
+            // The list may still be scrolling to the step's target.
+            Thread.sleep(forTimeInterval: 0.5)
+            snap(String(format: "%@-%02d", name, step))
+            guard !next.exists else { next.tap(); continue }
+            // The tour's Done: a sheet's own is at the top of the screen, and the tour takes a tap on it.
+            let top = app.buttons["Exit tour"].frame.maxY
+            app.buttons.matching(NSPredicate(format: "label == 'Done'")).allElementsBoundByIndex
+                .first { $0.isHittable && $0.frame.minY > top }?.tap()
+            break
+        }
+        if !wait(3, until: { !app.buttons["Exit tour"].exists }) { XCTFail("The tour didn't end: \(path)") }
+    }
+
+    func open(_ path: String) {
         for (i, step) in path.split(separator: "/").map(String.init).enumerated() {
             if step == "scroll" { page(); continue }
+            // "Add alert>New app used": an item of a menu.
+            if let menu = step.firstIndex(of: ">") { choose(String(step[step.index(after: menu)...]), from: String(step[..<menu])); continue }
             if i == 0 && Self.tabs.contains(step) || app.tabBars.buttons[step].exists { tab(step) } else { tap(step) }
         }
-        snap("open")
     }
 
     func test2Kids() {

@@ -53,34 +53,37 @@ struct MyPhoneSettingsView: View {
                                                      set: { name in model.update { $0.parentName = name } }))
                     .textContentType(.givenName)
                     .submitLabel(.done)
+                    .walkthroughTarget("myPhone.name")
             } header: {
                 Text("Your name")
             } footer: {
                 Text("What your kids call you, like “Mom” or “Dad”. Their phone shows it when you answer a request for more time, and the other parent's Settings names this phone by it.")
             }
-            Section {
+            Section { WalkthroughRows("myPhone.nearby") {
                 LabeledContent("Last synced", value: model.lastSyncAt.map(Format.relative) ?? "never")
                 LabeledContent("Kids' phones", value: model.nearby.summary)
                 if PendingSaves.count > 0 {
                     LabeledContent("Waiting for the internet", value: "\(PendingSaves.count) changes")
                 }
-            } header: {
-                Text("Nearby")
+            } } header: {
+                Text("Nearby").walkthroughScrollAnchor("myPhone.nearby")
             } footer: {
                 Text("With ScreenThyme open on both phones and Wi-Fi on, a kid's phone nearby sends its usage and requests for more time straight to this one, and gets your answers back, with no internet needed.")
             }
-            Section {
+            Section { WalkthroughRows("myPhone.notifications") {
                 Button("Allow notifications") { Task { await Notifier.requestPermission() } }
+                    .walkthroughScrollAnchor("myPhone.notifications")
                 NavigationLink("Permissions") { PermissionsView() }
                 Button("Re-install push subscriptions") { Task { await model.reinstallSubscriptions() } }
-            } footer: {
+            } } footer: {
                 Text("Re-install push subscriptions if alerts or updates stop arriving.")
             }
             TestModeSection()
         }
         .scrollDismissesKeyboard(.interactively)
         .navigationTitle("Your phone")
-        .bugButton(help: .myPhone)
+        .walkthrough(Walkthroughs.myPhone, help: .myPhone)
+        .bugButton()
     }
 }
 
@@ -92,7 +95,7 @@ struct ParentPhoneView: View {
     var body: some View {
         let badge = HealthBadge.parent(phone, now: Date(), relative: Format.relative)
         Form {
-            Section("Health") {
+            WalkthroughSection("Health", "parentPhone.health") {
                 Label(badge.caption, systemImage: badge.isWarning ? "exclamationmark.triangle" : "checkmark.circle")
                     .foregroundStyle(badge.isWarning ? .orange : .green)
                 LabeledContent("Last seen", value: Format.relative(phone.at))
@@ -112,14 +115,15 @@ struct ParentPhoneView: View {
                 }
                 LabeledContent("Kids' phones nearby", value: nearbyKids)
             }
-            Section("Phone") {
+            WalkthroughSection("Phone", "parentPhone.phone") {
                 LabeledContent("App version", value: phone.appVersion)
                 LabeledContent("Model", value: phone.deviceModel)
                 if phone.isTest { LabeledContent("Test mode", value: "on") }
             }
         }
         .navigationTitle(phone.displayName)
-        .bugButton(help: .parentPhone)
+        .walkthrough(Walkthroughs.parentPhone, help: .parentPhone)
+        .bugButton()
     }
 
     private var nearbyKids: String {

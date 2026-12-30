@@ -53,12 +53,12 @@ struct LimitGoalView: View {
         List {
             if let goal = limit.goal {
                 let (set, now) = LimitGoalSummary.today(limit, days: days)
-                Section {
+                Section { WalkthroughRows("goal.today") {
                     LabeledContent("Limit", value: Format.minutes(set))
                     LabeledContent("Goal", value: Format.minutes(goal.minutes))
                     LabeledContent("Now", value: Format.minutes(now)).bold()
-                } header: {
-                    Text("Today")
+                } } header: {
+                    Text("Today").walkthroughScrollAnchor("goal.today")
                 } footer: {
                     Text("A day over the goal takes \(Format.minutes(goal.failDecrement)) off the limit, down to the goal. A day within it puts \(Format.minutes(goal.successIncrement)) back, up to the limit.")
                 }
@@ -67,7 +67,8 @@ struct LimitGoalView: View {
         }
         .navigationTitle(limit.name)
         .navigationBarTitleDisplayMode(.inline)
-        .bugButton(help: .limitGoal)
+        .walkthrough(Walkthroughs.limitGoal, help: .limitGoal)
+        .bugButton()
     }
 }
 
@@ -77,7 +78,7 @@ struct LimitGoalSection: View {
     let days: [LimitGoalDay]
 
     var body: some View {
-        Section {
+        Section { WalkthroughRows("limit.goal") {
             Toggle("Goal", isOn: Binding(get: { limit.goal != nil },
                                          set: { limit.goal = $0 ? .suggested(for: limit) : nil }))
                 .disabled(limit.goal == nil && limit.largestMinutes < 10)
@@ -92,8 +93,8 @@ struct LimitGoalSection: View {
                 }
                 LabeledContent("Limit now", value: Format.minutes(LimitGoalSummary.today(limit, days: days).now))
             }
-        } header: {
-            Text("Adaptive goal")
+        } } header: {
+            Text("Adaptive goal").walkthroughScrollAnchor("limit.goal")
         } footer: {
             if limit.goal == nil {
                 Text("With a goal, the limit goes down after a day over the goal and back up after a day within it.")
@@ -120,19 +121,21 @@ struct LimitGoalHistorySection: View {
         Section {
             if days.isEmpty {
                 Text("No day judged yet. The first is judged after midnight.").foregroundStyle(.secondary)
+                    .walkthroughArea("goal.history")
             } else {
-                LimitGoalChart(days: days)
-                ForEach(days.prefix(preview ?? days.count)) { LimitGoalDayRow(day: $0) }
+                LimitGoalChart(days: days).walkthroughArea("goal.history")
+                ForEach(days.prefix(preview ?? days.count)) { LimitGoalDayRow(day: $0).walkthroughArea("goal.history") }
                 if let preview, days.count > preview {
                     NavigationLink("All \(days.count) days") {
                         List { LimitGoalHistorySection(days: days) }
                             .navigationTitle("Goal history")
-                            .bugButton(help: .limitGoal)
+                            .walkthrough(Walkthroughs.goalHistory, help: .limitGoal)
+                            .bugButton()
                     }
                 }
             }
         } header: {
-            Text("Goal history")
+            Text("Goal history").walkthroughScrollAnchor("goal.history")
         } footer: {
             if !days.isEmpty {
                 Text("\(days.filter(\.isMet).count) of \(days.count) days met. Days the phone had no data for aren't judged.")

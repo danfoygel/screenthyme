@@ -20,17 +20,17 @@ struct AskAlwaysAllowView: View {
         let allowed = item.map { AppGroup.loadPolicy()?.isAlwaysAllowed($0.id, items: items) ?? false } ?? false
         NavigationStack {
             Form {
-                Section {
+                Section { WalkthroughRows("alwaysAllow.app") {
                     if let item { ItemName(item: item) }
                     Button(item == nil ? "Choose the app" : "Choose another app") { picking = true }
-                } header: {
-                    Text("App")
+                } } header: {
+                    Text("App").walkthroughScrollAnchor("alwaysAllow.app")
                 } footer: {
                     Text("Always Allowed apps work during Downtime and don't count toward limits.")
                 }
                 if let item {
                     if let sent {
-                        Section("Your request") {
+                        WalkthroughSection("Your request", "alwaysAllow.request") {
                             if let answer {
                                 if answer.approved {
                                     Label("\(answer.by) said yes: it's always allowed now.", systemImage: "checkmark.circle")
@@ -50,17 +50,18 @@ struct AskAlwaysAllowView: View {
                     } else if allowed {
                         Section { Text("This app is already always allowed.") }
                     } else {
-                        Section("Note for your parents") {
+                        WalkthroughSection("Note for your parents", "alwaysAllow.note") {
                             TextField("Optional", text: $note, axis: .vertical)
                         }
                         Section {
-                            Button("Send") { send(item, items: items) }
+                            Button("Send") { send(item, items: items) }.walkthroughTarget("alwaysAllow.send")
                         }
                     }
                 }
             }
             .navigationTitle("Ask to always allow")
-            .bugButton(help: .askAlwaysAllow)
+            .walkthrough(Walkthroughs.askAlwaysAllow(isChosen: item != nil && !allowed, isSent: sent != nil), help: .askAlwaysAllow)
+            .bugButton()
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } }

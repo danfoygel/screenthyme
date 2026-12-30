@@ -47,7 +47,7 @@ struct PlacesView: View {
             List {
                 RebuildingNotice()
                 Section {
-                    RangeChips(range: $range)
+                    RangeChips(range: $range).walkthroughTarget("places.range")
                 }
                 .listRowInsets(EdgeInsets())
                 .listRowBackground(Color.clear)
@@ -85,6 +85,7 @@ struct PlacesView: View {
                         }
                     }
                     .frame(height: 320)
+                    .walkthroughTarget("places.map")
                     .listRowInsets(EdgeInsets())
                     // Fits the spots and the places visited in this range and kid (where each kid was last seen when the range has no visits, else all places),
                     // whenever that changes (`.automatic` framed the wrong spot). Other places stay on the map.
@@ -101,8 +102,9 @@ struct PlacesView: View {
                         Text("All kids").tag(UUID?.none)
                         ForEach(model.data.sortedKids) { Text($0.displayName).tag(UUID?.some($0.id)) }
                     }
+                    .walkthroughTarget("places.kid")
                 }
-                Section {
+                Section { WalkthroughRows("places.list") {
                     ForEach(places) { place in
                         Button { showing = .place(place) } label: {
                             LabeledContent {
@@ -121,8 +123,8 @@ struct PlacesView: View {
                     if places.isEmpty {
                         Text("No places yet. Add them in Wife360 › Places.").foregroundStyle(.secondary)
                     }
-                } header: {
-                    Text("Places")
+                } } header: {
+                    Text("Places").walkthroughScrollAnchor("places.list")
                 } footer: {
                     VStack(alignment: .leading, spacing: 4) {
                         Text("The family's places come from Wife360: add or change them in Wife360 › Places. Use at a place counts there when a visit was inside its fence, or the phone's own fence said it was inside.")
@@ -136,10 +138,12 @@ struct PlacesView: View {
                     ForEach(listed) { cluster in
                         Button { showing = .cluster(cluster) } label: { ClusterRow(cluster: cluster) }
                             .tint(.primary)
+                            .walkthroughArea("places.spots")
                     }
                     if clusters.isEmpty {
                         Text(visits.isEmpty ? "No visits reported \(range.period)." : "Every visit is at a named place.")
                             .foregroundStyle(.secondary)
+                            .walkthroughArea("places.spots")
                     }
                 } header: {
                     HStack {
@@ -150,12 +154,14 @@ struct PlacesView: View {
                         }
                         .textCase(nil)
                     }
+                    .walkthroughScrollAnchor("places.spots")
                 } footer: {
                     Text("Visits whose centers are within their accuracy of each other count as one spot. Use during these visits shows as \u{201C}Other locations\u{201D}; use outside any visit as \u{201C}While moving\u{201D}.")
                 }
             }
             .navigationTitle("Places")
-            .bugButton(help: .places)
+            .walkthrough(Walkthroughs.places(hasKids: model.data.sortedKids.count > 1), help: .places)
+            .bugButton()
             .refreshable { await model.refresh() }
             .sheet(item: $showing) { subject in
                 PlaceDetail(subject: subject)

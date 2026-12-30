@@ -26,6 +26,7 @@ struct AlertsView: View {
                         Text("All").tag(UUID?.none)
                         ForEach(model.data.sortedKids) { Text($0.displayName).tag(UUID?.some($0.id)) }
                     }
+                    .walkthroughTarget("alerts.kid")
                 }
                 switch part {
                 case .edits: edits
@@ -37,11 +38,12 @@ struct AlertsView: View {
             }
             // Pinned under the inline title. Not a `safeAreaBar`: on iOS 27 that reserved a tall band at once but drew
             // the chips only a moment later, so the screen opened with an empty band.
-            .safeAreaInset(edge: .top, spacing: 0) { chips }
+            .safeAreaInset(edge: .top, spacing: 0) { chips.walkthroughTarget("alerts.chips") }
             .contentMargins(.top, 4, for: .scrollContent)
             .navigationTitle("Alerts")
             .navigationBarTitleDisplayMode(.inline)
-            .bugButton(help: .alerts)
+            .walkthrough(Walkthroughs.alerts(part), help: .alerts)
+            .bugButton()
             .refreshable {
                 await model.refresh()
                 if part == .bugs {

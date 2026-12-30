@@ -13,7 +13,7 @@ struct IssueTrackerView: View {
 
     var body: some View {
         Form {
-            Section {
+            Section { WalkthroughRows("bugReports.github") {
                 TextField("owner/repository", text: $repository)
                     .textInputAutocapitalization(.never)
                     .autocorrectionDisabled()
@@ -21,14 +21,15 @@ struct IssueTrackerView: View {
                 SecureField(saved == nil ? "Token" : "Token (leave empty to keep it)", text: $token)
                     .textInputAutocapitalization(.never)
                     .autocorrectionDisabled()
-            } header: {
-                Text("GitHub")
+            } } header: {
+                Text("GitHub").walkthroughScrollAnchor("bugReports.github")
             } footer: {
                 Text("Each phone files its reports as issues in this repository, with its screenshots attached. Use a private repository, and a fine-grained token for that repository only, with Issues set to Read and write. While any family phone still runs an older ScreenThyme, which commits its screenshots, give it Contents too. Every phone in the family can read the token.")
             }
             Section {
                 Button(saving ? "Saving…" : "Save") { Task { await save() } }
                     .disabled(saving || loading || !canSave)
+                    .walkthroughTarget("bugReports.save")
             } footer: {
                 if let saved {
                     Text("Saved: \(saved.repository), \(Format.relative(saved.updatedAt)).")
@@ -38,7 +39,8 @@ struct IssueTrackerView: View {
             }
         }
         .navigationTitle("Bug reports")
-        .bugButton(help: .bugReports)
+        .walkthrough(Walkthroughs.bugReports, help: .bugReports)
+        .bugButton()
         .task { await load() }
     }
 

@@ -13,7 +13,7 @@ struct CategoryTimeView: View {
     var body: some View {
         let (categories, items, total, custom) = data
         List {
-            Section {
+            Section { WalkthroughRows("categoryTime.day") {
                 HStack {
                     Button { day = day.adding(days: -1) } label: { Image(systemName: "chevron.left") }
                     Spacer()
@@ -22,7 +22,7 @@ struct CategoryTimeView: View {
                     Button { day = day.adding(days: 1) } label: { Image(systemName: "chevron.right") }
                         .disabled(day >= DayKey(Date()))
                 }
-                .buttonStyle(.borderless)
+                .buttonStyle(.borderless).walkthroughScrollAnchor("categoryTime.day")
                 LabeledContent("Apps (Apple's count)", value: Format.minutes(total.appMinutes))
                 if total.uncountedMinutes > 0 {
                     LabeledContent("Uncounted", value: Format.minutes(total.uncountedMinutes))
@@ -30,7 +30,7 @@ struct CategoryTimeView: View {
                 if total.hiddenMinutes > 0 {
                     LabeledContent("Hidden", value: Format.minutes(total.hiddenMinutes))
                 }
-            } footer: {
+            } } footer: {
                 if total.uncountedMinutes > 0 {
                     Text("Uncounted apps are left out of the day's total. Their time still shows in their category.")
                 } else if total.hiddenMinutes > 0 {
@@ -59,6 +59,7 @@ struct CategoryTimeView: View {
                                 } label: { categoryName(category, items: items, custom: custom) }
                                 ShareBar(share: category.seconds / most, tint: tint)
                             }
+                            .walkthroughArea(category.id == categories.first?.id ? "categoryTime.first" : nil)
                         }
                     }
                 } footer: {
@@ -67,7 +68,8 @@ struct CategoryTimeView: View {
             }
         }
         .navigationTitle("Categories")
-        .bugButton(help: .categoryTime)
+        .walkthrough(Walkthroughs.categoryTime, help: .categoryTime)
+        .bugButton()
         .refreshable {
             switch source {
             case .family: await model.refresh()
