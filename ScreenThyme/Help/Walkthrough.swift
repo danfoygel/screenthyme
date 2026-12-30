@@ -256,13 +256,22 @@ private struct WalkthroughAnchor: Hashable {
 
 private struct WalkthroughMark: ViewModifier {
     let name: String?
+
+    /// Measured by a clear view behind the content: on the content itself, the geometry modifier would drop what a list
+    /// row says about itself (`listRowBackground`, `swipeActions`).
+    func body(content: Content) -> some View {
+        content.background { WalkthroughProbe(name: name) }
+    }
+}
+
+private struct WalkthroughProbe: View {
+    let name: String?
     @State private var id = UUID()
     @State private var isShown = false
 
-    /// No `if` on the name: a list's first row, marked, loses the name when another becomes the first, and a branch
-    /// would make it a new view (closing what it had opened).
-    func body(content: Content) -> some View {
-        content
+    /// No `if` on the name: a list's first row, marked, loses the name when another becomes the first.
+    var body: some View {
+        Color.clear
             .onGeometryChange(for: CGRect.self) { [name] in name == nil ? .null : $0.frame(in: .global) } action: { frame in
                 if let name { Walkthrough.shared.moved(name, id, to: frame) }
             }
