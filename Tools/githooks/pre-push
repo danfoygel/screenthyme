@@ -1,6 +1,8 @@
 #!/bin/sh
 # Refuses a push to a branch whose name holds a family name or phone UDID (private-words). Reads
 # "<local ref> <sha> <remote ref> <sha>" lines.
+# Pushes to a merged PR's branch are refused by a hook in the Mac's global git config (hook.no-push-to-merged-pr), which
+# git runs as well as this one, whatever core.hooksPath is.
 words=$("$(dirname "$0")/private-words")
 while read -r _ local_sha remote_ref _; do
   branch=${remote_ref#refs/heads/}
