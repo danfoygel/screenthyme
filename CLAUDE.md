@@ -47,7 +47,7 @@ Tools/BugPush/       BugFiler's workflow for the bug repository: tells the repor
 Tools/BugPictures/   one-off: re-uploads pictures old reports committed under reports/ as user-attachments, so the app shows them
 Tools/MirrorSwipe/   Mac helper app: scrolls a real phone through iPhone Mirroring (below)
 Tools/phones.sh      the family's phones: install, pull, launch, logs, status (below)
-Tools/githooks/      git hooks (core.hooksPath): no conflict markers, family names or UDIDs in commits; no push to a merged PR
+Tools/githooks/      git hooks (core.hooksPath): no conflict markers, family names or UDIDs in commits or branch names
 Tools/claude/        Claude Code's SessionStart hook (.claude/settings.json); shipping is bugflow's `/bugflow:shipit`
 ```
 
@@ -179,7 +179,7 @@ xcrun devicectl device process launch --device <udid> --terminate-existing com.d
   and names) and `.github/bugflow.md` (notes for each prompt) from main. A change to the app's build, tests or
   hazards changes them too.
 - The git hooks (`core.hooksPath` is `Tools/githooks`) refuse family names, UDIDs and conflict markers in commits,
-  and a push to a merged PR. Fix the text; don't `--no-verify` past them.
+  and family names and UDIDs in branch names. Fix the text; don't `--no-verify` past them.
 - Parallel sessions collide on counters. Bump `FamilyData.Snapshot.currentVersion` only after merging the latest
   main, to main's value + 1. Don't number new PLAN.md subsections (`### Title`, not `### 15.16`).
 
